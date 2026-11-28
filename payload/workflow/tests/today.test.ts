@@ -73,3 +73,11 @@ describe("today's work", () => {
     assert.deepEqual([t.sessions, t.after.map((x) => [x.card, x.by, x.place])], [[[131]], [[378, 131, 'src/core']]]);
   });
 });
+
+describe('a card with no effort label where cards ship small', () => {
+  it('joins a small card on the same part, like a small one; without the numbers it takes a place of its own', () => {
+    const ranked = [card(1, ['effort: small', 'area: UI']), card(2, ['area: UI'])];
+    assert.deepEqual(today(ranked, { areas, limit: 3, smallAreas: { 'area: UI': 90 } }).sessions, [[1, 2]]);
+    assert.deepEqual(today(ranked, { areas, limit: 3 }).after.map((a) => a.card), [2], 'unlabelled and not measured: it waits for the part');
+  });
+});

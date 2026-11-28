@@ -1,6 +1,6 @@
 ---
 name: next
-description: The front door of {{PROJECT}}'s workflow, safe to type at any moment ("/next", "what now?", "what should I work on?", "which command for ...?"): what waits from outside (a security alert, an update that needs you), where the project is (a look back due, a roadmap to fill, the next stage), the cards to start, best first, by a script; it ends with the next steps as one question in plain words, and says how to start the one picked in a new chat. Changes nothing.
+description: The front door of {{PROJECT}}'s workflow, safe to type at any moment ("/next", "what now?", "what should I work on?", "which command for ...?", "which cards go together?", "what can I run side by side?"): what waits from outside (a security alert, an update that needs you), where the project is (a look back due, a roadmap to fill, the next stage), the cards to start, best first, by a script; it ends with the next steps as one question in plain words, and says how to start the one picked in a new chat. Changes nothing.
 model: haiku
 ---
 
@@ -17,6 +17,11 @@ then stop.
 - Not in the table: say so, and offer `/find`.
 - A command whose skill is not in `.claude/skills/` was left out of a lean install: say so, and that
   `node <kit>/install.mjs . --update --with <part>` adds it. Never offer a skill that is not installed as the next step.
+
+## Asked which cards go together
+
+"Which cards go together?", "what can I run side by side?": run `npm run board -- --together` and print its lines as they
+are. Add nothing, read no card or board page, and stop.
 
 ## Otherwise: four read-only commands
 
@@ -91,24 +96,10 @@ then stop.
 
 ## Faster, together
 
-The script says which cards go together: each `together, ...` line of `npm run board -- --next` is one offer, with its reason
-and its command. Pass on at most two of them as choices, in plain words:
-- **one session**: "Do #a and #b together, one change and one check (both small, both on the route page). (/work a b)"
-- **one after another**: "Build #a, and #b right on top of it while you try #a (#b needs #a). (/work a b)"
-- **side by side**: "Build #a, #b and #c at the same time (about as long as the longest; it costs about the three together,
-  and you try three things at the end). (/work a b c)"
-
-It is a guess from the labels, the dependencies and the app map; `/work` reads the cards and may sort them again. With no
-such line, the rules below still hold. Offer this only when it pays for itself. Several builders cost a session each, so the
-offer follows the size of the work, from the cards' effort labels:
-
-- **Two or three cards to start** that do not depend on each other, have different area labels (so they are unlikely to touch
-  the same files), and are each `effort: medium` or `large`: add one choice. "Build #a, #b and #c at the same time (about as
-  long as the longest; it costs about the three together, and you try three things at the end). (/work a b c)"
-- **Two `effort: small` cards in the same area**: not worth a builder each, so offer them as one session. "Do #a and #b
-  together, one change (/work a b)". Small ones in different areas simply go one after the other.
-- Cards that depend on each other are never offered together; `/work` sorts them again (combined, one after the other, or
-  side by side).
+Each `together, ...` line of `npm run board -- --next` is one offer, with its reason and its command. Pass on at most two
+of them as choices, in plain words: "Do #a and #b together, one change and one check (both small, both on the route page).
+(/work a b)"; "Build #a, and #b right on top of it while you try #a (#b needs #a). (/work a b)"; "Build #a, #b and #c at the
+same time (about as long as the longest, and you try three things at the end). (/work a b c)". No such line: offer none.
 
 ## End with ONE question
 

@@ -12,6 +12,7 @@ export function otherWords(text: string | null | undefined): string[];
 export function parseHard(text: string | null | undefined): { file: string; why: string } | null;
 export function withNote(records: ShipRecord[], topic: string, note?: { rounds?: number | null; review?: Record<string, number> | null; others?: string[]; hard?: ({ file: string; why: string } | null)[] }): { records: ShipRecord[]; found: boolean };
 export function calibrate(records: ShipRecord[], o?: { min?: number }): Measured;
+export function smallAreas(records: ShipRecord[], o?: { min?: number; last?: number }): Record<string, number>;
 export function hardFiles(records: ShipRecord[], o?: { min?: number }): { file: string; cards: string[]; whys: string[] }[];
 export function areaFiles(records: ShipRecord[], area: string, o?: { last?: number }): { file: string; of: number; total: number }[];
 export function reviewPatterns(records: ShipRecord[], o?: { last?: number }): { kind: string; say: string; cards: number; of: number }[];

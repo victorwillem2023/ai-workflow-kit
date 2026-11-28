@@ -139,6 +139,23 @@ export function calibrate(records, { min = 5 } = {}) {
   return { n: records.length, by, cost, areas, outliers };
 }
 
+/**
+ * The areas whose cards ship at the size of a small card here: { "<area label>": median lines } for an area whose last `last`
+ * (12) records, `min` (4) at least, have a median of at most the small label's usual size (once small has 5 records). A card of such an area with no
+ * effort label is grouped as a small one (lib/together.mjs, lib/today.mjs), and the reason says so.
+ */
+export function smallAreas(records, { min = 4, last = 12 } = {}) {
+  const small = calibrate(records).by.small;
+  if (!small || small.n < 5) return {};
+  const out = {};
+  for (const a of new Set(records.flatMap((r) => r.areas ?? []))) {
+    const mine = records.filter((r) => (r.areas ?? []).includes(a)).slice(-last);
+    const lines = Math.round(median(mine.map((r) => r.lines)));
+    if (mine.length >= min && lines <= small.lines) out[a] = lines;
+  }
+  return out;
+}
+
 /** The files builders said got in the way of `min` (2) cards or more: [{ file, cards: [tag], whys }], the most named first. */
 export function hardFiles(records, { min = 2 } = {}) {
   const m = new Map();

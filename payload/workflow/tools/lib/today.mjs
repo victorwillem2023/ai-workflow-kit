@@ -11,7 +11,7 @@ import { roomToStart } from './focus.mjs';
 import { cardGraph } from './cardgraph.mjs';
 import { meet, touchedPaths } from './claims.mjs';
 
-const small = (c) => c.labels.some((l) => /^effort:\s*small$/i.test(l));
+const smallCard = (c) => c.labels.some((l) => /^effort:\s*small$/i.test(l));
 const short = (s) => String(s).replace(/^area:\s*/i, '');
 const tags = (ns) => ns.map((n) => `#${n}`).join(', ');
 /** The folders a card's "Touches" line names ("Touches: src/web/controller.ts, src/core/geo.ts"): a guess from its text. */
@@ -27,8 +27,10 @@ export const touchedParts = (body) => {
  * spec's); `held`: what every running session changes ([{ topic, cards, files }]), whatever column its cards are in (one handed
  * over to the owner still holds its files).
  */
-export function today(ranked, { all = ranked, places = new Map(), areas = [], limit = 2, sessions = null, perSession = 3, claims = new Map(), written = new Map(), held: running = [] } = {}) {
+export function today(ranked, { all = ranked, places = new Map(), areas = [], limit = 2, sessions = null, perSession = 3, claims = new Map(), written = new Map(), held: running = [], smallAreas = {} } = {}) {
   const room = roomToStart(all, limit, sessions);
+  // no effort label, in an area whose cards ship small here (lib/shipped.mjs smallAreas): joins like a small card
+  const small = (c) => smallCard(c) || (!c.labels.some((l) => /^effort:/i.test(l)) && areas.some((a) => c.labels.includes(a) && smallAreas[a] != null));
   const partsOf = (c) => { const p = places.get(c.number); if (p?.length) return [...p]; const t = touchedParts(c.body); if (t.length) return t; const a = areas.find((x) => c.labels.includes(x)); return a ? [a] : []; };
   // `written`: a card's Touches line read as a claim is (short paths made whole); still a guess, so not `exact`
   const filesOf = (c) => claims.get(c.number) ?? written.get(c.number) ?? touchedPaths(c.body);
@@ -70,7 +72,7 @@ export function today(ranked, { all = ranked, places = new Map(), areas = [], li
 }
 
 const who = (by) => (typeof by === 'number' ? `#${by}` : `session "${by}"`);
-const afterWords = (a) => (a.needs ? `#${a.card} needs #${a.by} first` : `#${a.card} after ${who(a.by)}${a.running ? ' (in progress)' : ''}, both change ${short(a.place)}`);
+export const afterWords = (a) => (a.needs ? `#${a.card} needs #${a.by} first` : `#${a.card} after ${who(a.by)}${a.running ? ' (in progress)' : ''}, both change ${short(a.place)}`);
 
 /** Today's plan as lines: the one command first, then what waits and why. */
 export function todayLines(t, { show = 4 } = {}) {

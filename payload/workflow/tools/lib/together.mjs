@@ -10,6 +10,7 @@
 // A guess from labels and the map, never from the code: /work still reads the cards and may sort them again.
 import { cardGraph } from './cardgraph.mjs';
 import { meet, touchedPaths } from './claims.mjs';
+import { touchedParts } from './today.mjs';
 
 const word = (labels, group) => labels.map((l) => new RegExp(`^${group}:\\s*(.+)$`, 'i').exec(l)?.[1]?.trim().toLowerCase()).find(Boolean);
 const tag = (cards) => cards.map((c) => `#${c.number}`);
@@ -19,23 +20,34 @@ const short = (s) => String(s).replace(/^area:\s*/i, '');
  * The groups: [{ how: 'one session' | 'one after another' | 'side by side', cards: [number], why }]. `cards`: the candidates,
  * best first (startable, ranked); `all`: every card (for what waits on a candidate); `places`: card number -> the places it
  * touches (parts of the app map), when there is a map; `areas`: the config's area labels; `room`: how many may run at once;
- * `claims`: card number -> the files it changes (a waiting spec's; lib/claims.mjs), else its "Touches" line's.
+ * `claims`: card number -> the files it changes (a waiting spec's; lib/claims.mjs), else its "Touches" line's. `smallAreas`:
+ * { area: lines } where cards ship small (lib/shipped.mjs): a card there with no effort label counts as small, said in the reason.
+ * Two cards are compared by what both have (places on the map, or files); else their areas decide.
  */
-export function together(cards, { all = cards, places = new Map(), areas = [], room = 3, claims = new Map(), written = new Map() } = {}) {
+export function together(cards, { all = cards, places = new Map(), areas = [], room = 3, claims = new Map(), written = new Map(), smallAreas = {} } = {}) {
   const groups = [];
   const used = new Set();
   const area = (c) => areas.find((a) => c.labels.includes(a)) ?? null;
   const at = (c) => [...(places.get(c.number) ?? [])];
   const filesOf = (c) => claims.get(c.number) ?? written.get(c.number) ?? touchedPaths(c.body);
-  const shared = (a, b) => at(a).find((p) => at(b).includes(p)) ?? meet(filesOf(a), filesOf(b))[0] ?? null;
-  const small = (c) => word(c.labels, 'effort') === 'small';
+  // the same place, file, or folder of a "Touches" line, as --today compares them (lib/today.mjs), so both say the same
+  const shared = (a, b) => at(a).find((p) => at(b).includes(p)) ?? meet(filesOf(a), filesOf(b))[0] ?? touchedParts(a.body).find((p) => touchedParts(b.body).includes(p)) ?? null;
+  // any of its area labels that ships small, as lib/today.mjs counts it
+  const smallArea = (c) => areas.find((a) => c.labels.includes(a) && smallAreas[a] != null) ?? null;
+  const guessed = (c) => !word(c.labels, 'effort') && smallArea(c) != null;
+  const small = (c) => word(c.labels, 'effort') === 'small' || guessed(c);
+  // two cards are compared by what both have: places on the map, or files; else their areas decide
+  const comparable = (a, b) => (at(a).length > 0 && at(b).length > 0) || (filesOf(a).length > 0 && filesOf(b).length > 0);
+  const known = (c) => at(c).length > 0 || filesOf(c).length > 0;
+  // each guessed card with its own area's number: one group can hold cards of different areas on one map place
+  const guess = (list) => { const g = list.filter(guessed); return g.length ? `; no effort label, counted small where the area's cards ship small here: ${g.map((c) => `#${c.number} (${short(smallArea(c))}, about ${smallAreas[smallArea(c)]} lines)`).join(', ')}` : ''; };
   const take = (how, list, why) => { groups.push({ how, cards: list.map((c) => c.number), why }); for (const c of list) used.add(c.number); };
 
   // one session: small cards on the same place, else small cards of the same area
   const key = (c) => at(c)[0] ?? area(c);
   const byKey = new Map();
   for (const c of cards.filter((x) => small(x) && key(x))) byKey.set(key(c), [...(byKey.get(key(c)) ?? []), c]);
-  for (const [k, list] of byKey) if (list.length >= 2) take('one session', list.slice(0, 3), `${list.length > 2 ? 'all' : 'both'} small and on ${short(k)}: one change, one check, one commit`);
+  for (const [k, list] of byKey) if (list.length >= 2) take('one session', list.slice(0, 3), `${list.length > 2 ? 'all' : 'both'} small and on ${short(k)}: one change, one check, one commit${guess(list.slice(0, 3))}`);
 
   // one after another: what waits only for a candidate; then two bigger cards on the same place
   const { waitsFor } = cardGraph(all);
@@ -55,9 +67,10 @@ export function together(cards, { all = cards, places = new Map(), areas = [], r
   const apart = [];
   for (const c of rest()) {
     if (apart.length >= room) break;
-    if (apart.every((x) => !shared(x, c) && (area(x) ?? x.number) !== (area(c) ?? c.number))) apart.push(c);
+    if (apart.every((x) => !shared(x, c) && (comparable(x, c) || (area(x) ?? x.number) !== (area(c) ?? c.number)))) apart.push(c);
   }
-  if (apart.length >= 2) take('side by side', apart, `different parts (${apart.map((c) => short(at(c)[0] ?? area(c) ?? 'no area')).join(', ')}) with nothing shared: about as long as the longest, and ${apart.length} things to try at the end`);
+  const where = (c) => short(at(c)[0] ?? filesOf(c)[0] ?? area(c) ?? 'no area');
+  if (apart.length >= 2) take('side by side', apart, `${apart.some((c) => !at(c).length && known(c)) ? 'different files' : 'different parts'} (${apart.map(where).join(', ')}) with nothing shared: about as long as the longest, and ${apart.length} things to try at the end`);
   return groups;
 }
 
@@ -68,4 +81,25 @@ export function togetherLines(groups) {
     const say = g.how === 'one after another' ? nums.join(' then ') : g.how === 'one session' ? nums.join(' + ') : nums.join(', ');
     return `together, ${g.how}: ${say} (${g.why}) (/work ${g.cards.join(' ')})`;
   });
+}
+
+/**
+ * The whole answer to "which cards go together?" (npm run board -- --together with no cards named): every group, then the
+ * cards no group took (one at a time, after these), then the cards nothing could place, each with what it lacks and the
+ * command that fixes it; only the cards something places are grouped. `options`: together's, and `repo`, the board's, for the fix.
+ */
+export function togetherAnswer(cards, options = {}) {
+  const { places = new Map(), areas = [], claims = new Map(), written = new Map(), repo = '<repo>' } = options;
+  const files = (c) => claims.get(c.number) ?? written.get(c.number) ?? touchedPaths(c.body);
+  const blind = cards.filter((c) => ![...(places.get(c.number) ?? [])].length && !files(c).length && !areas.some((a) => c.labels.includes(a)));
+  const groups = together(cards.filter((c) => !blind.includes(c)), options);
+  const inGroup = new Set(groups.flatMap((g) => g.cards));
+  // (a card only its "Depends on:" line places is in a group already: placed by that)
+  const lost = blind.filter((c) => !inGroup.has(c.number));
+  const alone = cards.filter((c) => !inGroup.has(c.number) && !blind.includes(c));
+  return [
+    ...(groups.length ? togetherLines(groups) : ['together: nothing says any of these go together: one card at a time, best first']),
+    ...(alone.length ? [`one at a time, after these: ${tag(alone).join(', ')}`] : []),
+    ...(lost.length ? [`could not place ${tag(lost).join(', ')}: no area, no file on a "Touches" line and no place on the app map (npm run board -- --touches <n> "<files>", or gh issue edit <n> --repo ${repo} --add-label "<${areas.join('|') || 'area: ...'}>")`] : []),
+  ];
 }

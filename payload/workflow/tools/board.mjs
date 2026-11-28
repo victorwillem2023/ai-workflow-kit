@@ -62,9 +62,9 @@ import { fixStreaks, streakLine } from './lib/hotspots.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
-import { calibrate } from './lib/shipped.mjs';
+import { calibrate, smallAreas } from './lib/shipped.mjs';
 import { codeAdvice } from './lib/cardcode.mjs';
-import { together, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
+import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
 import { expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
@@ -413,13 +413,22 @@ function writtenFiles(all) {
 }
 
 /** The cards that go together among `candidates` (lib/together.mjs), as lines; side by side fills the free room, not a fixed three. */
-async function togetherFor(board, all, candidates) {
-  return togetherLines(together(candidates, { all, places: await cardPlaces(), areas: board.labels?.areas ?? [], claims: cardClaims().byCard, written: writtenFiles(all), room: Math.max(2, roomToStart(all, board.wip ?? 2, sessionCards()).room) })).slice(0, 4);
+// the areas whose cards ship at a small card's size here (lib/shipped.mjs): a card there with no effort label groups as small
+const smallNow = () => smallAreas(shippedRecords(root));
+async function togetherFor(board, all, candidates, { whole = false } = {}) {
+  const o = { all, places: await cardPlaces(), areas: board.labels?.areas ?? [], claims: cardClaims().byCard, written: writtenFiles(all), smallAreas: smallNow() };
+  // asked the question itself: a card that changes what running work changes waits for it (lib/today.mjs), said first
+  const busy = whole ? (await todayFor(board, all, candidates)).after.filter((a) => a.running) : [];
+  const free = candidates.filter((c) => !busy.some((a) => a.card === c.number));
+  const room = Math.max(2, roomToStart(all, board.wip ?? 2, sessionCards()).room);
+  // then every group, what goes alone and what nothing could place; --next: its four best lines
+  if (whole) return [...togetherAnswer(free, { ...o, room, repo: board.repo }), ...(busy.length ? [`waits for work in progress: ${busy.map(afterWords).join('; ')}`] : [])];
+  return togetherLines(together(free, { ...o, room })).slice(0, 4);
 }
 /** Today's plan among the cards to start (lib/today.mjs): the free room filled, in the goal's order, checked against the files the running sessions change. */
 async function todayFor(board, all, ranked) {
   const { byCard, held } = cardClaims();
-  return today(ranked, { all, places: await cardPlaces(), areas: board.labels?.areas ?? [], limit: board.wip ?? 2, sessions: sessionCards(), claims: byCard, written: writtenFiles(all), held });
+  return today(ranked, { all, places: await cardPlaces(), areas: board.labels?.areas ?? [], limit: board.wip ?? 2, sessions: sessionCards(), claims: byCard, written: writtenFiles(all), held, smallAreas: smallNow() });
 }
 
 /** Each flow page's clean-up plan (docs/anatomy/<flow>.md, its "Cards:" line): { <flow slug>: [card numbers in order] }. */
@@ -712,14 +721,15 @@ async function main() {
     for (const c of old) closeCard(board, run, c.number, `Closed after ${c.days} days untouched, in a backlog clean-up: reopen it if it matters again.`);
     console.log(`board: ${old.length} closed`);
   } else if (argv.includes('--together')) {
-    // the cards named, or the ones to start (the picked goal's, else the best twelve): which go together, and how
+    // the cards named, or the ones to start (every one of the picked goal's, else the best twelve): which go together, and how
     const all = listCards(board, run);
     const named = String(value('--together') ?? '').split(/[\s,]+/).filter((x) => x && !x.startsWith('--')).map(cardNumber);
     const ranked = rankCards(all, { firstVersion: board.labels?.milestone?.[0], columns: board.columns.filter((c) => STARTABLE.includes(c)), measured: measured() });
-    const candidates = named.length ? named.map((n) => all.find((c) => c.number === n)).filter(Boolean) : (await withinFocus(config, all, ranked)).ranked.slice(0, 12);
+    const focus = named.length ? null : await withinFocus(config, all, ranked);
+    const candidates = named.length ? named.map((n) => all.find((c) => c.number === n)).filter(Boolean) : focus.line ? focus.ranked : focus.ranked.slice(0, 12);
     // one card: whether it fits beside the work already running, not "nothing goes with it"
     if (named.length === 1 && candidates.length) { console.log(besideLine(await todayFor(board, all, candidates), named[0])); return; }
-    const lines = await togetherFor(board, all, candidates);
+    const lines = await togetherFor(board, all, candidates, { whole: !named.length });
     console.log(lines.length ? lines.join('\n') : 'board: nothing says these go together: one card at a time, best first');
   } else if (argv.includes('--room')) {
     // the limit on work in progress, as an exit code: /work and /build ask before they start one more

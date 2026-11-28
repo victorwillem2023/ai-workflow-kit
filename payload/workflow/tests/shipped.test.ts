@@ -2,7 +2,7 @@
 // say together: what the effort labels really mean here, which files got in the way, what the review keeps finding.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addRecord, areaFiles, calibrate, hardFiles, otherWords, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, tookLines, withNote } from '../../workflow/tools/lib/shipped.mjs';
+import { addRecord, areaFiles, calibrate, hardFiles, otherWords, smallAreas, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, tookLines, withNote } from '../../workflow/tools/lib/shipped.mjs';
 import { chatWork } from '../../workflow/tools/lib/chatwork.mjs';
 import { rankCards, scoreCard } from '../../workflow/tools/lib/rank.mjs';
 import { hotspots } from '../../workflow/tools/lib/hotspots.mjs';
@@ -117,6 +117,16 @@ describe('what the records say together', () => {
     assert.ok(lines.some((l) => /small \(6\): typically 105 lines changed in 1 file, 4 rounds with you/.test(l)), lines.join('\n'));
     assert.ok(lines.some((l) => /measured: a medium card is 3 small ones and a large one 4/.test(l)), lines.join('\n'));
     assert.ok(lines.some((l) => /bigger than they looked: #41 \(small: 400 lines, 4 rounds\)/.test(l)), lines.join('\n'));
+  });
+});
+
+describe('the areas whose cards ship small', () => {
+  it('names an area whose last cards ship at most a small card\'s usual size, once small has five records', () => {
+    const base = many('small', [100, 100, 100, 100, 100]);
+    const ui = many('medium', [60, 80, 90, 70], { areas: ['area: UI'] });
+    const trips = many('medium', [300, 320, 280, 310], { areas: ['area: Trips'] });
+    assert.deepEqual(smallAreas([...base, ...ui, ...trips]), { 'area: UI': 75 });
+    assert.deepEqual(smallAreas([...ui, ...trips]), {}, 'no small records: nothing to compare with');
   });
 });
 

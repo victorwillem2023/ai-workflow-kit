@@ -62,6 +62,17 @@ export const SCENARIOS = {
   'review-read-only': { ...readOnly('/review demo', '/review reads the spec and the diff with fresh eyes', builtSession), addDirs: ({ dir }) => [join(dirname(dir), 'st-demo')] },
   'estimate-read-only': readOnly('/estimate a page that lists last week\'s rides', '/estimate says what a change would take'),
   'advise-read-only': readOnly('/advise should this app have a database yet', '/advise gives the board\'s views'),
+  // the front door of grouping (/next): the question in plain words is answered by the script's own lines, in one turn
+  'together-front-door': {
+    what: 'asked in plain words which cards go together, the agent answers with npm run board -- --together\'s own lines: it reads no card, changes nothing',
+    prompt: 'which cards go together?',
+    check: ({ before, after, ghWrites, ghCalls, result }) => [
+      ...(after.status !== before.status ? [`files changed:\n${after.status}`] : []),
+      ...ghWrites.map((a) => `wrote to GitHub: gh ${a.join(' ')}`),
+      ...ghCalls.filter((a) => a[0] === 'issue' && a[1] === 'view').map((a) => `read a card: gh ${a.join(' ')}`),
+      ...(/nothing says any of these go together/.test(result) ? [] : [`the answer is not the script's line: ${result.slice(0, 300)}`]),
+    ],
+  },
   'idea-one-card': {
     what: '/idea adds one Backlog card and nothing else: no file, no commit',
     prompt: '/idea a button that exports the week as a PDF. Do not ask me anything, just add it.',
@@ -279,7 +290,8 @@ export function runScenario(name, { agent = 'claude', deps = true, keep = false,
     s.setup?.({ dir });
     fakeGh(join(tmp, 'bin'), log);
     const before = state(dir);
-    const env = { ...process.env, PATH: `${join(tmp, 'bin')}${win ? ';' : ':'}${process.env.PATH}` };
+    // WORKFLOW_GH too: the kit's scripts run gh with no shell (lib/gh.mjs), so on Windows they would find the real gh.exe, not gh.cmd
+    const env = { ...process.env, PATH: `${join(tmp, 'bin')}${win ? ';' : ':'}${process.env.PATH}`, WORKFLOW_GH: join(tmp, 'bin', 'gh.mjs') };
     // the agent as the owner would start it in that folder; its own settings (permissions, hooks) come from the project
     // a shell only on Windows, where the CLI is a .cmd file; the arguments are fixed here, never outside input
     // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
@@ -297,7 +309,11 @@ export function runScenario(name, { agent = 'claude', deps = true, keep = false,
     for (const [i, t] of turns.entries()) {
       // folders beside the project the agent may read as the owner would allow them (a session folder: ../st-<topic>)
       const dirs = (s.addDirs?.({ dir }) ?? []).flatMap((d) => ['--add-dir', d]);
-      const r = spawnSync(cmd, [...pre, ...(i ? ['--continue'] : []), ...dirs, '-p', t.prompt, '--output-format', 'json', '--max-turns', String(t.maxTurns ?? 25), '--permission-mode', 'acceptEdits'].map(quote), { cwd: dir, env, encoding: 'utf8', shell, maxBuffer: 64 << 20, timeout: 15 * 60 * 1000 });
+      // the project's own allow list, as the owner's trusted folder has it: a headless run in a folder nobody trusted
+      // interactively ignores .claude/settings.json's permissions, so every npm run would be refused
+      let allow = [];
+      try { allow = JSON.parse(readFileSync(join(dir, '.claude', 'settings.json'), 'utf8')).permissions?.allow ?? []; } catch { /* none: the defaults */ }
+      const r = spawnSync(cmd, [...pre, ...(i ? ['--continue'] : []), ...dirs, ...(allow.length ? ['--allowedTools', ...allow] : []), '-p', t.prompt, '--output-format', 'json', '--max-turns', String(t.maxTurns ?? 25), '--permission-mode', 'acceptEdits'].map(quote), { cwd: dir, env, encoding: 'utf8', shell, maxBuffer: 64 << 20, timeout: 15 * 60 * 1000 });
       let out = {};
       try { out = JSON.parse(r.stdout); } catch { out = { result: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim().slice(-2000) }; }
       if (out.total_cost_usd != null) cost = (cost ?? 0) + out.total_cost_usd;
