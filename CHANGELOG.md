@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.28.1**: **the step back comes before the fix when you pick the card yourself, and a third round asks for it too.**
+  `/work <n>` offered the step back in 1 of 3 runs of the `work-step-back` scenario: only `--next` printed it. `--show` now
+  prints the `step back:` line under a card on that part (its area, or a file it names), and `/work` step 1 offers it as the
+  plan's first point and waits (3 of 3 runs). A card the owner sent back twice or more is a fourth reason for a step back.
+  "Which cards go together?" with no goal picked covers every card to start, not the best twelve. Type errors in two kit
+  tests (`hotspots`, `gate`) that `npm run typecheck` reported in a project are fixed. After updating: nothing to do.
+  Tests in `shipped`, `hotspots`; every qualitytest scenario run once.
 - **4.28.0**: **fewer cards, a review the size of the change asks for, a bug that outgrows its route stops, phone feel proven
   first, and five numbers to judge it by.** On Trailsmith 257 cards were opened in eight days, 94 with no word from the
   owner, and 76 of 85 ships had no review. A builder's open point while a goal is picked becomes a card only when the
