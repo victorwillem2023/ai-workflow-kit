@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.26.0**: **"which cards go together?" has a front door: one script answers the whole question.** Asked in plain words,
+  `/next` runs `npm run board -- --together` and passes its lines on as they are. With no cards named it covers every card
+  of the picked goal: every group, the cards that go alone, the ones waiting for running work, and the ones nothing could place
+  with the fix. Cards of one area whose "Touches" lines share nothing go side by side, as `--today` already said; a card with
+  no effort label counts as small where that area's cards ship small, said in its reason (`lib/shipped.mjs` smallAreas). On
+  Trailsmith's goal it went from one line to every card placed. After updating: nothing to do. Tests in `together`, `today`,
+  `shipped`; skilltest `together-front-door`.
 - **4.25.0**: **the records fill themselves: each shipped card keeps its tokens and its rounds with the owner, counted from
   the chats.** On Trailsmith 84 of 85 records had no tokens, because every chat runs in the main folder, and 45 had no rounds.
   `--finish` now counts both from Claude Code's chat records, wherever the chat ran: a chat counts for a card from the command
