@@ -2,6 +2,15 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.25.0**: **the records fill themselves: each shipped card keeps its tokens and its rounds with the owner, counted from
+  the chats.** On Trailsmith 84 of 85 records had no tokens, because every chat runs in the main folder, and 45 had no rounds.
+  `--finish` now counts both from Claude Code's chat records, wherever the chat ran: a chat counts for a card from the command
+  that opened it for that card or the first call naming its session folder, and a round is a message of the owner after the
+  hand-over that led to a change in a code file (`lib/chatwork.mjs`). A chat no fact ties to the card counts for none, and the
+  record says why. `--finish` says when a review's findings are not kept yet; `--review` takes words with `other`
+  (`other=2 (naming; dead code)`); `npm run board -- --add` names a missing area or effort label; `/work` sets a missing effort
+  itself. After updating: nothing to do; `--note --rounds` stays as a correction. Tokens before this version were counted another
+  way, so the cost by kit version starts again from here. Tests in `shipped`, `board`.
 - **4.24.0**: **one state for the computer and the phone: the gate says a field drawn on one screen only, and every plan says
   what the phone shows.** On a real project a field of the shared reply (missed stops) was drawn on the computer and forgotten
   on the phone, and built a second time. `views` in `workflow/config.json` lists a state both screens draw; the gate's *views*
