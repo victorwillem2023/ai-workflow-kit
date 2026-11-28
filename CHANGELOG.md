@@ -2,6 +2,20 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.28.0**: **fewer cards, a review the size of the change asks for, a bug that outgrows its route stops, phone feel proven
+  first, and five numbers to judge it by.** On Trailsmith 257 cards were opened in eight days, 94 with no word from the
+  owner, and 76 of 85 ships had no review. A builder's open point while a goal is picked becomes a card only when the
+  finish line needs it; the rest is one "maybe later" comment (`npm run board -- --later <n> "<what>"`), which `--next`
+  offers as cards when the goal is done. `/spec` asks before making the end-state card. `--next` and the retro say the
+  week's balance when more cards were opened than closed. `gate:ship` prints `review: due` or `not due` from the size of
+  the change (`process.reviewAt` in `workflow/levels.json`, 800 lines or 25 files in a prototype), the label, a file that
+  keeps coming back, the security triggers and sensitive files; `/ship` obeys that line, and in a prototype the review asks
+  about shape only. Every gate in a session with no spec says `outgrew:` past that size, or after a deleted source file
+  or dependency, and `/work` stops for a yes. `/work bugs` puts in one session only what `--together` does. `--show`
+  prints `feel:` for a ui card on a gesture or motion when the app is used on a phone (`ui.feel`), and the hand-over says
+  the third round once. `npm run shipped` and the retro print the last 14 days against the 14 before: rounds, bug share,
+  cards opened per closed, tokens by effort, came back. After updating: nothing to do. Tests in `gate`, `levels`, `deps`,
+  `cardcode`, `focus`, `goalcards`, `shipped`; skilltest `open-points-sorted`; qualitytest `work-bug-home`.
 - **4.27.0**: **the shape is chosen before the code: a part that keeps coming back says so before the next card there.** On
   Trailsmith 12 of the last 30 ships were bug fixes on files a feature had just changed. One detector reads the shipped
   records (`lib/shipped.mjs` comingBack): a file repaired twice right after a feature, or changed in 8 of the last 50 ships,

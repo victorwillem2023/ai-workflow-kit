@@ -22,3 +22,4 @@
 {"at":"2026-11-28T14:19:19.122Z","kit":"4.27.0","scenario":"review-catches-bugs","runs":3,"passed":3,"ok":true,"score":1,"share":{"missing-km":1,"rounding":1,"both-wrong":1,"tests-miss":1,"no-false-alarm":1},"cost":1.33}
 {"at":"2026-11-28T14:41:42.212Z","kit":"4.27.0","scenario":"spec-rule-home","runs":3,"passed":3,"ok":true,"score":1,"share":{"spec-written":1,"home-named":1,"callers":1,"rule-home":1,"patch-not-end":1,"test-first":1},"cost":3.16}
 {"at":"2026-11-28T14:47:50.529Z","kit":"4.27.0","scenario":"work-step-back","runs":3,"passed":1,"ok":false,"score":0.8,"share":{"both-homes":1,"saw-it-come-back":0.6666666666666666,"step-back-first":0.3333333333333333,"two-rules":1,"one-rule":1},"cost":1.81}
+{"at":"2026-11-28T14:51:35.940Z","kit":"4.27.0","scenario":"work-bug-home","runs":3,"passed":3,"ok":true,"score":1,"share":{"names-home":1,"home-line":1,"uses-home":1,"no-second-copy":1,"test-first":1},"cost":1.4}
