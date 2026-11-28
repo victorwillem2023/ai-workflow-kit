@@ -42,6 +42,8 @@ import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from 
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
+import { grownShapes, newShapes, optionalCounts, shapeEntries } from './lib/typeshapes.mjs';
+import { wideFolders, widened } from './lib/width.mjs';
 import { addedDependencies, removedDependencies, unnamedDependencies } from './lib/deps.mjs';
 import { changeSize, outgrewLine, reviewDue, reviewLine, securityYes } from './lib/reviewdue.mjs'; import { comingBack, parseNumstat } from './lib/shipped.mjs'; import { shippedRecords } from './lib/codestate.mjs'; import { sensitiveFiles } from './lib/signoff.mjs'; import { ghRun } from './lib/gh.mjs';
 import { unlisted } from './lib/envcheck.mjs';
@@ -126,6 +128,10 @@ const funcs = config.functions ? longFunctions(new Map([...files].filter(([f]) =
 const counts = countPatterns(files, config.ratchets);
 // each seam's asks ("which kind is this?") outside its own files (lib/seams.mjs): name -> count, a ratchet in every phase
 const seamCounts = config.seams?.length ? countPatterns(files, seamRatchets(config.seams, { within: config.size?.include, tests: config.tests })) : null;
+// shared types and their optional fields (`shapes`, and each seam's interface; lib/typeshapes.mjs), and folders over `width.max` files (lib/width.mjs)
+const shapeList = shapeEntries(config.shapes, (config.seams ?? []).filter((s) => files.has(s.interface))); // a seam's interface not written yet is not read
+const shapes = shapeList.length ? optionalCounts(files, shapeList) : null;
+const wide = config.width ? wideFolders([...files.keys()], { max: config.width.max ?? 25, include: config.width.include ?? config.size?.include }) : null;
 const only = (globs) => new Map([...files].filter(([f]) => matchesAny(f, globs)));
 // `if`s and loops nested too deep (only when `functions.maxDepth` is set): name -> depth, the same ratchet as the long functions
 const depths = config.functions?.maxDepth ? deepFunctions(only(config.functions.include), config.functions.maxDepth) : null;
@@ -195,6 +201,17 @@ if (flag('--update-baseline')) {
     const up = risen(counts, baseline.ratchets);
     if (up.length && !reason) { console.log('baseline not written: these counts rose (put the rule in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
     next.ratchets = counts;
+  }
+  if (shapes) {
+    if (shapes.missing.length) { console.log('baseline not written: these shapes entries name no file or type the gate reads (fix them in workflow/config.json): ' + shapes.missing.join(', ')); process.exit(1); }
+    const up = grownShapes(shapes.counts, baseline.shapes);
+    if (up.length && !reason) { console.log('baseline not written: these shared types gained optional fields (give the kind its own type, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+    next.shapes = shapes.counts;
+  }
+  if (wide) {
+    const up = 'width' in baseline ? widened(wide, baseline.width) : [];
+    if (up.length && !reason) { console.log('baseline not written: these folders got wider (group files by job in a sub-folder, or --allow-growth "<reason>"): ' + up.map((x) => `${x.folder} ${x.was ?? 'new'} -> ${x.now}`).join('; ')); process.exit(1); }
+    next.width = wide;
   }
   if (seamCounts) {
     const up = risen(seamCounts, baseline.seams);
@@ -373,6 +390,20 @@ const steps = [
     if (up.length) return { ok: false, out: up.map((x) => `${x.name}: asked about ${x.now} times outside its kinds' own files, the baseline is ${x.was}. Put what differs in the kind's own file`).join('\n') };
     const fresh = Object.keys(seamCounts).filter((n) => !(n in (baseline.seams ?? {})));
     return { ok: true, note: Object.entries(seamCounts).map(([k, n]) => `${k} ${n}`).join(', ') + (fresh.length ? ` (no baseline yet for ${fresh.join(', ')}: npm run gate -- --update-baseline)` : '') };
+  }],
+  shapes && ['shapes', () => {
+    if (shapes.missing.length) return { ok: false, out: shapes.missing.map((e) => `shapes: ${e} names no file or type the gate reads: fix the entry in workflow/config.json`).join('\n') };
+    if (!baseline.shapes) return { ok: true, note: `${Object.keys(shapes.counts).length} types, no baseline yet: npm run gate -- --update-baseline` };
+    const up = grownShapes(shapes.counts, baseline.shapes);
+    if (up.length) return { ok: false, out: up.map((x) => `${x.name} has ${x.now} optional fields, the baseline is ${x.was}. A field only one kind fills belongs to that kind's type`).join('\n') };
+    const fresh = newShapes(shapes.counts, baseline.shapes);
+    return { ok: true, note: `${Object.keys(shapes.counts).length} types, no optional field added${fresh.length ? `; new since the baseline: ${fresh.map((x) => `${x.name} (${x.now} optional)`).join(', ')}, held from the next --update-baseline` : ''}` };
+  }],
+  wide && ['width', () => {
+    if (!('width' in baseline)) return { ok: true, note: `${Object.keys(wide).length} folders over ${config.width.max ?? 25} files, no baseline yet: npm run gate -- --update-baseline` };
+    const up = widened(wide, baseline.width);
+    if (up.length) return { ok: false, out: up.map((x) => `${x.folder} holds ${x.now} files directly${x.was ? ` (was ${x.was})` : `, the limit is ${config.width.max ?? 25}`}. Group them by job in a sub-folder with a front door`).join('\n') };
+    return { ok: true, note: `${Object.keys(wide).length} wide folders, none wider` };
   }],
   depths && ['nesting', () => {
     const v = sizeVerdict(depths, baseline.depths ?? {});

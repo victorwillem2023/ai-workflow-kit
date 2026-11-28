@@ -10,6 +10,8 @@ import { allowanceUsed, limitOf, lineCount, measureOf, oversize } from './lib/si
 import { longFunctions, copiedFunctions } from './lib/funclen.mjs';
 import { countPatterns } from './lib/ratchet.mjs';
 import { seamRatchets, seamTrend, workPerCard } from './lib/seams.mjs';
+import { optionalCounts, shapeEntries } from './lib/typeshapes.mjs';
+import { wideFolders } from './lib/width.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
 import { hookProblem } from './lib/hookcheck.mjs';
 import { codeHotspots } from './lib/codestate.mjs';
@@ -31,12 +33,22 @@ const row = (label, value) => console.log(`${label.padEnd(34)} ${value}`);
 const isSource = (f) => isCode(f) && inSize(f) && !matchesAny(f, [config.tests]);
 const work = workPerCard(shippedRecords(process.cwd()), isSource);
 if (work) row(`work per card (last ${work.cards} shipped)`, `median ${work.median} source files touched${work.added != null ? `, ${work.added.toFixed(1)} new files a card${work.addedOf < work.cards ? ` (counted on the last ${work.addedOf})` : ''}` : ''}`);
+// over the files the gate counts (every code file under config.roots), so the seam, shape and width numbers are the gate's own
+const gateFiles = config.seams?.length || config.shapes?.length || config.width ? new Map(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n')
+  .filter((f) => f && config.roots.some((r) => f.startsWith(r + '/')) && isCode(f) && !matchesAny(f, config.skipFiles ?? []) && existsSync(f)).map((f) => [f, readFileSync(f, 'utf8')])) : null;
 if (config.seams?.length) {
-  // over the files the gate counts (every code file under config.roots), so the trend compares like with like
-  const gateFiles = new Map(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n')
-    .filter((f) => f && config.roots.some((r) => f.startsWith(r + '/')) && isCode(f) && !matchesAny(f, config.skipFiles ?? []) && existsSync(f)).map((f) => [f, readFileSync(f, 'utf8')]));
   const trend = seamTrend(countPatterns(gateFiles, seamRatchets(config.seams, { within: config.size.include, tests: config.tests })), baseline.seams);
   row('seams: asked about outside kinds', trend.length ? trend.map((t) => `${t.name} ${t.now}${t.was == null ? ' (no baseline yet)' : t.way === 'same' ? '' : ` (baseline ${t.was}, ${t.way})`}`).join(', ') : 'no seam has asks or values to count');
+}
+const shapeList = gateFiles ? shapeEntries(config.shapes, (config.seams ?? []).filter((s) => gateFiles.has(s.interface))) : [];
+if (shapeList.length) {
+  const { counts } = optionalCounts(gateFiles, shapeList);
+  const moved = Object.entries(counts).filter(([k, n]) => baseline.shapes?.[k] != null && n !== baseline.shapes[k]);
+  row('optional fields in shared types', `${Object.values(counts).reduce((t, n) => t + n, 0)} in ${Object.keys(counts).length} types${moved.length ? `; changed: ${moved.map(([k, n]) => `${k} ${baseline.shapes[k]} -> ${n}`).join(', ')}` : ''}`);
+}
+if (config.width) {
+  const wide = Object.entries(wideFolders([...gateFiles.keys()], { max: config.width.max ?? 25, include: config.width.include ?? config.size.include })).sort((a, b) => b[1] - a[1]);
+  row(`folders over ${config.width.max ?? 25} files`, wide.length ? `${wide.length}: ${wide.slice(0, 3).map(([f, n]) => `${f} ${n}`).join(', ')}` : 0);
 }
 row('code files', `${files.size}, ${[...files.values()].reduce((n, t) => n + lineCount(t), 0)} lines`);
 const sizeMax = limitOf(config.size, measureOf(baseline));
