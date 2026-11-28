@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.28.2**: **the kit typechecks a fresh project before a release.** 4.28.0 shipped two kit tests that failed
+  `npm run typecheck` in a project after the update (fixed in 4.28.1). In the kit, `npm run typecheck` installs every module
+  into a throwaway project and runs its typecheck; a release needs it clean. After updating: nothing to do, nothing changes
+  in a project.
 - **4.28.1**: **the step back comes before the fix when you pick the card yourself, and a third round asks for it too.**
   `/work <n>` offered the step back in 1 of 3 runs of the `work-step-back` scenario: only `--next` printed it. `--show` now
   prints the `step back:` line under a card on that part (its area, or a file it names), and `/work` step 1 offers it as the
