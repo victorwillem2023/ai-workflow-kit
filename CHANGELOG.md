@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.31.0**: **a shared type may not gain optional fields, and a folder may not get wider, in every phase.** On
+  Trailsmith the shared candidate type had 25 optional fields and `src/core` held 121 files side by side. The *shapes*
+  check (TypeScript) holds the types listed in `shapes` and each seam's interface at their count of optional fields; the
+  *width* check fails a folder with more than `width.max` (25) code files directly in it, today's wide ones kept. Both
+  pass until their first baseline; `npm run health` shows them. After updating: `width` is in the config by itself; list
+  the shared types every kind passes through in `shapes`, then `npm run gate -- --update-baseline`.
 - **4.30.0**: **the kinds an app has several of are declared once, as seams, and the gate keeps them from spreading in
   every phase.** On Trailsmith, kind checks spread over shared steps while every structure check only advised in a
   prototype. A seam in `workflow/config.json` names a kind (its interface, its kinds' own files, what asks "which kind is
