@@ -14,9 +14,9 @@ and say what it should be; the owner decides; the cards do it. Nothing in the co
 ## 0. The short round (`short`: the step back in a prototype)
 
 `npm run anatomy -- --short <part>` (the flow, file or area the `step back:` line named): the flow's page, the files that keep
-coming back, the last five ships. Read nothing more. Answer in at most ten lines: which job has no home or two (file, function),
-and two ways on: keep the shape, and what it keeps costing (the repairs printed), or reshape first, and what that takes (about
-how many cards). Ask which (AskUserQuestion). Make one card only for the reshape picked (step 4's way); keep makes none.
+coming back, the last five ships. Read nothing more. Answer in at most ten lines, in the words of the round's chat (step 4): what keeps
+breaking, with one example; which job has no home or two, in a sentence (its files on one line); A keep the shape, and what it keeps costing
+(the repairs printed); B reshape first, and what that takes (about how many cards). Ask which (AskUserQuestion). Make one card only for the reshape picked (step 4's way); keep makes none.
 Then stop: the full round below is for when the owner asks for it.
 
 ## 1. Which flow
@@ -61,7 +61,20 @@ Propose, in this order, each with a title, what it changes, and `Depends on: #<n
    `CLAUDE.md` rule 6).
 3. **The behaviour cards those refactors unlock**: the fixes that were hard while a job had two homes.
 
-Show the shape, the end state and the plan, then ask (AskUserQuestion): make the cards, change something first, or stop. Only
+**The round's chat**: the owner decides from it, so it reads in a minute. The jobs, their homes and marks come with the "show the
+shape first" choice, and go on the page afterwards (step 5); the chat says:
+
+> **Bookings keep breaking: 9 fixes in four weeks.**
+> Now: the booking page says the room is free on Friday, and the confirmation then says it is taken. A fix to one misses
+> the other.
+> Why: "is the room free?" is decided in two places, and the shared price step asks "is this a group booking?".
+> After: one place decides it, and both pages ask it (`src/core/rooms.ts`).
+> Cards: 1. a check that records today's answers; 2. move the rule to its one place, same answers; 3. group bookings
+> priced there too. Nothing anyone sees changes until card 3.
+> Needed from you: make these three cards (my pick), show the shape first, change something, or stop?
+
+Then ask (AskUserQuestion): make the cards, show the shape first, change something, or stop. The shape first: the
+jobs, their homes and marks as a table in the chat, then ask again without that choice. Only
 on yes: each card with `npm run board -- --add "<title>" --label <type> --body-file <file>` (the owner just said yes, so never
 `--unsorted`; refactors in the code health area when the board has it), and the dependencies with
 `npm run board -- --depends <n> <m>`, so the order lives on the board, never only in a chat or a memory.

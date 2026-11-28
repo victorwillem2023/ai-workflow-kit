@@ -16,7 +16,7 @@ owner says done.
 2. `npm run updates -- --short`: one line about Dependabot's security alerts and updates.
    - A **security alert**: say it first, in plain words, and ask whether to deal with it before the card.
    - An update that **needs the owner** (its "to look at" part): name it in one line and go on.
-   - Updates that merge by themselves: say nothing about them.
+   - Updates that merge by themselves, or nothing waits: say nothing about it.
 
 **No card number given**: run `npm run board -- --next 3`. Offer its `today:` line first (the free room filled: one
 `/work a b c`, with what waits after it), then the three cards one line each with its reason; the owner picks. The order is the script's (what nothing holds back first, then
@@ -68,18 +68,44 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
 
 The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
-Every plan, light or not, names the other way it could be built and recommends one (the end state over a step, as `/spec`
-says). A way the card names is the owner's first thought: say a better one you see, and the owner picks. Work on how something moves or feels (gestures, scrolling, animation, loading) starts from
+**How the plan reads**: the owner reads it in a minute and answers in a word. A step back (step 1) comes first, as A or B;
+several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
+line above the card's six.
+Then per card, six short lines:
+1. **Now**: what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a
+   workflow card: what the owner runs into).
+2. **After**: the same example once it is built.
+3. **How**: the cause as far as it is known, and the fix, in a sentence or two in the owner's words.
+4. **Proof**: the test, said as that example.
+5. **Size**, and the other way with your pick.
+6. **Where**: the only line in the code's words: the rule's home, and what moves there; with a `flow:` line, the job and
+   its home on the page.
+
+Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
+or a letter. What is fine or holds nothing back (nothing from outside,
+a card it needs that is built) is not written. The rest from the code (lines, numbers, files) goes in the spec, or comes on "details".
+
+> **#42: the receipt shows a different total than the basket** (small bug)
+> Now: a basket of 3 shirts says 54 euros with the "3 for 2" deal; the receipt says 81.
+> After: both say 54.
+> How: the receipt adds up the prices itself and never sees the deal; it will use the basket's total.
+> Proof: a test buys 3 shirts and checks that the receipt says 54.
+> Small. Other way: teach the receipt the deal too; quicker, but the next deal breaks it again. I'd do the first.
+> Where: `basketTotal` (src/core/basket.ts); the receipt's own sum goes.
+> Needed from you: a yes to this fix.
+
+Every plan picks the end state over a step, as `/spec` says. A way the card names is the owner's first thought: say a
+better one you see, and the owner picks. Work on how something moves or feels (gestures, scrolling, animation, loading) starts from
 the best known way: `workflow/guides/SCREENS.md`, *Feel*.
 
 - **`feature` or `workflow`**: run `/spec <n>`, the plan with its tests named. A `workflow` card changes nothing in the app,
   so its spec says "none" under what the user sees and names the workflow files and docs instead. The spec's "Card stays open
   after this spec" line says whether the card is only partly done (then `/ship` finishes with `--partial`).
 - **The light route**, for a `feature` or `workflow` card too small to need a spec: `npm run levels -- --needs spec <its
-  effort>` says no, and it adds no endpoint, screen, outside host or sensitive file. No spec file: say in a few lines in the chat
-  what changes for the user, the name of the test that proves it, and the files. On the yes, go on as for a small bug (step 3).
-- **`bug`**: say in a few lines the cause as far as it is known, the failing test that will show it (its name says what the
-  app should do), and the fix. A fix that reaches several areas or a shared type: run `/spec <n>` instead.
+  effort>` says no, and it adds no endpoint, screen, outside host or sensitive file. No spec file: the plan as above, in the
+  chat, its Where line naming the files. On the yes, go on as for a small bug (step 3).
+- **`bug`**: the plan as above: the failing test that will show it is its proof (the test's name says what
+  the app should do). A fix that reaches several areas or a shared type: run `/spec <n>` instead.
 - **`ui`**: run `/ui <n>` and follow it instead of steps 2 to 5 here. It draws the board and stops for the owner's pick, then
   builds in a new chat (`/ui <n>` again, in the session folder, no `/build`), runs the feedback rounds there, and ends with
   `/ship` when the owner says done. A card of another type that turns out to need a new screen: ask to relabel it `ui`, or

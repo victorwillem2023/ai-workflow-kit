@@ -58,7 +58,15 @@ Only what applies, one line each. For `project.audience: me`, leave out what onl
 ## 6. The verdict
 
 The cheapest way to get most of the value, the full version, and what you would do; whether it is worth it at this stage
-(`docs/company/ROADMAP.md`). Offer the next step:
+(`docs/company/ROADMAP.md`). The tables stay above; the verdict reads:
+
+> **Live tracking for coaches: about 3 medium cards, a week of work.**
+> Money: from €38 to €61 a month now, about €190 at 10 times the users (the map tiles).
+> It brings: location data, so a privacy line and a sign-off.
+> Cheaper: share a finished ride instead of a live one: one small card, no new cost, most of the value.
+> Needed from you: shape the cheap version first (my pick), or plan the full one?
+
+ Offer the next step:
 - `/shape` it;
 - a `/spike` for the unknown part;
 - `/advise` for a choice with real trade-offs (the panel gets this estimate's numbers);

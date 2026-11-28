@@ -30,7 +30,7 @@ hand-over (a build's open points are made sorted: in the goal, noted or in the b
 `npm run board -- --expire`: the cards nobody touched for eight weeks that are not of high value; offer closing them all
 (`--expire --yes`, each can be reopened), unticked.
 
-At most eight, the most blocking first, each one line with the command it would run:
+At most eight, the most blocking first, each one line in plain words (the commands below are yours to run on the yes):
 
 - **Too much in progress**: which card to finish first, and which to move back (`--move <n> "Ready"`).
 - **Waiting for your check**: "try #12 the way it was handed over (its link for a screen, its try command otherwise), then say
@@ -68,8 +68,14 @@ approve, and no new cards except a split they said yes to.
 One goal for the coming days, with a finish line, and the rest waits: the owner always knows what they are working towards.
 
 1. Run `npm run board -- --focus`.
-   - **A goal or block is picked and not done**: say its line and its next card. Things "left with no card yet": go to step 3
-     to make them. It prints `gather:` or `split:`: do those (step 3). Else stop.
+   - **A goal or block is picked and not done**: say where it is and what is left, then the owner's choices, as the example
+     below. Things "left with no card yet": go to step 3 to make them. It prints `gather:` or `split:`: do those (step 3),
+     (the sorting is done, not written). Else stop.
+
+     > **Goal: fix the open booking bugs. 9 of 10 are fixed.**
+     > Left: #269, a booking "near the station" finds no room. It waits: the station list is switched off.
+     > Needed from you: 1. #269: switch the station list on and build it (my pick), or close it and tell users it is not
+     > there yet? 2. The goal is done when every booking bug is fixed or written down as a known limit: yes?
    - **Otherwise** it prints the goals to pick from (with the app map), each with its count and what is left. Without the app
      map it prints blocks of one area label instead.
 2. Ask with AskUserQuestion, one choice per goal (at most four), each in plain words: what it makes better for the person
@@ -91,14 +97,22 @@ One goal for the coming days, with a finish line, and the rest waits: the owner 
      `/idea` (they are the owner's, so no `--unsorted`) and add each to the goal: `--focus --add <n>`.
    - **Gather** (the pick prints `gather:`, or `--focus --gather`): cards that look like they belong, with why. Read the doubtful
      ones (`--show <n>`); add those that belong (`--focus --add <n,m>`), each on its closest end in `docs/flow/map.js`
-     (`card: [<n>]`); the others `--focus --not <n,m>`. Sorting: do it, say it in one line.
+     (`card: [<n>]`); the others `--focus --not <n,m>`. Sorting: do it; it is not written.
    - **Too big** (`split:`): `--focus --split --yes`, or better parts (`--focus --split "<name>: <n,m>" ...`); say them.
-   - **The plan, for one yes**: read each goal card (`--show <n>`); write what it needs first (`--depends <n> <m>`) and the
-     files it will change (`--touches <n> "<paths>"`, a guess from the map and code). Write the finish line, what must work
-     when it is done (`npm run board -- --plan --finish "<what>"`). Say the waves in plain words ("first #4, #7 and #9 side by
-     side; then #5 on top of #4, and #8") and ask once.
-4. End with three lines: what to finish first (the cards in progress), the goal's first wave (`npm run board -- --plan`),
-   and that everything else waits until the goal is done, when `/next` offers the next pick.
+   - **The plan, for one yes**: read each goal card (`--show <n>`); write what it needs first (`--depends <n> <m>`; a card
+     it needs outside the goal is in the plan and joins on the yes: `--focus --add <m>`) and the files it will change (`--touches <n> "<paths>"`, your guess from the
+     map and code). Write your finish line, what must work when it is done (`npm run board -- --plan --finish "<what>"`).
+     The rest is yours: done, never handed over as gaps.
+4. End with the plan as the owner reads it, its order from `npm run board -- --plan` (cards side by side never share a
+   file): groups by what they make better, never a list of numbers; the cards in progress
+   to finish first; what can start now, side by side (`npm run board -- --today`, and its command); the finish line; one ask.
+
+   > **The coming days: tidier code, 18 cards.** Done when no file is over its size limit and no new import loop appears.
+   > First, finish #702 (in progress). Start now, side by side, they share no file: the flaky "hill repeats" test (#768),
+   > the compass words in one place (#751), the stress panels' errors (#771). The rest follows in the order the cards need
+   > each other; everything else waits.
+   > Needed from you: a yes to this plan and its finish line; then `/work 768 751 771` in a new
+   > chat.
 
 For `project.audience: me`, keep it light: lecture no limits; a hobby board may be messy.
 

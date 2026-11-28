@@ -142,7 +142,7 @@ in every section in short, plain English. When the card is only partly done, the
 Fill in "Suggested model for the build": Sonnet by default, since the plan is decided and building it is coding; Opus only
 when a design decision is left open or a sensitive file is touched, with one reason.
 
-Show the owner a summary, that line included (with a step: "the rest as a card?"), and stop with one line: "Happy with it? Open a new chat here and type
+Show the owner a summary as `/work` plans read (`.claude/skills/work/SKILL.md`, *How the plan reads*), that line included (with a step: "the rest as a card?"), and stop with its "Needed from you:" line: "Happy with it? Open a new chat here and type
 `/build <topic>`: that is your yes, and it builds it. Want changes? Say them here."
 
 ## 5. Changes

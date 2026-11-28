@@ -52,7 +52,14 @@ For each of those signs:
 ## 3. A fix for each thing that got in the way
 
 Propose one fix in one line, the cheapest that lasts: a script or a check when it can be checked, otherwise a line in a skill
-or a doc. On a yes, run `/lesson <it>` for it, one at a time.
+or a doc:
+
+> **The week: 5 cards shipped; two things got in the way.**
+> 1. The "hill repeats" test failed twice with nothing changed: mark it flaky, and a card to fix it.
+> 2. #42 was bigger than it looked: a plan names every page the change reaches.
+> Needed from you: a yes to 1, 2 or both.
+
+ On a yes, run `/lesson <it>` for it, one at a time.
 
 ## 4. Once a month, for a project that runs for others
 

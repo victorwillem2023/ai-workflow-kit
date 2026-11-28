@@ -106,6 +106,12 @@ The next steps you found, at most four, most urgent first: a security alert, the
 a `next goal:` line (the step it names), the board tidy-up when it has decisions, the top card. Mark the one you recommend, with why in a few words. The quick ones that keep the rest honest
 come first: a look back due, an empty roadmap, decisions waiting; then the card.
 
+> **One thing waits for you, and 3 cards are ready to start.**
+> 1. Try the new receipt (#42), it waits for you (2 minutes). My pick: the next build starts on top of it.
+> 2. Look back on the week (10 minutes). (/retro)
+> 3. Build "pay by invoice" (#57, medium): planned, you say yes, built, you try it. (/work 57)
+> Needed from you: a number, or "not now".
+
 **On the answer, do not run it here**: a new chat gives the command its own model and none of this chat's reading. With
 `"orchestrator": "orca"` (`session` in `workflow/config.json`), open it for them: `node workflow/scripts/session.mjs --chat
 "<command>"`, then say "It is open in a new Orca terminal of the main folder." Otherwise, or when Orca did not start it, say:

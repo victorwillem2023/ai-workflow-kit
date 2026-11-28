@@ -50,7 +50,16 @@ Put every card of the page in exactly one group:
 
 ## 3. Ask, then do
 
-Show the page as a short table per group (number, title in a few words, what you propose and why in a few words). Then ask
+Show the page per group, every card named, a few words each with what you propose and why:
+
+> **UI, page 1 of 3.**
+> Close (built or replaced): #12 dark mode (shipped in March), #40 the old export button (the PDF export replaced it).
+> Merge: #31 into #18, both "remember my last search".
+> Complete as guessed: #22 value high (users asked twice), #25 effort small, #27 area Maps.
+> Fine as they are: 6.
+> Needed from you: untick what you disagree with.
+
+Then ask
 with AskUserQuestion (multiSelect), one choice per group: "Close these <n>", "Merge these <n>", "Split these <n>",
 "Complete these <n> as guessed". The owner unticks a group or names the cards to leave out ("all but #12"). A card the
 owner corrects is done their way.

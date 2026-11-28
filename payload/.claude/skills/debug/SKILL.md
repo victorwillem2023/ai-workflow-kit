@@ -60,7 +60,15 @@ catch that swallowed the error (CLAUDE.md, *Requests, errors and logs*).
 
 ## 6. Report
 
-The cause, the evidence, the test, and the fix or the card. When the same kind of problem could hide elsewhere, say where,
+The cause, the evidence, the test, and the fix or the card, like this:
+
+> **Saving a goal fails when the race is today.**
+> Why: the date check counts today as already past (the log: `POST /api/goal 400 ... date in the past`).
+> Proof: a test saves a goal for today and expects it kept; it failed before the fix.
+> Fix: today counts as allowed; built, waiting for you to try (or: a card, #88, when it is bigger).
+> Needed from you: save a goal for today and say whether it works.
+
+ When the same kind of problem could hide elsewhere, say where,
 and offer `/lesson` when it is a rule worth keeping.
 
 **This project's own**: when `.claude/project/debug.md` exists, read it before you start: it holds this project's own steps and rules for /debug, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).

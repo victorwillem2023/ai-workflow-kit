@@ -147,6 +147,12 @@ style rules, the feedback rounds and the done checklist.
 - Text the user sees (UI, warnings, names) is short, plain English, and built from measured facts; no jargon.
 - **To the owner**, a suggestion or a question says in plain words what will happen, what they get and how long; a skill or
   command name comes after it in brackets at most ("Look back on the week, 10 minutes (/retro)"), never as the message.
+- **What the owner reads** (a plan, a finding, a report) is clear before they have to ask "so what do you suggest?": it
+  starts with the point (what goes wrong, with an example from the app, or what you suggest and why, in a sentence they would
+  say), then what else you would do, a line each, and ends with one line, "Needed from you:" and the ask, answered in a word
+  with your pick, or "nothing". Read in a minute. The code's names (files, functions, numbers) get one line a point at most; the rest
+  goes on a page or comes on "details". Not written: what is fine (a check they asked for that found nothing: one line), what
+  a script of the kit missed (a card or a note, not their read), a command (yours to run on a yes; they see one only to type it).
 - Commit messages: a subject that says what changed for the user ("Area: what changed, and what else"), then the why.
 - **One feature, one session, one commit; the owner says when it is done.** Commit and `--finish` only on "finish it" /
   "commit and push"; push only when the owner says. A hook holds this (`workflow/scripts/stop-points.mjs`): a commit or push it refuses

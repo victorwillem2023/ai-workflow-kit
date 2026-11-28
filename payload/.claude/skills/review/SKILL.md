@@ -88,7 +88,16 @@ Security trigger, answer the first three groups only, not *Safety* or *The perso
 
 ## 3. Report
 
-A short list, worst first, in plain words, with one example each. Say "nothing found" when that is true. Do not suggest extra
+A short list, worst first, in plain words, with one example each. Say "nothing found" when that is true. Like this:
+
+> 1. A basket with a voucher shows the old total: the spec counts the voucher, the page adds the prices itself
+>    (src/web/basket.ts:41). (missing)
+> 2. The test buys without a voucher, so it would not catch 1 (tests/basket.test.ts). (tests)
+> Needed from you: a yes to send both back to the build.
+
+Run by `/ship`, no owner waits: leave out the last line.
+
+ Do not suggest extra
 features or clean-ups.
 
 End each finding with its kind in brackets, one of: `missing` (the spec asked for it), `extra` (built, never asked for),
