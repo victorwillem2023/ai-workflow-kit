@@ -2,6 +2,15 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.27.0**: **the shape is chosen before the code: a part that keeps coming back says so before the next card there.** On
+  Trailsmith 12 of the last 30 ships were bug fixes on files a feature had just changed. One detector reads the shipped
+  records (`lib/shipped.mjs` comingBack): a file repaired twice right after a feature, or changed in 8 of the last 50 ships,
+  and an area where 2 of its last 5 ships spread over twice the usual files. It feeds the card's `code:` line, the `step
+  back:` of `--next` (a prototype gets the short round: `/anatomy <part> short`, ten lines and two ways on) and the gate,
+  whose advice now names a function the change adds that looks like one already there, or a number written again.
+  `--show` prints a `flow:` line; `npm run anatomy -- --flow <name> --page` writes a missing page's skeleton;
+  `npm run shipped` prints "came back". After updating: nothing to do (`npm run anatomy` is added to the allowed commands).
+  Tests in `shipped`, `hotspots`, `cardcode`, `flows`, `anatomy`, `gate`; qualitytest `work-step-back`.
 - **4.26.0**: **"which cards go together?" has a front door: one script answers the whole question.** Asked in plain words,
   `/next` runs `npm run board -- --together` and passes its lines on as they are. With no cards named it covers every card
   of the picked goal: every group, the cards that go alone, the ones waiting for running work, and the ones nothing could place
