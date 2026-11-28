@@ -9,6 +9,8 @@ import { codeTest } from './lib/lang.mjs';
 import { allowanceUsed, limitOf, lineCount, measureOf, oversize } from './lib/size.mjs';
 import { longFunctions, copiedFunctions } from './lib/funclen.mjs';
 import { countPatterns } from './lib/ratchet.mjs';
+import { seamRatchets, seamTrend, workPerCard } from './lib/seams.mjs';
+import { shippedRecords } from './lib/codestate.mjs';
 import { hookProblem } from './lib/hookcheck.mjs';
 import { codeHotspots } from './lib/codestate.mjs';
 import { hotspotLines } from './lib/hotspots.mjs';
@@ -25,6 +27,17 @@ const max = config.functions?.maxLines ?? 60;
 const long = Object.values(longFunctions(files, max));
 const copies = copiedFunctions(files);
 const row = (label, value) => console.log(`${label.padEnd(34)} ${value}`);
+// first, how much one card has to touch: the number that rises when the code tangles, whatever the file sizes say (lib/seams.mjs)
+const isSource = (f) => isCode(f) && inSize(f) && !matchesAny(f, [config.tests]);
+const work = workPerCard(shippedRecords(process.cwd()), isSource);
+if (work) row(`work per card (last ${work.cards} shipped)`, `median ${work.median} source files touched${work.added != null ? `, ${work.added.toFixed(1)} new files a card${work.addedOf < work.cards ? ` (counted on the last ${work.addedOf})` : ''}` : ''}`);
+if (config.seams?.length) {
+  // over the files the gate counts (every code file under config.roots), so the trend compares like with like
+  const gateFiles = new Map(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n')
+    .filter((f) => f && config.roots.some((r) => f.startsWith(r + '/')) && isCode(f) && !matchesAny(f, config.skipFiles ?? []) && existsSync(f)).map((f) => [f, readFileSync(f, 'utf8')]));
+  const trend = seamTrend(countPatterns(gateFiles, seamRatchets(config.seams, { within: config.size.include, tests: config.tests })), baseline.seams);
+  row('seams: asked about outside kinds', trend.length ? trend.map((t) => `${t.name} ${t.now}${t.was == null ? ' (no baseline yet)' : t.way === 'same' ? '' : ` (baseline ${t.was}, ${t.way})`}`).join(', ') : 'no seam has asks or values to count');
+}
 row('code files', `${files.size}, ${[...files.values()].reduce((n, t) => n + lineCount(t), 0)} lines`);
 const sizeMax = limitOf(config.size, measureOf(baseline));
 row(`files over ${sizeMax} lines${baseline.sizeMeasure === 'work' ? ' of work' : ''}`, Object.keys(oversize(files, sizeMax, measureOf(baseline))).length);

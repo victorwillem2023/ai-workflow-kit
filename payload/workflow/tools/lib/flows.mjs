@@ -1,4 +1,4 @@
-// The project's named flows, read cheaply (no file is opened): `anatomy.flows` in workflow/config.json and the app map's kinds
+// The project's named flows, read cheaply (no file is opened): the `seams` in workflow/config.json (`anatomy.flows` before 4.30) and the app map's kinds
 // (lib/anatomy.mjs namedFlows), each with its code files and its page (docs/anatomy/<flow>.md). npm run anatomy reads the code
 // itself for its findings; npm run board -- --show only needs which flow a card lands in, so both get the flows from here.
 import { execFileSync } from 'node:child_process';
@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { namedFlows, slug } from './anatomy.mjs';
 import { matchesAny } from './glob.mjs';
+import { seamFlows } from './seams.mjs';
 import { codeTest } from './lang.mjs';
 
 /** The code files npm run anatomy looks at: tracked or new, code, inside `size.include`, not the kit's own or skipped. */
@@ -33,7 +34,7 @@ export async function mapKinds(root) {
 /** The named flows with their files and page: [{ name, from, files: Set, page: path | null }]. `files`: codeFiles(), when read already. */
 export async function flowsOf(root, config, files = codeFiles(root, config)) {
   const { kinds, partFiles } = await mapKinds(root);
-  return namedFlows(files, { named: config.anatomy?.flows, match: matchesAny, kinds, partFiles }).map((f) => {
+  return namedFlows(files, { named: seamFlows(config.seams, config.anatomy?.flows), match: matchesAny, kinds, partFiles }).map((f) => {
     const page = join('docs', 'anatomy', `${slug(f.name)}.md`);
     return { ...f, page: existsSync(join(root, page)) ? page.replace(/\\/g, '/') : null };
   });

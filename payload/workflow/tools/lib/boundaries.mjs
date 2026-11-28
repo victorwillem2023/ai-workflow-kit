@@ -8,8 +8,9 @@ export function findViolations(graph, rules) {
     for (const file of graph.files.keys()) {
       // `except`: files the rule does not apply to, named on purpose (the start file that loads a dev-only page, say)
       if (!matchesAny(file, [rule.from]) || matchesAny(file, rule.except ?? [])) continue;
+      // `allow`: files inside a forbidden folder that may still be imported (its front door: `index.ts`, the seam's interface)
       for (const to of graph.imports.get(file) ?? []) {
-        if (matchesAny(to, rule.forbid ?? [])) out.push({ rule: rule.name, file, target: to, key: `${rule.name}|${file}|${to}` });
+        if (matchesAny(to, rule.forbid ?? []) && !matchesAny(to, rule.allow ?? [])) out.push({ rule: rule.name, file, target: to, key: `${rule.name}|${file}|${to}` });
       }
       // `forbidUse`: things from outside the project a folder may not name (`std::fs`, `express`), and what is under them
       for (const use of rule.forbidUse ? graph.uses?.get(file) ?? [] : []) {

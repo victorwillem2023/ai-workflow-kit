@@ -21,7 +21,7 @@ Then stop: the full round below is for when the owner asks for it.
 
 ## 1. Which flow
 
-`npm run anatomy`: the flows, worst first (from `anatomy.flows` in `workflow/config.json`, the app map's kinds, or a kind the
+`npm run anatomy`: the flows, worst first (from the `seams` in `workflow/config.json`, the app map's kinds, or a kind the
 code asks about in several shared steps), each with its files, the shared steps that ask about it, rules written twice,
 look-alike functions, fixes in four weeks and its page (`docs/anatomy/<flow>.md`).
 
@@ -41,8 +41,8 @@ Write the jobs in order (five to twelve), each with where it lives now (file, fu
 - **no clear home**: the job is done in bits across files that are named for other jobs;
 - **a name that says another job**: a file whose name says one job while it does another.
 
-Flags the script does not know yet (properties its shared steps branch on): propose them for `anatomy.flows`
-(`"<flow>": { "files": [...], "flags": ["wayUp"] }`), so the next round counts them with no AI.
+Flags the script does not know yet (properties its shared steps branch on): propose them for the flow's seam
+(`"flags": ["wayUp"]`, in `seams`), so the next round counts them with no AI.
 
 ## 3. The end state
 

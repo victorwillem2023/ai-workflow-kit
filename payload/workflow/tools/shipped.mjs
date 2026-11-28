@@ -55,6 +55,7 @@ if (argv.includes('--record')) {
   const chats = featureChats(main, { topic, dir, cards, since: started ? new Date(started) : null, prefix: config.session?.prefix ?? basename(main) });
   const record = shipRecord({
     topic, cards, subject: value('--subject') ?? '', started, numstat: git(dir, 'diff', '--numstat', '--no-renames', MAIN, 'HEAD'),
+    added: git(dir, 'diff', '--name-only', '--no-renames', '--diff-filter=A', MAIN, 'HEAD'),
     labels: await labelsOf(cards, config.board), areas: config.board?.labels?.areas ?? [], types: config.board?.types ?? [],
     ...(({ tokens, tokensWhy, rounds }) => ({ tokens, tokensWhy, rounds }))(chats),
     // the kit the project had when it shipped: what cards cost is compared across kit updates (lib/shipped.mjs, kitLine)

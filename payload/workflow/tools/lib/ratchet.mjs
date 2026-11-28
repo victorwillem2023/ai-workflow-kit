@@ -3,7 +3,7 @@
 // rule that should live in the kind's own file. Pure: the files come in as path -> text.
 import { matchesAny } from './glob.mjs';
 
-/** How often each ratchet's patterns (regular expressions, as text) occur in its files: name -> count. */
+/** How often each ratchet's patterns (regular expressions, as text) occur in its files (`include`, less `exclude`): name -> count. */
 export function countPatterns(files, ratchets = []) {
   const out = {};
   for (const r of ratchets) {
@@ -11,7 +11,7 @@ export function countPatterns(files, ratchets = []) {
     // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const res = r.patterns.map((p) => new RegExp(p, 'g'));
     let n = 0;
-    for (const [file, text] of files) if (matchesAny(file, r.include)) for (const re of res) n += (text.match(re) ?? []).length;
+    for (const [file, text] of files) if (matchesAny(file, r.include) && !matchesAny(file, r.exclude ?? [])) for (const re of res) n += (text.match(re) ?? []).length;
     out[r.name] = n;
   }
   return out;

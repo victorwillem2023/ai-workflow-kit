@@ -4,8 +4,9 @@
 //   npm run anatomy -- --flow <name>   one flow in full, each finding with its file and line (what /anatomy reads)
 //   npm run anatomy -- --flow <name> --page   writes docs/anatomy/<flow>.md's skeleton when it has none (its files and findings; the jobs are the agent's)
 //   npm run anatomy -- --short <flow | file | area>   the short round of a step back: the flow's page, what keeps coming back, the last five ships
+//   npm run anatomy -- --seams         the seams to propose: each kind the code asks about in three or more shared steps that no seam names yet
 //   npm run anatomy -- --json          the same as data
-// Flows: `anatomy.flows` in workflow/config.json ({ "<flow>": { "files": ["<glob>"], "values": ["<kind>"], "flags": ["<property>"] } }), else the app
+// Flows: the `seams` in workflow/config.json (lib/seams.mjs) and `anatomy.flows`, ({ "<flow>": { "files": ["<glob>"], "values": ["<kind>"], "flags": ["<property>"] } }), else the app
 // map's kinds; and always each kind the code asks about (`shape === 'summit'` in several files). Pages: docs/anatomy/<flow>.md (/anatomy writes them).
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
@@ -17,6 +18,7 @@ import { countPatterns } from './lib/ratchet.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
 import { anatomyTable, codeKinds, comparisons, fixesPerFlow, flagsOf, flowDetail, pageSkeleton, pageStates, scoreFlows, shortLines, slug } from './lib/anatomy.mjs';
 import { lookAlikes, repeatedRules } from './lib/likeness.mjs';
+import { proposeSeams } from './lib/seams.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
@@ -54,6 +56,14 @@ function recentFixes() {
 }
 
 const kinds = codeKinds(comparisons(files));
+// --seams: what /setup and an update propose to the owner; nothing is written (the owner's yes puts an entry in the config)
+if (argv.includes('--seams')) {
+  const p = proposeSeams(kinds, config.seams);
+  if (argv.includes('--json')) console.log(JSON.stringify(p));
+  else if (!p.length) console.log('anatomy: no seam to propose: no kind is asked about in three or more shared steps that a seam does not name');
+  else console.log(['seams to propose (each a kind the code asks about in shared steps; the interface and the kinds\' files are filled in with the owner):', ...p.slice(0, 5).map((s) => `- ${s.name}${s.adds ? ' (a seam already: these values go in it)' : ''}: ${s.values.join(', ')}, asked about in ${s.steps} shared steps: ${JSON.stringify(s.entry)}`), ...(p.length > 5 ? [`(${p.length - 5} more with --json)`] : [])].join('\n'));
+  process.exit(0);
+}
 const named = await flowsOf(root, config, [...files.keys()]);
 const flows = [...named, ...kinds];
 const sharedSet = new Set(kinds.flatMap((k) => k.checks).filter((c) => c.shared).map((c) => c.file));

@@ -41,6 +41,7 @@ import { importCycles, untestedFiles } from './lib/structure.mjs'; import { appS
 import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, phoneLineProblems } from './lib/endstate.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
+import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
 import { addedDependencies, removedDependencies, unnamedDependencies } from './lib/deps.mjs';
 import { changeSize, outgrewLine, reviewDue, reviewLine, securityYes } from './lib/reviewdue.mjs'; import { comingBack, parseNumstat } from './lib/shipped.mjs'; import { shippedRecords } from './lib/codestate.mjs'; import { sensitiveFiles } from './lib/signoff.mjs'; import { ghRun } from './lib/gh.mjs';
 import { unlisted } from './lib/envcheck.mjs';
@@ -123,6 +124,8 @@ const { sizeFiles, sizes, limit: SIZE_LIMIT, allow: ALLOW } = sizeSetup(files, c
 // long functions (only when `functions` is set in the config): name -> lines, kept by the same ratchet as the file sizes
 const funcs = config.functions ? longFunctions(new Map([...files].filter(([f]) => matchesAny(f, config.functions.include))), config.functions.maxLines) : null;
 const counts = countPatterns(files, config.ratchets);
+// each seam's asks ("which kind is this?") outside its own files (lib/seams.mjs): name -> count, a ratchet in every phase
+const seamCounts = config.seams?.length ? countPatterns(files, seamRatchets(config.seams, { within: config.size?.include, tests: config.tests })) : null;
 const only = (globs) => new Map([...files].filter(([f]) => matchesAny(f, globs)));
 // `if`s and loops nested too deep (only when `functions.maxDepth` is set): name -> depth, the same ratchet as the long functions
 const depths = config.functions?.maxDepth ? deepFunctions(only(config.functions.include), config.functions.maxDepth) : null;
@@ -133,7 +136,7 @@ const untested = config.untested && config.testPicking !== false ? untestedFiles
 // functions with the same body in two places (only when `copies` is set): one line per group, a new line fails
 const copies = config.copies ? copiedFunctions(new Map([...files].filter(([f]) => matchesAny(f, config.copies.include ?? config.functions?.include ?? config.size.include))), config.copies.minLines ?? 6).map((g) => [...g].sort().join(' = '))
   .concat(config.copies.tests ? copiedTests(only(config.copies.tests), config.copies.minLines ?? 6).map((g) => g.join(' ~ ')) : []).sort() : null;
-const violations = findViolations(graph, config.boundaries);
+const violations = findViolations(graph, [...(config.boundaries ?? []), ...doorRules(config.seams, { tests: config.tests })]); // a seam's door is a layer rule
 // names that break the project's conventions (only when `naming` is set): one key per name, a new one fails
 const readText = (f) => (existsSync(f) && statSync(f).size < 2_000_000 ? readFileSync(f, 'utf8') : null);
 const naming = config.naming ? namingProblems(config.naming, git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => f && existsSync(f)), files, matchesAny, readText) : null;
@@ -192,6 +195,11 @@ if (flag('--update-baseline')) {
     const up = risen(counts, baseline.ratchets);
     if (up.length && !reason) { console.log('baseline not written: these counts rose (put the rule in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
     next.ratchets = counts;
+  }
+  if (seamCounts) {
+    const up = risen(seamCounts, baseline.seams);
+    if (up.length && !reason) { console.log('baseline not written: these seams are asked about more outside their kinds (put what differs in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+    next.seams = seamCounts;
   }
   if (copies) next.copies = copies;
   next.cycles = cycles;
@@ -357,6 +365,14 @@ const steps = [
     const say = (name) => config.ratchets.find((r) => r.name === name)?.say ?? "One more check on what kind a thing is: put what differs in the kind's own file";
     if (up.length) return { ok: false, out: up.map((x) => `${x.name}: ${x.now}, the baseline is ${x.was}. ${say(x.name)}`).join('\n') };
     return { ok: true, note: Object.entries(counts).map(([k, n]) => `${k} ${n}`).join(', ') };
+  }],
+  seamCounts && ['seams', () => {
+    const twice = sharedNames(config.seams);
+    if (twice.length) return { ok: false, out: twice.map((n) => `two seams are named "${n}" in workflow/config.json: one seam per kind of thing, so put their files and values in one`).join('\n') };
+    const up = risen(seamCounts, baseline.seams);
+    if (up.length) return { ok: false, out: up.map((x) => `${x.name}: asked about ${x.now} times outside its kinds' own files, the baseline is ${x.was}. Put what differs in the kind's own file`).join('\n') };
+    const fresh = Object.keys(seamCounts).filter((n) => !(n in (baseline.seams ?? {})));
+    return { ok: true, note: Object.entries(seamCounts).map(([k, n]) => `${k} ${n}`).join(', ') + (fresh.length ? ` (no baseline yet for ${fresh.join(', ')}: npm run gate -- --update-baseline)` : '') };
   }],
   depths && ['nesting', () => {
     const v = sizeVerdict(depths, baseline.depths ?? {});

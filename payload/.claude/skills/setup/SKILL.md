@@ -45,6 +45,11 @@ exist?" unless the owner asks; they stay in the kit, one command away. It can ch
     (`npm run board -- --next` ranks them first).
   - Say plainly when the answers point to a spike before any stack (`/spike`).
   - An existing project: fill `docs/PRODUCT.md` from what the owner says in one round, and skip what they do not know yet.
+- **What it has several kinds of** (sports, trip types, plans): one question, before the first feature, with your guess from
+  `docs/PRODUCT.md` first. Each answer is a seam in the config (`workflow/tools/README.md`, *seams*): its name, its kinds'
+  names as `values`, the interface file it will have; the first feature's spec builds on it. An existing project: propose
+  what `npm run anatomy -- --seams` finds, and write the ones the owner says yes to. These are the kinds of case in
+  *Rules and where each lives*.
 - **What people use it on**: one question, before the stack, because it decides much of what follows. One or more of:
   - a web app on a computer (`web`);
   - a web app also used on phones (`web-phone`: the same pages at phone width);

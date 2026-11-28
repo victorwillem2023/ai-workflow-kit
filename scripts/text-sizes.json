@@ -12,7 +12,7 @@
     "modules/ui/starter/src/web/CLAUDE.md": 3800,
     "payload/.claude/skills/advise/SKILL.md": 5729,
     "payload/.claude/skills/anatomy/example.md": 2608,
-    "payload/.claude/skills/anatomy/SKILL.md": 7318,
+    "payload/.claude/skills/anatomy/SKILL.md": 7296,
     "payload/.claude/skills/arch/SKILL.md": 1479,
     "payload/.claude/skills/build/several.md": 3697,
     "payload/.claude/skills/build/SKILL.md": 8966,
@@ -31,7 +31,7 @@
     "payload/.claude/skills/retro/SKILL.md": 5026,
     "payload/.claude/skills/review/SKILL.md": 8394,
     "payload/.claude/skills/secops/SKILL.md": 3294,
-    "payload/.claude/skills/setup/SKILL.md": 13304,
+    "payload/.claude/skills/setup/SKILL.md": 13822,
     "payload/.claude/skills/setup/stack.md": 18170,
     "payload/.claude/skills/setup/when.md": 6035,
     "payload/.claude/skills/shape/SKILL.md": 4768,
@@ -61,7 +61,7 @@
     "payload/workflow/guides/TOKENS.md": 6792,
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORKFLOW.md": 15345,
-    "payload/workflow/tools/README.md": 75060,
+    "payload/workflow/tools/README.md": 77339,
     "starter/CLAUDE.md": 15578,
     "starter/src/core/CLAUDE.md": 625
   },
@@ -77,6 +77,7 @@
     "payload/.claude/skills/next/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
     "payload/.claude/skills/retro/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
     "payload/.claude/skills/review/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
+    "payload/.claude/skills/setup/SKILL.md": "4.29.0: 4.30: setup names the kinds the app has several of (its seams) before the first feature",
     "payload/.claude/skills/setup/stack.md": "4.20.0: the heavy work asked at setup: where it runs, its wall, the limit per person (4.21)",
     "payload/.claude/skills/ship/SKILL.md": "4.17.1: cards noticed along the way settled before the end",
     "payload/.claude/skills/spec/SKILL.md": "4.23.0: one state for the computer and the phone: the plan says what the phone shows, so no view is built twice",
@@ -91,7 +92,7 @@
     "payload/workflow/guides/TESTING.md": "4.16.0: measuring before and after with npm run measure",
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
-    "payload/workflow/tools/README.md": "4.21.0: the page weight per page, the speed check and its timed walks (4.20-4.22); read by the section",
+    "payload/workflow/tools/README.md": "4.29.0: 4.30: the seams check (the kinds an app has several of, held in every phase), a layer rule's allow, anatomy --seams and the work per card in health",
     "starter/CLAUDE.md": "4.29.0: One rule for everything the owner reads: the point first with an example, the code's names on one line, a last Needed from you line"
   }
 }

@@ -33,13 +33,13 @@ export function parseNumstat(text) {
 }
 
 /**
- * One record, from what the finish knows: { at, topic, cards, subject, started, days, files, lines, effort, areas, type, tokens, kit, rounds }.
+ * One record, from what the finish knows: { at, topic, cards, subject, started, days, files, added, lines, effort, areas, type, tokens, kit, rounds }.
  * `tokens` and `rounds` come from the chats (lib/chatwork.mjs; `measure: 'chats'`, so they are compared only with records
  * measured the same way); `tokensWhy` says why there are none.
  * `kit`: the kit version the project had then (workflow/record), so what cards cost can be compared across kit updates.
  * `labels`: the labels of its cards together; the effort is the biggest of them (cards built as one are as big as the biggest).
  */
-export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null }) {
+export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', added = null, labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null }) {
   const changed = parseNumstat(numstat);
   const efforts = labels.map((l) => /^effort:\s*(\w+)/i.exec(l)?.[1]?.toLowerCase()).filter((e) => EFFORTS.includes(e));
   const begun = started ? new Date(started) : null;
@@ -48,6 +48,8 @@ export function shipRecord({ topic, cards = [], subject = '', at = new Date(), s
     started: begun && !Number.isNaN(begun.getTime()) ? begun.toISOString() : null,
     days: begun && !Number.isNaN(begun.getTime()) ? Math.max(0, Math.round((new Date(at) - begun) / 86_400_000)) : null,
     files: changed.map((f) => f.file), lines: changed.reduce((t, f) => t + f.lines, 0),
+    // the files the card made new (`git diff --name-only --diff-filter=A`): npm run health's new files a card (lib/seams.mjs workPerCard)
+    ...(added == null ? {} : { added: String(added).split(/\r?\n/).map((f) => f.trim()).filter((f) => f && !GENERATED.test(f)) }),
     effort: EFFORTS.findLast((e) => efforts.includes(e)) ?? null, areas: areas.filter((a) => labels.includes(a)), type: types.find((t) => labels.includes(t)) ?? null,
     tokens: tokens || null, ...(tokens ? {} : tokensWhy ? { tokensWhy } : {}), measure: 'chats', kit: kit || null, rounds: rounds ?? null, review: null, hard: [],
   };
