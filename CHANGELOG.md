@@ -2,6 +2,15 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.29.0**: **what a skill tells you reads in a minute, starts from an example and ends with what it needs from you.**
+  On Trailsmith plans and reports were long lists of files, functions, commands and counts with the ask buried; the owner
+  had to ask "what do you need from me?". The project's `CLAUDE.md` (*Writing style*) now says: the point first, with an
+  example from the app; the code's names on one line a point; no commands, nothing that is fine; a last line "Needed from
+  you:". `/work` plans a card in six short lines, `/anatomy` a round in about eight, `/tidy focus` does the goal's
+  groundwork itself and ends with what can start now, side by side; `/next`, `/debug`, `/review`, `/sweep`,
+  `/estimate`, `/retro` and the `/spec` summary carry a short sample answer. After updating: nothing to do (the
+  `CLAUDE.md` section updates with the kit). Qualitytest `work-bug-home`, `work-step-back`, `anatomy-spread-kind`,
+  `spec-rule-home`, `review-catches-bugs`: none below its last run.
 - **4.28.2**: **the kit typechecks a fresh project before a release.** 4.28.0 shipped two kit tests that failed
   `npm run typecheck` in a project after the update (fixed in 4.28.1). In the kit, `npm run typecheck` installs every module
   into a throwaway project and runs its typecheck; a release needs it clean. After updating: nothing to do, nothing changes
