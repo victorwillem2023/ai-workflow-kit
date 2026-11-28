@@ -35,11 +35,8 @@ export function repeatedRules(files) {
 const tokens = (text) => text.replace(/\/\/.*$|#.*$/gm, '').split(/[^\w$]+/).filter(Boolean);
 const shingles = (t, k = 4) => new Set(t.slice(0, Math.max(0, t.length - k + 1)).map((_, i) => t.slice(i, i + k).join(' ')));
 
-/**
- * Functions of `minLines` or more that share `min` (0.6) of their four-word runs but are not the same:
- * [{ a: { file, name, line }, b: { ... }, alike }], most alike first, at most `max`. Words common to many functions are skipped.
- */
-export function lookAlikes(files, { minLines = 8, min = 0.6, max = 40 } = {}) {
+/** The functions of `minLines` or more in `files` (tests left out), each with its four-word runs. */
+function functionsOf(files, minLines) {
   const fns = [];
   for (const [file, text] of files) {
     if (isTestFile(file)) continue;
@@ -50,6 +47,15 @@ export function lookAlikes(files, { minLines = 8, min = 0.6, max = 40 } = {}) {
       fns.push({ file, name: f.name, line: f.from + 1, to: f.to + 1, body: body.replace(/\s+/g, ' '), set: shingles(tokens(body)) });
     }
   }
+  return fns;
+}
+
+/**
+ * Functions of `minLines` or more that share `min` (0.6) of their four-word runs but are not the same:
+ * [{ a: { file, name, line }, b: { ... }, alike }], most alike first, at most `max`. Words common to many functions are skipped.
+ */
+export function lookAlikes(files, { minLines = 8, min = 0.6, max = 40 } = {}) {
+  const fns = functionsOf(files, minLines);
   const index = new Map();
   fns.forEach((fn, i) => { for (const s of fn.set) index.set(s, [...(index.get(s) ?? []), i]); });
   const shared = new Map();
@@ -66,3 +72,56 @@ export function lookAlikes(files, { minLines = 8, min = 0.6, max = 40 } = {}) {
   }
   return out.sort((x, y) => y.alike - x.alike).slice(0, max);
 }
+
+/** The lines a `git diff -U0` adds, by file: Map file -> Set of line numbers in the new file. */
+export function addedRanges(diff) {
+  const out = new Map();
+  let file = null;
+  for (const line of String(diff ?? '').split('\n')) {
+    if (line.startsWith('+++ ')) { file = line.startsWith('+++ b/') ? line.slice(6) : null; continue; }
+    const m = file && /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(line);
+    if (!m) continue;
+    const set = out.get(file) ?? new Set();
+    for (let i = 0; i < (m[2] === undefined ? 1 : Number(m[2])); i++) set.add(Number(m[1]) + i);
+    out.set(file, set);
+  }
+  return out;
+}
+
+/**
+ * Reuse before new, on what a change adds (the gate's advice): a function it adds (its first line and 80 % of its lines) that looks
+ * like one already there, and a named number or list it adds with the value another file already holds (one name with two
+ * values is two rules, not a copy). `files`: Map path -> text of
+ * every code file; `added`: addedRanges() (a new file: all its lines). [{ what, fresh: { file, line, name }, home: { file, line, name } }]
+ */
+export function reuseFindings(files, added, { minLines = 8, min = 0.6, max = 5 } = {}) {
+  // new: its first line and four in five of its lines are added (an old function a fix rewrote keeps its first line)
+  const isNew = (file, from, to) => { const s = added.get(file); if (!s?.has(from)) return false; let n = 0; for (let i = from; i <= to; i++) if (s.has(i)) n++; return n * 5 >= (to - from + 1) * 4; };
+  const fns = functionsOf(files, minLines);
+  const fresh = fns.filter((f) => isNew(f.file, f.line, f.to));
+  const out = [];
+  if (fresh.length) {
+    const df = new Map(); // how many functions hold each run: a run most of them hold says nothing
+    for (const f of fns) for (const s of f.set) df.set(s, (df.get(s) ?? 0) + 1);
+    for (const n of fresh) {
+      const best = fns.filter((o) => o !== n && !fresh.includes(o) && o.body !== n.body).map((o) => {
+        let shared = 0;
+        for (const s of n.set) if (o.set.has(s) && (df.get(s) ?? 0) <= 20) shared++;
+        return { o, alike: shared / Math.max(1, Math.min(n.set.size, o.set.size)) };
+      }).filter((x) => x.alike >= min).sort((a, b) => b.alike - a.alike)[0];
+      if (best) out.push({ what: `${n.name} looks like ${best.o.name} (${Math.round(best.alike * 100)}% alike)`, fresh: { file: n.file, line: n.line, name: n.name }, home: { file: best.o.file, line: best.o.line, name: best.o.name } });
+    }
+  }
+  for (const r of repeatedRules(files)) {
+    const isAdded = (p) => added.get(p.file)?.has(p.line);
+    const mine = r.places.find(isAdded);
+    // the home holds the same value (one name with two values is two rules; a third file with the same value is the copy's home)
+    const home = mine && r.places.find((p) => !isAdded(p) && p.file !== mine.file && (p.value === undefined || p.value === mine.value));
+    // one copy, one line: a named list matches both by its name and by its numbers
+    if (mine && home && !out.some((x) => x.fresh.file === mine.file && x.fresh.line === mine.line)) out.push({ what: `${r.value.startsWith('[') ? `the list ${r.value}` : r.value} is written again`, fresh: mine, home });
+  }
+  return out.slice(0, max);
+}
+
+/** The advice lines for reuseFindings(). */
+export const reuseLines = (found) => found.map((x) => `advice: ${x.fresh.file}:${x.fresh.line} ${x.what}, whose home is ${x.home.file}:${x.home.line}${x.home.name ? ` (${x.home.name})` : ''}: use that home, or say why not in the report (CLAUDE.md rules 13 and 15)`);

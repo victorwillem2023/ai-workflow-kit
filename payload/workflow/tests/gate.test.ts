@@ -8,6 +8,7 @@ import { findViolations, newViolations } from '../../workflow/tools/lib/boundari
 import { allowanceUsed, isPlumbing, limitOf, measureOf, oversize, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from '../../workflow/tools/lib/size.mjs';
 import { securityAdvice } from '../../workflow/tools/lib/securityscan.mjs';
 import { hostileAdvice } from '../../workflow/tools/lib/hostilecheck.mjs';
+import { addedRanges, reuseFindings, reuseLines } from '../../workflow/tools/lib/likeness.mjs';
 import { spawnSync } from 'node:child_process';
 
 const files = (o: Record<string, string>) => new Map(Object.entries(o));
@@ -272,5 +273,16 @@ describe('hostile-input advice', () => {
     assert.equal(r.status, 0);
     // the advice, and what is loosened when the phase loosens anything (a prototype does)
     for (const l of r.stdout.split('\n').filter(Boolean)) assert.match(l, /^(advice: |levels \(workflow\/levels\.json, phase )/);
+  });
+});
+
+describe('reuse-before-new advice', () => {
+  const fn = (name: string) => [`export function ${name}(list) {`, '  const kept = list.filter((x) => x.ok && x.km > 0);', '  const total = kept.reduce((s, x) => s + x.km, 0);', '  const most = kept.reduce((m, x) => Math.max(m, x.km), 0);', '  if (!kept.length) return null;', '  const mean = total / kept.length;', '  return { total, most, mean };', '}'];
+  it('a function the diff adds that looks like one already there is one advice line naming that home', () => {
+    const files = new Map([['src/core/exit.ts', fn('chooseExit').join('\n')], ['src/core/to-route.ts', fn('pickExit').join('\n')]]);
+    const diff = ['diff --git a/src/core/to-route.ts b/src/core/to-route.ts', '--- a/src/core/to-route.ts', '+++ b/src/core/to-route.ts', '@@ -0,0 +1,8 @@', ...fn('pickExit').map((l) => '+' + l)].join('\n');
+    const lines = reuseLines(reuseFindings(files, addedRanges(diff)));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /^advice: src\/core\/to-route\.ts:1 pickExit looks like chooseExit \(\d+% alike\), whose home is src\/core\/exit\.ts:1 \(chooseExit\): use that home, or say why not/);
   });
 });

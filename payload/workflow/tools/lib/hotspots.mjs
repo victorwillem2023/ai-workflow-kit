@@ -11,6 +11,10 @@
 //   circles          files that import each other in a circle: nothing in it can change alone. Untangle the circle.
 //   in-the-way       a file the builders of several shipped cards said got in their way (lib/shipped.mjs, noted at /ship): the
 //                    people who just changed it said so, which no count of lines can.
+//   comes-back       a file repaired twice right after a feature changed it, or changed in 8 of the last 50 ships (lib/shipped.mjs comingBack):
+//                    its shape was chosen wrong and is paid for twice. Reshape it once instead of patching it again.
+//   scatter          an area where two of the last five ships touched twice the files usual for their label: its changes
+//                    spread, so no file stands out. Step back and draw its flow before the next card there.
 
 /** How often each file changed: a Map from `git log --name-only --format=` output (one file per line, blank lines between). */
 export function churn(log) {
@@ -24,7 +28,7 @@ export function churn(log) {
  * (sizes { file: lines }, functions { "file|name": lines } or [..], untested [file], cycles [[file]]); `bugs`: open bug cards
  * with their area; `flaky`: the flaky list's files; `hard`: lib/shipped.mjs hardFiles(); `fixes`: fixStreaks(). At most `n`.
  */
-export function hotspots({ changes = new Map(), baseline = {}, bugs = [], flaky = [], hard = [], fixes = [], days = 90, n = 6 } = {}) {
+export function hotspots({ changes = new Map(), baseline = {}, bugs = [], flaky = [], hard = [], fixes = [], back = null, days = 90, n = 6 } = {}) {
   const out = [];
   const sizes = baseline.sizes ?? {};
   const fnFiles = new Map();
@@ -56,8 +60,18 @@ export function hotspots({ changes = new Map(), baseline = {}, bugs = [], flaky 
     what: `${cycles.length} import circle${cycles.length === 1 ? '' : 's'}, the first: ${[].concat(cycles[0]).slice(0, 4).join(' -> ')}`, files: [].concat(cycles[0]) });
   for (const h of hard.slice(0, 2)) out.push({ kind: 'in-the-way', principle: 'ask who just changed it: a file that got in the way of several cards will get in the way of the next', score: h.cards.length * 6,
     what: `${h.file} got in the way of ${h.cards.length} shipped cards (${h.cards.slice(0, 4).join(', ')}): ${h.whys.at(-1)}`, files: [h.file] });
+  for (const f of back?.files.slice(0, 3) ?? []) out.push({ kind: 'comes-back', principle: BACK, score: f.back * 6 + f.ships, files: [f.file], what: backLine(f) });
+  for (const s of back?.scatter.slice(0, 1) ?? []) out.push({ kind: 'scatter', principle: SCATTER, score: s.wide * 6, files: [], area: s.area, what: scatterLine(s) });
   return out.sort((a, b) => b.score - a.score).slice(0, n);
 }
+
+export const BACK = 'reshape once instead of patching again: a part that keeps coming back had its shape chosen wrong';
+const SCATTER = 'step back: changes that spread over many files mean no file holds the job';
+/** "<file> came back in 3 repairs (...) right after a feature changed it, and changed in 9 of the last 50 ships" */
+export const backLine = (f) => `${f.file} ${f.back ? `came back in ${f.back} repair${f.back === 1 ? '' : 's'} (${f.repairs.slice(0, 4).join(', ')}) right after a feature changed it, and ` : ''}changed in ${f.ships} of the last ${f.of} ships`;
+/** "<area>: 3 of its last 5 ships touched twice the files usual for their label (...)" */
+export const scatterLine = (s) => `${areaName(s.area)}: ${s.wide} of its last ${s.of} ships touched twice the files usual for their label (${s.ships.slice(0, 4).join(', ')})`;
+
 
 const STREAK = 'step back: a run of fixes in one place means its shape is wrong, not its details';
 const areaName = (a) => String(a).replace(/^area:\s*/i, '');

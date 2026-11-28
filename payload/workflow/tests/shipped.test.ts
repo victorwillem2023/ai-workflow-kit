@@ -2,7 +2,7 @@
 // say together: what the effort labels really mean here, which files got in the way, what the review keeps finding.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addRecord, areaFiles, calibrate, hardFiles, otherWords, smallAreas, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, tookLines, withNote } from '../../workflow/tools/lib/shipped.mjs';
+import { addRecord, areaFiles, calibrate, comingBack, hardFiles, otherWords, smallAreas, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, tookLines, withNote } from '../../workflow/tools/lib/shipped.mjs';
 import { chatWork } from '../../workflow/tools/lib/chatwork.mjs';
 import { rankCards, scoreCard } from '../../workflow/tools/lib/rank.mjs';
 import { hotspots } from '../../workflow/tools/lib/hotspots.mjs';
@@ -201,5 +201,29 @@ describe('what the chats say about one feature', () => {
     assert.equal(chatWork([{ lines: near }], opts).tokens, null, 'a topic that starts with this one is another');
     const bare = [said(1, '<command-name>/work</command-name>\n<command-args>12</command-args>'), answer(2, 'a'), said(3, '<command-name>/ship</command-name>\n<command-args></command-args>'), answer(4, 'b')];
     assert.equal(chatWork([{ lines: bare }], opts).tokens, 220, 'a bare /ship stays on it');
+  });
+});
+
+describe('this part keeps coming back', () => {
+  const day = (d: number) => new Date(Date.UTC(2026, 10, d, 12)).toISOString();
+  const ship = (topic: string, d: number, type: string, files: string[], more: Record<string, unknown> = {}) => rec(topic, 'small', 10, { at: day(d), type, files, ...more });
+  it('flags a file repaired twice right after a feature changed it, never a test or a doc, and counts what came back', () => {
+    const records = [ship('f1', 1, 'feature', ['src/foot.ts', 'tests/foot.test.ts']), ship('b1', 3, 'bug', ['src/foot.ts', 'tests/foot.test.ts', 'README.md'], { areas: ['area: Trips'] }),
+      ship('f2', 10, 'ui', ['src/foot.ts']), ship('b2', 12, 'bug', ['src/foot.ts'], { areas: ['area: Trips'] }), ship('b3', 25, 'bug', ['src/foot.ts'])];
+    const back = comingBack(records);
+    assert.deepEqual(back.files.map((f) => [f.file, f.back, f.ships, f.lastAt]), [['src/foot.ts', 2, 5, day(12)]], 'b3 came 13 days after the last feature: not counted');
+    assert.deepEqual(back.cameBack, { n: 2, of: 5, parts: [{ part: 'Trips', n: 2 }] });
+    assert.ok(tookLines(records).some((l) => /came back: 2 of the last 5 ships repaired files a feature changed in the 7 days before \(Trips 2\)/.test(l)));
+  });
+  it('flags a file changed in 8 of the last 50 ships, and an area where 2 of its last 5 ships touched twice the usual files', () => {
+    const base = Array.from({ length: 8 }, (_, i) => ship(`s${i}`, i + 1, 'feature', ['src/plan.ts', `src/own${i}.ts`], { areas: ['area: UI'] }));
+    const wide = [ship('w1', 20, 'feature', ['src/plan.ts', ...'bcdefg'.split('').map((x) => `src/${x}.ts`)], { areas: ['area: Places'] }), ship('w2', 21, 'feature', ['x', 'y', 'z', 'q', 'r'].map((x) => `src/${x}.ts`), { areas: ['area: Places'] })];
+    const back = comingBack([...base, ...wide]);
+    assert.deepEqual(back.files.map((f) => f.file), ['src/plan.ts']);
+    assert.deepEqual(back.scatter.map((s) => [s.area, s.wide, s.of, s.lastAt]), [['area: Places', 2, 2, day(21)]]);
+    const refactors = wide.map((r) => ({ ...r, areas: ['area: Code health'] }));
+    assert.deepEqual(comingBack([...base, ...refactors]).scatter, [], 'code health cards touch many files by design');
+    const unlabelled = [...base, ...wide].map((r) => ({ ...r, effort: null }));
+    assert.deepEqual(comingBack(unlabelled).scatter.map((s) => s.area), ['area: Places'], 'cards with no effort label are measured against the unlabelled ones');
   });
 });

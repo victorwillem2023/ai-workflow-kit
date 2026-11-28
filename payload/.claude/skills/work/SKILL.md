@@ -43,10 +43,12 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
   label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
   code does today (`workflow/guides/TAKEOVER.md`, *2. A test before the first change*).
-- **A `code:` line in the card** (`--show` prints it under the address): this card is likely to change a file that is
-  already costly. Say it to the owner in one plain sentence with the plan, and what the plan does about it: the split or
-  the test first when it fits the card's size, else a card of its own that this one depends on (`/spec` step 2). When the
-  line names a card that is that work, offer that card first.
+- **A `code:` or `flow:` line** (`--show` prints them under the address). `code:`: a file the card will likely change is
+  costly or keeps coming back; say so in one plain sentence with the plan and what it does about it: reshape or test first
+  when that fits the card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work
+  goes first. `flow:`: every plan, the light route too, names the job it changes and that job's home on the page; "no page
+  yet": its first step writes the page as the code is now, from the skeleton the line names (about 15 minutes, once per
+  flow: say so the first time).
 - **What it needs first**: `npm run board -- --graph` shows the tree built from the cards' "Depends on:" lines (with a goal
   picked, `--plan` shows its waves: a card in a later wave waits for the wave before it). For each open
   card this one waits for, pick the earliest way that keeps the owner's work flowing (the rules: `.claude/skills/work/together.md`):
@@ -64,12 +66,10 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
 
 ## 2. Plan by type, then stop for a yes
 
-The type label picks the route; area labels do not. How deep the plan goes follows the card's size: a spike, the light
-route, or a spec.
+The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
 Every plan, light or not, names the other way it could be built and recommends one (the end state over a step, as `/spec`
-says). A card that says how to build it is the owner's first thought, not the decision: a better way you see is said and
-recommended, and the owner picks. Work on how something moves or feels (gestures, scrolling, animation, loading) starts from
+says). A way the card names is the owner's first thought: say a better one you see, and the owner picks. Work on how something moves or feels (gestures, scrolling, animation, loading) starts from
 the best known way: `workflow/guides/SCREENS.md`, *Feel*.
 
 - **`feature` or `workflow`**: run `/spec <n>`, the plan with its tests named. A `workflow` card changes nothing in the app,
@@ -99,9 +99,8 @@ On the owner's yes, move the card to *Ready* (`/spec` does this itself).
 
 ## 3. Build in a session folder, tests first
 
-**Room to start**: `npm run board -- --room`. When it prints STOP (more work in progress than `board.wip`; a session's cards count once), stop here: name
-the work in progress in one line each and ask which to finish or park first (park: `--move <n> "Ready"`). A card that is
-already *In progress* (picked up again) needs no room.
+**Room to start**: `npm run board -- --room`. When it prints STOP, stop here: name the work in progress in one line each and ask which to finish or park first (park: `--move <n> "Ready"`). A card already
+*In progress* needs no room.
 
 - **With a spec**: `/build <topic>`, in the new chat. Steps 3 to 5 then happen there.
 - **A small bug**: `node workflow/scripts/session.mjs <topic> --card <n>` (it moves the card to *In progress*). In that folder, write the failing test, run it and see it
@@ -143,8 +142,7 @@ moves to *Waiting for your check*. Feedback goes to whoever built it (`/build` s
    - **combined**: one spec, one session, one commit that closes them all;
    - **stacked**: one starts on top of the other (its spec's "Starts on" line);
    - **side by side**: each on its own.
-3. Write the specs **one after another in this chat**: shared context is cheaper than parallel spec agents, so never fan
-   `/spec` out. Show each spec, then stop.
+3. Write the specs **one after another in this chat** (shared context is cheaper; never fan `/spec` out). Show each spec, then stop.
 4. The owner opens a new chat and types `/build a b c`. Typing it is the yes for each spec; a spec with an open question is
    left out. `/build` checks the specs for overlap, starts at most `board.wip` builders at once (3 when it is not set), and
    gives one summary. Feedback and `/ship` then go one topic at a time.

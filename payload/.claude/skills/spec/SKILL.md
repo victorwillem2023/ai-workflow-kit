@@ -6,7 +6,7 @@ model: opus
 
 # /spec <card number>  or  /spec <card numbers>  or  /spec <topic>
 
-Plan before code: this skill writes no source code. The backlog is the GitHub board (`workflow/tools/README.md`, *Board*).
+Plan before code: this skill writes no source code. The backlog is the GitHub board.
 
 - **One card** (`/spec 42`): the spec is for that card. `/work <n>` calls this skill for a card.
 - **Several cards** (`/spec 42,43`): name the topic after them and list every card in the spec. If they touch separate areas
@@ -29,9 +29,10 @@ the vision becomes cards for later, not this spec.
     end state needs a split or a refactor first* in step 2, and the plan says what it does about it.
 - Its type label (`ui`, `feature`, `bug` or `workflow`) goes on the spec's "Card:" line. A card with none: ask which. A
   `spike` card goes to `/spike`, not a spec.
-- **The flow and the job**: the flow this card changes has a page, `docs/anatomy/<flow>.md` (the list: `docs/ARCHITECTURE.md`,
-  *Flows and their jobs*); name the flow and the job on the spec's "Flow:" line. A flow with no page yet: write it as the code
-  is now (`docs/anatomy/README.md` has the shape; `/anatomy <flow>` does it in full), under *Docs that change*. Each job the change does goes to its home.
+- **The flow and the job**: the flow this card changes has a page, `docs/anatomy/<flow>.md` (`--show`'s `flow:` line names it);
+  name the flow and the job on the spec's "Flow:" line. A flow with no page yet: write it as the code is now
+  (`npm run anatomy -- --flow <name> --page` writes a known flow's skeleton; the shape: `docs/anatomy/README.md`), under
+  *Docs that change*. Each job the change does goes to its home.
 - What the feature does today: `docs/GUIDE.md` lists the guide's parts; open only the part for it in `docs/guide/`.
 - The files: search `docs/MAP.md` (never read it whole), then open only the line ranges you need.
 

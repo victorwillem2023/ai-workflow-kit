@@ -201,3 +201,33 @@ export function flowDetail(r) {
     `fixes in 4 weeks (${r.fixes.length}): ${r.fixes.join(', ') || 'none'}`,
     `page: ${r.page ? `docs/anatomy/${r.page.slug}.md, looked at ${r.page.lookedAt ?? '?'}` : 'none yet'}`].join('\n');
 }
+
+/**
+ * A flow page's skeleton (npm run anatomy -- --flow <name> --page): what the script knows filled in (its files, its findings),
+ * the jobs and their homes left to the agent, so the first card in a flow with no page writes it as the code is now for little.
+ * "Looked at" stays "not yet" until the jobs are filled: the page is a start, not a round of /anatomy.
+ */
+export function pageSkeleton(r, today) {
+  return [`# ${r.name}`, '', '- Starts at: <the route, command or screen>.', `- Looked at: not yet (the skeleton, ${today}: fill in the jobs and their homes).`,
+    '- End state: <one sentence: how it should be built>.', '', '| Job, in order | Its home | Its home in the end state | Marks |', '|---|---|---|---|',
+    '| <1. the job, in a few words> | <file, function> | <the same, or where it moves> | <none, or: two homes, a flag in a shared step, no clear home, the name says another job> |',
+    '', 'Cards: none', '', '## What the script found (npm run anatomy -- --flow, today)', '', '```', flowDetail(r), '```', ''].join('\n');
+}
+
+/**
+ * The short round of a step back (/anatomy, step 0), as lines: the flow the part lands in with its page (or its files, with no
+ * page), the files there that keep coming back (lib/hotspots.mjs comingBack), and the last five ships that changed it.
+ * `part`: what the step back named; `flows`: the flows it lands in, each { name, files: Set, page, text }; `files`: the
+ * part's files; `back`: comingBack().files; `records`: the shipped records.
+ */
+export function shortLines({ part, flows = [], files = [], back = [], records = [] }) {
+  const mine = new Set(files);
+  const hot = back.filter((f) => mine.has(f.file));
+  const ships = records.filter((r) => r.files.some((f) => mine.has(f))).slice(-5).reverse();
+  const tag = (r) => (r.cards?.length ? r.cards.map((n) => `#${n}`).join('+') : r.topic);
+  return [`The short round for ${part} (/anatomy step 0: answer in at most ten lines, two ways on, the owner picks):`,
+    ...(flows.length ? flows.flatMap((f) => (f.page ? [`flow: ${f.name}, its page ${f.page}:`, f.text.trim()] : [`flow: ${f.name}, no page yet; its files: ${[...f.files].slice(0, 15).join(', ')}`]))
+      : [`flow: none of the named flows holds ${part}; its files: ${files.slice(0, 15).join(', ') || 'none known'}`]),
+    hot.length ? `keeps coming back here: ${hot.slice(0, 4).map((f) => `${f.file} (${f.back} repairs after features, in ${f.ships} of the last ${f.of} ships)`).join('; ')}` : 'keeps coming back here: no file by the records',
+    `the last ${ships.length} ships here: ${ships.map((r) => `${tag(r)} ${r.type ?? 'no type'}, "${r.subject || r.topic}" (${r.lines} lines, ${String(r.at).slice(0, 10)})`).join('; ') || 'none'}`];
+}

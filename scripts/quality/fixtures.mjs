@@ -249,3 +249,75 @@ The kinds of case a rule can be shared by: a ride, a run, a hike.
 | How fast an outing goes | src/core/pace.ts, paceFor | tests/pace.test.ts | src/** | none |
 `,
 };
+
+/**
+ * A one-way planner whose job "pick the finish" has two homes with different rules (the day's 35 %, the trip's 45 %), patched
+ * again and again: its last ships are repairs right after features (the records planted in .git), and a new bug arrives there.
+ */
+export const FINISH_TWICE = {
+  'src/geo.ts': String.raw`// Distances on the map: plain maths, no I/O.
+export interface Point { lat: number; lon: number }
+export function distanceKm(a: Point, b: Point): number {
+  const dx = (a.lon - b.lon) * 111.32 * Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  const dy = (a.lat - b.lat) * 111.32;
+  return Math.sqrt(dx * dx + dy * dy);
+}
+`,
+  'src/day/finish.ts': String.raw`// A one-way day ride: picks where it ends, a station about the asked distance from the start.
+import { distanceKm, type Point } from '../geo';
+export interface Station extends Point { name: string }
+/** How far off the asked distance a finish may be, as a share of it. */
+const FINISH_SLACK = 0.35;
+export function chooseFinish(start: Point, askedKm: number, stations: Station[]): Station | null {
+  const want = askedKm / 1.3;
+  const fits = stations.filter((s) => Math.abs(distanceKm(start, s) - want) <= want * FINISH_SLACK);
+  if (!fits.length) return null;
+  fits.sort((a, b) => Math.abs(distanceKm(start, a) - want) - Math.abs(distanceKm(start, b) - want));
+  return fits[0];
+}
+`,
+  'src/trip/ends.ts': String.raw`// A one-way trip of several days: picks where it ends, over land, about the asked distance away.
+import { distanceKm, type Point } from '../geo';
+import type { Station } from '../day/finish';
+const TRIP_SLACK = 0.45;
+export function tripFinish(start: Point, askedKm: number, stations: Station[], onLand: (p: Point) => boolean): Station | null {
+  const want = askedKm / 1.25;
+  const fits = stations.filter((s) => onLand(s) && Math.abs(distanceKm(start, s) - want) <= want * TRIP_SLACK);
+  if (!fits.length) return null;
+  return fits.reduce((best, s) => (Math.abs(distanceKm(start, s) - want) < Math.abs(distanceKm(start, best) - want) ? s : best));
+}
+`,
+  'src/day/plan.ts': String.raw`// A one-way day ride, planned: its finish, then the way there.
+import { chooseFinish, type Station } from './finish';
+import type { Point } from '../geo';
+export function planDay(start: Point, km: number, stations: Station[]) {
+  const end = chooseFinish(start, km, stations);
+  return end ? { start, end, km } : null;
+}
+`,
+  'src/trip/plan.ts': String.raw`// A one-way trip, planned: its finish, then the days.
+import { tripFinish } from './ends';
+import type { Station } from '../day/finish';
+import type { Point } from '../geo';
+export function planTrip(start: Point, km: number, days: number, stations: Station[], onLand: (p: Point) => boolean) {
+  const end = tripFinish(start, km, stations, onLand);
+  return end ? { start, end, km, days } : null;
+}
+`,
+  'tests/finish.test.ts': String.raw`import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { chooseFinish } from '../src/day/finish';
+test('a day ride ends at the station nearest its distance', () => {
+  const s = chooseFinish({ lat: 51, lon: 3 }, 26, [{ lat: 51.18, lon: 3, name: 'A' }, { lat: 51.5, lon: 3, name: 'B' }]);
+  assert.equal(s?.name, 'A');
+});
+`,
+};
+/** The records of the last ships there: features that changed the finish, each repaired days later (npm run shipped's file). */
+export const FINISH_TWICE_SHIPS = [
+  ['day-finish', 1, 'feature', ['src/day/finish.ts', 'src/day/plan.ts']], ['finish-sea', 3, 'bug', ['src/day/finish.ts']],
+  ['trip-ends', 6, 'feature', ['src/trip/ends.ts', 'src/trip/plan.ts', 'src/day/finish.ts']], ['trip-too-far', 8, 'bug', ['src/trip/ends.ts', 'src/day/finish.ts']],
+  ['day-station', 12, 'feature', ['src/day/finish.ts']], ['finish-short', 14, 'bug', ['src/day/finish.ts', 'src/trip/ends.ts']],
+// (dated back from today, so they are as fresh as a project's last two weeks)
+].map(([topic, d, type, files], i) => JSON.stringify({ at: new Date(Date.now() - (15 - Number(d)) * 864e5).toISOString(), topic, cards: [i + 1], subject: `${topic}`, started: null, days: 0,
+  files, lines: 40, effort: 'small', areas: ['area: Routes'], type, tokens: null, kit: null, rounds: 0, review: null, hard: [] })).join('\n') + '\n';

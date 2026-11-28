@@ -2,19 +2,20 @@
 // The shape of the code, flow by flow: npm run anatomy (lib/anatomy.mjs, lib/likeness.mjs). Changes nothing.
 //   npm run anatomy                    the flows, worst first: shared steps, kind checks in them, repeated rules, look-alikes, fixes
 //   npm run anatomy -- --flow <name>   one flow in full, each finding with its file and line (what /anatomy reads)
+//   npm run anatomy -- --flow <name> --page   writes docs/anatomy/<flow>.md's skeleton when it has none (its files and findings; the jobs are the agent's)
+//   npm run anatomy -- --short <flow | file | area>   the short round of a step back: the flow's page, what keeps coming back, the last five ships
 //   npm run anatomy -- --json          the same as data
 // Flows: `anatomy.flows` in workflow/config.json ({ "<flow>": { "files": ["<glob>"], "values": ["<kind>"], "flags": ["<property>"] } }), else the app
 // map's kinds; and always each kind the code asks about (`shape === 'summit'` in several files). Pages: docs/anatomy/<flow>.md (/anatomy writes them).
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { matchesAny } from './lib/glob.mjs';
-import { codeTest } from './lib/lang.mjs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { codeFiles, flowsFor, flowsOf } from './lib/flows.mjs';
+import { comingBack } from './lib/shipped.mjs';
 import { countPatterns } from './lib/ratchet.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
-import { anatomyTable, codeKinds, comparisons, fixesPerFlow, flagsOf, flowDetail, namedFlows, pageStates, scoreFlows, slug } from './lib/anatomy.mjs';
+import { anatomyTable, codeKinds, comparisons, fixesPerFlow, flagsOf, flowDetail, pageSkeleton, pageStates, scoreFlows, shortLines, slug } from './lib/anatomy.mjs';
 import { lookAlikes, repeatedRules } from './lib/likeness.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -22,23 +23,25 @@ process.chdir(root);
 const argv = process.argv.slice(2);
 const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
 const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
-const isCode = codeTest(config);
-const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n');
-const files = new Map(listed.filter((f) => f && isCode(f) && matchesAny(f, config.size.include) && !matchesAny(f, ['workflow/**', 'tools/**', ...(config.skipFiles ?? [])]) && existsSync(f))
-  .map((f) => [f, readFileSync(f, 'utf8')]));
 
-/** The app map's kinds and the files of each part (its src and every f: in its tree), when the map module is there. */
-async function mapKinds() {
-  const lib = join(root, 'workflow', 'tools', 'lib', 'worksheet.mjs');
-  if (!existsSync(lib) || !existsSync(join(root, 'docs', 'flow', 'map.js'))) return { kinds: {}, partFiles: {} };
-  try {
-    const flow = (await import(pathToFileURL(lib).href)).loadFlow(root);
-    const partFiles = {};
-    const walk = (nodes, out) => { for (const n of nodes ?? []) { if (n.f) out.push(...String(n.f).split(/[,\s]+/).filter(Boolean)); walk(n.yes, out); walk(n.no, out); for (const [, o] of n.opts ?? []) walk(o, out); } return out; };
-    for (const part of flow.groups.flatMap((g) => g.stages ?? [g])) if (part.id) partFiles[part.id] = walk(part.tree, part.src ? [part.src] : []);
-    return { kinds: flow.kinds, partFiles };
-  } catch { return { kinds: {}, partFiles: {} }; }
+// the short round reads no code: the flows, the page and the records are enough, so it answers at once
+if (argv.includes('--short')) {
+  const part = String(value('--short') ?? '').trim();
+  if (!part || part.startsWith('--')) { console.error('anatomy: --short <flow | file | area>'); process.exit(1); }
+  const records = shippedRecords(root);
+  const flows = await flowsOf(root, config);
+  // an area of the config, or one only the records still name (a label renamed since)
+  const area = [...new Set([...(config.board?.labels?.areas ?? []), ...records.flatMap((r) => r.areas ?? [])])].find((a) => slug(a.replace(/^area:\s*/i, '')) === slug(part.replace(/^area:\s*/i, '')));
+  const byName = flows.filter((f) => slug(f.name) === slug(part));
+  // an area: what its last five ships changed (its code, no docs or tests), where its step back looks
+  const ofArea = (a) => [...new Set(records.filter((r) => (r.areas ?? []).includes(a)).slice(-5).flatMap((r) => r.files).filter((f) => !/\.md$|^docs\/|(^|\/)tests?\/|\.test\./.test(f)))];
+  const partFiles = byName.length ? [...byName[0].files] : area ? ofArea(area) : [part.replace(/\\/g, '/')];
+  const found = byName.length ? byName : flowsFor(partFiles, flows);
+  const withText = found.map((f) => ({ ...f, text: f.page ? readFileSync(f.page, 'utf8') : '' }));
+  console.log(shortLines({ part, flows: withText, files: [...new Set([...partFiles, ...found.flatMap((f) => [...f.files])])], back: comingBack(records).files, records }).join('\n'));
+  process.exit(0);
 }
+const files = new Map(codeFiles(root, config).map((f) => [f, readFileSync(f, 'utf8')]));
 
 /** Fix commits of the last 4 weeks and the shipped records of bug cards: [{ id, at, files }]. */
 function recentFixes() {
@@ -50,9 +53,8 @@ function recentFixes() {
   return [...commits, ...records];
 }
 
-const { kinds: mapped, partFiles } = await mapKinds();
 const kinds = codeKinds(comparisons(files));
-const named = namedFlows([...files.keys()], { named: config.anatomy?.flows, match: matchesAny, kinds: mapped, partFiles });
+const named = await flowsOf(root, config, [...files.keys()]);
 const flows = [...named, ...kinds];
 const sharedSet = new Set(kinds.flatMap((k) => k.checks).filter((c) => c.shared).map((c) => c.file));
 const ratchets = [...sharedSet].flatMap((f) => Object.entries(countPatterns(new Map([[f, files.get(f) ?? '']]), (config.ratchets ?? []).filter((r) => !/escape/i.test(r.name)))).filter(([, n]) => n > 0).map(([name, n]) => ({ file: f, name, n })));
@@ -68,4 +70,10 @@ else if (one) {
   const r = rows.find((x) => slug(x.name) === slug(one));
   console.log(r ? flowDetail(r) : `anatomy: no flow "${one}"; the flows: ${rows.map((x) => x.name).join(', ')}`);
   if (!r) process.exitCode = 1;
+  // --page: the skeleton, only where no page is yet (a page is the owner's doc: never written over)
+  else if (argv.includes('--page')) {
+    const page = join(pagesDir, `${slug(r.name)}.md`);
+    if (existsSync(page)) console.log(`anatomy: ${relative(root, page).replace(/\\/g, '/')} is there already; it is never written over`);
+    else { mkdirSync(pagesDir, { recursive: true }); writeFileSync(page, pageSkeleton(r, new Date().toISOString().slice(0, 10))); console.log(`anatomy: wrote the skeleton ${relative(root, page).replace(/\\/g, '/')}: fill in where it starts, the jobs in order with their homes, and the end state`); }
+  }
 } else console.log(anatomyTable(rows));

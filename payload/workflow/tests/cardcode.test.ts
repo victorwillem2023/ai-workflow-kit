@@ -56,3 +56,12 @@ describe('a card that will change a file the code points at', () => {
     assert.match(codeAdvice(card(47, 'Rest weeks, in src/core/week.ts'), { spots: hard })?.line ?? '', /and it got in the way of 2 shipped cards \(#12, #15\): clean that up first/);
   });
 });
+
+describe('a card on a part that keeps coming back', () => {
+  const back = [{ file: 'src/pipeline/foot.ts', ships: 7, back: 3, repairs: ['#10', '#11', '#12'], of: 50 }];
+  it('gets a code: line naming why and what the plan does about it; a card on a quiet file gets none', () => {
+    const a = codeAdvice(card(42, 'Hikes: the start at the foot', [], 'Touches: src/pipeline/foot.ts'), { back });
+    assert.match(a?.line ?? '', /^code: #42 is likely to change src\/pipeline\/foot\.ts \(the card names it\), and it came back in 3 repairs .*: the plan says what it does about its shape: reshape it first, or why not \(reshape once instead of patching again\)$/);
+    assert.equal(codeAdvice(card(43, 'A quiet change', [], 'Touches: src/pipeline/quiet.ts'), { back }), null);
+  });
+});

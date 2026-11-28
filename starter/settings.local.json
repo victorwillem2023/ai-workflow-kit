@@ -9,6 +9,8 @@
       "Bash(node workflow/tools/map.mjs:*)",
       "Bash(npm run board:*)",
       "Bash(node workflow/tools/board.mjs:*)",
+      "Bash(npm run anatomy:*)",
+      "Bash(node workflow/tools/anatomy.mjs:*)",
       "Bash(git status:*)",
       "Bash(git log:*)",
       "Bash(git diff:*)",

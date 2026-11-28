@@ -58,12 +58,14 @@ import { ghRun } from './lib/gh.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
 import { codeHotspots, recentFixes, shippedRecords } from './lib/codestate.mjs';
-import { fixStreaks, streakLine } from './lib/hotspots.mjs';
+import { backLine, fixStreaks, scatterLine, streakLine } from './lib/hotspots.mjs';
+import { readLevels } from './lib/levels.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
-import { calibrate, smallAreas } from './lib/shipped.mjs';
-import { codeAdvice } from './lib/cardcode.mjs';
+import { areaFiles, calibrate, comingBack, smallAreas } from './lib/shipped.mjs';
+import { flowLine, flowsFor, flowsOf } from './lib/flows.mjs';
+import { codeAdvice, filesNamed } from './lib/cardcode.mjs';
 import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
 import { expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
 
@@ -120,7 +122,8 @@ const focusOptions = (board) => ({ areas: board.labels?.areas ?? [], firstVersio
 /** For each card given, its "code:" line (lib/cardcode.mjs) or nothing: a Map of card number -> line. */
 function codeLines(config, cards, open) {
   const spots = codeHotspots(root, config, { n: 12 });
-  const o = { spots, records: shippedRecords(root), areas: config.board.labels?.areas ?? [], open, health: config.board.health ?? HEALTH };
+  const records = shippedRecords(root);
+  const o = { spots, records, areas: config.board.labels?.areas ?? [], open, health: config.board.health ?? HEALTH, back: comingBack(records).files };
   return new Map(cards.map((c) => [c.number, codeAdvice(c, o)?.line]).filter(([, l]) => l));
 }
 const upkeepOf = (board, all) => upkeepDue(all, { health: board.health ?? HEALTH, every: board.upkeepEvery ?? 8 });
@@ -470,14 +473,32 @@ function anatomyNote(config) {
 }
 
 /**
- * For --next: "step back: ..." for an area with a streak of fixes (lib/hotspots.mjs fixStreaks: closed bug cards and shipped
- * bug records, `board.fixStreak` in the config). A fix streak is spread thin, so no file stands out; the shape does.
+ * For --next: "step back: ..." when the records say a part keeps coming back: a streak of fixes in an area (lib/hotspots.mjs
+ * fixStreaks: closed bug cards and shipped bug records, `board.fixStreak`), an area whose ships scatter, or a file repaired
+ * twice right after features changed it (comingBack). The shape is wrong there, not the details.
  */
 function stepBack(config, all) {
+  if (config.board.fixStreak === false) return []; // the owner turned the step back off
   const areas = config.board.labels?.areas ?? [];
   const closed = all.filter((c) => c.state === 'closed' && c.labels.includes('bug'))
     .map((c) => ({ card: c.number, area: areas.find((a) => c.labels.includes(a)) ?? null, at: c.closedAt ?? c.updatedAt }));
-  return fixStreaks(recentFixes(root, closed), config.board.fixStreak).slice(0, 1).map((s) => `step back: ${streakLine(s)}`);
+  const streak = fixStreaks(recentFixes(root, closed), config.board.fixStreak)[0];
+  // a part the records flag counts while it is fresh: its last such ship within 14 days, as the fix streak counts 7
+  const fresh = (at) => at && Date.now() - Date.parse(at) <= 14 * 864e5;
+  const back = comingBack(shippedRecords(root));
+  const spread = back.scatter.find((s) => fresh(s.lastAt));
+  const file = back.files.find((f) => f.back >= 2 && fresh(f.lastAt));
+  // the first that holds: a run of fixes, an area whose changes spread, a file that keeps coming back after features
+  const name = (a) => String(a).replace(/^area:\s*/i, '');
+  const found = streak ? { part: name(streak.area), what: `${streak.fixes.length} fixes in ${name(streak.area)} in ${streak.days} days (${streak.fixes.slice(0, 6).join(', ')})` }
+    : spread ? { part: name(spread.area), what: scatterLine(spread) } : file ? { part: file.file, what: backLine(file) } : null;
+  if (!found) return [];
+  // in a prototype the short round (/anatomy step 0): ten lines, two ways on; after it, the full round
+  let prototype = true;
+  // the phase as the gate reads it (no levels file: production)
+  try { const f = join(root, 'workflow', 'levels.json'); prototype = readLevels(existsSync(f) ? readFileSync(f, 'utf8') : null).phase === 'prototype'; } catch { /* the short round */ }
+  const round = prototype ? `look at its shape before the next card there: ten lines, two ways on, you pick (/anatomy "${found.part}" short)` : 'look at how its flow is built before the next card there (/anatomy)';
+  return [`step back: ${found.what}: ${round}`];
 }
 
 /**
@@ -654,8 +675,18 @@ async function main() {
     // the code's state, when this card is likely to change a file it points at; the open cards are read only then (is one that work already?)
     let code = codeLines(config, [c], []).get(c.number);
     if (code) { try { code = codeLines(config, [c], listCards(board, run, { wholeText: true })).get(c.number) ?? code; } catch { /* the line without the card that does it */ } }
+    // the flow the card lands in, with its page or the first card's job of writing it (lib/flows.mjs): from the files it names
+    // or its "Touches" line, else its area's usual files
+    let flow = null;
+    try {
+      const area = (config.board.labels?.areas ?? []).find((a) => c.labels.includes(a));
+      const own = [...new Set([...filesNamed(`${c.title}\n${c.body ?? ''}`), ...(writtenFiles([c]).get(c.number) ?? [])])];
+      // its own files decide; its area's usual files only for a card that names none
+      const mine = own.length ? own : area ? areaFiles(shippedRecords(root), area).map((u) => u.file) : [];
+      if (mine.length) flow = flowLine(flowsFor(mine, await flowsOf(root, config)));
+    } catch { /* no flows to read: the card without the line */ }
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
-      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${code ? `\n${code}` : ''}\n\n${c.body}`);
+      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${code ? `\n${code}` : ''}${flow ? `\n${flow}` : ''}\n\n${c.body}`);
   } else if (argv.includes('--next')) {
     // what to build next, by the owner's labels and a fixed sum (lib/rank.mjs), never by a model's taste
     const all = listCards(board, run);

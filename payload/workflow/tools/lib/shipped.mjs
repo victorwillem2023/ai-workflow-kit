@@ -156,6 +156,50 @@ export function smallAreas(records, { min = 4, last = 12 } = {}) {
   return out;
 }
 
+// a repair: a bug card (a code health card is the reshape a step back asks for, not the part coming back)
+const REPAIR = (r) => r.type === 'bug';
+const FEATURE = (r) => r.type === 'feature' || r.type === 'ui';
+// the app's own code: no docs, no tests (a test fixed with the code says nothing about the code's shape)
+const SOURCE = (f) => !/\.md$/i.test(f) && !/^docs\//.test(f) && !/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.\w+$/.test(f);
+const tags = (rs) => rs.map((r) => (r.cards?.length ? r.cards.map((c) => `#${c}`).join('+') : r.topic));
+
+/**
+ * "This part keeps coming back", from the shipped records (below), one detector for the code: line under a card
+ * (lib/cardcode.mjs), the step back in npm run board -- --next, the review and the "came back" number: { files, scatter, cameBack }.
+ *   files     a source file repaired `twice` (2) times in the last `last` (50) ships right after a feature or ui ship changed it
+ *             (within `days`, 7), or changed in `often` (8) of them: [{ file, ships, back, repairs: [tag], of, lastAt }], the most first
+ *             (`lastAt`: its last such repair, so a step back can leave out an old one)
+ *   scatter   an area where `wide` (2) of its last `window` (5) labelled ships touched twice the files usual for their label
+ *             (the label's median, calibrate): [{ area, wide, of, ships: [tag], lastAt }]; a code health area never scatters
+ *   cameBack  of the last `recent` (30) ships, the repairs on source files a feature changed in the `days` before:
+ *             { n, of, parts: [{ part, n }] } (a part: the repair's area, else "no area")
+ */
+export function comingBack(records, { last = 50, often = 8, twice = 2, days = 7, window = 5, wide = 2, recent = 30 } = {}) {
+  const ms = days * 864e5;
+  const earlier = (r, all) => all.filter((p) => FEATURE(p) && new Date(p.at) < new Date(r.at) && new Date(r.at) - new Date(p.at) <= ms);
+  const backOn = (r, all) => { const before = earlier(r, all); return [...new Set(r.files)].filter((f) => SOURCE(f) && before.some((p) => p.files.includes(f))); };
+  const tail = records.slice(-last);
+  const count = new Map();
+  for (const r of tail) for (const f of new Set(r.files)) if (SOURCE(f)) count.set(f, { ships: (count.get(f)?.ships ?? 0) + 1, repairs: count.get(f)?.repairs ?? [] });
+  for (const r of tail.filter(REPAIR)) for (const f of backOn(r, records)) { const c = count.get(f); c.repairs.push(tags([r])[0]); c.lastAt = r.at; }
+  const files = [...count].map(([file, c]) => ({ file, ships: c.ships, back: c.repairs.length, repairs: c.repairs, of: tail.length, lastAt: c.lastAt ?? null }))
+    .filter((f) => f.back >= twice || f.ships >= often).sort((a, b) => b.back - a.back || b.ships - a.ships || a.file.localeCompare(b.file));
+  const usual = calibrate(records).by;
+  // (a code health card touches many files by design: its area does not scatter)
+  const scatter = [...new Set(records.flatMap((r) => r.areas ?? []))].filter((a) => !/code health/i.test(a)).map((area) => {
+    // a card with no effort label is measured against the unlabelled ones (calibrate's "none")
+    const size = (r) => usual[r.effort ?? 'none']?.files;
+    const mine = records.filter((r) => (r.areas ?? []).includes(area) && size(r)).slice(-window);
+    const spread = mine.filter((r) => r.files.length >= 2 * size(r));
+    return { area, wide: spread.length, of: mine.length, ships: tags(spread), lastAt: spread.at(-1)?.at ?? null };
+  }).filter((s) => s.wide >= wide).sort((a, b) => b.wide - a.wide || a.area.localeCompare(b.area));
+  const lately = records.slice(-recent);
+  const repairs = lately.filter((r) => REPAIR(r) && backOn(r, records).length);
+  const parts = new Map();
+  for (const r of repairs) { const p = name((r.areas ?? []).find((a) => !/code health/i.test(a)) ?? r.areas?.[0] ?? 'no area'); parts.set(p, (parts.get(p) ?? 0) + 1); }
+  return { files, scatter, cameBack: { n: repairs.length, of: lately.length, parts: [...parts].map(([part, n]) => ({ part, n })).sort((a, b) => b.n - a.n) } };
+}
+
 /** The files builders said got in the way of `min` (2) cards or more: [{ file, cards: [tag], whys }], the most named first. */
 export function hardFiles(records, { min = 2 } = {}) {
   const m = new Map();
@@ -217,6 +261,9 @@ export function tookLines(all, { since = null, min = 5 } = {}) {
   const others = recent.filter((r) => r.others?.length).slice(-6).reverse();
   if (others.length) out.push(`  the review's "other" findings, in its words: ${others.map((r) => `${r.others.join(', ')} (${tag(r)})`).join('; ')}`);
   for (const p of reviewPatterns(all)) out.push(`  the review found ${p.say} on ${p.cards} of the last ${p.of} reviewed cards: the plan is not catching it (a line in the spec's template or a check, through /lesson)`);
+  // double work as a number: repairs on files a feature had just changed (comingBack above)
+  const back = comingBack(all).cameBack;
+  if (back.n) out.push(`  came back: ${back.n} of the last ${back.of} ships repaired files a feature changed in the 7 days before (${back.parts.slice(0, 4).map((p) => `${p.part} ${p.n}`).join(', ')}): the shape there was chosen too early (npm run board -- --next says where to step back)`);
   const byKit = kitLine(all);
   if (byKit) out.push(byKit);
   const hard = hardFiles(all).slice(0, 3);

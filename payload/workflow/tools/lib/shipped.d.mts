@@ -18,3 +18,5 @@ export function areaFiles(records: ShipRecord[], area: string, o?: { last?: numb
 export function reviewPatterns(records: ShipRecord[], o?: { last?: number }): { kind: string; say: string; cards: number; of: number }[];
 export function kitLine(records: ShipRecord[], o?: { min?: number }): string | null;
 export function tookLines(all: ShipRecord[], o?: { since?: Date | null; min?: number }): string[];
+export interface ComingBack { files: { file: string; ships: number; back: number; repairs: string[]; of: number; lastAt: string | null }[]; scatter: { area: string; wide: number; of: number; ships: string[]; lastAt: string | null }[]; cameBack: { n: number; of: number; parts: { part: string; n: number }[] } }
+export function comingBack(records: any[], o?: { last?: number; often?: number; twice?: number; days?: number; window?: number; wide?: number; recent?: number }): ComingBack;

@@ -16,3 +16,5 @@ export function pageStates(pages: { name: string; text: string }[]): { slug: str
 export function anatomyLine(pages: { slug: string; lookedAt: string | null }[], codeFiles: number, options?: { every?: number; now?: Date }): string | null;
 export function anatomyTable(rows: Row[], n?: number): string;
 export function flowDetail(r: Row): string;
+export function pageSkeleton(r: any, today: string): string;
+export function shortLines(o: { part: string; flows?: { name: string; files: Set<string>; page: string | null; text?: string }[]; files?: string[]; back?: { file: string; ships: number; back: number; of: number }[]; records?: { at: string; topic: string; cards?: number[]; type?: string | null; subject?: string; lines: number; files: string[] }[] }): string[];

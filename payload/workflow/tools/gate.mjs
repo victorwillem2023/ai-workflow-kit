@@ -32,6 +32,8 @@ import { isPlumbing, limitOf, lineCount, oversize, sizeSetup, switchToWork, size
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { securityAdvice, addedLines } from './lib/securityscan.mjs';
 import { hostileAdvice } from './lib/hostilecheck.mjs';
+import { addedRanges, reuseFindings, reuseLines } from './lib/likeness.mjs';
+import { codeFiles } from './lib/flows.mjs';
 import { findStaleRefs, newStaleRefs, staleKey } from './lib/docrefs.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
@@ -237,7 +239,17 @@ function adviceLines() {
   // new files that git does not know yet count as added: the code, and the tests that say what it refuses
   const fresh0 = git('ls-files', '--others', '--exclude-standard', '--', codeDir, 'tests').split('\n').map((x) => x.trim());
   for (const f of fresh0.filter((x) => x && existsSync(x))) fresh.set(f, lines(readFileSync(f, 'utf8')));
-  return [...securityAdvice(diff, fresh, config.security), ...hostileAdvice(diff, fresh, config.security), ...dataAdvice(diff, fresh, config), ...notRead(changedFiles().filter((f) => existsSync(f))).advice];
+  return [...securityAdvice(diff, fresh, config.security), ...hostileAdvice(diff, fresh, config.security), ...dataAdvice(diff, fresh, config), ...notRead(changedFiles().filter((f) => existsSync(f))).advice, ...reuseAdvice()];
+}
+// reuse before new (lib/likeness.mjs): a function the change adds that looks like one already there, a named number written
+// again; every code file is read once (about half a second on 800 files), and only when code changed
+function reuseAdvice() {
+  // its own diff: every code file the change adds lines to, wherever it lives (not only security.code)
+  // the prefixes set, so a git config with other ones (diff.mnemonicPrefix, diff.noprefix) still names the files
+  const added = addedRanges(gitOk('diff', '-U0', '--diff-filter=d', '--src-prefix=a/', '--dst-prefix=b/', '--no-color', base) ?? '');
+  for (const f of git('ls-files', '--others', '--exclude-standard').split('\n').map((x) => x.trim()).filter((x) => x && isCode(x) && existsSync(x))) added.set(f, new Set(lines(readFileSync(f, 'utf8')).map((_, i) => i + 1)));
+  if (![...added.keys()].some((f) => isCode(f))) return [];
+  try { return reuseLines(reuseFindings(new Map(codeFiles('.', config).map((f) => [f, readFileSync(f, 'utf8')])), added)); } catch { return []; }
 }
 // a library a change adds that docs/STACK.md does not name (only when the project has a STACK.md)
 function depsLines() {

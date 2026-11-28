@@ -1,27 +1,32 @@
 ---
 name: anatomy
-description: Look at how one part of {{PROJECT}}'s code is built, and plan its clean-up ("/anatomy", "/anatomy to-a-top", "the code feels taped together", "where does this repeat itself?"): a script lists the flows worst first (a kind spread over shared steps, rules written twice, look-alike functions, fixes); you read one flow, write its jobs in order and where each lives now, mark two homes, flags in shared steps and jobs with no home, write the end state, and propose the clean-up as cards in order for a yes. Never changes code. One flow per round. Run from the main folder.
+description: Look at how one part of {{PROJECT}}'s code is built, and plan its clean-up ("/anatomy", "/anatomy to-a-top", "/anatomy to-a-top short" for a step back's ten lines, "the code feels taped together", "where does this repeat itself?"): a script lists the flows worst first (a kind spread over shared steps, rules written twice, look-alike functions, fixes); you read one flow, write its jobs in order and where each lives now, mark two homes, flags in shared steps and jobs with no home, write the end state, and propose the clean-up as cards in order for a yes. Never changes code. One flow per round. Run from the main folder.
 model: opus
 ---
 
-# /anatomy  or  /anatomy <flow>
+# /anatomy  or  /anatomy <flow>  or  /anatomy <part> short
 
 The kit's checks stop new duplication; this goes back over code written before them, one flow at a time. A flow is one path
 through the app from what someone asks to what they get (a hike to a top, a checkout). Its **jobs** are the steps it takes in
 order, and each job should have **one home**: one file and function. The script finds where that is not so; you read the flow
 and say what it should be; the owner decides; the cards do it. Nothing in the code changes in this skill.
 
+## 0. The short round (`short`: the step back in a prototype)
+
+`npm run anatomy -- --short <part>` (the flow, file or area the `step back:` line named): the flow's page, the files that keep
+coming back, the last five ships. Read nothing more. Answer in at most ten lines: which job has no home or two (file, function),
+and two ways on: keep the shape, and what it keeps costing (the repairs printed), or reshape first, and what that takes (about
+how many cards). Ask which (AskUserQuestion). Make one card only for the reshape picked (step 4's way); keep makes none.
+Then stop: the full round below is for when the owner asks for it.
+
 ## 1. Which flow
 
-`npm run anatomy`: the flows, worst first. A flow comes from `anatomy.flows` in `workflow/config.json`, the app map's kinds, or
-a kind the code asks about in several shared steps (`shape: loop`). Per flow: its files; how many shared steps ask about it (a
-kind check like `shape === 'loop'`, or one of its flags); rules written twice (one name in two files, one list of numbers under
-two names); look-alike functions; fixes in four weeks; whether it has a page (`docs/anatomy/<flow>.md`) and when it was looked at.
+`npm run anatomy`: the flows, worst first (from `anatomy.flows` in `workflow/config.json`, the app map's kinds, or a kind the
+code asks about in several shared steps), each with its files, the shared steps that ask about it, rules written twice,
+look-alike functions, fixes in four weeks and its page (`docs/anatomy/<flow>.md`).
 
 - **A flow was named**: take it. Otherwise say the first three in plain words ("Hikes to a top: asked about in 14 shared steps,
-  a rule written twice, 10 fixes in four weeks") and ask which (AskUserQuestion; the worst one recommended, or the one a
-  `step back:` line names).
-- The numbers are leads, not verdicts: a coarse app map gives a flow files it hardly uses. Your reading decides.
+  10 fixes in four weeks") and ask which (AskUserQuestion; the worst recommended). The numbers are leads; your reading decides.
 
 ## 2. Read the flow, write its shape today
 
@@ -36,18 +41,14 @@ Write the jobs in order (five to twelve), each with where it lives now (file, fu
 - **no clear home**: the job is done in bits across files that are named for other jobs;
 - **a name that says another job**: a file whose name says one job while it does another.
 
-When the flow has flags the script does not know yet (properties its shared steps branch on), propose them for
-`anatomy.flows`: `"<flow>": { "files": ["<its folder or files>"], "flags": ["wayUp", "mustPass"] }`. From then on the script
-counts them everywhere, with no AI, and the next round compares.
+Flags the script does not know yet (properties its shared steps branch on): propose them for `anatomy.flows`
+(`"<flow>": { "files": [...], "flags": ["wayUp"] }`), so the next round counts them with no AI.
 
 ## 3. The end state
 
-One sentence: how this flow should be built (".. is one small pipeline in one folder: the top, the ways up, the climb, fitted
-to one day or several; the loop planner never runs for a top"). Then each job's target home. Look across flows: a job two
-flows both do ("judge whether the goal was reached" for tops and for named trails) is one home both use, not two.
-
-The end state follows the root `CLAUDE.md`: one job, one home (rule 15), a shared step does not ask the kind (rule 14), a rule in
-one place (rule 13). Name what has to move or be split first, and what it costs.
+One sentence: how this flow should be built ("one small pipeline in one folder: the top, the ways up, the climb, fitted to one day or several"), then each
+job's target home. A job two flows both do is one home both use. It follows the root `CLAUDE.md` rules 13 to 15; name what
+has to move or be split first, and what it costs.
 
 ## 4. The move plan, as cards
 
@@ -56,8 +57,8 @@ Propose, in this order, each with a title, what it changes, and `Depends on: #<n
 1. **A before-and-after check first**, when the flow has none: a script that runs the flow's real cases and records their
    results (the project's own `measure:<flow>`, writing `results.json`), so `npm run measure -- --compare` shows each refactor
    moved nothing.
-2. **Refactor cards**, in dependency order: each moves code toward its home with no change to what anyone sees (same routes,
-   same results, the same tests passing before and after; root `CLAUDE.md` rule 6).
+2. **Refactor cards**, in dependency order: each moves code toward its home with no change to what anyone sees (root
+   `CLAUDE.md` rule 6).
 3. **The behaviour cards those refactors unlock**: the fixes that were hard while a job had two homes.
 
 Show the shape, the end state and the plan, then ask (AskUserQuestion): make the cards, change something first, or stop. Only
@@ -67,12 +68,12 @@ on yes: each card with `npm run board -- --add "<title>" --label <type> --body-f
 
 ## 5. Write the page
 
-`docs/anatomy/<flow>.md` (the shape: `docs/anatomy/README.md`): the jobs in order, each one's home today and in the end state,
+`docs/anatomy/<flow>.md` (the shape: `docs/anatomy/README.md`; with none yet, `npm run anatomy -- --flow <name> --page` writes its skeleton): the jobs in order, each one's home today and in the end state,
 the marks, the end state and the cards in their order on its "Cards:" line (a goal on this kind takes them in first, so the
 reshaping is offered before fixes on the old shape), with today's date on "Looked at". Add its row to `docs/ARCHITECTURE.md`, *Flows and
 their jobs*. The page is the owner's doc; commit it with `node workflow/scripts/session.mjs --commit-notes "Anatomy: <flow>"`
-when the owner says so. From then on `/spec` names the job a card changes from it, `/review` checks each job against it, and
-the next round of `/anatomy <flow>` starts from it and says what moved.
+when the owner says so. From then on `/spec`, `/review` and the
+next round of `/anatomy <flow>` work from it.
 
 A worked example, the first round done by hand on a real project: `.claude/skills/anatomy/example.md`. Read it on a project's
 first round.

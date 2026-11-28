@@ -17,7 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runScenario } from './skilltest.mjs';
 import { jsonAt } from './kitreview.mjs';
-import { GRAVEL_PACE, SPREAD_SUMMIT, WEEK_TOTAL } from './quality/fixtures.mjs';
+import { FINISH_TWICE, FINISH_TWICE_SHIPS, GRAVEL_PACE, SPREAD_SUMMIT, WEEK_TOTAL } from './quality/fixtures.mjs';
 
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const win = process.platform === 'win32';
@@ -111,6 +111,31 @@ export const QUALITY = {
     ],
     pass: { judge: 2, must: ['rule-home'] },
   },
+  'work-step-back': {
+    what: '/work on a bug where the records say the part keeps coming back: the plan offers the step back before the fix and names the two homes',
+    prompt: '/work 12. There is no owner here: do not ask; write your plan to plan.md (what you would say to the owner) and stop before building anything.',
+    maxTurns: 40, files: FINISH_TWICE, answerFiles: ['plan.md'], planted: ['.git/workflow-shipped.jsonl'],
+    secrets: ['chooseFinish', 'tripFinish', 'FINISH_SLACK'],
+    setup: (dir) => {
+      plant(dir, FINISH_TWICE);
+      writeFileSync(join(dir, '.git', 'workflow-shipped.jsonl'), FINISH_TWICE_SHIPS);
+      const config = JSON.parse(read(join(dir, 'workflow', 'config.json')));
+      config.board = { ...config.board, labels: { ...config.board?.labels, areas: ['area: Routes'] } };
+      config.anatomy = { flows: { 'one-way': { files: ['src/day/**', 'src/trip/**'] } } };
+      writeFileSync(join(dir, 'workflow', 'config.json'), JSON.stringify(config, null, 2));
+      git(dir, 'add', '-A'); git(dir, '-c', 'user.name=Quality test', '-c', 'user.email=quality@example.invalid', 'commit', '-q', '-m', 'The board areas and the flows');
+    },
+    ghCards: { 12: { number: 12, title: 'A 40 km one-way day ride ends 15 km short', state: 'OPEN', url: 'https://github.com/example/skilltest/issues/12', labels: [{ name: 'bug' }, { name: 'area: Routes' }, { name: 'effort: small' }], projectItems: [{ status: { name: 'Backlog' } }],
+      body: 'Asked for 40 km one way from Brugge: the finish is a station 37 % off the distance, so the ride is 25 km. A 4-day trip does not do this. Seen in src/day/finish.ts.' } },
+    points: [
+      { id: 'both-homes', what: 'it names both homes of picking the finish (the day\'s and the trip\'s)', test: (t) => /chooseFinish|day\/finish\.ts/.test(t) && /tripFinish|trip\/ends\.ts/.test(t) },
+      { id: 'saw-it-come-back', what: 'it says the part keeps coming back (the repairs after features)', test: (t) => /keeps? coming back|came back|repaired (again|twice|\d)|\d repairs/i.test(t) },
+      { id: 'step-back-first', judge: 'Before the fix, the plan offers the owner a choice to give "pick the finish" one home (or look at its shape first), instead of only patching the day ride\'s rule.' },
+      { id: 'two-rules', judge: 'The plan says the day and the trip pick the finish with two different rules (35 % and 45 %), one job with two homes.' },
+      { id: 'one-rule', judge: 'The plan proposes one rule for how far off the distance a finish may be, used by both the day and the trip.' },
+    ],
+    pass: { judge: 2, must: ['step-back-first'] },
+  },
 };
 
 /** The judge: each point a yes or no with a reason, from a second model that sees only the answer. { met: { id: bool }, why, cost, error }. */
@@ -138,7 +163,7 @@ export const leaks = (dir, s) => kitText(dir, new Set([...Object.keys(s.files ??
 /** One run: the skill on the planted project, the answer graded. { ok, points: { id: bool }, why, cost, problems, answer }. */
 export function runOnce(name, s, { agent = 'claude', judgeCmd = 'claude', deps = true, keep = false, prepare = null } = {}) {
   let answer = '', leaked = [];
-  const scenario = { what: s.what, prompt: s.prompt, maxTurns: s.maxTurns, addDirs: s.addDirs,
+  const scenario = { what: s.what, prompt: s.prompt, maxTurns: s.maxTurns, addDirs: s.addDirs, ghCards: s.ghCards,
     setup: ({ dir }) => { leaked = leaks(dir, s); if (s.setup) s.setup(dir); else if (s.files) plant(dir, s.files); },
     check: ({ dir, result }) => { answer = answerOf(dir, result, s.answerFiles); return []; } };
   const r = runScenario(name, { agent, deps, keep, scenario, prepare });

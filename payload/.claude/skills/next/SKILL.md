@@ -48,9 +48,9 @@ are. Add nothing, read no card or board page, and stop.
      can start"), as a next step (`/work <n>`; picking a card still to sort lets it in).
    - **`where you stopped`** with *careful: ... done already*: the note points at a card that is done; take the next card from
      the board, not from the note.
-   - **`step back:`**: one area had a run of fixes in a few days, spread too thin for any file to stand out. A next step,
-     before its next fix: "<Area> had <n> fixes this week: stop patching it, look at how it is built and plan the
-     clean version, about an hour; you get the clean-up as cards for your yes (/anatomy <flow>)". Its cards' `/spec` drafts two
+   - **`step back:`**: a part keeps coming back (a run of fixes, changes spread over many files, or a file repaired right
+     after features). A next step, before its next card: "<Part> keeps coming back (<why, in a few words>): look at its
+     shape first, ten lines and two ways on for you to pick (the command the line ends with)". Its cards' `/spec` drafts two
      designs whatever the phase.
    - **`anatomy:`** (no flow looked at yet, or one not for two months): one next step, never before a card in progress: "See
      how one part of the code is built and where it repeats itself, about 30 minutes; you get a clean-up plan as cards for your

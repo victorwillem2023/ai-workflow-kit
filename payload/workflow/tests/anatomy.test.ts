@@ -2,8 +2,8 @@
 // flow brings into code it does not own, rules written twice, functions that are close but not the same, and when /next says so.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { anatomyLine, codeKinds, comparisons, fixesPerFlow, flagsOf, namedFlows, pageStates, planCards, scoreFlows } from '../../workflow/tools/lib/anatomy.mjs';
-import { lookAlikes, repeatedRules } from '../../workflow/tools/lib/likeness.mjs';
+import { anatomyLine, codeKinds, comparisons, fixesPerFlow, flagsOf, namedFlows, pageSkeleton, pageStates, planCards, scoreFlows, shortLines } from '../../workflow/tools/lib/anatomy.mjs';
+import { addedRanges, lookAlikes, repeatedRules, reuseFindings, reuseLines } from '../../workflow/tools/lib/likeness.mjs';
 import { matchesAny } from '../../workflow/tools/lib/glob.mjs';
 
 const files = new Map([
@@ -66,5 +66,48 @@ describe('the shape of the code', () => {
     assert.equal(anatomyLine([], 5), null, 'too little code to have a shape yet');
     assert.equal(anatomyLine([{ slug: 'shape-summit', lookedAt: '2026-11-01' }], 40, { now: new Date('2026-11-20') }), null);
     assert.match(anatomyLine([{ slug: 'shape-summit', lookedAt: '2026-06-01' }], 40, { now: new Date('2026-11-20') }) ?? '', /shape-summit was last looked at 2026-06-01/);
+  });
+});
+
+describe('a flow page started by the script, and the short round', () => {
+  const row = { name: 'one-way', from: 'config', files: 2, fileList: ['src/end.ts', 'src/way.ts'], spread: 0, kindChecks: [], ratchets: [], rules: [], alikes: [], fixes: [], score: 0, page: null };
+  it('writes the skeleton with the files and findings, left "not yet" looked at until the jobs are filled', () => {
+    const text = pageSkeleton(row, '2026-11-28');
+    assert.match(text, /^# one-way\n/);
+    assert.match(text, /its files \(2\): src\/end\.ts, src\/way\.ts/);
+    assert.deepEqual(pageStates([{ name: 'one-way', text }]), [{ slug: 'one-way', lookedAt: null }]);
+  });
+  it('prints the page, what keeps coming back there and its last five ships, and nothing more', () => {
+    const ships = [1, 2, 3, 4, 5, 6].map((d) => ({ at: `2026-11-0${d}T10:00:00Z`, topic: `t${d}`, cards: [d], type: 'bug', subject: `fix ${d}`, lines: 10 * d, files: ['src/end.ts'] }));
+    const lines = shortLines({ part: 'one-way', flows: [{ name: 'one-way', files: new Set(['src/end.ts']), page: 'docs/anatomy/one-way.md', text: '# One way\n- End state: one pipeline.' }], files: ['src/end.ts'],
+      back: [{ file: 'src/end.ts', ships: 6, back: 3, of: 6 }], records: ships });
+    assert.match(lines[0], /^The short round for one-way \(\/anatomy step 0: answer in at most ten lines/);
+    assert.deepEqual(lines.slice(1, 3), ['flow: one-way, its page docs/anatomy/one-way.md:', '# One way\n- End state: one pipeline.']);
+    assert.match(lines[3], /keeps coming back here: src\/end\.ts \(3 repairs after features, in 6 of the last 6 ships\)/);
+    assert.match(lines[4], /^the last 5 ships here: #6 bug, "fix 6" \(60 lines, 2026-11-06\); .*#2 bug/);
+  });
+});
+
+describe('reuse before new, on what a change adds', () => {
+  const body = (name: string, extra = '') => [`function ${name}(trip) {`, '  const days = trip.days.filter((d) => d.ok);', '  const total = days.reduce((s, d) => s + d.km, 0);', '  const longest = days.reduce((m, d) => Math.max(m, d.km), 0);', '  if (total > 200) return { total, longest, warn: true };', '  const avg = total / Math.max(1, days.length);', `  return { total, longest, avg${extra} };`, '}'].join('\n');
+  it('reads the lines a diff adds', () => {
+    assert.deepEqual([...(addedRanges('+++ b/src/a.ts\n@@ -3,0 +4,2 @@\n+x\n+y\n@@ -9 +11 @@\n-a\n+b\n').get('src/a.ts') ?? [])], [4, 5, 11]);
+  });
+  it('names a new function that looks like one already there, and a named number written again; an old pair says nothing', () => {
+    const files = new Map([['src/old.ts', body('chooseDays') + '\nexport const MAX_DAY_KM = 40;\n'], ['src/new.ts', body('pickDays', ', fresh: true') + '\nconst MAX_DAY_KM = 40;\n']]);
+    const added = new Map([['src/new.ts', new Set(Array.from({ length: 10 }, (_, i) => i + 1))]]);
+    const found = reuseFindings(files, added);
+    assert.deepEqual(found.map((x) => [x.fresh.file, x.home.file]), [['src/new.ts', 'src/old.ts'], ['src/new.ts', 'src/old.ts']]);
+    assert.match(reuseLines(found)[1], /^advice: src\/new\.ts:9 MAX_DAY_KM is written again, whose home is src\/old\.ts:9:/);
+    assert.match(reuseLines(found)[0], /^advice: src\/new\.ts:1 pickDays looks like chooseDays \(\d+% alike\), whose home is src\/old\.ts:1 \(chooseDays\): use that home, or say why not/);
+    assert.deepEqual(reuseFindings(files, new Map()), [], 'nothing added: nothing said');
+    const edited = new Map([['src/new.ts', new Set([2, 3, 4, 5, 6])]]);
+    assert.deepEqual(reuseFindings(new Map([['src/old.ts', body('chooseDays')], ['src/new.ts', body('pickDays', ', fresh: true')]]), edited), [], 'an old function a fix rewrote is not new');
+    const steps = new Map([['src/old.ts', 'export const STEPS = [0, 0.04, 0.1];\n'], ['src/new.ts', 'const STEPS = [0, 0.04, 0.1];\n']]);
+    assert.equal(reuseFindings(steps, new Map([['src/new.ts', new Set([1])]])).length, 1, 'a named list copied is one finding, not two');
+    const other = new Map([['src/old.ts', 'export const MAX_DAY_KM = 40;\n'], ['src/new.ts', 'const MAX_DAY_KM = 60;\n']]);
+    assert.deepEqual(reuseFindings(other, new Map([['src/new.ts', new Set([1])]])), [], 'one name with two values is two rules, not a copy');
+    const third = new Map([...other, ['src/b.ts', 'const MAX_DAY_KM = 60;\n']]);
+    assert.deepEqual(reuseFindings(third, new Map([['src/new.ts', new Set([1])]])).map((x) => x.home.file), ['src/b.ts'], 'the copy of 60 is named against the file that holds 60');
   });
 });

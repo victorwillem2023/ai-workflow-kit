@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { churn, fixStreaks, hotspots } from './hotspots.mjs';
-import { FILE, hardFiles, parseRecords } from './shipped.mjs';
+import { comingBack, FILE, hardFiles, parseRecords } from './shipped.mjs';
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const git = (root, ...a) => { try { return execFileSync('git', a, { cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, maxBuffer: 64 << 20 }); } catch { return ''; } };
@@ -39,5 +39,6 @@ export function codeHotspots(root, config, { bugs = [], closed = [], days = 90, 
   const common = git(root, 'rev-parse', '--git-common-dir').trim();
   const flaky = common ? Object.keys(readJson(join(resolve(root, common), 'workflow-flaky.json')) ?? {}) : [];
   const fixes = fixStreaks(recentFixes(root, closed), config.board?.fixStreak);
-  return hotspots({ changes, baseline, bugs, flaky, hard: hardFiles(shippedRecords(root)), fixes, days, n });
+  const records = shippedRecords(root);
+  return hotspots({ changes, baseline, bugs, flaky, hard: hardFiles(records), fixes, back: comingBack(records), days, n });
 }

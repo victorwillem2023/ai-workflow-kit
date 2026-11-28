@@ -20,12 +20,13 @@ const git = (cwd, ...a) => execFileSync('git', a, { cwd, encoding: 'utf8', stdio
 const commits = (dir) => Number(git(dir, 'rev-list', '--all', '--count'));
 const kitParts = (text) => [...String(text).matchAll(/<!-- kit:([\w-]+) -->[\s\S]*?<!-- \/kit:\1 -->/g)].map((m) => m[0]).join('\n');
 
-/** A fake gh on PATH: records every call (gh-calls.jsonl) and answers like an empty board. */
-function fakeGh(bin, log) {
+/** A fake gh on PATH: records every call (gh-calls.jsonl) and answers like an empty board; `cards` ({ <n>: issue JSON }) answers `issue view <n>`. */
+function fakeGh(bin, log, cards = {}) {
   mkdirSync(bin, { recursive: true });
   const js = join(bin, 'gh.mjs');
   writeFileSync(js, `import { appendFileSync } from 'node:fs';\nconst a = process.argv.slice(2);\nappendFileSync(${JSON.stringify(log)}, JSON.stringify(a) + '\\n');\n`
-    + `const s = a.join(' ');\nprocess.stdout.write(/item-list/.test(s) ? '{"items":[]}' : /field-list/.test(s) ? '{"fields":[]}' : /\\b(list|search)\\b/.test(s) ? '[]' : /issue create/.test(s) ? 'https://github.com/example/skilltest/issues/1' : '{}');\n`);
+    + `const cards = ${JSON.stringify(JSON.stringify(cards))};\nconst card = a[0] === 'issue' && a[1] === 'view' ? JSON.parse(cards)[a[2]] : null;\n`
+    + `const s = a.join(' ');\nif (card) { process.stdout.write(JSON.stringify(card)); process.exit(0); }\nprocess.stdout.write(/item-list/.test(s) ? '{"items":[]}' : /field-list/.test(s) ? '{"fields":[]}' : /\\b(list|search)\\b/.test(s) ? '[]' : /issue create/.test(s) ? 'https://github.com/example/skilltest/issues/1' : '{}');\n`);
   writeFileSync(join(bin, 'gh'), `#!/bin/sh\nexec node "${js}" "$@"\n`, { mode: 0o755 });
   writeFileSync(join(bin, 'gh.cmd'), `@node "${js}" %*\r\n`);
 }
@@ -288,7 +289,7 @@ export function runScenario(name, { agent = 'claude', deps = true, keep = false,
     // makes another one instead (scripts/qualitytest.mjs: a real project at a commit)
     if (prepare) prepare(dir); else cpSync(template(deps), dir, { recursive: true });
     s.setup?.({ dir });
-    fakeGh(join(tmp, 'bin'), log);
+    fakeGh(join(tmp, 'bin'), log, s.ghCards);
     const before = state(dir);
     // WORKFLOW_GH too: the kit's scripts run gh with no shell (lib/gh.mjs), so on Windows they would find the real gh.exe, not gh.cmd
     const env = { ...process.env, PATH: `${join(tmp, 'bin')}${win ? ';' : ':'}${process.env.PATH}`, WORKFLOW_GH: join(tmp, 'bin', 'gh.mjs') };
