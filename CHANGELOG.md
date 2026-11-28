@@ -2,6 +2,14 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.32.0**: **every plan says which kind of thing it builds on, a second kind checks the design, and a part that keeps
+  breaking is reshaped before its next fix.** A spec's `Extends:` line names the seam it adds a kind to or changes, a new
+  seam made first, or none with why; the gate refuses an approved spec without it. Adding a seam's second kind needs an
+  `Interface: keeps | changes: <what>` line, from a draft of that kind against the interface. A `step back:` is a stop:
+  `/work` plans the reshape first, and only the owner's reason lets the fix go first (`npm run board -- --skip-step-back
+  <n> "<why>"`, counted by `npm run health`). The project's rules 1, 2 and 8 say the same. After updating: a waiting spec
+  gets its `Extends:` line before it is approved; the `CLAUDE.md` section updates with the kit. Qualitytest
+  `work-step-back` 0.93 (was 0.87), `spec-rule-home` 1.00, `work-bug-home` 1.00.
 - **4.31.0**: **a shared type may not gain optional fields, and a folder may not get wider, in every phase.** On
   Trailsmith the shared candidate type had 25 optional fields and `src/core` held 121 files side by side. The *shapes*
   check (TypeScript) holds the types listed in `shapes` and each seam's interface at their count of optional fields; the
