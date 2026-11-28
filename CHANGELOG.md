@@ -2,6 +2,15 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.30.0**: **the kinds an app has several of are declared once, as seams, and the gate keeps them from spreading in
+  every phase.** On Trailsmith, kind checks spread over shared steps while every structure check only advised in a
+  prototype. A seam in `workflow/config.json` names a kind (its interface, its kinds' own files, what asks "which kind is
+  this", its kind names, an optional front door); the new *seams* check counts those asks outside the kinds' files and
+  fails a rise in any phase, and a door lets the outside import only the folder's index and the interface. Layer rules
+  take `allow` (a front door for any folder), ratchets take `exclude`. `npm run anatomy -- --seams` proposes seams
+  from the code, `/setup` asks for them before the first feature, and `npm run health` starts with the files a card
+  touches and the new files a card adds. After updating: `anatomy.flows` are seams now (their files still counted);
+  fill in each one's interface, kinds' files and asks with the agent, then `npm run gate -- --update-baseline`.
 - **4.29.0**: **what a skill tells you reads in a minute, starts from an example and ends with what it needs from you.**
   On Trailsmith plans and reports were long lists of files, functions, commands and counts with the ask buried; the owner
   had to ask "what do you need from me?". The project's `CLAUDE.md` (*Writing style*) now says: the point first, with an
