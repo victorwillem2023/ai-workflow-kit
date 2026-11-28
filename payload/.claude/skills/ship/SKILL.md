@@ -140,14 +140,14 @@ In plain language, with an example wherever a term is technical: what changed, a
   line names the `--add` to run; add `--label "area: Code health"` when the board has it).
 - Anything still open is sorted as `.claude/skills/build/try-it.md` says (*Open points are sorted*: inside the card, a
   question, routine, or new work, made and put in the goal or parked, then said), never a bare "unsure".
-- **What it took**: `--finish` kept the size of the change by itself. Add what only this chat knows, once, never asking the
-  owner:
+- **What it took**: `--finish` kept the size, the tokens and the rounds by itself. Add what only this chat knows, once, never
+  asking the owner:
 
-      npm run shipped -- --note <topic> --rounds <n> --review "<kind>=<n>, ..." --hard "<file>: <what got in the way>"
+      npm run shipped -- --note <topic> --review "<kind>=<n>, ..." --hard "<file>: <what got in the way>"
 
-  - `--rounds`: how often the owner tried it and sent it back before saying done (0 when the first version was it).
   - `--review`: what step 2's review found, counted by kind: `missing`, `extra`, `tests`, `two-ways`, `messier`,
-    `rule-copied`, `safety`, `data`, `other`; `--review none` for a review that found nothing. No review ran: leave it out.
+    `rule-copied`, `safety`, `data`, `other` with a few words (`other=2 (naming; dead code)`); `--review none` for a
+    clean review. No review ran: leave it out.
   - `--hard`, at most three, only when true: a file that made this card harder than it had to be, and why in a few words
     ("src/core/plan.ts: every caller builds its own week"). A file named on two cards becomes a suggestion in
     `npm run health` and under the next card that will change it, so name the cause, never a complaint. Nothing got in the

@@ -200,6 +200,17 @@ export function readCard(board, run, number) {
     labels: (c.labels ?? []).map((l) => l.name), column: onBoard?.status.name ?? null };
 }
 
+/** What a new card lacks of the labels the ranking, the review and the grouping read (a type, an area, an effort), each with the
+ *  command that sets it: [] when it has them, or when the config names no such labels. */
+export function missingLabels(board, number, labels) {
+  const groups = labelGroups(board);
+  const word = (l) => l.replace(/^[^:]*:\s*/, '');
+  return [['type', groups.types, `gh issue edit ${number} --repo ${board.repo} --add-label <${groups.types.join('|')}>`],
+    ['area', groups.areas, `gh issue edit ${number} --repo ${board.repo} --add-label "<${groups.areas.join('|')}>"`],
+    ['effort', groups.effort, `npm run board -- --rate ${number} effort <${groups.effort.map(word).join('|')}>`]]
+    .filter(([, names]) => names.length && !names.some((n) => labels.includes(n))).map(([what, , fix]) => `no ${what} (${fix})`);
+}
+
 /**
  * Rates card #number in one label group (value, effort, feasibility): sets "<group>: <word>" and takes off the group's other
  * labels, so a card never holds two values. The words are the config's (board.labels.<group>). Returns the label set.

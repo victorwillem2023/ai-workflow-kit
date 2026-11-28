@@ -2,7 +2,7 @@
 // Every test uses a fake `gh` runner that answers from memory and records the argument lists; no network.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { createCard, moveCard, rateCard, commentCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, boardCache, BoardError } from '../../workflow/tools/lib/board.mjs';
+import { missingLabels, createCard, moveCard, rateCard, commentCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, boardCache, BoardError } from '../../workflow/tools/lib/board.mjs';
 import type { Board, GhResult } from '../../workflow/tools/lib/board.mjs';
 
 const COLUMNS = ['Backlog', 'Needs a board or decision', 'Ready', 'In progress', 'Waiting for your check', 'Done'];
@@ -284,6 +284,13 @@ describe('the board tool', () => {
     }
     const gh = fakeGh(TYPED_COLUMNS);
     assert.equal(createCard(typed, gh.run, { title: 'A new idea', labels: ['feature', 'area: Trips'], column: 'Backlog' }).number, 42);
+  });
+
+  it('add names the type, area and effort a new card lacks, each with the command that sets it', () => {
+    const labelled = { ...typed, repo: 'o/r', labels: { areas: ['area: Trips', 'area: UI'], effort: ['effort: small', 'effort: medium'] } };
+    assert.deepEqual(missingLabels(labelled, 9, ['feature']), ['no area (gh issue edit 9 --repo o/r --add-label "<area: Trips|area: UI>")', 'no effort (npm run board -- --rate 9 effort <small|medium>)']);
+    assert.deepEqual(missingLabels(labelled, 9, ['feature', 'area: UI', 'effort: small']), []);
+    assert.deepEqual(missingLabels({ ...board, types: [] }, 9, []), [], 'a config with no such labels asks for none');
   });
 
   it('showing a card returns its title, text, labels and column', () => {

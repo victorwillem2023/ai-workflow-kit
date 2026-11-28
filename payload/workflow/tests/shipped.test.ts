@@ -2,7 +2,8 @@
 // say together: what the effort labels really mean here, which files got in the way, what the review keeps finding.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addRecord, areaFiles, calibrate, hardFiles, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, tookLines, withNote } from '../../workflow/tools/lib/shipped.mjs';
+import { addRecord, areaFiles, calibrate, hardFiles, otherWords, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, tookLines, withNote } from '../../workflow/tools/lib/shipped.mjs';
+import { chatWork } from '../../workflow/tools/lib/chatwork.mjs';
 import { rankCards, scoreCard } from '../../workflow/tools/lib/rank.mjs';
 import { hotspots } from '../../workflow/tools/lib/hotspots.mjs';
 
@@ -38,6 +39,18 @@ describe('what the builder notes at /ship', () => {
   it('reads the review\'s findings by kind; an unknown kind counts as other, none as a clean review', () => {
     assert.deepEqual(parseReview('two-ways=1, tests: 2; naming'), { 'two-ways': 1, tests: 2, other: 1 });
     assert.deepEqual([parseReview('none'), parseReview(undefined)], [{}, null]);
+  });
+  it('keeps the words of an "other" finding, a semicolon inside the brackets too, and lists them', () => {
+    assert.deepEqual(parseReview('other=2 (naming; dead code), tests=1'), { other: 2, tests: 1 });
+    assert.deepEqual([otherWords('other=2 (naming; dead code), tests=1, layering'), otherWords('none'), otherWords('other=1')], [['naming', 'dead code', 'layering'], [], []]);
+    const { records } = withNote([rec('a', 'small', 10, { cards: [7] })], 'a', { review: { other: 2 }, others: ['naming', 'dead code'] });
+    assert.ok(tookLines(records).some((l) => /"other" findings, in its words: naming, dead code \(#7\)/.test(l)), tookLines(records).join('\n'));
+  });
+  it('rounds the builder noted are a correction the next finish keeps; counted ones are counted again', () => {
+    const counted = addRecord([rec('pr', 'small', 100, { rounds: 1, measure: 'chats' })], rec('pr', 'small', 140, { rounds: 2 }));
+    const noted = withNote([rec('pr', 'small', 100, { rounds: 1, measure: 'chats' })], 'pr', { rounds: 5 }).records;
+    assert.deepEqual([counted[0].rounds, addRecord(noted, rec('pr', 'small', 140, { rounds: 2 }))[0].rounds], [2, 5]);
+    assert.equal(addRecord([rec('pr', 'small', 100, { rounds: 3 })], rec('pr', 'small', 140, { rounds: 0 }))[0].rounds, 3, 'a record from before the count holds noted rounds');
   });
   it('a file that got in the way needs the file and the reason', () => {
     assert.deepEqual(parseHard('src\\core\\plan.ts: every caller builds its own week'), { file: 'src/core/plan.ts', why: 'every caller builds its own week' });
@@ -114,9 +127,69 @@ describe('what a card cost under each kit version', async () => {
     assert.equal(shipRecord({ topic: 'a' }).kit, null);
   });
   it('says nothing until two kit versions have three cards of one size with a token count, then one line', () => {
-    const on = (kit: string, tokens: number[]) => tokens.map((t, i) => rec(`${kit}-${i}`, 'small', 40, { kit, tokens: t }));
+    const on = (kit: string, tokens: number[], measure: string | null = 'chats') => tokens.map((t, i) => rec(`${kit}-${i}`, 'small', 40, { kit, tokens: t, measure }));
     assert.equal(kitLine([...on('4.6.0', [300_000, 310_000, 320_000]), ...on('4.7.0', [200_000, 210_000])]), null);
+    assert.equal(kitLine([...on('4.6.0', [300_000, 310_000, 320_000], null), ...on('4.7.0', [200_000, 210_000, 260_000])]), null, 'tokens counted the older way are not compared');
     assert.equal(kitLine([...on('4.6.0', [300_000, 310_000, 320_000]), ...on('4.6.1', [100_000]), ...on('4.7.0', [200_000, 210_000, 260_000])]),
       "  what a small card's session used, by kit version: kit 4.6: 305 k tokens (4 cards); kit 4.7: 210 k tokens (3 cards)");
+  });
+});
+
+describe('what the chats say about one feature', () => {
+  const at = (m: number) => new Date(Date.UTC(2026, 10, 20, 10, m)).toISOString();
+  const said = (m: number, text: string) => ({ type: 'user', timestamp: at(m), sessionId: 's1', message: { content: text } });
+  const answer = (m: number, id: string, calls: Record<string, unknown>[] = [], sessionId = 's1') => ({ type: 'assistant', timestamp: at(m), sessionId,
+    message: { id, usage: { input_tokens: 100, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }, content: calls.map((input, i) => ({ type: 'tool_use', name: (input.name as string) ?? 'Bash', id: `${id}-${i}`, input })) } });
+  const opts = { topic: 'wind', folder: 'app-wind', others: ['app-wind-rules', 'app-sky'], cards: [12], since: new Date(at(0)), until: new Date(at(59)) };
+  it('counts a chat in the main folder from the command that names its cards, and stops where it names another session folder', () => {
+    const chat = [said(1, '<command-name>/work</command-name>\n<command-args>12</command-args>'), answer(2, 'a'), answer(3, 'b', [{ command: 'node workflow/scripts/session.mjs wind --card 12' }]),
+      answer(4, 'c', [{ command: "cd 'C:/x/app-wind-rules' && npm run gate" }]), answer(5, 'd')];
+    assert.equal(chatWork([{ lines: chat }], opts).tokens, 220);
+    const word = [answer(1, 'a', [{ command: 'node workflow/scripts/session.mjs --finish app-sky --subject "wind again"' }]), answer(2, 'b', [{ command: 'node workflow/scripts/session.mjs --serve sky\ngit log --grep wind' }])];
+    assert.equal(chatWork([{ lines: word }], { ...opts, cards: [] }).tokens, null, 'the topic as a word after the command is not the topic');
+    const elsewhere = [said(1, 'hello'), answer(2, 'a'), answer(3, 'b', [{ command: 'npm run gate' }])];
+    const none = chatWork([{ lines: elsewhere }], opts);
+    assert.deepEqual([none.tokens, none.rounds], [null, null]);
+    assert.match(none.tokensWhy ?? '', /no chat since 2026-11-20 names its folder \(app-wind\)/);
+  });
+  it('counts a round for each message of the owner after the hand-over that led to a code change, until done; a subagent counts with its chat', () => {
+    const chat = [answer(1, 'a', [{ command: 'node workflow/scripts/session.mjs wind --card 12' }]), answer(2, 'b', [{ command: 'node workflow/scripts/session.mjs --handover wind' }]),
+      said(3, 'the arrow points the wrong way'), answer(4, 'c', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/arrow.ts' }]),
+      said(5, 'what should I try next?'), answer(6, 'd', [{ name: 'Edit', file_path: 'C:/x/app-wind/docs/guide.md' }]),
+      said(7, 'and the colour is off'), answer(8, 'e', [{ name: 'Write', file_path: 'C:\\x\\app-wind\\src\\colour.ts' }]),
+      said(9, 'done'), answer(10, 'f', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/last.ts' }])];
+    const review = [{ ...answer(11, 'r', [{ name: 'Agent', prompt: 'Follow .claude/skills/review/SKILL.md for wind' }]), isSidechain: true }];
+    const w = chatWork([{ lines: review, side: true }, { lines: chat }], opts);
+    assert.deepEqual([w.rounds, w.tokens, w.reviewed], [2, 770, true]);
+  });
+  it('feedback in a later chat counts, with a screenshot too; a command that only reads, a file named like a folder and /ship do not', () => {
+    const built = [answer(1, 'a', [{ command: 'node workflow/scripts/session.mjs wind --card 12' }]), answer(2, 'b', [{ command: 'node workflow/scripts/session.mjs --handover wind' }])];
+    const later = [{ ...said(10, ''), message: { content: [{ type: 'image', source: {} }, { type: 'text', text: 'the colour is off' }] } },
+      answer(11, 'c', [{ command: "cd 'C:/x/app-wind' && node -e \"[1].map(a => a)\" > /dev/null" }]), answer(12, 'd', [{ name: 'Read', file_path: 'C:/x/app/public/app-sky-logo.svg' }]),
+      answer(13, 'e', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/colour.ts' }]),
+      said(14, '<command-message>ship</command-message>\n<command-name>/ship</command-name>\n<command-args>wind</command-args>'), answer(15, 'f', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/lint.ts' }])];
+    const w = chatWork([{ lines: later.map((l) => ({ ...l, sessionId: 's2' })) }, { lines: built }], { ...opts, others: ['app-sky'] });
+    assert.equal(w.rounds, 1);
+  });
+  it('a change the builder subagent makes counts, and so does an answer whose first line names nothing', () => {
+    const main = [answer(1, 'a', [{ command: 'node workflow/scripts/session.mjs wind --card 12' }]), answer(2, 'b', [{ command: 'node workflow/scripts/session.mjs --handover wind' }]),
+      said(3, 'the arrow is off'), answer(4, 'c', [{ name: 'SendMessage', message: 'the arrow is off' }])];
+    const builder = [{ ...answer(5, 'd', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/arrow.ts' }]), isSidechain: true }];
+    assert.equal(chatWork([{ lines: builder, side: true }, { lines: main }], opts).rounds, 1);
+    const fresh = [said(10, 'the colour is off'), answer(11, 'e'), answer(11, 'e', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/colour.ts' }])].map((l) => ({ ...l, sessionId: 's3' }));
+    assert.equal(chatWork([{ lines: main.slice(0, 2) }, { lines: fresh }], opts).rounds, 1);
+  });
+  it('another card opened in the same chat ends it, its builder does not count, and feedback that starts with "finish" is no done', () => {
+    const sky = { ...opts, others: ['app-sky'], prefix: 'app' };
+    const chat = [said(1, '<command-name>/work</command-name>\n<command-args>12</command-args>'), answer(2, 'a', [{ command: 'node workflow/scripts/session.mjs --handover wind' }]),
+      said(3, 'finish the empty state too'), answer(4, 'b', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/empty.ts' }]),
+      said(5, '<command-name>/work</command-name>\n<command-args>15</command-args>'), answer(6, 'c'), answer(7, 'd', [{ command: 'node workflow/scripts/session.mjs sky --card 15' }])];
+    const skyBuilder = [{ type: 'user', timestamp: at(8), sessionId: 's1', isSidechain: true, message: { content: 'Build the spec in C:/x/app-sky' } }, { ...answer(9, 'e'), isSidechain: true }];
+    const w = chatWork([{ lines: skyBuilder, side: true }, { lines: chat }], sky);
+    assert.deepEqual([w.tokens, w.rounds], [220, 1]);
+    const near = [said(1, '<command-name>/ship</command-name>\n<command-args>wind-rules</command-args>'), answer(2, 'a')];
+    assert.equal(chatWork([{ lines: near }], opts).tokens, null, 'a topic that starts with this one is another');
+    const bare = [said(1, '<command-name>/work</command-name>\n<command-args>12</command-args>'), answer(2, 'a'), said(3, '<command-name>/ship</command-name>\n<command-args></command-args>'), answer(4, 'b')];
+    assert.equal(chatWork([{ lines: bare }], opts).tokens, 220, 'a bare /ship stays on it');
   });
 });

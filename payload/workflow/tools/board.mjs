@@ -50,7 +50,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
-import { unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
+import { missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
 import { freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
 import { boardView } from './lib/boardview.mjs';
@@ -625,8 +625,11 @@ async function main() {
     const body = file ? readFileSync(file, 'utf8') : '';
     // --unsorted: a card the agent made on its own (an open point, something noticed): it waits for the owner's yes (--accept)
     const unsorted = argv.includes('--unsorted');
-    const card = createCard(board, run, { title, body, labels: [...values('--label'), ...(unsorted ? [TO_SORT] : [])], column: value('--column') ?? board.columns[0] });
-    console.log(`board: #${card.number} made in ${value('--column') ?? board.columns[0]}${unsorted ? ', waiting for the owner\'s yes before it is offered (npm run board -- --accept ' + card.number + ')' : ''}: ${card.url}`);
+    const labels = values('--label');
+    const card = createCard(board, run, { title, body, labels: [...labels, ...(unsorted ? [TO_SORT] : [])], column: value('--column') ?? board.columns[0] });
+    // a missing label is said with the command that sets it, never refused: cards are added by hand too
+    const lacks = missingLabels(board, card.number, labels);
+    console.log(`board: #${card.number} made in ${value('--column') ?? board.columns[0]}${unsorted ? ', waiting for the owner\'s yes before it is offered (npm run board -- --accept ' + card.number + ')' : ''}: ${card.url}${lacks.length ? `; ${lacks.join(', ')}` : ''}`);
   } else if (argv.includes('--move')) {
     const number = cardNumber(value('--move'));
     const column = argv[argv.indexOf('--move') + 2];

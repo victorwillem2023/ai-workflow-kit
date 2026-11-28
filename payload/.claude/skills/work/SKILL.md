@@ -39,7 +39,8 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
 - **To sort** (it waits for the owner's yes), and nothing above stopped it: picking it is the yes. `npm run board --
   --accept <n>`, say so in one line, go on.
 - **No type label, or more than one**: ask which of `ui`, `feature`, `bug`, `workflow` or `spike` it is, with your
-  recommendation. After the owner's yes, add it: `gh issue edit <n> --repo <board.repo> --add-label <type>`.
+  recommendation. After the owner's yes, add it: `gh issue edit <n> --repo <board.repo> --add-label <type>`. **No effort
+  label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
   code does today (`workflow/guides/TAKEOVER.md`, *2. A test before the first change*).
 - **A `code:` line in the card** (`--show` prints it under the address): this card is likely to change a file that is
@@ -75,8 +76,7 @@ the best known way: `workflow/guides/SCREENS.md`, *Feel*.
   so its spec says "none" under what the user sees and names the workflow files and docs instead. The spec's "Card stays open
   after this spec" line says whether the card is only partly done (then `/ship` finishes with `--partial`).
 - **The light route**, for a `feature` or `workflow` card too small to need a spec: `npm run levels -- --needs spec <its
-  effort>` says no (the owner sets the size in `workflow/levels.json`: from medium cards in production, large ones in a
-  prototype), and it adds no endpoint, screen, outside host or sensitive file. No spec file: say in a few lines in the chat
+  effort>` says no, and it adds no endpoint, screen, outside host or sensitive file. No spec file: say in a few lines in the chat
   what changes for the user, the name of the test that proves it, and the files. On the yes, go on as for a small bug (step 3).
 - **`bug`**: say in a few lines the cause as far as it is known, the failing test that will show it (its name says what the
   app should do), and the fix. A fix that reaches several areas or a shared type: run `/spec <n>` instead.
@@ -148,7 +148,5 @@ moves to *Waiting for your check*. Feedback goes to whoever built it (`/build` s
 4. The owner opens a new chat and types `/build a b c`. Typing it is the yes for each spec; a spec with an open question is
    left out. `/build` checks the specs for overlap, starts at most `board.wip` builders at once (3 when it is not set), and
    gives one summary. Feedback and `/ship` then go one topic at a time.
-
-One card behaves exactly as the steps above.
 
 **This project's own**: when `.claude/project/work.md` exists, read it before you start: it holds this project's own steps and rules for /work, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).

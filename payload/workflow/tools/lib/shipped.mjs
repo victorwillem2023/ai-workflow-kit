@@ -33,11 +33,13 @@ export function parseNumstat(text) {
 }
 
 /**
- * One record, from what the finish knows: { at, topic, cards, subject, started, days, files, lines, effort, areas, type, tokens, kit }.
+ * One record, from what the finish knows: { at, topic, cards, subject, started, days, files, lines, effort, areas, type, tokens, kit, rounds }.
+ * `tokens` and `rounds` come from the chats (lib/chatwork.mjs; `measure: 'chats'`, so they are compared only with records
+ * measured the same way); `tokensWhy` says why there are none.
  * `kit`: the kit version the project had then (workflow/record), so what cards cost can be compared across kit updates.
  * `labels`: the labels of its cards together; the effort is the biggest of them (cards built as one are as big as the biggest).
  */
-export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', labels = [], areas = [], types = [], tokens = null, kit = null }) {
+export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null }) {
   const changed = parseNumstat(numstat);
   const efforts = labels.map((l) => /^effort:\s*(\w+)/i.exec(l)?.[1]?.toLowerCase()).filter((e) => EFFORTS.includes(e));
   const begun = started ? new Date(started) : null;
@@ -47,7 +49,7 @@ export function shipRecord({ topic, cards = [], subject = '', at = new Date(), s
     days: begun && !Number.isNaN(begun.getTime()) ? Math.max(0, Math.round((new Date(at) - begun) / 86_400_000)) : null,
     files: changed.map((f) => f.file), lines: changed.reduce((t, f) => t + f.lines, 0),
     effort: EFFORTS.findLast((e) => efforts.includes(e)) ?? null, areas: areas.filter((a) => labels.includes(a)), type: types.find((t) => labels.includes(t)) ?? null,
-    tokens: tokens || null, kit: kit || null, rounds: null, review: null, hard: [],
+    tokens: tokens || null, ...(tokens ? {} : tokensWhy ? { tokensWhy } : {}), measure: 'chats', kit: kit || null, rounds: rounds ?? null, review: null, hard: [],
   };
 }
 
@@ -58,26 +60,33 @@ export function parseRecords(text) {
 export const recordsText = (records) => records.map((r) => JSON.stringify(r)).join('\n') + (records.length ? '\n' : '');
 
 /** The records with `record` added; a finish of the same topic within two weeks (a pull request finished again) replaces its
- *  earlier one and keeps what was noted on it. */
+ *  earlier one and keeps what was noted on it (rounds only when they were noted, a correction of the count). */
 export function addRecord(records, record) {
   const at = records.findLastIndex((r) => r.topic === record.topic && new Date(record.at) - new Date(r.at) < 14 * 86_400_000);
   if (at < 0) return [...records, record];
   const old = records[at];
-  return [...records.slice(0, at), { ...record, started: record.started ?? old.started, days: record.days ?? old.days, rounds: old.rounds, review: old.review, hard: old.hard }, ...records.slice(at + 1)];
+  // a record from before the count (no measure) holds rounds the builder noted
+  const noted = old.roundsNoted || (old.rounds != null && !old.measure) ? { rounds: old.rounds, roundsNoted: true } : { rounds: record.rounds ?? old.rounds };
+  return [...records.slice(0, at), { ...record, started: record.started ?? old.started, days: record.days ?? old.days, ...noted, review: old.review, others: old.others, hard: old.hard }, ...records.slice(at + 1)];
 }
+
+// "other=2 (naming; dead code)": the parts, a comma or semicolon inside the brackets kept with its words
+const reviewParts = (text) => String(text).split(/[,;]+(?![^(]*\))/).map((p) => /^\s*([\w-]+)\s*(?:[=:]\s*(\d+))?\s*(?:\(([^)]*)\))?\s*$/.exec(p)).filter(Boolean)
+  .map((m) => ({ kind: FINDINGS.includes(m[1].toLowerCase()) ? m[1].toLowerCase() : 'other', name: m[1].toLowerCase(), n: Number(m[2]) || 1, words: m[3]?.trim() || null }));
 
 /** "two-ways=1, tests=2" (or "none") as { kind: count }; a kind the list does not have counts as "other". Null when nothing was said. */
 export function parseReview(text) {
   if (text == null || !String(text).trim()) return null;
   const out = {};
   if (/^none$/i.test(String(text).trim())) return out;
-  for (const part of String(text).split(/[,;]+/)) {
-    const m = /^\s*([\w-]+)\s*(?:[=:]\s*(\d+))?\s*$/.exec(part);
-    if (!m) continue;
-    const kind = FINDINGS.includes(m[1].toLowerCase()) ? m[1].toLowerCase() : 'other';
-    out[kind] = (out[kind] ?? 0) + (Number(m[2]) || 1);
-  }
+  for (const p of reviewParts(text)) out[p.kind] = (out[p.kind] ?? 0) + p.n;
   return out;
+}
+
+/** What the "other" findings were, in the builder's words: other=2 (naming; dead code) and an unknown kind's own name. */
+export function otherWords(text) {
+  if (text == null || /^\s*none\s*$/i.test(String(text))) return [];
+  return reviewParts(text).filter((p) => p.kind === 'other').flatMap((p) => (p.words ? p.words.split(/\s*;\s*/) : p.name !== 'other' ? [p.name] : [])).filter(Boolean).map((w) => w.slice(0, 60));
 }
 
 /** "src/core/plan.ts: every caller builds its own week" as { file, why }, or null when it names no file. */
@@ -87,12 +96,13 @@ export function parseHard(text) {
 }
 
 /** The records with what the builder noted added to the last one of `topic`: { records, found }. */
-export function withNote(records, topic, { rounds = null, review = null, hard = [] } = {}) {
+export function withNote(records, topic, { rounds = null, review = null, others = [], hard = [] } = {}) {
   const at = records.findLastIndex((r) => r.topic === topic);
   if (at < 0) return { records, found: false };
   const r = records[at];
   const files = new Set((r.hard ?? []).map((h) => h.file));
-  const next = { ...r, rounds: rounds ?? r.rounds, review: review ?? r.review, hard: [...(r.hard ?? []), ...hard.filter((h) => h && !files.has(h.file))] };
+  const next = { ...r, rounds: rounds ?? r.rounds, ...(rounds != null || r.roundsNoted ? { roundsNoted: true } : {}), review: review ?? r.review,
+    ...(others.length || r.others?.length ? { others: others.length ? others : r.others } : {}), hard: [...(r.hard ?? []), ...hard.filter((h) => h && !files.has(h.file))] };
   return { records: [...records.slice(0, at), next, ...records.slice(at + 1)], found: true };
 }
 
@@ -110,7 +120,7 @@ export function calibrate(records, { min = 5 } = {}) {
     const mine = records.filter((r) => (r.effort ?? 'none') === e);
     const known = (k) => mine.map((r) => r[k]).filter((v) => v != null);
     if (mine.length) by[e] = { n: mine.length, lines: Math.round(median(mine.map((r) => r.lines))), files: Math.round(median(mine.map((r) => r.files.length))),
-      rounds: known('rounds').length ? median(known('rounds')) : null, days: known('days').length ? median(known('days')) : null, tokens: known('tokens').length ? Math.round(median(known('tokens'))) : null };
+      rounds: known('rounds').length ? median(known('rounds')) : null, days: known('days').length ? median(known('days')) : null, tokens: (() => { const t = mine.filter((r) => r.measure === 'chats' && r.tokens).map((r) => r.tokens); return t.length ? Math.round(median(t)) : null; })() };
   }
   const enough = (e) => (by[e]?.n ?? 0) >= min && by[e].lines > 0;
   let cost = null;
@@ -161,7 +171,8 @@ const name = (a) => String(a).replace(/^area:\s*/i, '');
  */
 export function kitLine(records, { min = 3 } = {}) {
   const line = (v) => String(v).split('.').slice(0, 2).join('.');
-  const known = records.filter((r) => r.kit && r.tokens && r.effort);
+  // only tokens counted over the chats (measure 'chats'): the older count took the session folder's chats alone
+  const known = records.filter((r) => r.kit && r.tokens && r.effort && r.measure === 'chats');
   const groups = (e) => { const m = new Map(); for (const r of known.filter((x) => x.effort === e)) m.set(line(r.kit), [...(m.get(line(r.kit)) ?? []), r.tokens]); return [...m].filter(([, t]) => t.length >= min); };
   const best = EFFORTS.map((e) => [e, groups(e)]).filter(([, g]) => g.length >= 2).sort((a, b) => b[1].reduce((n, [, t]) => n + t.length, 0) - a[1].reduce((n, [, t]) => n + t.length, 0))[0];
   if (!best) return null;
@@ -179,13 +190,15 @@ export function tookLines(all, { since = null, min = 5 } = {}) {
   for (const e of [...EFFORTS, 'none']) {
     const b = c.by[e];
     if (!b) continue;
-    out.push(`  ${e === 'none' ? 'no effort label' : e} (${b.n}): typically ${plural(b.lines, 'line')} changed in ${plural(b.files, 'file')}${b.days != null ? `, ${plural(b.days, 'day')}` : ''}${b.rounds != null ? `, ${plural(b.rounds, 'round')} with you` : ''}${b.tokens ? `, ${Math.round(b.tokens / 1000)} k tokens in its session folder` : ''}`);
+    out.push(`  ${e === 'none' ? 'no effort label' : e} (${b.n}): typically ${plural(b.lines, 'line')} changed in ${plural(b.files, 'file')}${b.days != null ? `, ${plural(b.days, 'day')}` : ''}${b.rounds != null ? `, ${plural(b.rounds, 'round')} with you` : ''}${b.tokens ? `, ${Math.round(b.tokens / 1000)} k tokens` : ''}`);
   }
   if (c.cost) out.push(`  measured: a medium card is ${c.cost.medium} small ones and a large one ${c.cost.large} (the ranking counts effort with these; a label with fewer than ${min} cards keeps the usual 2 and 4)`);
   else out.push(`  the ranking still counts a medium card as 2 small ones and a large as 4: it measures them once small and one other label have ${min} shipped cards each`);
   for (const [a, f] of Object.entries(c.areas)) out.push(`  ${name(a)} cards run about ${f} times their label: ${f > 1 ? 'label the next ones a size up, or split them' : 'their labels can go a size down'}`);
   const big = c.outliers.filter((r) => recent.includes(r)).slice(0, 4);
   if (big.length) out.push(`  bigger than they looked: ${big.map((r) => `${tag(r)} (${r.effort}: ${r.lines} lines${r.rounds != null ? `, ${plural(r.rounds, 'round')}` : ''})`).join('; ')}`);
+  const others = recent.filter((r) => r.others?.length).slice(-6).reverse();
+  if (others.length) out.push(`  the review's "other" findings, in its words: ${others.map((r) => `${r.others.join(', ')} (${tag(r)})`).join('; ')}`);
   for (const p of reviewPatterns(all)) out.push(`  the review found ${p.say} on ${p.cards} of the last ${p.of} reviewed cards: the plan is not catching it (a line in the spec's template or a check, through /lesson)`);
   const byKit = kitLine(all);
   if (byKit) out.push(byKit);
