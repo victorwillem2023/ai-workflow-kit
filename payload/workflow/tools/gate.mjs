@@ -38,7 +38,7 @@ import { findStaleRefs, newStaleRefs, staleKey } from './lib/docrefs.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
-import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, phoneLineProblems } from './lib/endstate.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
+import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
@@ -507,8 +507,13 @@ const steps = [
     const end = endStateProblems(specs);
     // with a phone among the surfaces, the plan also says what the phone shows of it
     const phone = phoneLineProblems(specs, onPhone(surfacesOf(config).names));
-    const fails = [...end.fails, ...phone.fails];
-    specAdvice.push(...end.advice, ...phone.advice);
+    // the seam it builds on, and for a seam's second kind whether the interface keeps (lib/extends.mjs)
+    // a seam's kinds by their names, less the new one (spelled a little apart: "gravel" is "gravel ride"; lib/extends.mjs)
+    const same = (a, b) => slug(a).includes(slug(b)) || slug(b).includes(slug(a));
+    const kinds = (s, kind) => (s.values ?? []).filter((v) => !same(v, kind)).length;
+    const ext = extendsProblems(specs, { seams: config.seams ?? [], kinds });
+    const fails = [...end.fails, ...phone.fails, ...ext.fails];
+    specAdvice.push(...end.advice, ...phone.advice, ...ext.advice);
     return fails.length ? { ok: false, out: fails.join('\n') } : { ok: true, note: specs.some(([, t]) => isApproved(t)) ? 'the end state is named' : 'no approved spec here' };
   }],
   // the changed code keeps problems findable: no empty catch, no console in the server; another language's: "not checked" (lib/errorrules.mjs)

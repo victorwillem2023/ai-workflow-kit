@@ -70,9 +70,11 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
 <!-- generated: phase -->
 <!-- /generated -->
 
-1. A new feature gets its own file, named after it. Never add a feature's logic to a file in `workflow/tools/baseline.json`
+1. A new feature implements a seam (a kind's own file; `seams` in `workflow/config.json`), or makes the seam first; else it
+   gets its own file, named after it. Never add a feature's logic to a file in `workflow/tools/baseline.json`
    (pass-through lines are not counted; `size.allowance` gives a few a card): the gate says so if one grows.
-2. Split by responsibility, not to hit a number: 300 lines is a sign to look, 400 the gate's limit for a new file.
+2. Split by responsibility, not to hit a number: 300 lines is a sign to look, 400 the gate's limit for a new file. A split
+   makes a module two callers could use, or the code stays in the file.
 3. A function over about 60 lines is split into named steps. A file opens with a comment saying what it does (the file map is built from it).
 4. A file takes what it needs as arguments or a small context; it does not import the big class or the whole store.
 5. Touching a baselined file for a feature: first move the part you touch into its own file (same commit), or write the feature in a new file and leave only a call in the old one.
@@ -84,7 +86,8 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
 <!-- kit:changing-code -->
 ## Changing existing code
 7. Before changing the signature or meaning of something exported, list its users (`npm run map -- --uses <file>`). Keep it compatible or update every caller in the same commit.
-8. Add, don't rework: a shared function or type keeps its shape for one feature's convenience; the feature gets its own version or an option.
+8. Add an implementation, don't rework: a seam's interface or a shared type keeps its shape for one kind's convenience (the
+   kind gets its own type; changing the interface is its own card).
    That is about shapes, never about rules: a rule (how a total is worked out, what counts as valid) is not copied, see 11 to 14.
 9. A failing test is information. Change a test's expectation only for an intended behaviour change, naming the test and why; never just to pass.
    A test that fails with nothing changed under it is flaky: report it with its output, never run it again hoping for green

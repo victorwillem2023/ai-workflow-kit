@@ -154,7 +154,8 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   never a list of files.
 - **spec**: an approved spec in `workflow/specs/` must name its end state (the `End state:` line: the best version, and whether
   this spec is it or a step toward it). Missing, empty or still the placeholder fails; a step that names no card for the rest
-  gets an `advice:` line. A spec not approved yet is still being written and is not read.
+  gets an `advice:` line. Its `Extends:` line names a seam of the config, `a new seam: <name>` or `none: <why>` (missing or
+  else fails; `lib/extends.mjs`); adding a seam's second kind (counted by its `values`) needs `Interface: keeps | changes: <what>`. A spec not approved yet is still being written and is not read.
 - **quality** (when `quality.command` is in the config): the command prints "79 of 106"; fewer passing than the baseline fails.
   It runs when a changed file matches `quality.when` (default `src/**`) and with `--all`. `--update-baseline` stores the score.
   A command that cannot run on this computer prints `quality skipped: <why>` (the AI cases with no API key): the gate shows it as
@@ -415,6 +416,7 @@ never through a shell, and takes the runner as an argument (`workflow/tests/boar
 | `npm run board -- --check` | says which columns from the config the project lacks, lists the open cards with no type label, and the labels the config names that the repo does not have (for example after a rename on GitHub) |
 | `npm run board -- --add "<title>" --label <type> [--label <name>]... [--body-file <file>] [--column "<column>"]` | a new card, in the first column (Backlog) unless told; refused without exactly one type label; names a missing area or effort label, and how to set it |
 | `npm run board -- --move <n> "<column>"` | moves card #n; an unknown column is refused with the list of columns |
+| `npm run board -- --skip-step-back <n> "<reason>"` | the owner's reason to fix before a `step back:` reshape: kept on card #n as a comment and in git's common folder (`lib/stepskip.mjs`); `--show` says it was skipped, `npm run health` counts the skips; refused without a reason |
 | `npm run board -- --block <n> "<reason>"` | moves card #n to *Blocked* and adds "Blocked: <reason>" as a comment; refused without a reason |
 | `npm run board -- --show <n>` | card #n: title, column, labels and text; and a `code:` line when the card is likely to change a file the code's state points at (`lib/cardcode.mjs`: a path its title or text names, or a file half of the last eight shipped cards of its area changed, that `npm run health` lists, or that keeps coming back), with what to do first or the code health card that is that work; and a `flow:` line, the flow it lands in with its page or the skeleton command (`lib/flows.mjs`) |
 | `npm run board -- --search "<words>"` | up to 20 cards, open or closed, whose title or text has the words: number, title, column, state |

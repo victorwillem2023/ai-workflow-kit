@@ -61,6 +61,7 @@ import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
 import { codeHotspots, recentFixes, shippedRecords } from './lib/codestate.mjs';
 import { backLine, fixStreaks, scatterLine, streakLine } from './lib/hotspots.mjs';
+import { addSkip, readSkips, recentSkips } from './lib/stepskip.mjs';
 import { readLevels } from './lib/levels.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
 import { codeTest } from './lib/lang.mjs';
@@ -503,9 +504,22 @@ function stepBacks(config, all) {
   // the phase as the gate reads it (no levels file: production)
   try { const f = join(root, 'workflow', 'levels.json'); prototype = readLevels(existsSync(f) ? readFileSync(f, 'utf8') : null).phase === 'prototype'; } catch { /* the short round */ }
   const round = (part) => (prototype ? `look at its shape before the next card there: ten lines, two ways on, you pick (/anatomy "${part}" short)` : 'look at how its flow is built before the next card there (/anatomy)');
-  return found.map((f) => ({ ...f, line: `step back: ${f.what}: ${round(f.part)}` }));
+  // a stop: no further fix there until the reshape is done, unless the owner skips it for a card with a reason (lib/stepskip.mjs)
+  return found.map((f) => ({ ...f, line: `step back: ${f.what}: ${round(f.part)}; no further fix there until that reshape is done` }));
 }
-const stepBack = (config, all) => stepBacks(config, all).slice(0, 1).map((f) => f.line);
+const stepBack = (config, all) => {
+  // a part the owner skipped for a card lately: said, so --next and --show agree (lib/stepskip.mjs)
+  const skips = recentSkips(readSkips(root), { days: 14 });
+  return stepBacks(config, all).slice(0, 1).map((f) => { const s = skips.find((x) => x.part === f.part); return s ? `${f.line} (skipped for #${s.card} by the owner: "${s.reason}")` : f.line; });
+};
+/** The step back that falls on this card (its area, or a file it names), or null. */
+function stepBackOf(config, c) {
+  const area = String((config.board.labels?.areas ?? []).find((a) => c.labels.includes(a)) ?? '').replace(/^area:\s*/i, '');
+  const named = filesNamed(`${c.title}\n${c.body ?? ''}`);
+  let cards = [];
+  try { cards = listCards(config.board, run); } catch { /* no board list: the records alone */ }
+  return stepBacks(config, cards).find((f) => f.part === area || named.includes(f.part)) ?? null;
+}
 
 /**
  * The picked goal's plan (lib/goalplan.mjs): its cards in waves by what they need and the files they change. Taken in the goal's
@@ -686,6 +700,17 @@ async function main() {
     if (!what) throw new BoardError('--later needs what was noticed: --later <number> "<what, in a few words>".');
     commentCard(board, run, number, `maybe later: ${what}`);
     console.log(`board: noted on #${number}: "maybe later: ${what}" (offered as a card when the goal is done)`);
+  } else if (argv.includes('--skip-step-back')) {
+    // the owner's reason to fix before the reshape, kept on the card and in git's common folder (lib/stepskip.mjs)
+    const number = cardNumber(value('--skip-step-back'));
+    const reason = String(argv[argv.indexOf('--skip-step-back') + 2] ?? '').trim();
+    if (!reason || reason.startsWith('--')) throw new BoardError('--skip-step-back needs the owner\'s reason: --skip-step-back <number> "<why the fix goes before the reshape>".');
+    let part = null;
+    try { part = stepBackOf(config, readCard(board, run, number))?.part ?? null; } catch { /* the records cannot be read: no step back to skip */ }
+    if (!part) throw new BoardError(`no step back falls on #${number} now (npm run board -- --show ${number}): nothing to skip`);
+    commentCard(board, run, number, `Step back skipped by the owner: ${reason}`);
+    addSkip(root, { card: number, part, reason });
+    console.log(`board: #${number}: the step back is skipped for this card, the reason kept on it ("${reason}"); npm run health counts it`);
   } else if (argv.includes('--block')) {
     const number = cardNumber(value('--block'));
     blockCard(board, run, number, argv[argv.indexOf('--block') + 2]);
@@ -710,11 +735,9 @@ async function main() {
     let back = null;
     // (a code health card is that step back itself, as it gets no code: line)
     if (!c.labels.includes(config.board.health ?? HEALTH)) try {
-      const area = String((config.board.labels?.areas ?? []).find((a) => c.labels.includes(a)) ?? '').replace(/^area:\s*/i, '');
-      const named = filesNamed(`${c.title}\n${c.body ?? ''}`);
-      let cards = [];
-      try { cards = listCards(board, run); } catch { /* no board list: the records alone */ }
-      back = stepBacks(config, cards).find((f) => f.part === area || named.includes(f.part))?.line ?? null;
+      const hit = stepBackOf(config, c);
+      const skip = hit && readSkips(root).findLast((s) => s.card === c.number && s.part === hit.part);
+      back = !hit ? null : skip ? `step back skipped by the owner on ${skip.at.slice(0, 10)}: "${skip.reason}" (the fix goes on; the reshape stays due)` : `${hit.line} (the owner can skip it for this card with a reason: npm run board -- --skip-step-back ${c.number} "<why>")`;
     } catch { /* no records: the card without the line */ }
     const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +

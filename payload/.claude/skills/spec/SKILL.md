@@ -33,6 +33,9 @@ the vision becomes cards for later, not this spec.
   name the flow and the job on the spec's "Flow:" line. A flow with no page yet: write it as the code is now
   (`npm run anatomy -- --flow <name> --page` writes a known flow's skeleton; the shape: `docs/anatomy/README.md`), under
   *Docs that change*. Each job the change does goes to its home.
+- **The seam** (`seams` in `workflow/config.json`): the kind of thing the app has several of that this card adds a kind to or
+  changes. It goes on the "Extends:" line: `<seam>, a new kind: <name>`, `<seam>`, `a new seam: <name>` (made first: step 1,
+  or its own card), or `none: <why>`. The gate refuses an approved spec without it.
 - What the feature does today: `docs/GUIDE.md` lists the guide's parts; open only the part for it in `docs/guide/`.
 - The files: search `docs/MAP.md` (never read it whole), then open only the line ranges you need.
 
@@ -57,8 +60,8 @@ to build it is the owner's first thought: a better way is named and recommended 
 **Two designs, drafted apart, for a card that is worth it.** One author writes one design and then defends it. So when
 `npm run levels -- --needs designs <its effort>` says yes (large cards once people use the app, none in a prototype), or
 the change is hard to undo whatever its size, or **in any phase** the card adds a flow or a job, gives a job a second home,
-or is the step back a `step back:` line asked for (`npm run board -- --next`), do this before the owner's questions (in a
-prototype too: that is when the shapes form and when they are cheapest to get right):
+makes a seam, adds a seam's second kind, or is the step back a `step back:` line asked for (`npm run board -- --next`), do this
+before the owner's questions (in a prototype too: that is when the shapes form and when they are cheapest to get right):
 
 1. Start two subagents at the same time (the Task tool, on the strong model), each with the card's text, the End state line,
    the files step 1 found, and one of these two briefs. Neither sees this chat or the other's draft.
@@ -77,6 +80,9 @@ prototype too: that is when the shapes form and when they are cheapest to get ri
    drifted into it and whether the reason still held.
 
 A card below that size gets one design: the comparison costs two drafts, and a small card does not pay them back.
+
+**A seam's second kind** is where a wrong interface is still cheap to change: draft the second kind against the interface as it
+is, and say what does not fit. The "Interface:" line says `keeps`, or `changes: <what>`, done first (step 1, or a card).
 
 **When the end state needs a split or a refactor first** (a file past its size, a rule living in two places, a stack shaped
 for one server, a module that knows too much): plan it, never build around it.

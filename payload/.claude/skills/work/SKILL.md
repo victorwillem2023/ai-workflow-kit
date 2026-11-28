@@ -44,7 +44,9 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
   code does today (`workflow/guides/TAKEOVER.md`, *2. A test before the first change*).
 - **A `step back:`, `code:` or `flow:` line** (`--show` prints them under the address). `step back:`: the part keeps
-  coming back; the plan's first point, before any fix, offers that step back as a choice, and waits. `code:`: a file the card
+  coming back, and that is a stop: the plan's first point is the reshape (in a prototype the short round,
+  `/anatomy <part> short`), and the fix waits for it. Only the owner's own reason lets the fix go first: `npm run board --
+  --skip-step-back <n> "<their words>"`, then plan the fix; never propose the skip yourself. `code:`: a file the card
   will likely change is costly or keeps coming back; say so in one sentence with what the plan does: reshape or test first when that fits the
   card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the job it changes and that job's home on the page; "no page
   yet": its first step writes the page as the code is now, from the skeleton the line names (about 15 minutes, once per
@@ -68,7 +70,7 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
 
 The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
-**How the plan reads**: the owner reads it in a minute and answers in a word. A step back (step 1) comes first, as A or B;
+**How the plan reads**: the owner reads it in a minute and answers in a word. A step back (step 1) comes first: the reshape, then the fix;
 several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
 line above the card's six.
 Then per card, six short lines:

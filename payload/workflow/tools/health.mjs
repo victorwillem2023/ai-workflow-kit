@@ -13,6 +13,7 @@ import { seamRatchets, seamTrend, workPerCard } from './lib/seams.mjs';
 import { optionalCounts, shapeEntries } from './lib/typeshapes.mjs';
 import { wideFolders } from './lib/width.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
+import { readSkips, recentSkips } from './lib/stepskip.mjs';
 import { hookProblem } from './lib/hookcheck.mjs';
 import { codeHotspots } from './lib/codestate.mjs';
 import { hotspotLines } from './lib/hotspots.mjs';
@@ -36,6 +37,10 @@ if (work) row(`work per card (last ${work.cards} shipped)`, `median ${work.media
 // over the files the gate counts (every code file under config.roots), so the seam, shape and width numbers are the gate's own
 const gateFiles = config.seams?.length || config.shapes?.length || config.width ? new Map(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n')
   .filter((f) => f && config.roots.some((r) => f.startsWith(r + '/')) && isCode(f) && !matchesAny(f, config.skipFiles ?? []) && existsSync(f)).map((f) => [f, readFileSync(f, 'utf8')])) : null;
+// the step backs the owner skipped to fix first, with their reasons (lib/stepskip.mjs): a part skipped twice is the next reshape
+const skips = recentSkips(readSkips(process.cwd()));
+const twice = [...new Set(skips.map((s) => s.part))].filter((p) => p && new Set(skips.filter((s) => s.part === p).map((s) => s.card)).size >= 2);
+if (skips.length) row('step backs skipped (8 weeks)', `${skips.length}: ${skips.slice(0, 3).map((s) => `#${s.card} "${s.reason}"`).join('; ')}${twice.length ? `; skipped twice, the next reshape: ${twice.join(', ')}` : ''}`);
 if (config.seams?.length) {
   const trend = seamTrend(countPatterns(gateFiles, seamRatchets(config.seams, { within: config.size.include, tests: config.tests })), baseline.seams);
   row('seams: asked about outside kinds', trend.length ? trend.map((t) => `${t.name} ${t.now}${t.was == null ? ' (no baseline yet)' : t.way === 'same' ? '' : ` (baseline ${t.was}, ${t.way})`}`).join(', ') : 'no seam has asks or values to count');
