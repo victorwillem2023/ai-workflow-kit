@@ -173,6 +173,9 @@ const tags = (rs) => rs.map((r) => (r.cards?.length ? r.cards.map((c) => `#${c}`
  *             (the label's median, calibrate): [{ area, wide, of, ships: [tag], lastAt }]; a code health area never scatters
  *   cameBack  of the last `recent` (30) ships, the repairs on source files a feature changed in the `days` before:
  *             { n, of, parts: [{ part, n }] } (a part: the repair's area, else "no area")
+ *   rounds    of the last `last` ships, those the owner sent back `rounds` (2) times or more (a third round, as
+ *             lib/chatwork.mjs thirdRoundLine counts it), the last first:
+ *             [{ part, rounds, ship, at }] (a part: its area, else its first source file; a ship with neither names no part)
  */
 /** The source files repair `r` changed that a feature or ui ship changed in the `days` before it. */
 function backOnOf(r, all, days = 7) {
@@ -180,7 +183,7 @@ function backOnOf(r, all, days = 7) {
   return [...new Set(r.files)].filter((f) => SOURCE(f) && before.some((p) => p.files.includes(f)));
 }
 
-export function comingBack(records, { last = 50, often = 8, twice = 2, days = 7, window = 5, wide = 2, recent = 30 } = {}) {
+export function comingBack(records, { last = 50, often = 8, twice = 2, days = 7, window = 5, wide = 2, recent = 30, rounds = 2 } = {}) {
   const backOn = (r, all) => backOnOf(r, all, days);
   const tail = records.slice(-last);
   const count = new Map();
@@ -201,7 +204,11 @@ export function comingBack(records, { last = 50, often = 8, twice = 2, days = 7,
   const repairs = lately.filter((r) => REPAIR(r) && backOn(r, records).length);
   const parts = new Map();
   for (const r of repairs) { const p = name((r.areas ?? []).find((a) => !/code health/i.test(a)) ?? r.areas?.[0] ?? 'no area'); parts.set(p, (parts.get(p) ?? 0) + 1); }
-  return { files, scatter, cameBack: { n: repairs.length, of: lately.length, parts: [...parts].map(([part, n]) => ({ part, n })).sort((a, b) => b.n - a.n) } };
+  // a third round on a card: the approach was wrong there, so the next card on that part steps back first
+  // (a config or lock file, a dot folder: no part of the app's code; a code health ship is the step back itself)
+  const partOf = (r) => { if ((r.areas ?? []).some((x) => /code health/i.test(x))) return null; const a = r.areas?.[0]; return a ? name(a) : r.files.find((f) => SOURCE(f) && !/(^|\/)\.|\.(json|ya?ml|toml|lock)$/i.test(f)) ?? null; };
+  const long = tail.filter((r) => r.rounds >= rounds && partOf(r)).reverse().map((r) => ({ part: partOf(r), rounds: r.rounds, ship: tags([r])[0], at: r.at }));
+  return { files, scatter, cameBack: { n: repairs.length, of: lately.length, parts: [...parts].map(([part, n]) => ({ part, n })).sort((a, b) => b.n - a.n) }, rounds: long };
 }
 
 /** The files builders said got in the way of `min` (2) cards or more: [{ file, cards: [tag], whys }], the most named first. */

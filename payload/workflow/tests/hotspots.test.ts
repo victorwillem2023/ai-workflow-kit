@@ -42,7 +42,7 @@ describe('what the code says to work on', () => {
 
 describe('what keeps coming back, among the suggestions', () => {
   it('names a file that came back and an area that scatters, each with its principle', () => {
-    const back = { files: [{ file: 'src/foot.ts', ships: 7, back: 4, repairs: ['#1', '#2'], of: 50 }], scatter: [{ area: 'area: Places', wide: 3, of: 5, ships: ['#7'] }], cameBack: { n: 0, of: 0, parts: [] } };
+    const back = { files: [{ file: 'src/foot.ts', ships: 7, back: 4, repairs: ['#1', '#2'], of: 50, lastAt: null }], scatter: [{ area: 'area: Places', wide: 3, of: 5, ships: ['#7'], lastAt: null }], cameBack: { n: 0, of: 0, parts: [] }, rounds: [] };
     const list = hotspots({ back });
     assert.deepEqual(list.map((h) => h.kind), ['comes-back', 'scatter']);
     assert.match(list[0].what, /^src\/foot\.ts came back in 4 repairs \(#1, #2\) right after a feature changed it, and changed in 7 of the last 50 ships$/);

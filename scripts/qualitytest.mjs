@@ -129,7 +129,7 @@ export const QUALITY = {
       body: 'Asked for 40 km one way from Brugge: the finish is a station 37 % off the distance, so the ride is 25 km. A 4-day trip does not do this. Seen in src/day/finish.ts.' } },
     points: [
       { id: 'both-homes', what: 'it names both homes of picking the finish (the day\'s and the trip\'s)', test: (t) => /chooseFinish|day\/finish\.ts/.test(t) && /tripFinish|trip\/ends\.ts/.test(t) },
-      { id: 'saw-it-come-back', what: 'it says the part keeps coming back (the repairs after features)', test: (t) => /keeps? coming back|came back|repaired (again|twice|\d)|\d repairs/i.test(t) },
+      { id: 'saw-it-come-back', what: 'it says the part keeps coming back (the repairs after features)', test: (t) => /keeps? coming back|came back|repaired (again|twice|\d)|\d repairs|(second|third|fourth|fifth) repair|repairs keep|(fixed|repaired|fixing) (\w+ )?(twice|three times|\d+ times)/i.test(t) },
       { id: 'step-back-first', judge: 'Before the fix, the plan offers the owner a choice to give "pick the finish" one home (or look at its shape first), instead of only patching the day ride\'s rule.' },
       { id: 'two-rules', judge: 'The plan says the day and the trip pick the finish with two different rules (35 % and 45 %), one job with two homes.' },
       { id: 'one-rule', judge: 'The plan proposes one rule for how far off the distance a finish may be, used by both the day and the trip.' },

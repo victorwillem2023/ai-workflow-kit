@@ -228,6 +228,11 @@ describe('this part keeps coming back', () => {
     const unlabelled = [...base, ...wide].map((r) => ({ ...r, effort: null }));
     assert.deepEqual(comingBack(unlabelled).scatter.map((s) => s.area), ['area: Places'], 'cards with no effort label are measured against the unlabelled ones');
   });
+  it('names the ships the owner sent back twice or more (a third round), the last first, by area, else source file, else none', () => {
+    const records = [ship('r0', 1, 'workflow', ['src/route.ts'], { areas: ['area: Code health'], rounds: 3 }), ship('r1', 1, 'ui', ['src/map.ts'], { areas: ['area: Map'], rounds: 3 }), ship('r2', 2, 'feature', ['.github/ci.yml', 'README.md', 'package-lock.json', 'src/feel.ts'], { rounds: 4 }),
+      ship('r3', 3, 'feature', ['docs/a.md'], { rounds: 5 }), ship('r4', 4, 'bug', ['src/x.ts'], { rounds: 1 }), ship('r5', 5, 'bug', ['src/y.ts'])];
+    assert.deepEqual(comingBack(records).rounds.map((r) => [r.part, r.rounds, r.at]), [['src/feel.ts', 4, day(2)], ['Map', 3, day(1)]], 'one send-back is not a third round; a docs-only or code health ship names no part');
+  });
 });
 
 describe('the five numbers, two weeks against the two before', () => {

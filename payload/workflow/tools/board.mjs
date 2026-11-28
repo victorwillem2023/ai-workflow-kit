@@ -477,31 +477,35 @@ function anatomyNote(config) {
 /**
  * For --next: "step back: ..." when the records say a part keeps coming back: a streak of fixes in an area (lib/hotspots.mjs
  * fixStreaks: closed bug cards and shipped bug records, `board.fixStreak`), an area whose ships scatter, or a file repaired
- * twice right after features changed it (comingBack). The shape is wrong there, not the details.
+ * twice right after features changed it, or a card that took a third round with the owner (comingBack). The shape is wrong
+ * there, not the details. --show says it under a card on that part (its area, or a file it names), before its plan.
  */
-function stepBack(config, all) {
+function stepBacks(config, all) {
   if (config.board.fixStreak === false) return []; // the owner turned the step back off
   const areas = config.board.labels?.areas ?? [];
   const closed = all.filter((c) => c.state === 'closed' && c.labels.includes('bug'))
     .map((c) => ({ card: c.number, area: areas.find((a) => c.labels.includes(a)) ?? null, at: c.closedAt ?? c.updatedAt }));
-  const streak = fixStreaks(recentFixes(root, closed), config.board.fixStreak)[0];
+  const streaks = fixStreaks(recentFixes(root, closed), config.board.fixStreak);
   // a part the records flag counts while it is fresh: its last such ship within 14 days, as the fix streak counts 7
   const fresh = (at) => at && Date.now() - Date.parse(at) <= 14 * 864e5;
   const back = comingBack(shippedRecords(root));
-  const spread = back.scatter.find((s) => fresh(s.lastAt));
-  const file = back.files.find((f) => f.back >= 2 && fresh(f.lastAt));
-  // the first that holds: a run of fixes, an area whose changes spread, a file that keeps coming back after features
   const name = (a) => String(a).replace(/^area:\s*/i, '');
-  const found = streak ? { part: name(streak.area), what: `${streak.fixes.length} fixes in ${name(streak.area)} in ${streak.days} days (${streak.fixes.slice(0, 6).join(', ')})` }
-    : spread ? { part: name(spread.area), what: scatterLine(spread) } : file ? { part: file.file, what: backLine(file) } : null;
-  if (!found) return [];
+  // in this order: a run of fixes, an area whose changes spread, a file that keeps coming back after features, a third round
+  const found = [
+    ...streaks.map((s) => ({ part: name(s.area), what: `${s.fixes.length} fixes in ${name(s.area)} in ${s.days} days (${s.fixes.slice(0, 6).join(', ')})` })),
+    ...back.scatter.filter((s) => fresh(s.lastAt)).map((s) => ({ part: name(s.area), what: scatterLine(s) })),
+    ...back.files.filter((f) => f.back >= 2 && fresh(f.lastAt)).map((f) => ({ part: f.file, what: backLine(f) })),
+    ...back.rounds.filter((r) => fresh(r.at)).map((r) => ({ part: r.part, what: `${r.ship} was sent back ${r.rounds} times in ${r.part}` })),
+  ];
+  if (!found.length) return [];
   // in a prototype the short round (/anatomy step 0): ten lines, two ways on; after it, the full round
   let prototype = true;
   // the phase as the gate reads it (no levels file: production)
   try { const f = join(root, 'workflow', 'levels.json'); prototype = readLevels(existsSync(f) ? readFileSync(f, 'utf8') : null).phase === 'prototype'; } catch { /* the short round */ }
-  const round = prototype ? `look at its shape before the next card there: ten lines, two ways on, you pick (/anatomy "${found.part}" short)` : 'look at how its flow is built before the next card there (/anatomy)';
-  return [`step back: ${found.what}: ${round}`];
+  const round = (part) => (prototype ? `look at its shape before the next card there: ten lines, two ways on, you pick (/anatomy "${part}" short)` : 'look at how its flow is built before the next card there (/anatomy)');
+  return found.map((f) => ({ ...f, line: `step back: ${f.what}: ${round(f.part)}` }));
 }
+const stepBack = (config, all) => stepBacks(config, all).slice(0, 1).map((f) => f.line);
 
 /**
  * The picked goal's plan (lib/goalplan.mjs): its cards in waves by what they need and the files they change. Taken in the goal's
@@ -702,9 +706,19 @@ async function main() {
       if (mine.length) flow = flowLine(flowsFor(mine, await flowsOf(root, config)));
     } catch { /* no flows to read: the card without the line */ }
     // a gesture or motion on a phone is proven there first (lib/cardcode.mjs; the words: ui.feel in the config)
+    // a part that keeps coming back: the step back under the card too, so /work <n> offers it before the fix
+    let back = null;
+    // (a code health card is that step back itself, as it gets no code: line)
+    if (!c.labels.includes(config.board.health ?? HEALTH)) try {
+      const area = String((config.board.labels?.areas ?? []).find((a) => c.labels.includes(a)) ?? '').replace(/^area:\s*/i, '');
+      const named = filesNamed(`${c.title}\n${c.body ?? ''}`);
+      let cards = [];
+      try { cards = listCards(board, run); } catch { /* no board list: the records alone */ }
+      back = stepBacks(config, cards).find((f) => f.part === area || named.includes(f.part))?.line ?? null;
+    } catch { /* no records: the card without the line */ }
     const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
-      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, flow, feel].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
+      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, back, flow, feel].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
   } else if (argv.includes('--next')) {
     // what to build next, by the owner's labels and a fixed sum (lib/rank.mjs), never by a model's taste
     const all = listCards(board, run);
@@ -773,12 +787,12 @@ async function main() {
     for (const c of old) closeCard(board, run, c.number, `Closed after ${c.days} days untouched, in a backlog clean-up: reopen it if it matters again.`);
     console.log(`board: ${old.length} closed`);
   } else if (argv.includes('--together')) {
-    // the cards named, or the ones to start (every one of the picked goal's, else the best twelve): which go together, and how
+    // the cards named, or the ones to start (every one of the picked goal's, else every one): which go together, and how
     const all = listCards(board, run);
     const named = String(value('--together') ?? '').split(/[\s,]+/).filter((x) => x && !x.startsWith('--')).map(cardNumber);
     const ranked = rankCards(all, { firstVersion: board.labels?.milestone?.[0], columns: board.columns.filter((c) => STARTABLE.includes(c)), measured: measured() });
     const focus = named.length ? null : await withinFocus(config, all, ranked);
-    const candidates = named.length ? named.map((n) => all.find((c) => c.number === n)).filter(Boolean) : focus.line ? focus.ranked : focus.ranked.slice(0, 12);
+    const candidates = named.length ? named.map((n) => all.find((c) => c.number === n)).filter(Boolean) : focus.ranked;
     // one card: whether it fits beside the work already running, not "nothing goes with it"
     if (named.length === 1 && candidates.length) { console.log(besideLine(await todayFor(board, all, candidates), named[0])); return; }
     const lines = await togetherFor(board, all, candidates, { whole: !named.length });

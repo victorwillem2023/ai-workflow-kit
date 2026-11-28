@@ -43,10 +43,10 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
   label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
   code does today (`workflow/guides/TAKEOVER.md`, *2. A test before the first change*).
-- **A `code:` or `flow:` line** (`--show` prints them under the address). `code:`: a file the card will likely change is
-  costly or keeps coming back; say so in one plain sentence with the plan and what it does about it: reshape or test first
-  when that fits the card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work
-  goes first. `flow:`: every plan, the light route too, names the job it changes and that job's home on the page; "no page
+- **A `step back:`, `code:` or `flow:` line** (`--show` prints them under the address). `step back:`: the part keeps
+  coming back; the plan's first point, before any fix, offers that step back as a choice, and waits. `code:`: a file the card
+  will likely change is costly or keeps coming back; say so in one sentence with what the plan does: reshape or test first when that fits the
+  card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the job it changes and that job's home on the page; "no page
   yet": its first step writes the page as the code is now, from the skeleton the line names (about 15 minutes, once per
   flow: say so the first time).
 - **What it needs first**: `npm run board -- --graph` shows the tree built from the cards' "Depends on:" lines (with a goal
