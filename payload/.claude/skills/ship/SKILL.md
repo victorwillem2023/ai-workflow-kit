@@ -46,13 +46,8 @@ runs again after any change.
 - A `scope:` line names a changed file the spec does not mention: add the file to the spec's files (and say why in the
   report), or take the change out.
 
-**Fresh eyes, once.** A review is needed when any of these holds:
-- `npm run levels -- --needs review <the card's effort>` says yes (large cards in a prototype, medium and up after; a card
-  with no effort label counts as medium);
-- the spec's "Security triggers" says yes;
-- a sensitive file changed.
-
-Then start ONE subagent that has not seen this chat (the Task tool, on Opus: judging needs the strong model), with only this
+**Fresh eyes, once**, when the gate's `review:` line says due (it weighs the change's size, the label, a file that keeps
+coming back, the security triggers and sensitive files). Then start ONE subagent that has not seen this chat (the Task tool, on Opus: judging needs the strong model), with only this
 as its task:
 
 > In <the session folder>, read the change once: the diff `git diff $(git merge-base main HEAD)` (it includes uncommitted
@@ -62,7 +57,7 @@ as its task:
 > first, each finding with its file and line.
 
 The part in brackets goes in only when "Security triggers" says yes. Fix what it finds that the spec backs, and show the
-owner the rest. No review needed: say so in one line ("no review: a medium card in a prototype").
+owner the rest. Not due: pass on the `review:` line.
 
 **A fix that changes what the feature does** (other numbers, other rules, another screen) means the owner checked another
 version: hand it over again (`try-it.md`, with what the fix changed and an example before and after), and stop until they
@@ -139,7 +134,7 @@ In plain language, with an example wherever a term is technical: what changed, a
 - A `flaky:` line the gate printed becomes a card, unless one is there already (`npm run board -- --search "Flaky test"`; the
   line names the `--add` to run; add `--label "area: Code health"` when the board has it).
 - Anything still open is sorted as `.claude/skills/build/try-it.md` says (*Open points are sorted*: inside the card, a
-  question, routine, or new work, made and put in the goal or parked, then said), never a bare "unsure".
+  question, routine, or new work, in the goal or noted for later, then said), never a bare "unsure".
 - **What it took**: `--finish` kept the size, the tokens and the rounds by itself. Add what only this chat knows, once, never
   asking the owner:
 

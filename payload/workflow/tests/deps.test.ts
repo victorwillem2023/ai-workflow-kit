@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { dependencyNames, addedDependencies, unnamedDependencies } from '../../workflow/tools/lib/deps.mjs';
 import { globToRegExp } from '../../workflow/tools/lib/glob.mjs';
+import { removedDependencies } from '../../workflow/tools/lib/deps.mjs';
 
 describe('dependencies', () => {
   it('reads the names from package.json, without the type packages', () => {
@@ -33,5 +34,13 @@ describe('glob braces', () => {
 describe("the kit's own tools", () => {
   it('are never asked to be explained in docs/STACK.md (the kit chose them)', () => {
     assert.deepEqual(unnamedDependencies(['knip', 'tsx', '@biomejs/biome', 'esbuild', 'left-pad'], ''), ['left-pad']);
+  });
+});
+
+describe('removedDependencies', () => {
+  it('names a dependency the change takes out', () => {
+    const before = JSON.stringify({ dependencies: { a: '1', overpass: '2' } });
+    assert.deepEqual(removedDependencies('package.json', before, JSON.stringify({ dependencies: { a: '1' } })), ['overpass']);
+    assert.deepEqual(removedDependencies('package.json', before, before), []);
   });
 });

@@ -19,12 +19,12 @@ import './lib/nowindow.mjs'; // no console window per child process on Windows (
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { addRecord, FINDINGS, otherWords, parseHard, parseReview, recordsText, shipRecord, tookLines, withNote } from './lib/shipped.mjs';
+import { addRecord, FINDINGS, otherWords, parseHard, parseReview, recordsText, shipRecord, tookLines, trendLines, withNote } from './lib/shipped.mjs'; import { cardDates } from './lib/gh.mjs';
 import { shippedFile, shippedRecords } from './lib/codestate.mjs';
-import { recordFiles } from './lib/sessionfiles.mjs';
-import { chatWork } from './lib/chatwork.mjs';
+import { featureChats, sessionStart } from './lib/featurechats.mjs';
 import { tokens as tokenCount } from './lib/sessioncost.mjs';
 import { needs, readLevels, FILE as LEVELS } from './lib/levels.mjs';
+import { over } from './lib/reviewdue.mjs';
 import { MAIN } from './lib/branch.mjs';
 
 const git = (cwd, ...a) => { try { return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
@@ -45,28 +45,14 @@ async function labelsOf(cards, board) {
   } catch { return []; }
 }
 
-/** What the chats that worked on the feature say (lib/chatwork.mjs): its tokens, the rounds with the owner, whether a review ran. */
-function fromChats({ topic, dir, cards, since, prefix }) {
-  // the other session folders: those there now (git's list) and those of the features shipped before (their folders are gone)
-  const there = git(main, 'worktree', 'list', '--porcelain').split('\n').filter((l) => l.startsWith('worktree ')).map((l) => basename(l.slice(9).trim()));
-  const others = [...new Set([...there.filter((n) => n !== basename(main)), ...shippedRecords(main).map((r) => `${prefix}-${r.topic}`)])];
-  const chats = recordFiles(main, since).map((f) => {
-    const lines = [];
-    for (const text of readFileSync(f, 'utf8').split('\n')) { if (/"type":\s*"(assistant|user)"/.test(text)) try { lines.push(JSON.parse(text)); } catch { /* a line being written */ } }
-    return { side: /[\\/]subagents[\\/]/.test(f), lines };
-  });
-  return chatWork(chats, { topic, folder: basename(dir), others, prefix, dir, cards, since, until: new Date() });
-}
-
 if (argv.includes('--record')) {
   const topic = value('--record');
   const dir = value('--dir');
   if (!topic || !dir) { console.error('shipped: --record <topic> --dir <session folder> (session.mjs --finish runs it)'); process.exit(1); }
   const config = JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8'));
   const cards = String(value('--card') ?? '').split(',').map(Number).filter(Boolean);
-  // when the session started: the oldest line of the branch's own history ("<topic>@{<date>}", the newest first)
-  const started = /\{(.+)\}/.exec(git(main, 'reflog', 'show', '--date=iso-strict', '--format=%gd', topic).split('\n').filter(Boolean).at(-1) ?? '')?.[1] ?? null;
-  const chats = fromChats({ topic, dir, cards, since: started ? new Date(started) : new Date(Date.now() - 30 * 86_400_000), prefix: config.session?.prefix ?? basename(main) });
+  const started = sessionStart(main, topic);
+  const chats = featureChats(main, { topic, dir, cards, since: started ? new Date(started) : null, prefix: config.session?.prefix ?? basename(main) });
   const record = shipRecord({
     topic, cards, subject: value('--subject') ?? '', started, numstat: git(dir, 'diff', '--numstat', '--no-renames', MAIN, 'HEAD'),
     labels: await labelsOf(cards, config.board), areas: config.board?.labels?.areas ?? [], types: config.board?.types ?? [],
@@ -80,9 +66,9 @@ if (argv.includes('--record')) {
   const rounds = kept.rounds != null ? `, ${kept.rounds} round${kept.rounds === 1 ? '' : 's'} with you` : '';
   const tokens = kept.tokens ? `, ${tokenCount(kept.tokens)} tokens` : '';
   console.log(`Kept what it took: ${record.lines} line${record.lines === 1 ? '' : 's'} changed in ${record.files.length} file${record.files.length === 1 ? '' : 's'}${record.days != null ? ` over ${record.days} day${record.days === 1 ? '' : 's'}` : ''}${rounds}${tokens}${record.effort ? `, for a card labelled effort ${record.effort}` : ''} (npm run shipped).`);
-  // what only the builder can add: the review's findings, when one ran or was due (lib/levels.mjs; no label counts as medium)
+  // what only the builder can add: the review's findings, when one ran or was due (by its label, no label counting as medium, or by its size)
   let due = false;
-  try { const f = join(main, LEVELS); due = needs(readLevels(existsSync(f) ? readFileSync(f, 'utf8') : null).process.review, record.effort ?? 'medium'); } catch { /* the levels cannot be read: due by size is not said */ }
+  try { const f = join(main, LEVELS); const lv = readLevels(existsSync(f) ? readFileSync(f, 'utf8') : null); due = needs(lv.process.review, record.effort ?? 'medium') || over({ lines: record.lines, files: record.files.length }, lv.reviewAt); } catch { /* the levels cannot be read: due is not said */ }
   if ((chats.reviewed || due) && kept.review == null) console.log(`Not kept yet: what the review ${chats.reviewed ? 'found' : 'was due to find'}: npm run shipped -- --note ${topic} --review "<kind>=<n>, ..." (other=<n> (<a few words>); --review none when it found nothing).`);
 } else if (argv.includes('--note')) {
   const topic = value('--note');
@@ -97,5 +83,9 @@ if (argv.includes('--record')) {
   console.log(`shipped: noted on "${topic}"${said.length ? ` (${said.join(', ')} counted as "other": the kinds are ${FINDINGS.join(', ')})` : ''}`);
 } else {
   const weeks = Number(value('--weeks')) || 0;
-  console.log(tookLines(shippedRecords(main), { since: weeks ? new Date(Date.now() - weeks * 7 * 86_400_000) : null }).join('\n'));
+  const records = shippedRecords(main);
+  console.log(tookLines(records, { since: weeks ? new Date(Date.now() - weeks * 7 * 86_400_000) : null }).join('\n'));
+  // the five numbers, two weeks against the two before (lib/shipped.mjs trendLines); the cards' dates from the board when it can be read
+  const config = (() => { try { return JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8')); } catch { return {}; } })();
+  console.log(trendLines(records, { cards: cardDates(config.board?.repo, new Date(Date.now() - 28 * 86_400_000)) }).join('\n'));
 }

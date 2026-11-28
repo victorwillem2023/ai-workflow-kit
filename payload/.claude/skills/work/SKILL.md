@@ -19,8 +19,8 @@ owner says done.
    - Updates that merge by themselves: say nothing about them.
 
 **No card number given**: run `npm run board -- --next 3`. Offer its `today:` line first (the free room filled: one
-`/work a b c`, with what waits after it), then the three cards one line each with its reason; the owner picks. The order comes from the cards' dependencies first (only cards nothing open holds back, first-version cards
-first), then from their worth (value for the effort, plus the value of the cards they unlock). Pass on its notes about cards
+`/work a b c`, with what waits after it), then the three cards one line each with its reason; the owner picks. The order is the script's (what nothing holds back first, then
+worth). Pass on its notes about cards
 with no value label, or issues waiting off the board (`npm run board -- --inbox`), in one line. Never read the whole board.
 While a goal or focus is picked (its `goal:` or `focus:` line), those three are its cards: say the line. A `together, ...`
 line is an offer of its own: cards that go in one session, one after another, or side by side.
@@ -59,9 +59,9 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
   - **Otherwise**: say which card it waits for and offer that one instead (`/work <that one>`). Start this one only if the
     owner says so, knowing what is missing.
 
-  If the plan turns out to need another card first (it stores data, and sign-in is a card not built yet), stop and say so
+  If the plan turns out to need another card first (it stores data, and sign-in is not built yet), stop and say so
   before choosing any stand-in. Propose writing the dependency down (`npm run board -- --depends <n> <m>`) and doing that card
-  first. A stand-in (a fake sign-in for development, say) is the owner's choice, offered as one, never the default. Every
+  first. A stand-in (a fake sign-in) is the owner's choice, offered as one, never the default. Every
   dependency found this way goes on the card, so the next ranking knows it.
 
 ## 2. Plan by type, then stop for a yes
@@ -86,7 +86,7 @@ the best known way: `workflow/guides/SCREENS.md`, *Feel*.
   to split it, before going on.
 - **`spike`**: run `/spike <n>` and follow it instead: a throwaway try with a time limit, no spec, tests or gate, ending in a
   decision note. A `feature` card for an idea nobody has tried yet: offer a spike first, in one line. One that names a part
-  to prove, or whose result depends on how it feels on a phone: the first step is the spike (say so in one line; the owner may
+  to prove, or with a `feel:` line under it: the first step is the spike (say so in one line; the owner may
   still say build).
 
 On the owner's yes, move the card to *Ready* (`/spec` does this itself).
@@ -104,10 +104,12 @@ On the owner's yes, move the card to *Ready* (`/spec` does this itself).
 
 - **With a spec**: `/build <topic>`, in the new chat. Steps 3 to 5 then happen there.
 - **A small bug**: `node workflow/scripts/session.mjs <topic> --card <n>` (it moves the card to *In progress*). In that folder, write the failing test, run it and see it
-  fail, make the fix, and run `npm run gate`, fixing what it names, until it passes. A test that fails with nothing changed
+  fail, make the fix, and run `npm run gate`, fixing what it names, until it passes. An `outgrew:` line: stop, say in five
+  lines what the fix became (what the user sees, the end state, what it removed) and wait for a yes; no spec after the fact. A test that fails with nothing changed
   under it is flaky: report it with its output, and never run the gate again hoping it turns green.
-- **Several bugs at once**: `/work bugs` (the open `bug` cards, from `gh issue list --repo <board.repo> --label bug --state open
-  --json number,title`, offered as one batch for a yes), or `/work 12 14 15` when all of them are bugs.
+- **Several bugs at once** (`/work bugs`, or `/work 12 14 15` when all are bugs): the open `bug` cards (`gh issue list --repo
+  <board.repo> --label bug --state open --json number`) go in one session only where `npm run board -- --together <n,m,...>`
+  puts them there (one place, at most three), offered for a yes; the others get their own.
   - One session: topic `bugs-<date>`, with `--card 12,14,15`.
   - Each bug first becomes one failing test row: a case in the test file that already holds its kind, never a test file per bug.
   - Then the fixes, one gate, and one commit that closes every card.
@@ -116,8 +118,7 @@ On the owner's yes, move the card to *Ready* (`/spec` does this itself).
 
 ## 4. Stop while the owner tries it
 
-Hand it over as `.claude/skills/build/try-it.md` says: the server already running and its link, or a try command for a
-change without a screen, in plain words, with examples, the owner's own numbers and the edge cases. First
+Hand it over as `.claude/skills/build/try-it.md` says (the link or a try command, with the owner's own numbers). First
 `node workflow/scripts/session.mjs --handover <topic>`: main comes in (a clash shows now; settle it, run it again) and the card
 moves to *Waiting for your check*. Feedback goes to whoever built it (`/build` step 6). "continue" or "ok" is not "done": ask.
 

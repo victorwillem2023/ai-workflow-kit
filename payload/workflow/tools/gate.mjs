@@ -38,17 +38,18 @@ import { findStaleRefs, newStaleRefs, staleKey } from './lib/docrefs.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
-import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, phoneLineProblems } from './lib/endstate.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
+import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, phoneLineProblems } from './lib/endstate.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
-import { addedDependencies, unnamedDependencies } from './lib/deps.mjs';
+import { addedDependencies, removedDependencies, unnamedDependencies } from './lib/deps.mjs';
+import { changeSize, outgrewLine, reviewDue, reviewLine, securityYes } from './lib/reviewdue.mjs'; import { comingBack, parseNumstat } from './lib/shipped.mjs'; import { shippedRecords } from './lib/codestate.mjs'; import { sensitiveFiles } from './lib/signoff.mjs'; import { ghRun } from './lib/gh.mjs';
 import { unlisted } from './lib/envcheck.mjs';
 import { nodeOutOfStep, tofuUnpinned, unpinnedTools } from './lib/versions.mjs';
 import { namingProblems } from './lib/naming.mjs';
 import { policySteps, dataAdvice } from './lib/policy.mjs';
 import { dueChecks, missingPartners } from './lib/checks.mjs';
 import { secretsIn, envFiles } from './lib/secrets.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
-import { FILE as LEVELS_FILE, levelOf, loosenedLine, readLevels } from './lib/levels.mjs';
+import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels } from './lib/levels.mjs';
 import { appsOf, onPhone, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -77,7 +78,9 @@ const gitOk = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8'
 // what the change is compared with: --base, or where this branch left main (no commit yet: git's empty tree, all new)
 // gate:ship on exactly the files it passed on before (lib/shippass.mjs) tells nothing new: said, and not run again
 const shipTree = flag('--ship') && !process.env.CI ? (() => { try { return treeOf('.'); } catch { return null; } })() : null;
-if (shipTree && !flag('--fresh') && shipPassOf('.') === shipTree) {
+// (a pass recorded before the review: line was kept with it runs again, so /ship gets that line)
+if (shipTree && !flag('--fresh') && shipPassOf('.') === shipTree && shipPassAdvice('.').some((l) => l.startsWith('review:'))) {
+  for (const l of shipPassAdvice('.')) console.log(l);
   console.log('gate:ship passed on exactly these files already: not run again (a change, or --fresh, runs it)');
   process.exit(0);
 }
@@ -549,9 +552,6 @@ const started = Date.now();
 runSteps(steps);
 // green: --finish and the next gate:ship know these files passed (a write that fails only costs a run)
 if (flag('--ship') && !process.env.CI && ALLOW.verdict?.allowed.length) recordAllowance();
-// (after the allowance is written: the pass is on the files as they are now, so --finish does not check them again)
-if (shipTree) { try { recordShipPass('.', ALLOW.wrote ? treeOf('.') : shipTree); } catch { /* not recorded */ } }
-if (quickKey) { try { recordGatePass('.', quickKey, said); } catch { /* not recorded */ } }
 /** gate:ship passed with a big file inside its allowance: the baseline takes the new size, with the card that used it (lib/size.mjs). */
 function recordAllowance() {
   const card = gitOk('config', '--get', `branch.${gitOk('branch', '--show-current')}.card`) || null;
@@ -575,7 +575,58 @@ function besideLines() {
     return clashAdvice(clashes(mine, all.filter((s) => s.topic !== topic), { skip: stackOf(topic, all) }));
   } catch { return []; }
 }
+// the size of the change (lib/reviewdue.mjs): in a session with no spec, the outgrew: line when it is no light fix any more; on
+// --ship, the review: line that /ship obeys (the size, the label, a file that keeps coming back, the security triggers, a sensitive file)
+function sizeLines() {
+  try { return sizeLinesNow(); } catch { return []; /* never a reason for a green gate to fail */ }
+}
+function sizeLinesNow() {
+  const topic = gitOk('branch', '--show-current') ?? '';
+  if (process.env.CI) return [];
+  const rows = parseNumstat(gitOk('diff', '--numstat', '--no-renames', base) ?? '');
+  for (const f of git('ls-files', '--others', '--exclude-standard').split('\n').map((x) => x.trim()).filter(Boolean)) {
+    const t = readText(f);
+    // a binary file counts no lines, as git's numstat says of it
+    if (t != null && !t.slice(0, 8000).includes('\0')) rows.push(...parseNumstat(`${(t.match(/\n/g)?.length ?? 0) + (t && !t.endsWith('\n') ? 1 : 0)}\t0\t${f}`));
+  }
+  const size = changeSize(rows);
+  const cards = (gitOk('config', '--get', `branch.${topic}.card`) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  // this session's spec: named for its topic, or naming one of its cards
+  const mine = specFiles().filter(([f, t]) => f === `${topic}.md` || cards.some((c) => new RegExp(`^Card:.*#${c}\\b`, 'm').test(t)));
+  const out = [];
+  if (topic && topic !== MAIN) {
+    // (renames found: a moved file is no deleted one)
+    const deleted = (gitOk('diff', '--name-only', '--diff-filter=D', '-M', base) ?? '').split('\n').filter((f) => f && isCode(f) && !isTest(f));
+    const removed = ['package.json', 'Cargo.toml', 'pyproject.toml', 'go.mod'].filter((f) => existsSync(f)).flatMap((f) => removedDependencies(f, gitOk('show', `${base}:${f}`) ?? '', readFileSync(f, 'utf8')));
+    // the review's threshold, the prototype's where the phase has none (pilot, production); the owner's "never" turns it off
+    const at = levels.reviewAtSet ? levels.reviewAt : levels.reviewAt ?? PRESETS.prototype.reviewAt;
+    out.push(outgrewLine({ size, at, spec: mine.length > 0, deleted, removed }));
+  }
+  if (flag('--ship')) {
+    const effort = effortOf(cards);
+    const back = new Set(comingBack(shippedRecords(root)).files.map((f) => f.file));
+    const now = changedFiles();
+    const r = reviewDue({ size, effort, label: needs(levels.process.review, effort ?? 'medium'), at: levels.reviewAt, back: now.filter((f) => back.has(f)),
+      security: mine.some(([, t]) => securityYes(t)), sensitive: config.sensitive?.paths?.length ? sensitiveFiles(now, config.sensitive.paths, matchesAny) : [] });
+    out.push(reviewLine(r, { size, effort }));
+  }
+  return out.filter(Boolean);
+}
+/** The biggest effort label of the session's cards, from the board; null when none has one or the board cannot be read. */
+function effortOf(cards) {
+  if (!config.board?.repo || !cards.length) return null;
+  const order = ['small', 'medium', 'large'];
+  const found = cards.flatMap((n) => {
+    const r = ghRun(['issue', 'view', String(n), '--repo', config.board.repo, '--json', 'labels'], undefined, { timeout: 20_000 });
+    try { return r.status === 0 ? JSON.parse(r.stdout).labels.map((l) => /^effort:\s*(\w+)/i.exec(l.name)?.[1]?.toLowerCase()).filter((e) => order.includes(e)) : []; } catch { return []; }
+  });
+  return found.length ? found.sort((a, b) => order.indexOf(b) - order.indexOf(a))[0] : null;
+}
 // a rule row that grew into a list of files (lib/rulerows.mjs): said when the change touches the doc
 const ruleLines = changed.includes('docs/ARCHITECTURE.md') && existsSync('docs/ARCHITECTURE.md') ? longRuleCells('docs/ARCHITECTURE.md', readFileSync('docs/ARCHITECTURE.md', 'utf8'), config.docs?.ruleCellMax ?? 200) : [];
-for (const line of [...flakyNow(testPaths), ...(config.scope === 'fail' ? [] : scopeLines()), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines()]) { console.log(line); said.push(line); }
+for (const line of [...flakyNow(testPaths), ...(config.scope === 'fail' ? [] : scopeLines()), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines(), ...sizeLines()]) { console.log(line); said.push(line); }
+// recorded after every line is said, so a run that is skipped says them all again (the review: and outgrew: lines too)
+// (after the allowance is written: the pass is on the files as they are now, so --finish does not check them again)
+if (shipTree) { try { recordShipPass('.', ALLOW.wrote ? treeOf('.') : shipTree, said); } catch { /* not recorded */ } }
+if (quickKey) { try { recordGatePass('.', quickKey, said); } catch { /* not recorded */ } }
 console.log(`gate passed in ${((Date.now() - started) / 1000).toFixed(1)}s, ${changed.length} changed files`);

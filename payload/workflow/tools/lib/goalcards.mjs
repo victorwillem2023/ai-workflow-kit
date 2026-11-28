@@ -162,3 +162,24 @@ export function splitLines(parts, open) {
     ...parts.map((p, i) => `  ${i + 1}. ${p.name}: #${p.cards.join(', #')}`),
     'take it: npm run board -- --focus --split --yes; your own: --focus --split "<name>: <n,m>" "<name>: <n,m>"; none: --focus --split --none'];
 }
+
+/**
+ * What builders noted while the goal ran and left out of it: the "maybe later: ..." comments on its cards (try-it.md, *Open
+ * points are sorted*), offered as cards once the goal is done. `issues`: [{ number, comments: [{ body, createdAt }] }]; `since`:
+ * when the goal was picked (every note written while it ran, also on a card that came in through the map and is closed now);
+ * without it, `cards`: the goal's. [{ number, text }], oldest first.
+ */
+export function laterNotes(issues, cards, since = null) {
+  const mine = new Set(cards);
+  const from = since ? Date.parse(since) : NaN;
+  const kept = (i, c) => (Number.isNaN(from) ? mine.has(i.number) : Date.parse(c.createdAt ?? '') >= from);
+  return issues.flatMap((i) => (i.comments ?? []).filter((c) => kept(i, c))
+    .flatMap((c) => [...String(c.body ?? '').matchAll(/^\W*maybe later\W*[:.]\s*(.+)$/gim)].map((m) => m[1].trim()))
+    .map((text) => ({ number: i.number, text })));
+}
+
+/** The noted work as lines, with how to make one a card ([] when there is none). */
+export function laterLines(notes) {
+  if (!notes.length) return [];
+  return [`(noted while the goal ran, "maybe later": ${notes.slice(0, 5).map((x) => `#${x.number}: ${x.text}`).join('; ')}${notes.length > 5 ? `; and ${notes.length - 5} more` : ''}: each is a card on your yes, /idea)`];
+}

@@ -2,6 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { currentPart, gatherFor, gatherLines, laterCards, partLine, splitGoal, splitLines, wordsOf } from '../../workflow/tools/lib/goalcards.mjs';
+import { laterLines, laterNotes } from '../../workflow/tools/lib/goalcards.mjs';
 
 const card = (number: number, title: string, labels: string[] = [], extra: object = {}) => ({ number, title, state: 'open', labels, column: 'Backlog', body: '', ...extra });
 const areas = ['area: Routes', 'area: UI', 'area: Backend'];
@@ -81,5 +82,21 @@ describe('a goal too big for one go, in parts', () => {
     assert.equal(currentPart(parts, built), 2, 'a part whose cards wait for the owner\'s check does not hold the next one back');
     assert.deepEqual([currentPart(parts, done, [5, 6]), laterCards(parts, done, [5, 6])], [2, []], 'nor one whose cards are parked');
     assert.match(splitLines([{ name: 'UI', cards: [5, 6] }], 12).join('\n'), /12 open cards are too many.*\n  1\. UI: #5, #6\n.*--split --yes/);
+  });
+});
+
+describe('the "maybe later" notes, offered when the goal is done', () => {
+  it("reads them from the goal's cards only, and offers each as a card", () => {
+    const issues = [
+      { number: 612, comments: [{ body: 'Built.' }, { body: 'maybe later: up one way, down another\nMaybe later: a typed start' }] },
+      { number: 700, comments: [{ body: 'maybe later: not this goal' }] },
+    ];
+    const notes = laterNotes(issues, [612]);
+    assert.deepEqual(notes, [{ number: 612, text: 'up one way, down another' }, { number: 612, text: 'a typed start' }]);
+    assert.match(laterLines(notes)[0], /#612: up one way, down another; #612: a typed start: each is a card on your yes/);
+    assert.deepEqual(laterLines([]), []);
+    // with the goal's start: every note written since, also on a card that is no longer in its list
+    const dated = [{ number: 640, comments: [{ body: 'maybe later: a way down', createdAt: '2026-11-25T10:00:00Z' }, { body: 'maybe later: old', createdAt: '2026-11-01T10:00:00Z' }] }];
+    assert.deepEqual(laterNotes(dated, [612], '2026-11-20'), [{ number: 640, text: 'a way down' }]);
   });
 });

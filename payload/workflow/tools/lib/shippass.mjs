@@ -24,14 +24,14 @@ export function treeOf(dir) {
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 
-/** Records that gate:ship passed on these files (the tree it checked; by default, the files as they are now). */
-export const recordShipPass = (dir, tree = treeOf(dir)) => writeFileSync(passFile(dir), `${tree}\n`);
+/** Records that gate:ship passed on these files (the tree it checked; by default, the files as they are now), with the lines it said. */
+export const recordShipPass = (dir, tree = treeOf(dir), said = []) => writeFileSync(passFile(dir), `${[tree, ...said].join('\n')}\n`);
+const shipPass = (dir) => { const f = passFile(dir); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').map((l) => l.trimEnd()) : []; };
 
 /** The tree gate:ship last passed on in `dir`, or null. */
-export function shipPassOf(dir) {
-  const f = passFile(dir);
-  return existsSync(f) ? readFileSync(f, 'utf8').trim() || null : null;
-}
+export const shipPassOf = (dir) => shipPass(dir)[0] || null;
+/** What that pass said (its review: line among them), said again when gate:ship is not run again. */
+export const shipPassAdvice = (dir) => shipPass(dir).slice(1).filter(Boolean);
 
 // the plain gate's pass: the same files, the same base, the same flags and .env passed before (gate.mjs); kept beside the ship pass
 const gatePassFile = (dir) => resolve(dir, git(dir, ['rev-parse', '--git-path', 'workflow-gate-pass']));

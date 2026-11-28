@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { codeAdvice, filesNamed } from '../../workflow/tools/lib/cardcode.mjs';
 import { churn, hotspots } from '../../workflow/tools/lib/hotspots.mjs';
+import { feelLine } from '../../workflow/tools/lib/cardcode.mjs';
 
 const card = (number: number, title: string, labels: string[] = [], body = '') => ({ number, title, state: 'open', labels, body });
 const spots = hotspots({
@@ -63,5 +64,21 @@ describe('a card on a part that keeps coming back', () => {
     const a = codeAdvice(card(42, 'Hikes: the start at the foot', [], 'Touches: src/pipeline/foot.ts'), { back });
     assert.match(a?.line ?? '', /^code: #42 is likely to change src\/pipeline\/foot\.ts \(the card names it\), and it came back in 3 repairs .*: the plan says what it does about its shape: reshape it first, or why not \(reshape once instead of patching again\)$/);
     assert.equal(codeAdvice(card(43, 'A quiet change', [], 'Touches: src/pipeline/quiet.ts'), { back }), null);
+  });
+});
+
+describe('the feel: line (prove a gesture on the phone first)', () => {
+  it('names the word for a ui card about a gesture or motion when the app is used on a phone', () => {
+    assert.match(feelLine({ title: 'Deck: swiping back snaps', labels: ['ui'] }, { phone: true }) ?? '', /^feel: "swipe" on a phone: prove it on the phone first \(\/spike\)/);
+    assert.match(feelLine({ title: 'Loader', body: 'an animated trail while it waits', labels: ['ui'] }, { phone: true }) ?? '', /"animate"|"animation"/);
+  });
+  it("says nothing for a quiet ui card, another type, no phone, or a word outside the project's list", () => {
+    assert.equal(feelLine({ title: 'Rename the button', labels: ['ui'] }, { phone: true }), null);
+    assert.equal(feelLine({ title: 'Swipe crashes', labels: ['bug'] }, { phone: true }), null);
+    assert.equal(feelLine({ title: 'Swipe between cards', labels: ['ui'] }, { phone: false }), null);
+    assert.equal(feelLine({ title: 'Swipe between cards', labels: ['ui'] }, { phone: true, words: ['pinch'] }), null);
+    assert.equal(feelLine({ title: 'Show transit stops beside the dragon trail', labels: ['ui'] }, { phone: true }), null, 'transit is no transition, a dragon no drag');
+    assert.match(feelLine({ title: 'Dragging the map pin', labels: ['ui'] }, { phone: true }) ?? '', /"drag"/);
+    assert.match(feelLine({ title: 'Swipe between days', labels: ['ui'] }, { phone: true, spike: false }) ?? '', /a short try in a folder of its own/, 'no /spike in a lean install');
   });
 });

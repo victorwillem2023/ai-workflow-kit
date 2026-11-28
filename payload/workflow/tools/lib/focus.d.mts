@@ -34,3 +34,4 @@ export function urgentOutside(cards: Card[], focus: Focus): Card[];
 export function focusLine(state: FocusState, options?: { sessions?: { topic: string; cards: number[]; finished?: boolean }[] | null; now?: Date }): string;
 export function renderBlocks(blocks: Block[], upkeep?: Upkeep, options?: { health?: string; show?: number }): string;
 export function upkeepLine(upkeep: Upkeep, health?: string): string;
+export function balanceLine(all: { createdAt?: string | null; closedAt?: string | null; body?: string }[], now?: Date): string;

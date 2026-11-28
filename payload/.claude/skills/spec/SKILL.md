@@ -49,8 +49,7 @@ to build it is the owner's first thought: a better way is named and recommended 
 - A step is recommended only for a named reason: it needs another card first, it is far bigger than the card's effort, or
   no test covers the code it changes yet.
 - **In a prototype** (`npm run levels` names the phase), a step is the default whenever the end state is bigger than the
-  card: the product may still change under it, so learn first. The End state line and its card are still written, so nothing
-  is forgotten.
+  card: the product may still change under it, so learn first. The End state line is still written, so nothing is forgotten.
 - An option that adds a special case beside the general rule (an `if` for one kind of input, or a second way of doing a job
   the code already does) is always a step, never the end state: extend the rule's home instead. The same holds for infra (a
   second stack, module or pipeline) and for docs (a doc that grew into a list, two docs saying one thing).
@@ -87,11 +86,8 @@ for one server, a module that knows too much): plan it, never build around it.
   on this card (`npm run board -- --depends <this> <refactor>`, which adds `Depends on: #<refactor card>`), and offer to do the
   refactor first.
 
-**When a step is recommended**: make the end-state card in the same go, its body ending with `Depends on: #<this card>`:
-
-    npm run board -- --add "<title>" --label <type> --body-file <file> --unsorted
-
-It waits for the owner's yes with the spec's (`--accept <n>` when the spec is approved, and `--focus --add <n>` while a goal is picked). Then put its number on the End state line (`the rest is card #<n>`).
+**When a step is recommended**: no card yet. The End state line keeps the rest in one sentence, and the summary (step 4) asks
+in one line whether it becomes a card (`/idea`, `Depends on: #<this card>`; then `the rest is card #<n>`, or `no card`, on that line).
 
 **Only when it applies:**
 
@@ -146,7 +142,7 @@ in every section in short, plain English. When the card is only partly done, the
 Fill in "Suggested model for the build": Sonnet by default, since the plan is decided and building it is coding; Opus only
 when a design decision is left open or a sensitive file is touched, with one reason.
 
-Show the owner a summary, that line included, and stop with one line: "Happy with it? Open a new chat here and type
+Show the owner a summary, that line included (with a step: "the rest as a card?"), and stop with one line: "Happy with it? Open a new chat here and type
 `/build <topic>`: that is your yes, and it builds it. Want changes? Say them here."
 
 ## 5. Changes

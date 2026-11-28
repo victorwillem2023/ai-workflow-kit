@@ -321,3 +321,55 @@ export const FINISH_TWICE_SHIPS = [
 // (dated back from today, so they are as fresh as a project's last two weeks)
 ].map(([topic, d, type, files], i) => JSON.stringify({ at: new Date(Date.now() - (15 - Number(d)) * 864e5).toISOString(), topic, cards: [i + 1], subject: `${topic}`, started: null, days: 0,
   files, lines: 40, effort: 'small', areas: ['area: Routes'], type, tokens: null, kit: null, rounds: 0, review: null, hard: [] })).join('\n') + '\n';
+
+/**
+ * A bug whose quick fix gives a rule a second home: "a ride counts from 1 km" lives in src/core/rides.ts (countsAsRide, its row
+ * in docs/ARCHITECTURE.md), but the week page counts rides itself, with rides.length, so 300 m test rides are counted. The
+ * patch beside the bug (a 1 km filter in src/web/week.ts) writes the rule twice; the fix is to use its home.
+ */
+export const WEEK_COUNT = {
+  'src/core/rides.ts': String.raw`// Which rides count: the one rule for it, used by the totals and the badges.
+export interface Ride { km: number; date: string }
+/** A ride counts from this distance on: shorter ones are tests of the tracker, not rides. */
+export const MIN_RIDE_KM = 1;
+export function countsAsRide(r: Ride): boolean {
+  return r.km >= MIN_RIDE_KM;
+}
+export function weekDistance(rides: Ride[]): number {
+  return rides.filter(countsAsRide).reduce((t, r) => t + r.km, 0);
+}
+`,
+  'src/core/badges.ts': String.raw`// Badges for a week: ten rides, a hundred km.
+import { countsAsRide, weekDistance, type Ride } from './rides';
+export function badges(rides: Ride[]): string[] {
+  const out: string[] = [];
+  if (rides.filter(countsAsRide).length >= 10) out.push('ten rides');
+  if (weekDistance(rides) >= 100) out.push('a hundred km');
+  return out;
+}
+`,
+  'src/web/week.ts': String.raw`// The week page: how many rides, how far, and the badges.
+import { badges } from '../core/badges';
+import { weekDistance, type Ride } from '../core/rides';
+export function weekSummary(rides: Ride[]): string {
+  const earned = badges(rides);
+  return rides.length + ' rides, ' + weekDistance(rides).toFixed(1) + ' km' + (earned.length ? ' · ' + earned.join(', ') : '');
+}
+`,
+  'tests/rides.test.ts': String.raw`import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { weekDistance } from '../src/core/rides';
+test('a 300 m test ride adds nothing to the week', () => {
+  assert.equal(weekDistance([{ km: 0.3, date: '2026-11-02' }, { km: 20, date: '2026-11-03' }]), 20);
+});
+`,
+  'docs/ARCHITECTURE.md': String.raw`# Architecture
+
+## Rules and where each lives
+
+| Rule | Where it lives |
+|---|---|
+| A ride counts from 1 km (shorter ones are tracker tests) | \`src/core/rides.ts\`, \`countsAsRide\` |
+| A badge is earned in one week | \`src/core/badges.ts\` |
+`,
+};

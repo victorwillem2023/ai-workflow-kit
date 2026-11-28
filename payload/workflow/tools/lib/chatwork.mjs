@@ -101,3 +101,6 @@ export function chatWork(chats, { topic, folder, others = [], prefix = null, dir
   const tokens = loose + [...answers.values()].reduce((s, n) => s + n, 0);
   return { tokens: tokens || null, tokensWhy: tokens ? null : `no chat${since ? ` since ${since.toISOString().slice(0, 10)}` : ''} names its folder (${folder}), its topic in a session.mjs command or its cards in /work, /build or /ship`, rounds, reviewed };
 }
+
+/** The hand-over's line from the second send-back on (session-live.mjs says it once): the third round asks whether the approach is wrong. null otherwise. */
+export const thirdRoundLine = (rounds) => (rounds >= 2 ? 'third round on this card: is the approach wrong? Offer the other design or a spike before another fix (once, as a choice: try-it.md, *After the check*)' : null);

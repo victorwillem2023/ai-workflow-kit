@@ -7,7 +7,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { startHidden } from '../tools/lib/hidden.mjs';
 import { dataCopyOf, pidFileOf } from './session-stop.mjs'; import { orcaNote, orcaOpen } from './session-adopt.mjs'; import { MAIN } from '../tools/lib/branch.mjs';
-import { CHECKPOINT, FIRST_PORT, PREFIX, cardOf, moveAndSay, catchUp, conflictsIn, ensurePackages, folderEnv, folderOf, git, gitQuiet, keepBoth, looseFiles, looseWork, main, mainState, mapPages, writePages, pagesFailed, mapScript, npmRun, sessionCfg, splitConflicts, stopServer } from './session-core.mjs';
+import { CHECKPOINT, FIRST_PORT, PREFIX, cardOf, eachCard, moveAndSay, catchUp, conflictsIn, ensurePackages, folderEnv, folderOf, git, gitQuiet, keepBoth, looseFiles, looseWork, main, mainState, mapPages, writePages, pagesFailed, mapScript, npmRun, sessionCfg, splitConflicts, stopServer } from './session-core.mjs';
 
 // "serve" under "session" in workflow/config.json: `lan` is what makes the app listen on every address (its own setting names),
 // `data` the setting that names the data folder and where the real one is (from the main folder).
@@ -167,4 +167,22 @@ export async function handover(topic) {
   orcaNote(folderOf(topic), 'in-review', 'built: ready for your check');
   if (card) await moveAndSay(card, 'Waiting for your check', `Built in session "${topic}": ready for your check`);
   else console.log(`No card is kept with "${topic}" (started without --card): move it to "Waiting for your check" by hand.`);
+  const line = await thirdRound(topic, card);
+  if (line) console.log(line);
+}
+
+/** After the second send-back (rounds counted from the chats, lib/chatwork.mjs), once: the line that asks whether the approach is wrong. */
+export async function thirdRound(topic, card) {
+  try {
+    // loaded only here: reading the chats is the hand-over's last step, and a project without these files still hands over
+    const { featureChats, sessionStart } = await import('../tools/lib/featurechats.mjs');
+    const { thirdRoundLine } = await import('../tools/lib/chatwork.mjs');
+    const started = sessionStart(main, topic);
+    // said once per session: a hand-over run again (after a clash) does not say it twice
+    if (gitQuiet(main, 'config', '--get', `branch.${topic}.thirdround`)) return null;
+    const { rounds } = featureChats(main, { topic, dir: folderOf(topic), cards: eachCard(card).map(Number), prefix: PREFIX, since: started ? new Date(started) : null });
+    const line = thirdRoundLine(rounds);
+    if (line) gitQuiet(main, 'config', `branch.${topic}.thirdround`, 'said');
+    return line;
+  } catch { return null; /* the chats cannot be read: no line */ }
 }

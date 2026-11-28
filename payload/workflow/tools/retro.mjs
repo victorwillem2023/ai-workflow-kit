@@ -6,7 +6,7 @@
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
-import { healthMoves, shipping, signsDue, signsDueInProduct } from './lib/retro.mjs'; import { tookLines } from './lib/shipped.mjs'; import { shippedRecords } from './lib/codestate.mjs'; import { ghRun } from './lib/gh.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
+import { healthMoves, shipping, signsDue, signsDueInProduct } from './lib/retro.mjs'; import { tookLines, trendLines } from './lib/shipped.mjs'; import { shippedRecords } from './lib/codestate.mjs'; import { cardDates, ghRun } from './lib/gh.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return null; } };
 process.chdir(git('rev-parse', '--show-toplevel'));
@@ -30,6 +30,8 @@ else console.log('Health since a week ago: no commit that old yet');
 
 // what the cards took against their labels: the week's by name, the labels measured over every record (npm run shipped)
 console.log(tookLines(shippedRecords(process.cwd()), { since: new Date(now.getTime() - 7 * 86_400_000) }).join('\n'));
+// the five numbers the kit's changes are judged by, two weeks against the two before; /retro passes on the ones marked (moved)
+console.log(trendLines(shippedRecords(process.cwd()), { now, cards: cardDates(config.board?.repo, new Date(now.getTime() - 28 * 86_400_000)) }).join('\n'));
 
 // the board: what can be started, and what waits off it (the board script does the reading; nothing here asks a model)
 const board = spawnSync(process.execPath, ['workflow/tools/board.mjs', '--next', '3'], { encoding: 'utf8', timeout: 60_000 });

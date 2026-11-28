@@ -1,6 +1,6 @@
 // Where Claude Code keeps its own records of this project's chats (~/.claude/projects/<the folder's path, every ":", "\" and
 // "/" a "-">, and the session folders next to it), for the tools that count what the AI used: workflow/tools/sessioncost.mjs by
-// day and command, workflow/tools/shipped.mjs for one feature's session folder. Reads only.
+// day and command, workflow/tools/shipped.mjs and the hand-over for one feature (lib/featurechats.mjs). Reads only.
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -27,3 +27,4 @@ export function recordFiles(main, since = null) {
     // a record not written to since then holds nothing newer
     .filter((f) => { try { return !since || statSync(f).mtime >= since; } catch { return false; } });
 }
+

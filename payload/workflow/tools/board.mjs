@@ -8,7 +8,8 @@
 //   --check                      which columns from the config the project lacks, open cards with no type label, and config labels the repo lacks
 //   --add "<title>" --label <type> [--label <name>]... [--body-file <file>] [--column "<column>"]   a new card (Backlog by default)
 //   --move <number> "<column>"   move a card          --block <number> "<reason>"   to Blocked, the reason as a comment
-//   --show <number>              a card's title, column, labels and text; a "code:" line when it is likely to change a file the code's state points at (lib/cardcode.mjs)
+//   --show <number>              a card's title, column, labels and text; a "code:" line when it is likely to change a file the code's state points at (lib/cardcode.mjs),
+//                                its "flow:" line, and a "feel:" line for a ui card on a gesture or motion when the app is used on a phone
 //   --search "<words>"           cards (open and closed) whose title or text has the words: number, title, column
 //   --next [n]                   the n (5) startable cards to build next: first-version cards first, then value for the effort (lib/rank.mjs),
 //                                the effort counted as what such cards really took here once enough shipped (lib/shipped.mjs); under a card a
@@ -33,6 +34,7 @@
 //   --graph                      which card needs which, as a tree (a "Depends on: #n" line in a card's text; lib/cardgraph.mjs)
 //   --plan [--finish "<line>"]   the picked goal's plan: its cards in waves (what they need first, no two in a wave on one file;
 //                                lib/goalplan.mjs), its finish line (--finish writes it), what waits outside it, and how much it grew
+//   --later <n> "<what>"         work noticed while building that the goal does not need: a "maybe later" comment on #n
 //   --park <n,m>                 cards made along the way that the goal's finish line does not need: out of the goal, offered when it is done
 //   --focus --gather [--all]     the open cards that look like they belong to the picked goal and are not in it, best first, each with why
 //                                (lib/goalcards.mjs); --focus --not <n,m>: not this goal's, never offered for it again
@@ -50,7 +52,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
-import { missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
+import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
 import { freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
 import { boardView } from './lib/boardview.mjs';
@@ -65,9 +67,9 @@ import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
 import { areaFiles, calibrate, comingBack, smallAreas } from './lib/shipped.mjs';
 import { flowLine, flowsFor, flowsOf } from './lib/flows.mjs';
-import { codeAdvice, filesNamed } from './lib/cardcode.mjs';
-import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
-import { expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
+import { codeAdvice, feelLine, filesNamed } from './lib/cardcode.mjs'; import { onPhone, surfacesOf } from './lib/surfaces.mjs';
+import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, laterLines, laterNotes, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
+import { balanceLine, expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // where a goal is picked and planned: /tidy focus, or the command itself in a lean install without /tidy
@@ -545,6 +547,12 @@ function parkCommand(all) {
   console.log(`board: #${ns.join(', #')} parked: outside the goal "${now.theme}", offered when it is done`);
 }
 
+/** The "maybe later: ..." comments builders left on the goal's cards (one search; none when the board cannot be read). */
+function notedLater(board, cards, since) {
+  const r = run(['issue', 'list', '--repo', board.repo, '--state', 'all', '--search', '"maybe later" in:comments', '--json', 'number,comments', '--limit', '200']);
+  try { return r.status === 0 ? laterNotes(JSON.parse(r.stdout), cards, since) : []; } catch { return []; }
+}
+
 /** For --next: the ranking kept to the picked focus while it is not finished, and the lines to say around it. */
 async function withinFocus(config, all, ranked) {
   const board = config.board;
@@ -565,7 +573,7 @@ async function withinFocus(config, all, ranked) {
   }
   const parked = readFocus()?.parked?.filter((n) => all.some((c) => c.number === n && !isDone(c))) ?? [];
   const parkedLine = parked.length ? [`(parked while it ran: #${parked.join(', #')}: look at them first for the next goal)`] : [];
-  if (f.finished) return { ranked, before: [...before, `next goal: "${readFocus().theme}" is done: pick the next one, with its plan (${FOCUS_STEP})`, ...parkedLine], after: [...sort, ...due, ...anatomyNote(config)], line: null };
+  if (f.finished) return { ranked, before: [...before, `next goal: "${readFocus().theme}" is done: pick the next one, with its plan (${FOCUS_STEP})`, ...parkedLine, ...laterLines(notedLater(board, f.cards, readFocus()?.picked ?? readFocus()?.since))], after: [...sort, ...due, ...anatomyNote(config)], line: null };
   const mine = new Set(f.cards);
   // a later part of the goal is the goal's, not outside it
   const goalOwn = new Set([...f.cards, ...f.later]);
@@ -666,6 +674,14 @@ async function main() {
     if (!column) throw new BoardError(`--move needs a column. The columns are: ${board.columns.join(', ')}.`);
     moveCard(board, run, number, column);
     console.log(`board: #${number} moved to ${column}`);
+  } else if (argv.includes('--later')) {
+    // work a builder noticed that the goal's finish line does not need: one comment on the card being built, offered as a card
+    // when the goal is done (try-it.md, *Open points are sorted*)
+    const number = cardNumber(value('--later'));
+    const what = String(argv[argv.indexOf('--later') + 2] ?? '').trim().replace(/^maybe later\W*/i, '');
+    if (!what) throw new BoardError('--later needs what was noticed: --later <number> "<what, in a few words>".');
+    commentCard(board, run, number, `maybe later: ${what}`);
+    console.log(`board: noted on #${number}: "maybe later: ${what}" (offered as a card when the goal is done)`);
   } else if (argv.includes('--block')) {
     const number = cardNumber(value('--block'));
     blockCard(board, run, number, argv[argv.indexOf('--block') + 2]);
@@ -685,8 +701,10 @@ async function main() {
       const mine = own.length ? own : area ? areaFiles(shippedRecords(root), area).map((u) => u.file) : [];
       if (mine.length) flow = flowLine(flowsFor(mine, await flowsOf(root, config)));
     } catch { /* no flows to read: the card without the line */ }
+    // a gesture or motion on a phone is proven there first (lib/cardcode.mjs; the words: ui.feel in the config)
+    const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
-      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${code ? `\n${code}` : ''}${flow ? `\n${flow}` : ''}\n\n${c.body}`);
+      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, flow, feel].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
   } else if (argv.includes('--next')) {
     // what to build next, by the owner's labels and a fixed sum (lib/rank.mjs), never by a model's taste
     const all = listCards(board, run);
@@ -725,6 +743,9 @@ async function main() {
     if (ranked.length) for (const l of todayLines(await todayFor(board, all, ranked))) console.log(l);
     for (const l of await togetherFor(board, all, ranked.slice(0, 12))) console.log(l);
     for (const l of focus.after) console.log(l);
+    // more cards opened than closed this week: said, never asked (lib/focus.mjs)
+    const balance = balanceLine(all);
+    if (balance) console.log(balance);
     const line = triageLine(triage(all, triageOptions()));
     if (line) console.log(line);
   } else if (argv.includes('--today')) {

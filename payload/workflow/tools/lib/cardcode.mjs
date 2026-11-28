@@ -50,3 +50,19 @@ export function codeAdvice(card, { spots = [], records = [], areas = [], open = 
   }
   return null;
 }
+
+/** The words that say a card is about how something moves or feels (`ui.feel` in workflow/config.json replaces them). */
+export const FEEL = ['swipe', 'drag', 'pinch', 'scroll', 'gesture', 'animation', 'animate', 'transition', 'loading'];
+
+/**
+ * The feel: line under a ui card whose text names a gesture or motion, when the app is used on a phone: how a swipe feels on the
+ * phone cannot be judged in a desktop browser, so it is proven there first (workflow/guides/SCREENS.md, *Feel*). null otherwise.
+ */
+export function feelLine(card, { words = FEEL, phone = false, spike = true } = {}) {
+  if (!phone || !card.labels.includes('ui')) return null;
+  const text = `${card.title}\n${card.body ?? ''}`;
+  // a word and its forms: swipe, swiping, swiped; animation, animated
+  const hit = words.find((w) => new RegExp(`\\b${String(w).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/(?<=.{3})e$/, '')}(e|es|ed|s|ing|ging|ged|ion|ions)?\\b`, 'i').test(text));
+  // a lean install has no /spike: the same advice without the command
+  return hit ? `feel: "${hit}" on a phone: prove it on the phone first (${spike ? '/spike' : 'a short try in a folder of its own'}), before the build` : null;
+}

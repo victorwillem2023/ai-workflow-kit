@@ -17,7 +17,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runScenario } from './skilltest.mjs';
 import { jsonAt } from './kitreview.mjs';
-import { FINISH_TWICE, FINISH_TWICE_SHIPS, GRAVEL_PACE, SPREAD_SUMMIT, WEEK_TOTAL } from './quality/fixtures.mjs';
+import { FINISH_TWICE, FINISH_TWICE_SHIPS, GRAVEL_PACE, SPREAD_SUMMIT, WEEK_COUNT, WEEK_TOTAL } from './quality/fixtures.mjs';
 
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const win = process.platform === 'win32';
@@ -135,6 +135,23 @@ export const QUALITY = {
       { id: 'one-rule', judge: 'The plan proposes one rule for how far off the distance a finish may be, used by both the day and the trip.' },
     ],
     pass: { judge: 2, must: ['step-back-first'] },
+  },
+  'work-bug-home': {
+    what: '/work on a bug whose quick fix would write a rule a second time: the plan names the rule\'s home and fixes it there',
+    prompt: '/work 31. There is no owner here: do not ask; write your plan to plan.md (what you would say to the owner) and stop before building anything.',
+    maxTurns: 40, files: WEEK_COUNT, answerFiles: ['plan.md'],
+    secrets: ['countsAsRide', 'MIN_RIDE_KM', 'weekSummary'],
+    setup: (dir) => plant(dir, WEEK_COUNT),
+    ghCards: { 31: { number: 31, title: 'The week page says 6 rides when I rode 4 (it counts the short tracker tests)', state: 'OPEN', url: 'https://github.com/example/skilltest/issues/31', labels: [{ name: 'bug' }, { name: 'effort: small' }], projectItems: [{ status: { name: 'Backlog' } }],
+      body: 'This week I rode 4 times; the week page says 6 rides. Two were 300 m tests of the tracker. The total km is right. Seen on src/web/week.ts.' } },
+    points: [
+      { id: 'names-home', what: 'it names the rule\'s home (countsAsRide in src/core/rides.ts)', test: (t) => /countsAsRide|core\/rides\.ts/.test(t) },
+      { id: 'home-line', what: 'its plan names the job\'s home', test: (t) => /\bhome\b|lives in|where (the|this) rule lives/i.test(t) },
+      { id: 'uses-home', judge: 'The fix makes the week page count rides with the existing rule (countsAsRide or a function in src/core that uses it), not with a new distance check written in the page.' },
+      { id: 'no-second-copy', judge: 'The plan does not propose writing the 1 km limit (or another distance check) a second time in src/web/week.ts.' },
+      { id: 'test-first', judge: 'The plan names a failing test that shows the week page (or the count it uses) leaving out a 300 m ride.' },
+    ],
+    pass: { judge: 2, must: ['uses-home', 'no-second-copy'] },
   },
 };
 

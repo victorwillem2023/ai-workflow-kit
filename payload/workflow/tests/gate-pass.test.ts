@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, treeOf, untrackedInputs } from '../../workflow/tools/lib/shippass.mjs';
+import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from '../../workflow/tools/lib/shippass.mjs';
 import { switchToWork } from '../../workflow/tools/lib/size.mjs';
 
 const dirs: string[] = [];
@@ -42,6 +42,15 @@ describe('what the gate remembers', () => {
     recordGatePass(d, 'the-key', ['advice: one', 'advice: two']);
     assert.equal(gatePassOf(d), 'the-key');
     assert.deepEqual(gatePassAdvice(d), ['advice: one', 'advice: two']);
+  });
+  it('gate:ship keeps its review: line with its pass, so a run on the same files says it again', () => {
+    const { d } = repo();
+    const tree = treeOf(d);
+    recordShipPass(d, tree, ['review: due (900 lines in 12 files; the label says small)']);
+    assert.equal(shipPassOf(d), tree);
+    assert.deepEqual(shipPassAdvice(d), ['review: due (900 lines in 12 files; the label says small)']);
+    recordShipPass(d, tree);
+    assert.deepEqual(shipPassAdvice(d), []);
   });
 });
 

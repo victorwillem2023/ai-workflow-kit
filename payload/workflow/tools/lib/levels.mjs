@@ -40,7 +40,7 @@ const advise = (names) => Object.fromEntries(names.map((c) => [c, 'advise']));
 /** The phases, lightest first; `ship` is what /ship's gate runs (`gate.mjs --ship`): the tests the change reaches, or all of them. */
 export const PHASES = ['prototype', 'pilot', 'production'];
 export const PRESETS = {
-  prototype: { checks: advise(PROTOTYPE_ADVISE), process: { spec: 'large', pitch: 'never', uiBoard: 'large', review: 'large', upkeep: 'never', designs: 'never' }, ship: 'reached' },
+  prototype: { checks: advise(PROTOTYPE_ADVISE), process: { spec: 'large', pitch: 'never', uiBoard: 'large', review: 'large', upkeep: 'never', designs: 'never' }, ship: 'reached', reviewAt: { lines: 800, files: 25 } },
   pilot: { checks: advise(PROTOTYPE_ADVISE.filter((c) => !PILOT_FAIL.includes(c))), process: { spec: 'large', pitch: 'never', uiBoard: 'medium', review: 'medium', upkeep: 'always', designs: 'large' }, ship: 'all' },
   production: { checks: {}, process: { spec: 'medium', pitch: 'large', uiBoard: 'small', review: 'medium', upkeep: 'always', designs: 'large' }, ship: 'all' },
 };
@@ -69,8 +69,15 @@ export function readLevels(text, projectChecks = []) {
   }
   const checks = { ...base.checks, ...Object.fromEntries(Object.entries(own).filter(([n, l]) => known.has(n) && !SAFETY.includes(n) && LEVELS.includes(l))) };
   const process = { ...base.process };
+  // "reviewAt": "800 lines or 25 files" (or "never"): from that size any change is reviewed, whatever its label (lib/reviewdue.mjs)
+  let reviewAt = base.reviewAt ?? null;
+  let reviewAtSet = false; // the owner's own, "never" too
   for (const [k, v] of Object.entries(file.process ?? {})) {
-    if (!(k in process)) problems.push(`${FILE}: process "${k}" is unknown (${Object.keys(process).join(', ')})`);
+    if (k === 'reviewAt') {
+      const at = sizeOf(v);
+      if (at === undefined) problems.push(`${FILE}: process "reviewAt" is "${v}"; write it as "800 lines or 25 files", or "never"`);
+      else { reviewAt = at; reviewAtSet = true; }
+    } else if (!(k in process)) problems.push(`${FILE}: process "${k}" is unknown (${Object.keys(process).join(', ')})`);
     else if (!SIZES.includes(v)) problems.push(`${FILE}: process "${k}" is "${v}"; it is one of ${SIZES.join(', ')}`);
     else process[k] = v;
   }
@@ -84,7 +91,17 @@ export function readLevels(text, projectChecks = []) {
     .map(([n, l]) => `${n} ${l}${n in own ? '' : ` (phase ${preset})`}`)
     .concat(reach === 'direct' ? ['tests reach direct (only the tests importing a changed file)'] : [])
     .concat(cache === 'all' ? ['tests cache all (the whole suite skips what passed with the same code on this computer)'] : []);
-  return { phase: preset, preset, checks, process, ship: base.ship, reach: REACH.includes(reach) ? reach : 'chain', cache: CACHE.includes(cache) ? cache : 'picked', loosened, problems };
+  return { phase: preset, preset, checks, process, reviewAt, reviewAtSet, ship: base.ship, reach: REACH.includes(reach) ? reach : 'chain', cache: CACHE.includes(cache) ? cache : 'picked', loosened, problems };
+}
+
+/** "800 lines or 25 files" as { lines, files } (either may be missing), null for "never", undefined when it is neither. */
+function sizeOf(v) {
+  const t = String(v ?? '').trim().toLowerCase();
+  if (t === 'never') return null;
+  const lines = /(\d[\d,]*)\s*lines?\b/.exec(t)?.[1];
+  const files = /(\d[\d,]*)\s*files?\b/.exec(t)?.[1];
+  const num = (x) => (x == null ? undefined : Number(x.replace(/,/g, '')));
+  return lines || files ? { lines: num(lines), files: num(files) } : undefined;
 }
 
 /** The level of one gate step: a safety stop is always `fail`; a quality check its level, `fail` when none is given. */

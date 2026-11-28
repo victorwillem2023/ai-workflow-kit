@@ -297,3 +297,18 @@ export function renderBlocks(blocks, upkeep, { health = HEALTH, show = 5 } = {})
   }
   return [...out, ...tail].join('\n');
 }
+
+/**
+ * The board's own balance, one line, only when the last seven days opened more cards than they closed ('' otherwise): "cards: 41
+ * opened, 19 closed this week; 26 made while building". A card made while building has the builder's shape (try-it.md, *Open
+ * points are sorted*): a "Depends on:" line and a "Touches" line.
+ */
+export function balanceLine(all, now = new Date()) {
+  const from = now.getTime() - 7 * 86_400_000;
+  const within = (d) => d && Date.parse(d) >= from && Date.parse(d) <= now.getTime();
+  const opened = all.filter((c) => within(c.createdAt));
+  const closed = all.filter((c) => within(c.closedAt)).length;
+  if (opened.length <= closed) return '';
+  const built = opened.filter((c) => /depends on:/i.test(c.body ?? '') && /^\W*touches\W*[:.]/im.test(c.body ?? '')).length;
+  return `cards: ${opened.length} opened, ${closed} closed this week${built ? `; ${built} made while building` : ''}`;
+}

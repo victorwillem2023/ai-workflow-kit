@@ -1,6 +1,6 @@
 // The end-state line of an approved spec: every plan says what the best version is before it picks one (/spec step 2). A spec
 // whose "End state:" line is missing, empty or still the template's placeholder fails; a spec that is a step toward the end
-// state but names no card for the rest gets an advice line. Specs not yet approved are still being written: not read. Pure.
+// state but says neither a card nor "no card" for the rest gets an advice line. Specs not yet approved are still being written: not read. Pure.
 
 /** The text after "End state:", or null when the spec has no such line. */
 export function endStateOf(spec) {
@@ -31,8 +31,9 @@ export function endStateProblems(specs) {
       continue;
     }
     const thisSpec = /This spec:(.*)$/i.exec(line)?.[1] ?? '';
-    if (/\bstep\b/i.test(thisSpec) && !/#\d+/.test(thisSpec)) {
-      advice.push(`advice: workflow/specs/${name} is a step toward its end state but names no card for the rest: make that card (with "Depends on: #<this card>") and put its number on the End state line`);
+    // the rest becomes a card only on the owner's yes (/spec step 4): its number, or "no card", on the line
+    if (/\bstep\b/i.test(thisSpec) && !/#\d+|\bno card\b/i.test(thisSpec)) {
+      advice.push(`advice: workflow/specs/${name} is a step toward its end state and does not say what becomes of the rest: ask the owner whether it becomes a card, then put its number, or "no card", on the End state line`);
     }
   }
   return { fails, advice };

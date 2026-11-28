@@ -2,6 +2,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { doingWords, expired, focusLine, focusState, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from '../../workflow/tools/lib/focus.mjs';
+import { balanceLine } from '../../workflow/tools/lib/focus.mjs';
 
 const card = (number: number, title: string, column: string | null, labels: string[] = [], extra: object = {}) => ({ number, title, state: 'open', labels, column, createdAt: null, updatedAt: null, body: '', ...extra });
 const areas = ['area: UI', 'area: Backend', HEALTH];
@@ -129,5 +130,21 @@ describe('the focus block', () => {
     assert.match(renderBlocks(proposeBlocks(cards, { areas: [] })), /\(5 cards have no area label, so no block: the board tidy-up gives each one\)$/);
     assert.match(renderBlocks([], { due: true, shipped: 9, open: 0 }), /no such card is open: .*npm run health/);
     assert.match(renderBlocks([], { due: true, shipped: 9, open: 0, never: true }), /9 cards shipped and none of them was performance/);
+  });
+});
+
+describe("the board's balance line", () => {
+  const now = new Date('2026-11-28T12:00:00Z');
+  const day = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+  it('says how many were opened, closed and made while building, when more were opened than closed', () => {
+    const all = [
+      { createdAt: day(1), closedAt: null, body: 'Depends on: #5\n**Touches.** src/a.ts' },
+      { createdAt: day(2), closedAt: null, body: '' },
+      { createdAt: day(20), closedAt: day(3), body: '' },
+    ];
+    assert.equal(balanceLine(all, now), 'cards: 2 opened, 1 closed this week; 1 made while building');
+  });
+  it('says nothing when the week closed as many as it opened', () => {
+    assert.equal(balanceLine([{ createdAt: day(1), closedAt: day(1), body: '' }], now), '');
   });
 });

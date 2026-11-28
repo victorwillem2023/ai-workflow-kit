@@ -25,4 +25,4 @@ console.log(loosenedLine(levels));
 console.log(`checks: ${[...QUALITY, ...own].map((n) => `${n} ${levelOf(levels, n)}`).join(', ')}`);
 console.log(`safety stops (no level): ${SAFETY.join(', ')}`);
 const p = levels.process;
-console.log(`process: a spec for ${fromWords(p.spec)}, a pitch (/shape) for ${fromWords(p.pitch)}, a UI board for ${fromWords(p.uiBoard)}, a fresh review for ${fromWords(p.review)}, the guide and app map kept up in the card for ${fromWords(p.upkeep)} (the rest: one /docs catch-up pass)`);
+console.log(`process: a spec for ${fromWords(p.spec)}, a pitch (/shape) for ${fromWords(p.pitch)}, a UI board for ${fromWords(p.uiBoard)}, a fresh review for ${fromWords(p.review)}${levels.reviewAt ? ` or any change from ${[levels.reviewAt.lines && `${levels.reviewAt.lines} lines`, levels.reviewAt.files && `${levels.reviewAt.files} files`].filter(Boolean).join(' or ')}` : ''}, the guide and app map kept up in the card for ${fromWords(p.upkeep)} (the rest: one /docs catch-up pass)`);

@@ -10,3 +10,5 @@ export function currentPart(parts: Part[] | undefined, all: Card[], parked?: num
 export function laterCards(parts: Part[] | undefined, all: Card[], parked?: number[]): number[];
 export function partLine(parts: Part[] | undefined, all: Card[], parked?: number[]): string;
 export function splitLines(parts: Part[], open: number): string[];
+export function laterNotes(issues: { number: number; comments?: { body?: string; createdAt?: string }[] }[], cards: number[], since?: string | null): { number: number; text: string }[];
+export function laterLines(notes: { number: number; text: string }[]): string[];

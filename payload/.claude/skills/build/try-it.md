@@ -87,20 +87,21 @@ work, and a card for each makes the goal grow without end:
 4. **New work**: search first (`npm run board -- --search "<2-3 main words>"`); an open card with the idea gets a comment, never a
    twin. Otherwise one card (`.claude/skills/idea/SKILL.md` steps 2 to 4: your labels, no question, a short body,
    `Depends on: #<this card>` when it builds on it, a `Touches:` line, and its value and effort), never `--unsorted`: the owner
-   trusts this sorting, so it is done, not asked. While a goal is picked, put it where its finish line says
-   (`npm run board -- --plan`): **in the goal** when the finish line needs it (`--focus --add <n>`), else **parked**
-   (`--park <n>`), offered when the goal is done; with no goal it joins the backlog, ranked by its labels. A path nobody asked for ("up one way, down another, from a typed start") is no
-   card: one comment on this card, "maybe later: ...", turned into a card when a person asks for it or the owner picks it.
+   trusts this sorting, so it is done, not asked. While a goal is picked (`npm run board -- --plan`), only work its finish
+   line needs becomes a card, put in the goal (`--focus --add <n>`). Anything else, and a path nobody asked for, is no card:
+   one comment on this card (`npm run board -- --later <n> "<what>"`), which `--next` offers as a card for one yes when the goal is done. With no
+   goal it joins the backlog, ranked by its labels.
 
-The message lists the new cards under *Not in this card*, each with where it went ("#612 in the goal: the finish line needs
-a typed start to work for trips; #613 parked"), and one line: "Say 'drop #n' or 'not in the goal' to change one." No question:
-on such a word, `--close <n> "<reason>"`, or `--park <n>`.
+The message lists them under *Not in this card* ("#612 in the goal: the finish line needs a typed start to work for trips;
+maybe later: a way down by another valley"), and one line: "Say 'drop #n' or 'make it a card' to change one." No question:
+on such a word, `--close <n> "<reason>"`, or the card.
 
 ## 3. After the check
 
 - **How it felt**: with the page's events in the log (`src/web/feel.ts`), read `logs.mjs <topic> --page` after each try
   yourself; the owner is asked only whether anything felt off. **The same feel problem reported a second time**: stop
-  patching, measure, plan again from the best known way (*Feel*), and show the new plan for a yes. No third patch.
+  patching, measure, plan again from the best known way (*Feel*), and show the new plan for a yes. No third patch. The hand-over's `third round`
+  line says it for any card: pass it on once, as a choice.
 - A change after the owner tried it (feedback, or a review fix in `/ship`) that changes **what it does** (other numbers, other
   rules, another screen) is handed over again with this page, showing what changed. Only a change that keeps the behaviour
   the same (a rename, a test, a comment) needs no new check.

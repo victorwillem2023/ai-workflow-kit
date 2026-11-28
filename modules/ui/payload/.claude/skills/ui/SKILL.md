@@ -10,15 +10,15 @@ to try it). `/work <n>` sends a `ui` card here. Never commit before the owner sa
 
 ## 0. Is this a ui card?
 
-`npm run board -- --show <n>`: one card, never the whole board. Closed, *Done* or *Blocked*: as `/work` step 1.
+`npm run board -- --show <n>`: one card, never the whole board. Closed, *Done* or *Blocked*: as `/work` step 1. A `feel:`
+line under it: prove that part on the phone first (`/spike`, SCREENS.md *Feel*), before stage 1; the owner may still say build.
 
 - **Already picked**: `grep -l "Card: #<n>" workflow/specs/*.md` finds a spec with "Owner approval: approved on ...". The board is
   drawn and picked, and this new chat is stage 2: go straight to *Stage 2*.
 - **No `ui` label** (another type, or none): stop. Say "Card #n is labelled `<type>`, not `ui`, so /ui does not run on it", and
   ask which type it is, with a recommendation. Relabel only on the owner's yes:
   `gh issue edit <n> --repo <board.repo> --add-label ui --remove-label <old>`.
-  A `feature` card that turns out to need a new screen is relabelled `ui`, or split into a `ui` card and a `feature` card, with
-  the owner's yes. It is never run through `/ui` halfway.
+  A `feature` card that turns out to need a new screen is relabelled `ui`, or split, with the owner's yes.
 - **Read only this** for UI work:
   - `src/web/CLAUDE.md`: the rules and the done checklist;
   - the core of `docs/STYLE.md`: the tokens, components and rules; stop at *Board notes*;
@@ -28,8 +28,7 @@ to try it). `/work <n>` sends a `ui` card here. Never commit before the owner sa
 
 ## Short path: a small tweak to a part that exists
 
-Which cards need a board is the owner's call, in `workflow/levels.json`: `npm run levels -- --needs uiBoard <the card's effort>`.
-That is from small cards in production, and only large ones in a prototype. Below it, a new part is built as a live draft too.
+Which cards need a board is the owner's call, in `workflow/levels.json`: `npm run levels -- --needs uiBoard <the card's effort>`. Below it, a new part is built as a live draft too.
 
 For "the button feels clunky", a spacing, a label, a colour that breaks a rule, there is no board:
 1. Say in two lines what changes, and which file in `src/web`.

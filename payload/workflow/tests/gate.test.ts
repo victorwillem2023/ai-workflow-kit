@@ -10,6 +10,7 @@ import { securityAdvice } from '../../workflow/tools/lib/securityscan.mjs';
 import { hostileAdvice } from '../../workflow/tools/lib/hostilecheck.mjs';
 import { addedRanges, reuseFindings, reuseLines } from '../../workflow/tools/lib/likeness.mjs';
 import { spawnSync } from 'node:child_process';
+import { changeSize, outgrewLine, reviewDue, reviewLine, securityYes } from '../../workflow/tools/lib/reviewdue.mjs';
 
 const files = (o: Record<string, string>) => new Map(Object.entries(o));
 
@@ -284,5 +285,43 @@ describe('reuse-before-new advice', () => {
     const lines = reuseLines(reuseFindings(files, addedRanges(diff)));
     assert.equal(lines.length, 1);
     assert.match(lines[0], /^advice: src\/core\/to-route\.ts:1 pickExit looks like chooseExit \(\d+% alike\), whose home is src\/core\/exit\.ts:1 \(chooseExit\): use that home, or say why not/);
+  });
+});
+
+describe('the review: and outgrew: lines (the size of the change, not only its label)', () => {
+  const at = { lines: 800, files: 25 };
+  it('says a 900-line change on a card labelled small is due, and a 100-line one is not', () => {
+    const big = { lines: 900, files: 12 };
+    assert.match(reviewLine(reviewDue({ size: big, effort: 'small', at }), { size: big, effort: 'small' }), /^review: due \(900 lines in 12 files, from 800 lines or 25 files.*the label says small\)$/);
+    const small = { lines: 100, files: 3 };
+    assert.equal(reviewLine(reviewDue({ size: small, effort: 'small', at }), { size: small, effort: 'small' }), 'review: not due (100 lines in 3 files; the label says small)');
+  });
+  it('counts 25 files as enough on their own, and keeps the label rule under the size', () => {
+    assert.ok(reviewDue({ size: { lines: 200, files: 25 }, at }).due);
+    assert.match(reviewDue({ size: { lines: 50, files: 2 }, effort: 'large', label: true, at }).why[0], /a large card/);
+  });
+  it('is due for a file that keeps coming back, a security trigger or a sensitive file, and never by size without a threshold', () => {
+    const size = { lines: 10, files: 1 };
+    assert.match(reviewDue({ size, back: ['src/foot.ts'] }).why[0], /src\/foot.ts, which keeps coming back/);
+    assert.ok(reviewDue({ size, security: true }).due);
+    assert.ok(reviewDue({ size, sensitive: ['src/pay.ts'] }).due);
+    assert.ok(!reviewDue({ size: { lines: 5000, files: 90 }, at: null }).due);
+    assert.match(reviewDue({ size: { lines: 600, files: 3 }, at: { lines: 500 } }).why[0], /from 500 lines a change is reviewed$/);
+  });
+  it("reads the security triggers: a yes answer counts, the template's 'If yes' does not", () => {
+    assert.ok(securityYes('## Security triggers\nNew endpoint? no.\nA call to an outside service? yes. Its plan\n## Next\nx? yes'));
+    assert.ok(!securityYes('## Security triggers\nNew endpoint, file reader? no. If yes: limits\n## Next\nA call? yes'));
+    assert.ok(!securityYes('## Security triggers\nUntrusted input read? yes/no.\nA hot path? yes / no'));
+  });
+  it('counts only files with changed lines', () => {
+    assert.deepEqual(changeSize([{ file: 'a.ts', lines: 3 }, { file: 'b.png', lines: 0 }]), { lines: 3, files: 1 });
+  });
+  it('says a session with no spec outgrew the light route past the size, on a deleted source file or a removed dependency', () => {
+    const size = { lines: 1400, files: 40 };
+    assert.equal(outgrewLine({ size, at }), 'outgrew: 1,400 lines in 40 files and no spec: say the plan to the owner before going on (/work, step 3)');
+    assert.match(outgrewLine({ size: { lines: 30, files: 2 }, at, deleted: ['src/overpass.ts'] }) ?? '', /src\/overpass.ts deleted/);
+    assert.match(outgrewLine({ size: { lines: 30, files: 2 }, at, removed: ['overpass-client'] }) ?? '', /overpass-client taken out/);
+    assert.equal(outgrewLine({ size, at, spec: true }), null);
+    assert.equal(outgrewLine({ size: { lines: 30, files: 2 }, at }), null);
   });
 });

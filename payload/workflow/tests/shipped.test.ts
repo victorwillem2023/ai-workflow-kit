@@ -6,6 +6,8 @@ import { addRecord, areaFiles, calibrate, comingBack, hardFiles, otherWords, sma
 import { chatWork } from '../../workflow/tools/lib/chatwork.mjs';
 import { rankCards, scoreCard } from '../../workflow/tools/lib/rank.mjs';
 import { hotspots } from '../../workflow/tools/lib/hotspots.mjs';
+import { trendLines } from '../../workflow/tools/lib/shipped.mjs';
+import { thirdRoundLine } from '../../workflow/tools/lib/chatwork.mjs';
 
 const rec = (topic: string, effort: string | null, lines: number, more: Record<string, unknown> = {}) => ({ at: '2026-11-01T10:00:00.000Z', topic, cards: [], subject: '', started: null, days: null,
   files: ['src/a.ts'], lines, effort, areas: [] as string[], type: null, tokens: null, rounds: null, review: null, hard: [] as { file: string; why: string }[], ...more });
@@ -225,5 +227,33 @@ describe('this part keeps coming back', () => {
     assert.deepEqual(comingBack([...base, ...refactors]).scatter, [], 'code health cards touch many files by design');
     const unlabelled = [...base, ...wide].map((r) => ({ ...r, effort: null }));
     assert.deepEqual(comingBack(unlabelled).scatter.map((s) => s.area), ['area: Places'], 'cards with no effort label are measured against the unlabelled ones');
+  });
+});
+
+describe('the five numbers, two weeks against the two before', () => {
+  const now = new Date('2026-11-28T12:00:00Z');
+  const at = (d: number) => new Date(now.getTime() - d * 86_400_000).toISOString();
+  const rec = (d: number, o: Record<string, unknown>) => ({ at: at(d), topic: `t${d}`, cards: [], files: ['src/a.ts'], lines: 10, effort: 'small', areas: [], rounds: 1, ...o });
+  it('says each number now and before, and marks the ones that moved by a fifth', () => {
+    const records = [rec(20, { type: 'feature', rounds: 1 }), rec(18, { type: 'feature', rounds: 1 }), rec(5, { type: 'feature', rounds: 3 }), rec(4, { type: 'bug', rounds: 1, files: ['src/a.ts'] })];
+    const cards = [{ createdAt: at(2), closedAt: null }, { createdAt: at(3), closedAt: at(1) }, { createdAt: at(16), closedAt: at(15) }];
+    const out = trendLines(records, { now, cards });
+    assert.match(out[0], /^The last 14 days against the 14 before \(2 ships, was 2\)/);
+    assert.ok(out.includes('  rounds with you per card: 2 (was 1) (moved)'));
+    assert.ok(out.includes('  ships that are bugs: 50% (was 0%) (moved)'), 'from nothing to something moved');
+    assert.ok(out.includes('  cards opened for each one closed: 2 (was 1) [2 opened, 1 closed] (moved)'), 'the mark ends the line');
+    assert.ok(out.includes('  came back (repairs on files a feature changed in the 7 days before): 1 (was 0) (moved)'));
+  });
+  it('says nothing with no ships in four weeks', () => {
+    assert.deepEqual(trendLines([rec(60, { type: 'bug' })], { now }), []);
+  });
+});
+
+describe('the third round', () => {
+  it('asks after the second send-back (the hand-over keeps it to once)', () => {
+    assert.match(thirdRoundLine(2) ?? '', /^third round on this card: is the approach wrong\?/);
+    assert.equal(thirdRoundLine(1), null);
+    assert.match(thirdRoundLine(3) ?? '', /^third round/, 'a hand-over run only after the third send-back still says it');
+    assert.equal(thirdRoundLine(null), null);
   });
 });

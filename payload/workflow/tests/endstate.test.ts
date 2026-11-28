@@ -22,11 +22,12 @@ describe('the end state of a spec', () => {
     assert.deepEqual(endStateProblems([['a.md', spec('one rule decides every week. This spec: is it.')]]), { fails: [], advice: [] });
     assert.deepEqual(endStateProblems([['a.md', spec('', 'not yet')]]), { fails: [], advice: [] });
   });
-  it('advises when a step names no card for the rest, and not when it does', () => {
+  it('advises when a step does not say what becomes of the rest, and not when it names a card or "no card"', () => {
     const step = 'one rule decides every week. This spec: a step toward it, because the store is card #9 first';
     assert.equal(endStateProblems([['a.md', spec(step)]]).advice.length, 0);
     const bare = endStateProblems([['a.md', spec('one rule decides every week. This spec: a step toward it, because it is big')]]);
     assert.equal(bare.fails.length, 0);
-    assert.match(bare.advice[0], /^advice: workflow\/specs\/a\.md is a step toward its end state but names no card/);
+    assert.match(bare.advice[0], /^advice: workflow\/specs\/a\.md is a step toward its end state and does not say what becomes of the rest: ask the owner/);
+    assert.equal(endStateProblems([['a.md', spec('one rule decides every week. This spec: a step toward it; the rest: no card (the owner said no)')]]).advice.length, 0, 'the owner\'s no is an answer');
   });
 });

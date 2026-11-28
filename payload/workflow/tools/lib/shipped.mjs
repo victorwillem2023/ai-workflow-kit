@@ -174,10 +174,14 @@ const tags = (rs) => rs.map((r) => (r.cards?.length ? r.cards.map((c) => `#${c}`
  *   cameBack  of the last `recent` (30) ships, the repairs on source files a feature changed in the `days` before:
  *             { n, of, parts: [{ part, n }] } (a part: the repair's area, else "no area")
  */
+/** The source files repair `r` changed that a feature or ui ship changed in the `days` before it. */
+function backOnOf(r, all, days = 7) {
+  const before = all.filter((p) => FEATURE(p) && new Date(p.at) < new Date(r.at) && new Date(r.at) - new Date(p.at) <= days * 864e5);
+  return [...new Set(r.files)].filter((f) => SOURCE(f) && before.some((p) => p.files.includes(f)));
+}
+
 export function comingBack(records, { last = 50, often = 8, twice = 2, days = 7, window = 5, wide = 2, recent = 30 } = {}) {
-  const ms = days * 864e5;
-  const earlier = (r, all) => all.filter((p) => FEATURE(p) && new Date(p.at) < new Date(r.at) && new Date(r.at) - new Date(p.at) <= ms);
-  const backOn = (r, all) => { const before = earlier(r, all); return [...new Set(r.files)].filter((f) => SOURCE(f) && before.some((p) => p.files.includes(f))); };
+  const backOn = (r, all) => backOnOf(r, all, days);
   const tail = records.slice(-last);
   const count = new Map();
   for (const r of tail) for (const f of new Set(r.files)) if (SOURCE(f)) count.set(f, { ships: (count.get(f)?.ships ?? 0) + 1, repairs: count.get(f)?.repairs ?? [] });
@@ -268,5 +272,38 @@ export function tookLines(all, { since = null, min = 5 } = {}) {
   if (byKit) out.push(byKit);
   const hard = hardFiles(all).slice(0, 3);
   if (hard.length) out.push(`  got in the way more than once: ${hard.map((h) => `${h.file} (${h.cards.join(', ')}: ${h.whys.at(-1)})`).join('; ')}`);
+  return out;
+}
+
+/**
+ * The five numbers the kit's changes are judged by, the last `days` (14) against the `days` before: rounds per card, the share
+ * of ships that are bugs, cards opened against closed (`cards`: the board's, with createdAt and closedAt; left out without), tokens
+ * per card by effort, and "came back". A number that moved by a fifth or more ends in "(moved)": /retro passes on only those.
+ */
+export function trendLines(records, { now = new Date(), cards = null, days = 14 } = {}) {
+  const t = now.getTime();
+  const span = days * 864e5;
+  const inSpan = (d, k) => { const x = Date.parse(d); return x > t - (k + 1) * span && x <= t - k * span; };
+  const ships = [0, 1].map((k) => records.filter((r) => inSpan(r.at, k)));
+  if (!ships[0].length && !ships[1].length) return [];
+  const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+  // from nothing to something is a move too
+  const moved = (a, b) => a != null && b != null && (b === 0 ? a !== 0 : Math.abs(a - b) / Math.abs(b) >= 0.2);
+  const row = (what, [a, b], show, note = '') => (a == null && b == null ? [] : [`  ${what}: ${a == null ? 'none' : show(a)} (was ${b == null ? 'none' : show(b)})${note}${moved(a, b) ? ' (moved)' : ''}`]);
+  const one = (n) => String(Math.round(n * 10) / 10);
+  const pct = (n) => `${Math.round(n * 100)}%`;
+  const out = [`The last ${days} days against the ${days} before (${ships[0].length} ships, was ${ships[1].length}):`];
+  out.push(...row('rounds with you per card', ships.map((s) => mean(s.filter((r) => r.rounds != null).map((r) => r.rounds))), one));
+  out.push(...row('ships that are bugs', ships.map((s) => (s.length ? s.filter(REPAIR).length / s.length : null)), pct));
+  if (cards) {
+    const opened = [0, 1].map((k) => cards.filter((c) => c.createdAt && inSpan(c.createdAt, k)).length);
+    const closed = [0, 1].map((k) => cards.filter((c) => c.closedAt && inSpan(c.closedAt, k)).length);
+    out.push(...row('cards opened for each one closed', [0, 1].map((k) => (closed[k] ? opened[k] / closed[k] : null)), one, ` [${opened[0]} opened, ${closed[0]} closed]`));
+  }
+  for (const e of [...EFFORTS, 'none']) {
+    const tok = ships.map((s) => { const x = s.filter((r) => (r.effort ?? 'none') === e && r.measure === 'chats' && r.tokens).map((r) => r.tokens); return x.length ? median(x) : null; });
+    out.push(...row(`tokens per ${e === 'none' ? 'unlabelled' : e} card`, tok, (n) => `${Math.round(n / 1000)} k`));
+  }
+  out.push(...row('came back (repairs on files a feature changed in the 7 days before)', ships.map((s) => (s.length ? s.filter((r) => REPAIR(r) && backOnOf(r, records).length).length : null)), String));
   return out;
 }

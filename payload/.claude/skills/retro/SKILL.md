@@ -15,11 +15,11 @@ Once a week, in a fresh chat in the main folder. The numbers come from scripts; 
 - `npm run health`: the code-health numbers.
 - `npm run cost`: the week's AI use, by command. Give one line of it: the total, and the command that used most.
 - `npm run cost -- --by-kit`: pass on a line only when it ends in "% more" or "% less" (a kit update changed a command's cost).
-- **Once a month** also `npm run coverage` (a minute): how much of the code the tests run, and the files with the most lines
-  no test runs. Give the figure, and offer a card for the top file when it holds a rule.
+  The same for *The last 14 days against the 14 before* in `npm run retro`: only the lines that end in "(moved)".
+- **Once a month** also `npm run coverage` (a minute): give the figure, and offer a card for the top file no test runs when
+  it holds a rule.
 
-Say what they show in four lines at most: the trend, anything that got worse, anything that got better. No praise, no blame:
-what happened.
+Say what they show in four lines at most: the trend, what got worse or better. No praise, no blame.
 
 **What the cards took** (the lines under that heading in `npm run retro`; "no record yet" is nothing to say). Each line
 that names something is one thing to pass on, in plain words, with what to do about it:

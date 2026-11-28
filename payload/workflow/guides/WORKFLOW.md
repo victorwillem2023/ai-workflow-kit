@@ -19,7 +19,7 @@ the rules the agent follows are in `CLAUDE.md`.
 - **One goal at a time, few cards at once.** You pick a goal with a finish line (`/tidy focus`), and `/next` shows how far it
   is, with its plan in waves (what runs side by side). No more than `board.wip` pieces of work are in progress (the cards one session builds together count once): `/work` and `/build` stop and ask before one more starts. A
   session on files another one is changing does not start. Only new work becomes a card: in the goal when its finish line
-  needs it, else parked, and you are told which ("drop #n" changes one). The last session's "where I stopped" line opens the next.
+  needs it, else a "maybe later" note, and you are told which ("drop #n" changes one). The last session's "where I stopped" line opens the next.
 - **You steer, the agent builds.** The agent plans and stops for your yes, builds and stops for you to try it,
   and commits only when you say it is done. (`CLAUDE.md` calls the person steering "the owner".)
 - **One card, one session folder, one commit.** Each piece of work happens in its own folder
@@ -42,7 +42,7 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Plan | `/tidy` | When the board piles up: one batch of tidy-ups for your yes, then the focus block. |
 | Plan | `/sweep [theme]` | The full clean-up, when `/tidy` is not enough: every open card, one theme at a time, 25 per round. What to close, merge or split, and the area, value and effort each card lacks; you approve each round. |
 | Plan | `/anatomy [flow]` | Look at how one flow of the code is built (the code written before the checks too): its jobs and where each lives, what is done twice, which shared steps ask what kind they handle. The end state and the clean-up as cards in order, for your yes; never changes code. `/next` says when no flow was looked at yet. |
-| Plan | `/tidy focus` | Pick the goal for the coming days, with a finish line: one kind of request made really good ("hikes to a top: 14 of 26 done"), one part of the app finished, or code health (speed, reliability, tidy code) when a number got worse. Until it is done `/next` and `/work` offer only its cards. Without the app map: a block of cards of one area. Where goals come from follows the phase: the product itself in a prototype, what users report once they use it. |
+| Plan | `/tidy focus` | Pick the goal for the coming days, with a finish line: one kind of request made really good ("hikes to a top: 14 of 26 done"), one part of the app finished, or code health (speed, reliability, tidy code) when a number got worse. Until it is done `/next` and `/work` offer only its cards. Without the app map: a block of cards of one area. |
 | Plan | `/estimate <n or a sentence>` | What one change costs: the work, the money a month now and at 10 times, and what else it brings. |
 | Plan | `/advise [panel] [question]` | Help choosing between options: up to three advisors, each citing the docs; `/arch` is its architecture panel; `/advise ai` looks where AI could make the app better, once the first version works. You decide. |
 | Build | `/work <n>` | The main entry. Plans card n and stops for your yes, in the steps below. Run it from the main folder in a fresh chat. |

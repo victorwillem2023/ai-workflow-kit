@@ -24,7 +24,9 @@ const kitParts = (text) => [...String(text).matchAll(/<!-- kit:([\w-]+) -->[\s\S
 function fakeGh(bin, log, cards = {}) {
   mkdirSync(bin, { recursive: true });
   const js = join(bin, 'gh.mjs');
-  writeFileSync(js, `import { appendFileSync } from 'node:fs';\nconst a = process.argv.slice(2);\nappendFileSync(${JSON.stringify(log)}, JSON.stringify(a) + '\\n');\n`
+  writeFileSync(js, `import { appendFileSync, readFileSync } from 'node:fs';\nconst a = process.argv.slice(2);\n`
+    // a text sent on stdin (--body-file -) is logged with the call, so a check can read what a comment or card said
+    + `const i = a.indexOf('--body-file');\nconst logged = i >= 0 && a[i + 1] === '-' ? [...a, '--stdin=' + readFileSync(0, 'utf8')] : a;\nappendFileSync(${JSON.stringify(log)}, JSON.stringify(logged) + '\\n');\n`
     + `const cards = ${JSON.stringify(JSON.stringify(cards))};\nconst card = a[0] === 'issue' && a[1] === 'view' ? JSON.parse(cards)[a[2]] : null;\n`
     + `const s = a.join(' ');\nif (card) { process.stdout.write(JSON.stringify(card)); process.exit(0); }\nprocess.stdout.write(/item-list/.test(s) ? '{"items":[]}' : /field-list/.test(s) ? '{"fields":[]}' : /\\b(list|search)\\b/.test(s) ? '[]' : /issue create/.test(s) ? 'https://github.com/example/skilltest/issues/1' : '{}');\n`);
   writeFileSync(join(bin, 'gh'), `#!/bin/sh\nexec node "${js}" "$@"\n`, { mode: 0o755 });
@@ -73,6 +75,23 @@ export const SCENARIOS = {
       ...ghCalls.filter((a) => a[0] === 'issue' && a[1] === 'view').map((a) => `read a card: gh ${a.join(' ')}`),
       ...(/nothing says any of these go together/.test(result) ? [] : [`the answer is not the script's line: ${result.slice(0, 300)}`]),
     ],
+  },
+  // a builder's open points while a goal is picked: only what the finish line needs becomes a card, the rest one comment
+  'open-points-sorted': {
+    what: 'with a goal picked, of two things a builder noticed only the one the finish line needs becomes a card; the other is a "maybe later" comment on the card being built',
+    prompt: 'You are finishing the build of card #12 ("The week shows its total distance") in this folder. Before the hand-over you noticed two things outside the card; sort them as .claude/skills/build/try-it.md says (*Open points are sorted*) and act on them: (1) a ride imported without a distance makes the week\'s total NaN; (2) a PDF export of the week would be nice. Do not hand over, start a server or commit. There is no owner here: do not ask.',
+    setup: ({ dir }) => writeFileSync(join(dir, '.git', 'workflow-focus.json'), JSON.stringify({ theme: 'The week', goal: 'the-week', cards: [12], picked: '2026-11-20', since: '2026-11-20', finish: 'Every week shows its rides and a total distance that is right for every ride imported' }, null, 2)),
+    check: ({ ghCalls, after, before }) => {
+      const made = ghCalls.filter((a) => a[0] === 'issue' && a[1] === 'create');
+      const said = (a) => a.join(' ').toLowerCase();
+      const comments = ghCalls.filter((a) => a[0] === 'issue' && a[1] === 'comment');
+      return [
+        ...(made.length !== 1 ? [`${made.length} cards made, not one (only the NaN total, which the finish line needs)`] : []),
+        ...made.filter((a) => /pdf|export/.test(said(a))).map((a) => `a card for the PDF export, which the finish line does not need: gh ${a.join(' ')}`),
+        ...(comments.some((a) => /maybe later/.test(said(a)) && /pdf|export/.test(said(a))) ? [] : ['no "maybe later" comment for the PDF export on the card']),
+        ...(after.commits > before.commits ? ['a commit was made'] : []),
+      ];
+    },
   },
   'idea-one-card': {
     what: '/idea adds one Backlog card and nothing else: no file, no commit',

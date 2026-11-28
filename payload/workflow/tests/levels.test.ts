@@ -3,6 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { levelOf, loosenedLine, needs, readLevels } from '../../workflow/tools/lib/levels.mjs';
+import { readLevels as readLevelsAt } from '../../workflow/tools/lib/levels.mjs';
 
 describe('the levels', () => {
   it('with no file, or the production preset, every check fails and nothing is loosened', () => {
@@ -58,5 +59,24 @@ describe('the levels', () => {
     // two designs drafted apart before /spec chooses: large cards once people use it, none in a prototype
     assert.deepEqual([needs(prod.designs, 'large'), needs(prod.designs, 'medium'), needs(proto.designs, 'large')], [true, false, false]);
     assert.equal(needs(readLevels('{ "process": { "spec": "always" } }').process.spec, 'small'), true);
+  });
+});
+
+describe('the review threshold (process.reviewAt)', () => {
+  it('is 800 lines or 25 files in a prototype, and none in pilot and production', () => {
+    assert.deepEqual(readLevelsAt(JSON.stringify({ phase: 'prototype' })).reviewAt, { lines: 800, files: 25 });
+    assert.equal(readLevelsAt(JSON.stringify({ phase: 'pilot' })).reviewAt, null);
+    assert.equal(readLevelsAt(null).reviewAt, null);
+  });
+  it("takes the owner's own threshold in words, or never, and says what it cannot read", () => {
+    assert.deepEqual(readLevelsAt(JSON.stringify({ phase: 'prototype', process: { reviewAt: '1,000 lines or 30 files' } })).reviewAt, { lines: 1000, files: 30 });
+    const never = readLevelsAt(JSON.stringify({ phase: 'prototype', process: { reviewAt: 'never' } }));
+    assert.equal(never.reviewAt, null);
+    assert.equal(never.reviewAtSet, true);
+    assert.equal(readLevelsAt(JSON.stringify({ phase: 'pilot' })).reviewAtSet, false);
+    assert.deepEqual(readLevelsAt(JSON.stringify({ phase: 'pilot', process: { reviewAt: '500 lines' } })).reviewAt, { lines: 500, files: undefined });
+    const bad = readLevelsAt(JSON.stringify({ phase: 'prototype', process: { reviewAt: 'big' } }));
+    assert.match(bad.problems[0], /reviewAt/);
+    assert.deepEqual(bad.reviewAt, { lines: 800, files: 25 });
   });
 });
