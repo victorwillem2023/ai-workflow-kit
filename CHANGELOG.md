@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.33.0**: **a rule every kind keeps is one test over every kind, and a new kind no such test checks fails at once.** A
+  rule every kind of a seam keeps is one table-driven test in `tests/contracts/` (its opening line the rule). The *contracts*
+  check fails, in every phase, when such a test neither reaches a kind of its seam through its imports nor says
+  `// skip: <kind>: <why>`. `npm run map` lists these rules in `docs/ARCHITECTURE.md`. After updating: the block is added
+  to *Rules and where each lives*; name each seam's kinds in `implementations` (a `*` in an entry makes a kind per file or
+  folder), then write the first contract test for a rule every kind keeps.
 - **4.32.0**: **every plan says which kind of thing it builds on, a second kind checks the design, and a part that keeps
   breaking is reshaped before its next fix.** A spec's `Extends:` line names the seam it adds a kind to or changes, a new
   seam made first, or none with why; the gate refuses an approved spec without it. Adding a seam's second kind needs an
