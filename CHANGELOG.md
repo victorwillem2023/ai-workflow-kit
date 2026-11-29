@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.34.0**: **what the kit tells you is shorter and in plain words.** The "try it" message is four parts: open, try
+  this (your own numbers last), what is not in this card, and "Needed from you:"; the edge cases, the server log and the app
+  map come on "details". `workflow/guides/WORDS.md` gives each kit word (seam, step back, end state, gate, spec lines like
+  `Extends:`) a plain replacement, and plans, summaries and hand-overs use it; `/work` no longer reports steps that need
+  nothing from you. The kit's own test checks every sample answer in the skills: at most 9 lines and 120 words, ending with
+  "Needed from you:", no kit word. After updating: nothing to do. Qualitytest `work-step-back` 0.93, `work-bug-home` 0.93,
+  `spec-rule-home` 1.00, `review-catches-bugs` 0.93.
 - **4.33.0**: **a rule every kind keeps is one test over every kind, and a new kind no such test checks fails at once.** A
   rule every kind of a seam keeps is one table-driven test in `tests/contracts/` (its opening line the rule). The *contracts*
   check fails, in every phase, when such a test neither reaches a kind of its seam through its imports nor says
