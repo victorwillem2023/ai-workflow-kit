@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.35.1**: **a plan reads in half a minute, and a change outside the app gets no empty picture.** A `/work` plan is
+  at most 120 words, a sentence a line: Now, After, How, Size, and a *Later* line only when the picture shows something to judge
+  (a new link between parts, a broken rule, a part that keeps changing); commands, paths and lists come on "details". The kit's
+  test of the skills' sample answers also refuses a line over 30 words. `npm run picture` for a change that touches no part of
+  the app (a test, a measuring script in `tests/`) says so in one sentence instead of an empty picture the portal could not draw;
+  a style or data file counts in its part, a deleted file in its part, and the file list marks deleted files. After updating:
+  nothing to do. Qualitytest `work-step-back` 1.00, `work-bug-home` 1.00.
 - **4.35.0**: **every plan shows a picture of what it changes, and the portal shows how the whole app is built.**
   `npm run picture -- <topic>` draws the app's main parts with plain names (Screens, The app's rules, Server), orange where the
   plan changes something, green where it adds, and the facts under it in plain words; `--built` draws the change as built, a
