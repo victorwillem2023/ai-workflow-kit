@@ -23,7 +23,7 @@ it is the try command alone.
   committed with the feature, and *Try this* below gives the steps it passed. A screen that swipes, scrolls or animates is
   also measured first (`smooth.mjs`, the ui module; `workflow/guides/SCREENS.md`, *Feel*): a STUTTERS line is fixed before the hand-over.
   A card that changes what a timed walk does (`performance.speed.walks`): `npm run speed -- --walks` in the session folder, and
-  its lines go under *What is new* as before and after ("swipe to the next card: 0.9 s on slow 4G, was 1.4 s"), never "it feels faster".
+  its lines go in *Try this* as before and after ("swipe to the next card: 0.9 s on slow 4G, was 1.4 s"), never "it feels faster".
 - **It has no screen** (rules, a calculation, an API, an import): the builder writes a small try command,
   `workflow/specs/<topic>.try.<ext>`, in the session folder, in the project's language (`npx tsx workflow/specs/<topic>.try.ts ...`,
   `python workflow/specs/<topic>.try.py ...`). `workflow/specs/` is ignored, so it is never committed, and it goes with the spec
@@ -36,32 +36,34 @@ it is the try command alone.
   Give the command with `cd <session folder> &&` in front.
 - **Both** (a new screen and rules behind it): the link, and the command for the cases the screen cannot reach yet.
 
-## 2. The message: plain words, real examples
+## 2. The message: open, try, done
 
-Write it so the owner can check each step in about a minute and never needs to ask a follow-up question. No file names,
-function names or code terms. Where a word needs explaining, show it with an example instead ("the long run, the one run a
-week over 15 km"). Short sentences, one idea each. In this order:
+The owner checks it in about a minute and never needs to ask a follow-up question. No file names, function names, code
+terms or kit words (`workflow/guides/WORDS.md`): show a word with an example instead ("the long run, the one run a week
+over 15 km"). These parts, and nothing else:
 
-1. **Open**: the link, or the one command to paste. With a server, also its log, as `--serve` printed it
-   (`node workflow/scripts/logs.mjs <topic> --follow`): what each click did on the server, one line per request. When something
-   looks wrong, the reference on the screen or in the console goes to `/debug`.
-2. **What is new**: one or two sentences on what a person can now do.
-3. **Try this**: two or three numbered steps. Each gives exactly what to type or click, with the real values, and exactly what
-   should appear, with its numbers ("Type 10 km, race on 1 March, three free days, then press Make plan. You should see 14
-   weeks; week 1 has three runs; the longest is 5 km"). Never "check that the plan looks right": say what right is. The
-   expected results come from the tests, or from running the example yourself, never from a guess.
-4. **Then try your own**: invite the owner's own numbers ("your real goal and your usual week"), and say what to look for: would
-   you follow this plan?
-5. **Edge cases**: two to four, each with the input and the answer it should give (a date in the past: refused, and it says why;
-   a goal far beyond the usual week: a warning). Take them from the spec's cases and the tests.
-6. **On the app map** (with the map module): the ends this change built or moved, in their own words, and that
-   `docs/flow/index.html` shows them (open it in the browser).
-7. **Not in this card**: what is deliberately missing, so it is not reported as a fault, with the card each one is on now.
-8. **Questions for you**: the builder's *Questions*, each asked as a choice with the recommendation first, and what each answer
-   would change, with an example. None: leave the part out.
+1. **Open**: the link, or the one command to paste.
+2. **Try this**: one sentence on what a person can now do, then two or three numbered steps. Each gives exactly what to type
+   or click, with the real values, and exactly what should appear, with its numbers. Never "check that it looks right": say
+   what right is, from the tests or from running it yourself, never from a guess. The last step is the owner's own numbers.
+3. **Not in this card**, only when something is: what is missing on purpose, a line each with its card (sorted as below).
+4. **Needed from you:** the builder's *Questions* first, numbered, each a choice with your pick first and what each answer
+   would change; then "say **done** when it works, or tell me what is wrong".
 
-End with: "Say **done** when it works, or tell me what is wrong." Before you send it: `node workflow/scripts/session.mjs --handover <topic>`
-(main comes in, so a clash shows now, while the work is fresh: settle it and run it again; the card moves to *Waiting for your check*).
+> Open: http://127.0.0.1:5174/plan
+> Try this: you can now make a training plan from a race date.
+> 1. Type 10 km, race on 1 March, three free days, press Make plan: 14 weeks; the longest run in week 1 is 5 km.
+> 2. Pick a race date last week: it refuses and says the date has passed.
+> 3. Your own race and your usual week: would you follow this plan?
+> Not in this card: a plan for two races (#61).
+> Needed from you: say done when it works, or tell me what is wrong.
+
+On "details", not before: the edge cases with what each gives (the spec's cases and the tests), the server log as `--serve`
+printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`), the ends the app
+map shows as changed (`docs/flow/index.html`, with the map module).
+
+Before you send it: `node workflow/scripts/session.mjs --handover <topic>` (main comes in, so a clash shows now, while the
+work is fresh: settle it and run it again; the card moves to *Waiting for your check*).
 
 ### Feedback that comes from the orchestrator
 
@@ -82,7 +84,7 @@ work, and a card for each makes the goal grow without end:
 
 1. **Inside the card** (the card or its spec says it, like "the day hike and the climb trip both use it"): back to the builder,
    done before the hand-over, never listed as a doubt.
-2. **A decision** (a name, a wording, a trade-off): under *Questions for you*, with your recommendation.
+2. **A decision** (a name, a wording, a trade-off): under *Needed from you*, with your recommendation.
 3. **Routine** (what `/docs catch-up`, the map or a check does by itself): no card, not mentioned.
 4. **New work**: search first (`npm run board -- --search "<2-3 main words>"`); an open card with the idea gets a comment, never a
    twin. Otherwise one card (`.claude/skills/idea/SKILL.md` steps 2 to 4: your labels, no question, a short body,

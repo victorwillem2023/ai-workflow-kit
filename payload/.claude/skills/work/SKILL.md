@@ -25,8 +25,7 @@ with no value label, or issues waiting off the board (`npm run board -- --inbox`
 While a goal or focus is picked (its `goal:` or `focus:` line), those three are its cards: say the line. A `together, ...`
 line is an offer of its own: cards that go in one session, one after another, or side by side.
 
-**A card number outside the picked focus** (`npm run board -- --focus` lists the block's cards): say so in one line ("#n is
-outside the UI block you picked") and go on; the owner chose it. Never add it to the block yourself.
+**A card number outside the picked focus** (`npm run board -- --focus` lists the block's cards): go on; the owner chose it. Never add it to the block yourself.
 
 ## 1. Read the card
 
@@ -37,7 +36,7 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
   a card before starting it (`workflow/guides/TEAM.md`, *Two people on one board*).
 - **In *Blocked***: say the reason (the last "Blocked:" comment) and ask whether it is unblocked before going on.
 - **To sort** (it waits for the owner's yes), and nothing above stopped it: picking it is the yes. `npm run board --
-  --accept <n>`, say so in one line, go on.
+  --accept <n>`, and go on.
 - **No type label, or more than one**: ask which of `ui`, `feature`, `bug`, `workflow` or `spike` it is, with your
   recommendation. After the owner's yes, add it: `gh issue edit <n> --repo <board.repo> --add-label <type>`. **No effort
   label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
@@ -48,9 +47,9 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
   `/anatomy <part> short`), and the fix waits for it. Only the owner's own reason lets the fix go first: `npm run board --
   --skip-step-back <n> "<their words>"`, then plan the fix; never propose the skip yourself. `code:`: a file the card
   will likely change is costly or keeps coming back; say so in one sentence with what the plan does: reshape or test first when that fits the
-  card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the job it changes and that job's home on the page; "no page
+  card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the step of that flow it changes (its job on the page); "no page
   yet": its first step writes the page as the code is now, from the skeleton the line names (about 15 minutes, once per
-  flow: say so the first time).
+  flow).
 - **What it needs first**: `npm run board -- --graph` shows the tree built from the cards' "Depends on:" lines (with a goal
   picked, `--plan` shows its waves: a card in a later wave waits for the wave before it). For each open
   card this one waits for, pick the earliest way that keeps the owner's work flowing (the rules: `.claude/skills/work/together.md`):
@@ -70,18 +69,19 @@ outside the UI block you picked") and go on; the owner chose it. Never add it to
 
 The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
-**How the plan reads**: the owner reads it in a minute and answers in a word. A step back (step 1) comes first: the reshape, then the fix;
+**How the plan reads**: the owner reads it in a minute and answers in a word, with no kit words (`workflow/guides/WORDS.md`). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
 several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
 line above the card's six.
 Then per card, six short lines:
 1. **Now**: what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a
    workflow card: what the owner runs into).
 2. **After**: the same example once it is built.
-3. **How**: the cause as far as it is known, and the fix, in a sentence or two in the owner's words.
+3. **How**: the cause as far as it is known, and the fix, in a sentence or two in the owner's words. A rule decided in two
+   places: both, how they differ, and the one place it moves to.
 4. **Proof**: the test, said as that example.
 5. **Size**, and the other way with your pick.
-6. **Where**: the only line in the code's words: the rule's home, and what moves there; with a `flow:` line, the job and
-   its home on the page.
+6. **Where**: the only line in the code's words: the file where the rule lives, and what moves there; with a `flow:` line,
+   the step of that flow it changes.
 
 Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
 or a letter. What is fine or holds nothing back (nothing from outside,

@@ -111,7 +111,7 @@ sorted*), then hand it to the owner as
 `.claude/skills/build/try-it.md` says.
 - A screen: `node workflow/scripts/session.mjs --serve <topic>`; the owner only opens the link.
 - No screen: the try command.
-- Then the message in plain words, with examples, the owner's own numbers and the edge cases. Stop there.
+- Then the message as `try-it.md` says: open, try this with the owner's own numbers last, done or not. Stop there.
 
 ## 6. Feedback rounds
 

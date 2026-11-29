@@ -16,7 +16,7 @@
     "payload/.claude/skills/arch/SKILL.md": 1479,
     "payload/.claude/skills/build/several.md": 3697,
     "payload/.claude/skills/build/SKILL.md": 8966,
-    "payload/.claude/skills/build/try-it.md": 9122,
+    "payload/.claude/skills/build/try-it.md": 8783,
     "payload/.claude/skills/check/SKILL.md": 1697,
     "payload/.claude/skills/debug/SKILL.md": 4474,
     "payload/.claude/skills/docs/SKILL.md": 3683,
@@ -41,7 +41,7 @@
     "payload/.claude/skills/spike/SKILL.md": 3190,
     "payload/.claude/skills/sweep/SKILL.md": 5036,
     "payload/.claude/skills/tidy/SKILL.md": 9679,
-    "payload/.claude/skills/work/SKILL.md": 14414,
+    "payload/.claude/skills/work/SKILL.md": 14768,
     "payload/.claude/skills/work/together.md": 3920,
     "payload/workflow/guides/A2A.md": 1248,
     "payload/workflow/guides/AI-AGENTS.md": 7318,
@@ -60,9 +60,10 @@
     "payload/workflow/guides/TESTING.md": 10335,
     "payload/workflow/guides/TOKENS.md": 6792,
     "payload/workflow/guides/TOOLS.md": 10725,
+    "payload/workflow/guides/WORDS.md": 1900,
     "payload/workflow/guides/WORKFLOW.md": 15345,
     "payload/workflow/tools/README.md": 78960,
-    "starter/CLAUDE.md": 15578,
+    "starter/CLAUDE.md": 16087,
     "starter/src/core/CLAUDE.md": 625
   },
   "reasons": {
@@ -83,7 +84,7 @@
     "payload/.claude/skills/spec/SKILL.md": "4.31.0: 4.32: the seam a spec builds on (Extends:) and the second kind's interface check",
     "payload/.claude/skills/sweep/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
     "payload/.claude/skills/tidy/SKILL.md": "4.29.0: A goal's state read as a list of commands and counts: a short shape with an example, what can start side by side, choices in a word",
-    "payload/.claude/skills/work/SKILL.md": "4.29.0: Plans to the owner were long lists of files and functions the owner skipped: a six-line shape per card with an example",
+    "payload/.claude/skills/work/SKILL.md": "4.33.0: plans say a step back and a rule decided in two places in plain words; without it /work dropped from 0.93 to 0.73 on work-step-back",
     "payload/.claude/skills/work/together.md": "4.17.1: side by side is checked against the files the sessions hold, not assumed",
     "payload/workflow/guides/COMMON.md": "4.20.0: When an outside service fails: the one home of the failure-plan rule; read by the section (4.21)",
     "payload/workflow/guides/FRONTEND.md": "4.19.0: the shape of a web app: the table /setup picks from and the loading rules every shape keeps (4.20); read by the section",
@@ -91,8 +92,9 @@
     "payload/workflow/guides/SCREENS.md": "4.23.0: one state for the computer and the phone: the plan says what the phone shows, so no view is built twice",
     "payload/workflow/guides/TESTING.md": "4.16.0: measuring before and after with npm run measure",
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
+    "payload/workflow/guides/WORDS.md": "4.33.0: the kit's own words with a plain replacement each; the skills point to it and tests/plainwords.test.mjs checks the sample answers against it",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
     "payload/workflow/tools/README.md": "4.32.0: the contracts check (kit 4.33): what fails and where a contract test goes, three lines",
-    "starter/CLAUDE.md": "4.29.0: One rule for everything the owner reads: the point first with an example, the code's names on one line, a last Needed from you line"
+    "starter/CLAUDE.md": "4.33.0: kit words stay out of what the owner reads (+197; the rest from 4.30-4.33 was never recorded)"
   }
 }

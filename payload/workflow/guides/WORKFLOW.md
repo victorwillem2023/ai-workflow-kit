@@ -85,7 +85,7 @@ Why the flow is split this way, and what keeps a session cheap: `workflow/guides
    *Ready*). The build starts fresh from the plan, so it doesn't carry the whole planning chat along (a small bug is
    fixed in the same chat).
 4. **Try it**: In that chat the agent builds in the session folder, then hands it over in plain words: what to try, with
-   examples, your own numbers and the edge cases. A change with a new screen comes with a link to a server that is already
+   examples and your own numbers (the edge cases when you ask for details). A change with a new screen comes with a link to a server that is already
    running (open it, refresh with Ctrl+F5); a change with nothing to see yet (rules, data) comes with one command to paste,
    where you type your own numbers. The card is in *Waiting for your check*.
 5. **Give feedback**: one numbered list per round ("1. the button is too big, 2. ..."). The agent does one pass per round

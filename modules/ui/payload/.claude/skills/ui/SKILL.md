@@ -120,8 +120,8 @@ stage 1. It is a brief, not the design: redraw it on the project's tokens and pa
    The server runs through `node workflow/scripts/session.mjs --serve <topic>` (in the main folder; it waits until the link
    answers). Never tell the owner to start or rebuild anything.
 3. **After, then stop**: take the **after** pictures with the same command (same width, theme and clicks), and look at them.
-   Then stop and hand it over as `.claude/skills/build/try-it.md` says: the link, what to click with example values, and edge
-   cases such as an empty list or a long name; the before and after paths; what differs from the board, and why. The hand-over
+   Then stop and hand it over as `.claude/skills/build/try-it.md` says: the link, what to click with example values, and what differs
+   from the board and why, a line; the edge cases (an empty list, a long name) and the before and after paths come on "details". The hand-over
    starts with `--handover <topic>` (try-it.md): main comes in and the card moves to *Waiting for your check*.
 4. **Feedback rounds**: ask for feedback as one numbered list per round ("1. the chip is too tall 2. ..."); with Orca, elements
    the owner clicked in the session's browser tab count as items too (`try-it.md`, *Feedback that comes from the orchestrator*). One pass per round:

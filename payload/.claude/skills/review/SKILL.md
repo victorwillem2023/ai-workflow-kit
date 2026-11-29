@@ -90,7 +90,7 @@ Security trigger, answer the first three groups only, not *Safety* or *The perso
 
 A short list, worst first, in plain words, with one example each. Say "nothing found" when that is true. Like this:
 
-> 1. A basket with a voucher shows the old total: the spec counts the voucher, the page adds the prices itself
+> 1. A basket with a voucher shows the old total: the plan counts the voucher, the page adds the prices itself
 >    (src/web/basket.ts:41). (missing)
 > 2. The test buys without a voucher, so it would not catch 1 (tests/basket.test.ts). (tests)
 > Needed from you: a yes to send both back to the build.

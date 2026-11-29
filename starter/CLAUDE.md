@@ -154,8 +154,9 @@ style rules, the feedback rounds and the done checklist.
   starts with the point (what goes wrong, with an example from the app, or what you suggest and why, in a sentence they would
   say), then what else you would do, a line each, and ends with one line, "Needed from you:" and the ask, answered in a word
   with your pick, or "nothing". Read in a minute. The code's names (files, functions, numbers) get one line a point at most; the rest
-  goes on a page or comes on "details". Not written: what is fine (a check they asked for that found nothing: one line), what
-  a script of the kit missed (a card or a note, not their read), a command (yours to run on a yes; they see one only to type it).
+  goes on a page or comes on "details". Not written: what is fine or went as planned (a check they asked for that found nothing: one line), what
+  a script of the kit missed (a card or a note, not their read), a command (yours to run on a yes; they see one only to type it). The kit's own words (a seam, a step back, the end state, the gate,
+  a spec line like "Extends:") stay in the files: say what they mean in this app (`workflow/guides/WORDS.md`).
 - Commit messages: a subject that says what changed for the user ("Area: what changed, and what else"), then the why.
 - **One feature, one session, one commit; the owner says when it is done.** Commit and `--finish` only on "finish it" /
   "commit and push"; push only when the owner says. A hook holds this (`workflow/scripts/stop-points.mjs`): a commit or push it refuses
