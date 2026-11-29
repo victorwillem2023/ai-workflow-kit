@@ -2,6 +2,15 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.35.0**: **every plan shows a picture of what it changes, and the portal shows how the whole app is built.**
+  `npm run picture -- <topic>` draws the app's main parts with plain names (Screens, The app's rules, Server), orange where the
+  plan changes something, green where it adds, and the facts under it in plain words; `--built` draws the change as built, a
+  link a project rule forbids in red with the rule's reason. `/work` and `/spec` plans get a *Fits* line and the picture's
+  link; `/review` reads the built one. The portal draws Mermaid flowcharts itself (offline, no package) and has a page *How
+  the app is built*, made from the code each time it opens. A new picture in a doc past 12 boxes, or with a box of more than 8
+  words, is flagged by the docs check. After updating: give each layer rule in `workflow/config.json` a `why` sentence, and
+  name your parts in `parts` (`{ "src/pipeline": "Route building" }`) where the folder name says little. Qualitytest
+  `work-step-back` 0.93, `work-bug-home` 0.93, `review-catches-bugs` 1.00.
 - **4.34.0**: **what the kit tells you is shorter and in plain words.** The "try it" message is four parts: open, try
   this (your own numbers last), what is not in this card, and "Needed from you:"; the edge cases, the server log and the app
   map come on "details". `workflow/guides/WORDS.md` gives each kit word (seam, step back, end state, gate, spec lines like
