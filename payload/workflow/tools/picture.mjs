@@ -40,6 +40,9 @@ const tracked = git('ls-files', '--cached', '--others', '--exclude-standard').sp
 const codeFiles = tracked.filter((f) => (config.roots ?? ['src']).some((r) => f.startsWith(r + '/')) && !matchesAny(f, config.skipFiles ?? []) && app(f));
 const aliases = projectAliases(config.apps, read);
 const graph = buildGraph(new Map(codeFiles.map((f) => [f, readFileSync(f, 'utf8')])), tracked.filter((f) => !isCode(f)), { aliases });
+// a file of the app's own: code the gate reads, or another file (styles, a page, data) in a part that holds some
+const codeParts = new Set(codeFiles.map(partOf));
+const inApp = (f) => (isCode(f) ? (config.roots ?? ['src']).some((r) => f.startsWith(r + '/')) && !matchesAny(f, config.skipFiles ?? []) && app(f) : codeParts.has(partOf(f)) && !isTest(f) && !/(^|\/)tests?\//.test(f));
 
 // the whole app (the portal's "How the app is built"): its parts, the kinds it has several of, its rules, what changed most
 if (whole) {
@@ -57,7 +60,8 @@ if (whole) {
 }
 
 const spec = read(join(root, 'workflow/specs', topic + '.md')) ?? read(join(main, 'workflow/specs', topic + '.md'));
-let changed = [], fresh = [], links = [], wrong = [];
+let changed = [], fresh = [], links = [], wrong = [], others = [], gone = [];
+let isNew = (f) => !existsSync(f), wasDeleted = new Set();
 const diffstat = new Map();
 let imports = graph.imports;
 if (built) {
@@ -65,12 +69,20 @@ if (built) {
   if (!base) { console.log('picture: no ' + MAIN + ' to compare with: run --built in the session folder'); process.exit(1); }
   const status = git('diff', '--name-status', '--no-renames', base).split('\n').filter(Boolean).map((l) => l.split('\t'));
   const added = new Set([...status.filter(([s]) => s === 'A').map(([, f]) => f), ...git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean)]);
-  const touched = [...new Set([...status.filter(([s]) => s !== 'D').map(([, f]) => f), ...added])].filter(app);
+  const all = [...new Set([...status.filter(([s]) => s !== 'D').map(([, f]) => f), ...added])];
+  const touched = all.filter(inApp);
+  others = all.filter((f) => !inApp(f));
+  isNew = (f) => added.has(f);
+  // a file the change deletes counts as changed: a clean-up still changes its part
+  const deleted = status.filter(([s]) => s === 'D').map(([, f]) => f);
+  gone = deleted.filter(inApp);
+  others.push(...deleted.filter((f) => !inApp(f)));
+  wasDeleted = new Set(deleted);
   fresh = touched.filter((f) => added.has(f));
   changed = touched.filter((f) => !added.has(f));
   for (const l of git('diff', '--numstat', base).split('\n').filter(Boolean)) { const [a, d, f] = l.split('\t'); diffstat.set(f, '+' + a + ' -' + d); }
   // the imports as they were: the changed files as on main, the new files left out; what the change adds is the difference
-  const was = buildGraph(new Map(changed.map((f) => [f, git('show', base + ':' + f)])), [...graph.known], { aliases });
+  const was = buildGraph(new Map(changed.filter(isCode).map((f) => [f, git('show', base + ':' + f)])), [...graph.known], { aliases });
   imports = new Map([...graph.imports].filter(([f]) => !added.has(f)).map(([f, tos]) => [f, changed.includes(f) ? was.imports.get(f) ?? [] : tos]));
   for (const f of touched) for (const to of graph.imports.get(f) ?? []) if (!(imports.get(f) ?? []).includes(to)) links.push({ from: f, to });
   const baseline = (() => { try { return JSON.parse(read(config.baseline ?? 'workflow/tools/baseline.json') ?? '{}').boundaries ?? []; } catch { return []; } })();
@@ -83,7 +95,9 @@ if (built) {
   const dirs = [...new Set(tracked.map((f) => f.slice(0, f.lastIndexOf('/'))))];
   const tops = new Set(tracked.map((f) => f.split('/')[0]));
   const full = (p) => { if (tops.has(p.split('/')[0])) return [p]; const hit = resolvePath(p, all); if (hit.length !== 1 || hit[0] !== p || existsSync(p) || !p.includes('/')) return hit; const dir = p.slice(0, p.lastIndexOf('/')); const at = dirs.filter((d) => d.endsWith('/' + dir)); return at.length === 1 ? [at[0] + p.slice(dir.length)] : [p]; };
-  const code = named.flatMap(full).filter((f) => isCode(f) && app(f));
+  const paths = named.flatMap(full);
+  const code = paths.filter(inApp);
+  others = paths.filter((f) => !code.includes(f));
   changed = code.filter((f) => existsSync(f));
   fresh = code.filter((f) => !existsSync(f));
 }
@@ -105,8 +119,8 @@ const hot = changed.map((f) => {
 
 // a broken rule says why it is there (its "why" in the config), and the parts go by the project's own names ("parts")
 const whyOf = new Map((config.boundaries ?? []).map((b) => [b.name, b.why]));
-const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wrong: wrong.map((v) => ({ ...v, why: whyOf.get(v.rule) })), seam, hot, names: config.parts ?? {} });
-const page = picturePage({ topic, built, mermaid: pic.mermaid, facts: pic.facts, files: [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true }))], diffstat });
+const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wrong: wrong.map((v) => ({ ...v, why: whyOf.get(v.rule) })), seam, hot, names: config.parts ?? {}, others, gone });
+const page = picturePage({ topic, built, mermaid: pic.mermaid, facts: pic.facts, files: [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))], diffstat });
 const out = join(main, 'workflow/specs', topic + (built ? '.built.md' : '.picture.md'));
 mkdirSync(join(main, 'workflow/specs'), { recursive: true });
 writeFileSync(out, page);

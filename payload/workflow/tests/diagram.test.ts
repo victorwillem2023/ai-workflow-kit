@@ -69,16 +69,16 @@ describe('the picture of one change', () => {
   it('marks the parts a plan touches and new files, shows their neighbours, and counts the rest', () => {
     const p = changePicture({ files, imports, changed: ['src/core/basket.ts'], fresh: ['src/core/deals.ts'] });
     assert.deepEqual(p.touched, ['src/core']);
-    assert.match(p.mermaid, /p0\["The app's rules<br>core: 1 changed, 1 new"\]:::changed/);
-    assert.match(p.mermaid, /p\d --> p0/);
+    assert.match(String(p.mermaid), /p0\["The app's rules<br>core: 1 changed, 1 new"\]:::changed/);
+    assert.match(String(p.mermaid), /p\d --> p0/);
     assert.equal(p.facts[0], "It changes 1 of the app's 4 parts: the app's rules.");
   });
   it('as built: a link the rules forbid is red and named, a new link between parts green', () => {
     const p = changePicture({ files, imports, changed: ['src/core/basket.ts', 'src/server/routes.ts'], links: [{ from: 'src/core/basket.ts', to: 'src/web/page.ts' }, { from: 'src/server/routes.ts', to: 'src/web/page.ts' }],
       wrong: [{ file: 'src/core/basket.ts', target: 'src/web/page.ts', rule: 'core is pure', why: 'The rules work on their own' }], names: { 'src/server': 'The shop server' } });
-    assert.match(p.mermaid, /p0 -->\|breaks a rule\| p\d/);
-    assert.match(p.mermaid, /p\d ==>\|new\| p\d/);
-    assert.match(p.mermaid, /linkStyle \d+ stroke:#d33/);
+    assert.match(String(p.mermaid), /p0 -->\|breaks a rule\| p\d/);
+    assert.match(String(p.mermaid), /p\d ==>\|new\| p\d/);
+    assert.match(String(p.mermaid), /linkStyle \d+ stroke:#d33/);
     assert.ok(p.facts.some((f) => f === "**Breaks a rule:** a link from the app's rules to the screens. The rules work on their own. (basket.ts uses page.ts; the rule: core is pure)"), p.facts.join('\n'));
     assert.ok(p.facts.some((f) => f === 'New: a link from The shop server to the screens.'), p.facts.join('\n'));
   });
@@ -86,11 +86,11 @@ describe('the picture of one change', () => {
     assert.deepEqual(extendsOf('route types, a new kind: ferry'), { seam: 'route types', kind: 'ferry' });
     assert.equal(extendsOf('none: a fix'), null);
     const p = changePicture({ files, imports, changed: ['src/core/basket.ts'], seam: { name: 'route types', kinds: ['walk', 'climb'], kind: 'ferry' }, hot: [{ file: 'src/core/basket.ts', changes: 9, lines: 380, max: 400 }] });
-    assert.match(p.mermaid, /kinds\["Route types<br>walk, climb<br>\+ ferry \(new\)"\]:::new/);
+    assert.match(String(p.mermaid), /kinds\["Route types<br>walk, climb<br>\+ ferry \(new\)"\]:::new/);
     assert.ok(p.facts.includes('It adds ferry to the route types, beside walk and climb.'));
     const many = changePicture({ files, changed: ['src/core/basket.ts'], seam: { name: 'route types', kinds: ['walk', 'climb', 'ferry', 'bus'], kind: 'tram' } });
-    assert.deepEqual(diagramProblems([['p.md', fence(many.mermaid)]]), []);
-    assert.match(many.mermaid, /…/);
+    assert.deepEqual(diagramProblems([['p.md', fence(String(many.mermaid))]]), []);
+    assert.match(String(many.mermaid), /…/);
     assert.ok(p.facts.includes('A file that is costly to change: basket.ts, changed 9 times in the last 3 months, and 380 lines of the 400 a file may have.'));
   });
   it('its page keeps within the docs check: few boxes, and the portal draws it', () => {
@@ -98,12 +98,29 @@ describe('the picture of one change', () => {
     const p = changePicture({ files: many, imports: new Map(many.slice(1).map((f) => [f, ['src/p0/x.ts']])), changed: ['src/p0/x.ts', 'src/p0/a.ts', 'src/p0/b.ts', 'src/p0/c.ts'], fresh: ['src/p0/new-one.ts'] });
     // two folders that differ only in a - and a _ stay two boxes
     const twin = changePicture({ files: ['src/user-api/x.ts', 'src/user_api/y.ts'], changed: ['src/user-api/x.ts', 'src/user_api/y.ts'] });
-    assert.equal(parseFlowchart(twin.mermaid)?.nodes.size, 2);
+    assert.equal(parseFlowchart(String(twin.mermaid))?.nodes.size, 2);
     const page = picturePage({ topic: 'deal', mermaid: p.mermaid, facts: p.facts, files: [{ path: 'src/p0/x.ts' }] });
     assert.deepEqual(diagramProblems([['p.md', page]]), []);
     assert.match(markdown(page), /<svg class="diagram"/);
     // the files fold under the picture
     assert.match(markdown(page), /<details><summary>The files \(1\)<\/summary>[\s\S]*<\/details>/);
+    // a change outside the app (a script, a test) has no picture, only the sentence that says so
+    const outside = changePicture({ files, imports, others: ['tests/stress/trips.ts'] });
+    assert.equal(outside.mermaid, null);
+    assert.deepEqual(outside.facts, ['No part of the app changes: only tests/stress/trips.ts.']);
+    // a deleted file counts in its part; a part deleted whole is said, never called new
+    const cleanup = changePicture({ files, imports, gone: ['src/core/old.ts', 'src/legacy/a.ts'] });
+    assert.ok(cleanup.facts.includes('It removes the last code of the legacy folder.'), cleanup.facts.join('\n'));
+    assert.ok(!cleanup.facts.some((f) => /new part/i.test(f)), cleanup.facts.join('\n'));
+    assert.deepEqual(changePicture({ files, gone: ['src/legacy/a.ts'] }), { mermaid: null, touched: [], shown: [], facts: ['It removes the last code of the legacy folder, and changes no other part of the app.'] });
+    assert.deepEqual(changePicture({ files }).facts, ['Nothing changes yet.']);
+    // a style added beside the screens' code is no new part; a new folder with its code is
+    assert.ok(!changePicture({ files, fresh: ['src/web/style.css'] }).facts.some((f) => /new part/i.test(f)));
+    assert.ok(changePicture({ files: [...files, 'src/charts/chart.ts'], fresh: ['src/charts/chart.ts', 'src/charts/chart.css'] }).facts.some((f) => /new part/i.test(f)));
+    assert.match(picturePage({ topic: 't', mermaid: null, facts: [], files: [{ path: 'src/legacy/a.ts', gone: true }] }), /a\.ts\) \(deleted\)/);
+    const none = picturePage({ topic: 'measure', mermaid: outside.mermaid, facts: outside.facts, files: [{ path: 'tests/stress/trips.ts', fresh: true }] });
+    assert.doesNotMatch(none, /mermaid|An arrow/);
+    assert.match(markdown(none), /No part of the app changes/);
   });
 });
 
@@ -113,8 +130,8 @@ describe('the picture of the whole app', () => {
   it('names each part plainly, says what it needs, and marks a link a rule forbids', () => {
     const p = appPicture({ files, imports, seams: [{ name: 'route types', kinds: ['walk', 'climb'], part: 'src/core' }],
       rules: [{ name: 'core is pure', why: 'The rules work on their own' }], wrong: [{ file: 'src/core/a.ts', target: 'src/server/d.ts', rule: 'core is pure' }] });
-    assert.match(p.mermaid, /\["The app's rules<br>core: 2 files"\]/);
-    assert.match(p.mermaid, /-->\|breaks a rule\|/);
+    assert.match(String(p.mermaid), /\["The app's rules<br>core: 2 files"\]/);
+    assert.match(String(p.mermaid), /-->\|breaks a rule\|/);
     assert.ok(p.facts.includes("  - **Screens** (web, 1 file): needs the app's rules."), p.facts.join('\n'));
     assert.ok(p.facts.includes('**Route types**: walk and climb. A new one adds its own file and keeps what they all have in common.'));
     assert.ok(p.facts.includes('**A rule:** The rules work on their own. (core is pure)'));
@@ -126,7 +143,7 @@ describe('the picture of the whole app', () => {
   it('a big app shows its biggest parts and counts the rest', () => {
     const many = Array.from({ length: 20 }, (_, i) => 'src/p' + i + '/x.ts');
     const p = appPicture({ files: many });
-    assert.equal(parseFlowchart(p.mermaid)?.nodes.size, 10);
+    assert.equal(parseFlowchart(String(p.mermaid))?.nodes.size, 10);
     assert.match(p.facts[0], /The app's 20 parts, the 10 biggest shown \(10 smaller ones left out\):/);
   });
 });

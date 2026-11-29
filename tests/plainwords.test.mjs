@@ -56,6 +56,8 @@ for (const { file, lines } of all) {
     const text = lines.join(' ');
     const count = text.split(/\s+/).length;
     assert.ok(lines.length <= 9 && count <= 120, `${lines.length} lines, ${count} words: at most 9 lines and 120 words`);
+    const long = lines.filter((l) => l.split(/\s+/).length > 30);
+    assert.deepEqual(long, [], 'a line of at most 30 words: the rest comes on "details"');
     const used = words.filter((w) => new RegExp(`(^|[^\\w])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(s)?([^\\w]|$)`, 'i').test(text));
     assert.deepEqual(used, [], `kit words in a sample answer: say what they mean (payload/workflow/guides/WORDS.md)`);
   });

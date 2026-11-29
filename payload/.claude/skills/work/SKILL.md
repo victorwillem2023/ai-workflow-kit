@@ -69,34 +69,29 @@ line is an offer of its own: cards that go in one session, one after another, or
 
 The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
-**How the plan reads**: the owner reads it in a minute and answers in a word, with no kit words (`workflow/guides/WORDS.md`). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
+**How the plan reads**: the owner reads it in half a minute and answers in a word: at most 120 words, a sentence a line, no kit words (`workflow/guides/WORDS.md`). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
 several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
-line above the card's seven.
-Then per card, seven short lines:
+line above the card's.
+Then per card, four lines, and a fifth only when it has something to show:
 1. **Now**: what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a
    workflow card: what the owner runs into).
-2. **After**: the same example once it is built.
-3. **How**: the cause as far as it is known, and the fix, in a sentence or two in the owner's words. A rule decided in two
-   places: both, how they differ, and the one place it moves to.
-4. **Proof**: the test, said as that example.
-5. **Size**, and the other way with your pick.
-6. **Fits**: whether it fits how the app is built, and what it means later, from the picture's facts (a part that keeps
-   changing, a new link between parts, a new kind of thing), with a simple example.
-7. **Picture**: `npm run picture -- <topic>` (no spec: `--files a,b`) and its link; then the only words in code: the file
-   where the rule lives, and what moves there; with a `flow:` line, the step of that flow it changes.
+2. **After**: the same example once it is built, and that a test checks it.
+3. **How**: the cause as far as it is known, and the fix, in the owner's words. A rule decided in two
+   places: both, how they differ, and the one place it moves to. The only words in code: the file where the rule lives; with a `flow:` line, the step of that flow it changes.
+4. **Size**, and the other way with your pick.
+5. **Later**: run `npm run picture -- <topic>` (no spec: `--files a,b`). When its facts show something to judge (a new link
+   between parts, a broken rule, a part that keeps changing, a new kind of thing), say what it means later with a simple
+   example, and the picture's link. A change that fits, or touches no part of the app, gets no line.
 
 Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
-or a letter. What is fine or holds nothing back (nothing from outside,
-a card it needs that is built) is not written. The rest from the code (lines, numbers, files) goes in the spec, or comes on "details".
+or a letter. What is fine or holds nothing back (nothing from outside, a card it needs that is built) is not written.
+Commands, paths, lists, the test's steps and numbers from the code go in the spec, or come on "details".
 
 > **#42: the receipt shows a different total than the basket** (small bug)
-> Now: a basket of 3 shirts says 54 euros with the "3 for 2" deal; the receipt says 81.
-> After: both say 54.
-> How: the receipt adds up the prices itself and never sees the deal; it will use the basket's total.
-> Proof: a test buys 3 shirts and checks that the receipt says 54.
-> Small. Other way: teach the receipt the deal too; quicker, but the next deal breaks it again. I'd do the first.
-> Fits: yes, the order page already works this way; the next deal shows on both by itself.
-> Picture: http://127.0.0.1:8786/change/receipt-total (`basketTotal`, src/core/basket.ts)
+> Now: 3 shirts with the "3 for 2" deal cost 54 euros in the basket, but 81 on the receipt.
+> After: both say 54, and a test checks it.
+> How: the receipt adds up the prices itself and misses the deal; it will use the basket's total, in basket.ts.
+> Small. Other way: teach the receipt the deal too, but the next deal breaks it again. I'd do the first.
 > Needed from you: a yes to this fix.
 
 Every plan picks the end state over a step, as `/spec` says. A way the card names is the owner's first thought: say a

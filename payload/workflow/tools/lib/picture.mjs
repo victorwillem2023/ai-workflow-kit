@@ -42,16 +42,27 @@ export function extendsOf(line) {
  *   names    the project's own names for its parts ({ "src/pipeline": "Route building" }, "parts" in the config)
  *   most     the most boxes
  */
-export function changePicture({ files = [], imports = new Map(), changed = [], fresh = [], links = [], wrong = [], seam = null, hot = [], names = {}, most = 10 } = {}) {
+export function changePicture({ files = [], imports = new Map(), changed = [], fresh = [], links = [], wrong = [], seam = null, hot = [], names = {}, most = 10, others = [], gone = [] } = {}) {
+  // a change that touches no part of the app (a test, a doc, the kit's own tools) has no picture: one sentence says so
   const nameOf = (part) => names[part] ?? PLAIN[folderOf(part)] ?? folderOf(part);
   // in a sentence: "the screens", "the app's rules"; a project's own name as it wrote it
   const said = (part) => names[part] ?? (PLAIN[folderOf(part)] ? 'the ' + PLAIN[folderOf(part)].replace(/^The /, '').replace(/^\w/, (c) => (c === c.toUpperCase() && PLAIN[folderOf(part)].startsWith('The ') ? c : c.toLowerCase())) : 'the ' + folderOf(part) + ' folder');
+  const kept = new Set(files.map(partOf));
+  if (!changed.length && !fresh.length && gone.every((f) => !kept.has(partOf(f)))) {
+    const removed = [...new Set(gone.map(partOf))];
+    const facts = removed.length ? ['It removes the last code of ' + removed.map(said).join(', ') + ', and changes no other part of the app.']
+      : others.length ? ['No part of the app changes: only ' + others.join(', ') + '.'] : ['Nothing changes yet.'];
+    return { mermaid: null, touched: [], shown: [], facts };
+  }
   const sizes = new Map();
   for (const f of files) sizes.set(partOf(f), (sizes.get(partOf(f)) ?? 0) + 1);
   const touchedBy = new Map();
   const slot = (f) => { const p = partOf(f); if (!touchedBy.has(p)) touchedBy.set(p, { changed: [], fresh: [] }); return touchedBy.get(p); };
   for (const f of changed) slot(f).changed.push(f);
   for (const f of fresh) slot(f).fresh.push(f);
+  // a deleted file counts in its part; a part the change removes whole is said, not drawn
+  for (const f of gone) if (sizes.has(partOf(f))) slot(f).changed.push(f);
+  const removed = [...new Set(gone.map(partOf).filter((p) => !sizes.has(p)))];
   // the links between parts as they are today (the imports of the files the change does not add)
   const weight = new Map();
   const add = (a, b) => { if (a === b) return; const k = a + SEP + b; weight.set(k, (weight.get(k) ?? 0) + 1); };
@@ -118,7 +129,8 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
   } else if (seam?.fresh) facts.push('It starts something the app will have several kinds of: ' + seam.name + '.');
   else if (seam) facts.push('It changes what all the ' + seam.name + ' have in common.');
   facts.push("It changes " + touched.length + " of the app's " + all + " parts" + (touched.length ? ': ' + list(touched.map(said)) : '') + '.');
-  const newParts = touched.filter((p) => !sizes.has(p) || (!touchedBy.get(p).changed.length && sizes.get(p) === touchedBy.get(p).fresh.length));
+  const known = new Set(files);
+  const newParts = touched.filter((p) => !sizes.has(p) || (!touchedBy.get(p).changed.length && sizes.get(p) === touchedBy.get(p).fresh.filter((f) => known.has(f)).length));
   if (newParts.length) facts.push('A new part: ' + list(newParts.map(said)) + '.');
   for (const v of [...bad.values()].slice(0, 3)) {
     facts.push('**Breaks a rule:** a link from ' + said(partOf(v.file)) + ' to ' + said(partOf(v.target)) + '.' + (v.why ? ' ' + v.why.replace(/\.?$/, '.') : '') + ' (' + base(v.file) + ' uses ' + base(v.target) + '; the rule: ' + v.rule + ')');
@@ -129,6 +141,7 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
     const why = [h.changes ? 'changed ' + plural(h.changes, 'time') + ' in the last 3 months' : '', h.lines && h.max ? h.lines + ' lines of the ' + h.max + ' a file may have' : ''].filter(Boolean).join(', and ');
     facts.push('A file that is costly to change: ' + base(h.file) + ', ' + why + '.');
   }
+  if (removed.length) facts.push('It removes the last code of ' + list(removed.map(said)) + '.');
   return { mermaid: out.join('\n'), facts, touched, shown };
 }
 
@@ -194,9 +207,9 @@ export function appPage({ mermaid, facts }) {
 /** The picture's page (Markdown): the picture, how to read it, what it shows, and the files folded under it. */
 export function picturePage({ topic, built = false, mermaid, facts, files = [], diffstat = new Map() }) {
   // as planned, a link to each file as it is now; as built, the files are in the session folder, which the portal does not serve
-  const rows = files.map((f) => '- ' + (built ? '\x60' + f.path + '\x60' : '[' + f.path + '](' + f.path + ')') + ' ' + (f.fresh ? '(new)' : '(changes)') + (diffstat.has(f.path) ? ': ' + diffstat.get(f.path) : ''));
+  const rows = files.map((f) => '- ' + (built ? '\x60' + f.path + '\x60' : '[' + f.path + '](' + f.path + ')') + ' ' + (f.fresh ? '(new)' : f.gone ? '(deleted)' : '(changes)') + (diffstat.has(f.path) ? ': ' + diffstat.get(f.path) : ''));
   return ['# What ' + topic + ' changes' + (built ? ', as built' : ', as planned'), '',
-    (built ? 'Made from what was built.' : 'Made from the plan, before anything is built.') + " An arrow: that part needs the one it points to. Orange: changes. Green, dashed: new. Red: breaks one of the project's rules.", '',
-    '~~~mermaid', mermaid, '~~~', '', ...facts.map((f) => '- ' + f), '',
+    (built ? 'Made from what was built.' : 'Made from the plan, before anything is built.') + (mermaid ? " An arrow: that part needs the one it points to. Orange: changes. Green, dashed: new. Red: breaks one of the project's rules." : ''), '',
+    ...(mermaid ? ['~~~mermaid', mermaid, '~~~', ''] : []), ...facts.map((f) => '- ' + f), '',
     '<details><summary>The files (' + files.length + ')</summary>', '', ...(rows.length ? rows : ['- none named yet']), '', '</details>', ''].join('\n');
 }
