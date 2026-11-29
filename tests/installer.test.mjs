@@ -203,9 +203,9 @@ describe('what changed for you', () => {
 describe('migrations', () => {
   it('a step is due when the project\'s version is older than it, oldest first, and every step when there is no record', () => {
     assert.ok(older('2.9.7', '2.9.10') && !older('2.9.10', '2.9.7') && !older('2.9.8', '2.9.8'));
-    assert.deepEqual(due('2.8.5', 'before').map((s) => s.version), ['2.9.0', '2.9.3']);
-    assert.deepEqual(due('2.9.1', 'before').map((s) => s.version), ['2.9.3'], 'a project at 2.9.1 still gets the correction');
-    assert.deepEqual(due('2.9.3', 'before'), [], 'a project at 2.9.3 has its docs where they belong');
+    assert.deepEqual(due('2.8.5', 'before').map((s) => s.version), ['2.9.0', '2.9.3', '4.33.0']);
+    assert.deepEqual(due('2.9.1', 'before').map((s) => s.version), ['2.9.3', '4.33.0'], 'a project at 2.9.1 still gets the correction');
+    assert.deepEqual(due('2.9.3', 'before').map((s) => s.version), ['4.33.0'], 'a project at 2.9.3 has its docs where they belong');
     assert.deepEqual(due(null, 'config').map((s) => s.version), ['2.9.7', '3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0']);
     assert.deepEqual(due('3.2.1', 'config').map((s) => s.version), ['3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0'], 'a project at 3.2.1 gets the knip.json and notes fix');
     const versions = STEPS.map((s) => s.version);

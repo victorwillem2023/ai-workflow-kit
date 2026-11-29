@@ -6,8 +6,10 @@
 // Blocks: layers (the import rules, from `boundaries`), versions (`.tool-versions`), settings (`.env.example`, each name with
 // its comment), sensitive (`sensitive.paths`), naming (the file-name rules and the infrastructure name pattern), egress
 // (`security.egress`, the hosts the app may call), iprules (`security.ipRules`) and phase (what the phase in workflow/levels.json
-// loosens, written into CLAUDE.md's code rules: agents follow the words they read, so the words follow the phase).
+// loosens, written into CLAUDE.md's code rules: agents follow the words they read, so the words follow the phase) and contracts
+// (the rules every kind of a seam keeps, one row per contract test, lib/contracts.mjs).
 import { fromWords, levelOf, readLevels } from './levels.mjs';
+import { contractRows } from './contracts.mjs';
 
 const list = (xs) => xs.map((x) => `\`${x}\``).join(', ');
 
@@ -41,8 +43,9 @@ export function bigDocs(docSizes, over) {
 export const bare = (text) => String(text).replace(/(<!--\s*generated:\s*[a-z-]+\s*-->)[\s\S]*?(<!--\s*\/generated\s*-->)/g, '$1$2');
 
 /** The text of each block from what the project has: { config, toolVersions, envExample, levelsText } (missing parts are fine). */
-export function blockMakers({ config = {}, toolVersions = '', envExample = '', levelsText = null, docSizes = [] }) {
+export function blockMakers({ config = {}, toolVersions = '', envExample = '', levelsText = null, docSizes = [], contracts = null }) {
   return {
+    contracts: () => contractRows(contracts ?? { results: [] }),
     phase: () => phaseBlock(levelsText, config),
     bigdocs: () => bigDocs(docSizes, config.map?.bigDoc ?? 12000),
     layers: () => {

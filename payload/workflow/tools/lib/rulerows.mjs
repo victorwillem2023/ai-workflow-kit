@@ -10,8 +10,12 @@ export function longRuleCells(file, text, max = 200) {
   const start = lines.findIndex((l) => HEADING.test(l));
   if (start < 0) return [];
   const out = [];
+  let made = false; // inside a generated block (npm run map writes it: no hand row to shorten)
   for (let i = start + 1; i < lines.length && !/^##\s/.test(lines[i]); i++) {
     const l = lines[i];
+    if (/<!--\s*generated:/.test(l)) made = true;
+    if (/<!--\s*\/generated\s*-->/.test(l)) { made = false; continue; }
+    if (made) continue;
     if (!/^\s*\|/.test(l) || /^\s*\|[\s|:-]+\|\s*$/.test(l)) continue; // not a row, or the header's rule
     const cells = l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
     const long = cells.map((c, n) => [c, n]).filter(([c]) => c.length > max);

@@ -61,7 +61,7 @@
     "payload/workflow/guides/TOKENS.md": 6792,
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORKFLOW.md": 15345,
-    "payload/workflow/tools/README.md": 77339,
+    "payload/workflow/tools/README.md": 78960,
     "starter/CLAUDE.md": 15578,
     "starter/src/core/CLAUDE.md": 625
   },
@@ -92,7 +92,7 @@
     "payload/workflow/guides/TESTING.md": "4.16.0: measuring before and after with npm run measure",
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
-    "payload/workflow/tools/README.md": "4.29.0: 4.30: the seams check (the kinds an app has several of, held in every phase), a layer rule's allow, anatomy --seams and the work per card in health",
+    "payload/workflow/tools/README.md": "4.32.0: the contracts check (kit 4.33): what fails and where a contract test goes, three lines",
     "starter/CLAUDE.md": "4.29.0: One rule for everything the owner reads: the point first with an example, the code's names on one line, a last Needed from you line"
   }
 }

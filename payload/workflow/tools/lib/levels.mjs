@@ -26,10 +26,10 @@ export const CACHE = ['picked', 'all'];
 export const SAFETY = ['secrets', 'leaks', 'signoff', 'migrations', 'ai', 'image', 'network', 'packages', 'typecheck', 'tests'];
 
 /** The quality checks a level applies to (a project's own `checks` entries are quality checks too, by their names). */
-export const QUALITY = ['layers', 'size', 'functions', 'ratchets', 'seams', 'shapes', 'width', 'nesting', 'circles', 'untested', 'variants', 'budget', 'naming',
+export const QUALITY = ['layers', 'size', 'functions', 'ratchets', 'seams', 'shapes', 'width', 'contracts', 'nesting', 'circles', 'untested', 'variants', 'budget', 'naming',
   'copies', 'settings', 'versions', 'spikes', 'covers', 'together', 'scope', 'map', 'requests', 'harness', 'surfaces', 'views', 'docs', 'spec', 'errors', 'waits', 'quality'];
 
-// (not `layers`, `seams`, `shapes` or `width`: how the code is tangled is cheapest to stop early, so those fail in every phase)
+// (not `layers`, `seams`, `shapes`, `width` or `contracts`: how the code is tangled is cheapest to stop early, so those fail in every phase)
 const PROTOTYPE_ADVISE = ['size', 'functions', 'ratchets', 'nesting', 'circles', 'untested', 'budget', 'naming', 'copies', 'covers',
   'docs', 'errors', 'spikes', 'quality', 'map', 'harness', 'waits', 'unused', 'page weight', 'speed'];
 

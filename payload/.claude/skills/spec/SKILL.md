@@ -35,7 +35,8 @@ the vision becomes cards for later, not this spec.
   *Docs that change*. Each job the change does goes to its home.
 - **The seam** (`seams` in `workflow/config.json`): the kind of thing the app has several of that this card adds a kind to or
   changes. It goes on the "Extends:" line: `<seam>, a new kind: <name>`, `<seam>`, `a new seam: <name>` (made first: step 1,
-  or its own card), or `none: <why>`. The gate refuses an approved spec without it.
+  or its own card), or `none: <why>`. The gate refuses an approved spec without it. A new kind joins each test in
+  `tests/contracts/` of its seam (a rule every kind keeps); a new such rule is one there, over every kind.
 - What the feature does today: `docs/GUIDE.md` lists the guide's parts; open only the part for it in `docs/guide/`.
 - The files: search `docs/MAP.md` (never read it whole), then open only the line ranges you need.
 

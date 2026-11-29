@@ -25,6 +25,8 @@ describe('the rule rows stay short', () => {
     assert.match(out[0], /^advice: docs\/ARCHITECTURE\.md:6: the rule "A screen reads a store only through useStore" has a cell of \d+ characters naming 14 files: name the folder or a pattern/);
   });
   it('leaves short rows, other sections and a doc without the section alone', () => {
+    const made = doc.replace('## Rules and where each lives\n', `## Rules and where each lives\n<!-- generated: contracts -->\n| x | ${many} |\n<!-- /generated -->\n`);
+    assert.equal(longRuleCells('docs/ARCHITECTURE.md', made).length, 1, 'a generated row is npm run map\'s, not the owner\'s to shorten');
     assert.deepEqual(longRuleCells('docs/ARCHITECTURE.md', doc.replace(many, '`src/web/**/*.tsx`')), []);
     assert.deepEqual(longRuleCells('docs/ARCHITECTURE.md', '# Architecture\n\nNo table.\n'), []);
   });

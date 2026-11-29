@@ -101,7 +101,7 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
     lives* (`grep -n` the rule, don't read the doc whole). Fix it in the file that row names, not where the bug showed up.
 12. The plan and the report say which kinds of case share the rule (the kinds are listed above that table) and which you checked.
 13. A rule lives in one place. A second copy is a bug even when it works: say so in the report, it becomes a card. A new rule
-    is a new row in that table, in the same commit.
+    is a new row in that table, in the same commit; one every kind of a seam keeps is a test in `tests/contracts/` instead.
 14. A shared step doesn't ask what kind of thing it is handling where the kind's own file can hold what differs. A number that
     is a rule gets a name and a comment saying what it is.
 15. One job, one home: a flow's jobs and their homes are on its page, `docs/anatomy/<flow>.md`. A card that adds a job, or a

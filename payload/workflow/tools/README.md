@@ -60,6 +60,9 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   gains an optional field (`wayUp?:`) past the baseline fails: a field only one kind fills belongs to that kind's type.
 - **width** (`width: { "max": 25 }`): a folder with more code files directly in it than `max` fails, today's in the baseline
   may not get wider: group them by job in a sub-folder with a front door. Both fail in every phase; a rise passes until the first baseline, a `shapes` entry that names nothing fails at once.
+- **contracts** (`lib/contracts.mjs` says what a kind is): a rule every kind of a seam keeps is one test in `tests/contracts/`, its
+  opening line the rule. A kind it neither imports nor skips (`// skip: <kind>: <why>`) fails, in every phase, so a new kind is
+  checked on arrival; `npm run map` lists them in `docs/ARCHITECTURE.md`.
 - **nesting** (when `functions.maxDepth` is set): an `if`, loop or `try` nested deeper than that inside a function fails (read from
   the indentation); a deep one in the baseline may not get deeper.
 - **circles**: files that import each other in a circle fail, unless the circle is in the baseline: move what they share into a
@@ -225,7 +228,7 @@ and the stop-point hook refuses a shell write to it). Three kinds of rule, each 
 | Kind | Which | Adjustable? |
 |---|---|---|
 | safety stops | commit and push wait for your word, the sign-off, secrets, leaks, migrations, the AI wrapper, the image, the network, the packages, typecheck, tests | no: on, or the part is not installed (a level for one fails the gate) |
-| quality checks | layers, size, functions, ratchets, seams, shapes, width, nesting, circles, untested, naming, copies, budget, docs, spec, covers, errors, waits, map, harness, versions, settings, spikes, together, views, scope, quality, and the project's own `checks` | per check: `fail`, `advise` (said, and the gate passes) or `off` (skipped, and said) |
+| quality checks | layers, size, functions, ratchets, seams, shapes, width, contracts, nesting, circles, untested, naming, copies, budget, docs, spec, covers, errors, waits, map, harness, versions, settings, spikes, together, views, scope, quality, and the project's own `checks` | per check: `fail`, `advise` (said, and the gate passes) or `off` (skipped, and said) |
 | process weight | a spec, a pitch (`/shape`), a UI board, a fresh review at `/ship`, the user guide and app map kept up in the card itself | by the card's size: `process.spec`, `pitch`, `uiBoard`, `review`, `upkeep`, `designs` (`always`, `small`, `medium`, `large`, `never`); below `upkeep` the guide and the app map wait for one `/docs catch-up` pass; from `designs` on `/spec` has two designs drafted apart before it chooses one |
 
 The phase fills them in (`"phase"`; `"preset"` before kit 3.4 is still read; no file is production): `"prototype"` while nothing

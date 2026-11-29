@@ -42,6 +42,7 @@ import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from 
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
+import { contractProblems, contractsOf } from './lib/contracts.mjs';
 import { grownShapes, newShapes, optionalCounts, shapeEntries } from './lib/typeshapes.mjs';
 import { wideFolders, widened } from './lib/width.mjs';
 import { addedDependencies, removedDependencies, unnamedDependencies } from './lib/deps.mjs';
@@ -143,6 +144,8 @@ const untested = config.untested && config.testPicking !== false ? untestedFiles
 const copies = config.copies ? copiedFunctions(new Map([...files].filter(([f]) => matchesAny(f, config.copies.include ?? config.functions?.include ?? config.size.include))), config.copies.minLines ?? 6).map((g) => [...g].sort().join(' = '))
   .concat(config.copies.tests ? copiedTests(only(config.copies.tests), config.copies.minLines ?? 6).map((g) => g.join(' ~ ')) : []).sort() : null;
 const violations = findViolations(graph, [...(config.boundaries ?? []), ...doorRules(config.seams, { tests: config.tests })]); // a seam's door is a layer rule
+// the contract tests (tests/contracts/): each reaches every kind of its seam, or says why it skips one (lib/contracts.mjs)
+const contracts = config.seams?.length && config.tests ? contractsOf(graph, config.seams, isTest) : null;
 // names that break the project's conventions (only when `naming` is set): one key per name, a new one fails
 const readText = (f) => (existsSync(f) && statSync(f).size < 2_000_000 ? readFileSync(f, 'utf8') : null);
 const naming = config.naming ? namingProblems(config.naming, git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => f && existsSync(f)), files, matchesAny, readText) : null;
@@ -404,6 +407,14 @@ const steps = [
     const up = widened(wide, baseline.width);
     if (up.length) return { ok: false, out: up.map((x) => `${x.folder} holds ${x.now} files directly${x.was ? ` (was ${x.was})` : `, the limit is ${config.width.max ?? 25}`}. Group them by job in a sub-folder with a front door`).join('\n') };
     return { ok: true, note: `${Object.keys(wide).length} wide folders, none wider` };
+  }],
+  contracts && (contracts.results.length || contracts.loose.length || contracts.uncovered.length || contracts.lumped.length) && ['contracts', () => {
+    const bad = contractProblems(contracts);
+    if (bad.length) return { ok: false, out: bad.join('\n') };
+    const later = contracts.uncovered.length ? `; no contract yet for ${contracts.uncovered.join(', ')} (a rule every kind keeps: one test in tests/contracts/ over every kind)` : '';
+    const lumped = contracts.lumped.length ? `; ${contracts.lumped.join(', ')}: its implementations read as one kind (a * in an entry makes a kind per file or folder: src/sports/*.ts)` : '';
+    const loose = contracts.loose.length ? `; ${contracts.loose.length} in tests/contracts/ reach no seam's kinds, so are not read as one (${contracts.loose[0]}${contracts.loose.length > 1 ? ', ...' : ''}; "// contract: <seam>" makes one)` : '';
+    return { ok: true, note: `${contracts.results.length} contract tests, every kind checked or skipped with a reason${later}${lumped}${loose}` };
   }],
   depths && ['nesting', () => {
     const v = sizeVerdict(depths, baseline.depths ?? {});
