@@ -160,7 +160,7 @@ async function answer(req, res) {
     return res.end(readFileSync(join(th.font.dir, name)));
   }
   const maps = { file: known.has('docs/MAP.md'), app: existsSync('docs/flow/index.html') };
-  const page = (o) => pageHtml({ project, theme: th.css, nav: menuHtml(menu(docs, kit, project), o.doc ?? '', maps), ...o });
+  const page = (o) => pageHtml({ project, theme: th.css, nav: menuHtml(menu(docs, kit, project), o.current ?? o.doc ?? '', maps), ...o });
   if (path === '/') return send(200, TYPES['.html'], page({ title: 'At a glance', body: await glance(th.found) }));
   if (path.startsWith('/doc/')) {
     const doc = docs.find((d) => d.path === path.slice(5));
@@ -168,6 +168,22 @@ async function answer(req, res) {
     // the path alone: the doc's first sentence follows right under its title
     const crumb = `${doc.path}${kit.has(doc.path) ? ' · the kit’s guide (an update replaces it)' : ''}`;
     return send(200, TYPES['.html'], page({ title: titleOf(doc.path, doc.text), doc: doc.path, crumb, body: docBody(markdown(doc.text, { from: doc.path, known })) }));
+  }
+  // the whole app as a picture (npm run picture -- --app), made from the code each time it is opened
+  if (path === '/app') {
+    const text = await new Promise((done) => execFile(process.execPath, ['workflow/tools/picture.mjs', '--app', '--print'], { encoding: 'utf8', timeout: 30000, maxBuffer: 8 << 20 }, (e, out) => done(e ? '' : String(out))));
+    const body = text ? docBody(markdown(text, { from: '', known })) : '<h1>How the app is built</h1><p class="quiet">The picture could not be made: run <code>npm run picture -- --app</code> to see why.</p>';
+    return send(200, TYPES['.html'], page({ title: 'How the app is built', current: '/app', body }));
+  }
+  // the picture of one change (npm run picture): made beside its spec, which git ignores, so it is read here by its topic
+  const change = /^\/change\/([\w.-]+?)(\/built)?$/.exec(path);
+  if (change) {
+    // picture.mjs writes it in the main folder, wherever it ran: read it there, wherever the portal runs
+    const mainDir = git('worktree', 'list', '--porcelain').split('\n')[0].replace(/^worktree /, '').trim() || root;
+    const pic = join(mainDir, `workflow/specs/${change[1]}.${change[2] ? 'built' : 'picture'}.md`);
+    if (!existsSync(pic)) return send(404, TYPES['.html'], page({ title: 'No picture yet', body: `<h1>No picture yet</h1><p class="quiet">Make it with <code>npm run picture -- ${change[1]}${change[2] ? ' --built' : ''}</code>.</p>` }));
+    const text = read(pic);
+    return send(200, TYPES['.html'], page({ title: titleOf(pic, text), crumb: `workflow/specs/${change[1]}.${change[2] ? 'built' : 'picture'}.md`, body: docBody(markdown(text, { from: '', known })) }));
   }
   if (path.startsWith('/file/')) {
     const file = path.slice(6);
@@ -186,7 +202,7 @@ function reloadTabs() { clearTimeout(reloadTimer); reloadTimer = setTimeout(() =
 /** Reloads the open tabs when a doc changes (and the phase is read again: a doc or levels.json may change it). */
 function watchDocs() {
   const changed = () => { phaseCache = null; docsCache = null; reloadTabs(); };
-  for (const dir of ['docs', 'workflow/guides', 'workflow/levels.json', 'README.md', 'CLAUDE.md']) {
+  for (const dir of ['docs', 'workflow/guides', 'workflow/specs', 'workflow/levels.json', 'README.md', 'CLAUDE.md']) {
     if (!existsSync(dir)) continue;
     try { watch(dir, { recursive: statSync(dir).isDirectory() }, changed); } catch { /* a system without recursive watching: no live reload there */ }
   }

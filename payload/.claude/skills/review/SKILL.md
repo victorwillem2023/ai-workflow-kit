@@ -20,6 +20,7 @@ Work in the session folder `../{{PREFIX}}-<topic>`.
    new feature is mostly new files, so read each one that matters, whole (never `git add` them to see them: a later
    `--catch-up` would refuse).
 4. **Beside it**: `node workflow/scripts/session.mjs --beside <topic>`: what the sessions changing the same files decide there.
+5. **The picture as built**: `npm run picture -- <topic> --built`: a red link, or a part the spec does not name, is a finding.
 
 ## 2. Answer these
 

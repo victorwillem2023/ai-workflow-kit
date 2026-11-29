@@ -3,6 +3,7 @@
 // (lib/docsindex.mjs), the "at a glance" block, and the page around them, with search and the live reload.
 import { posix } from 'node:path';
 import { SUBJECTS, describe } from './docsindex.mjs';
+import { diagramSvg } from './diagram.mjs';
 
 const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 export const slug = (s) => String(s).toLowerCase().replace(/<[^>]+>|`/g, '').replace(/[^\w\s-]/g, '').trim().replace(/\s+/g, '-');
@@ -98,7 +99,11 @@ export function markdown(md, { from = '', known = new Set() } = {}) {
       const closes = lines.slice(i + 1).some((l) => l.trim().startsWith(fence[1]));
       const body = [];
       for (i++; i < lines.length && !lines[i].trim().startsWith(fence[1]) && (closes || (lines[i].trim() && !/^#{1,6}\s/.test(lines[i]))); i++) body.push(lines[i]);
-      out.push(`<pre><code${fence[2] ? ` class="lang-${esc(fence[2])}"` : ''}>${codeBlock(body, fence[2])}</code></pre>`);
+      // a picture (a Mermaid flowchart) is drawn here; another kind shows its text, and GitHub draws it
+      const svg = fence[2] === 'mermaid' ? diagramSvg(body.join('\n')) : null;
+      // a box's link is a path from the doc, as any link in it (linkTo)
+      if (svg) out.push(`<figure class="picture">${svg.replace(/ href="([^"]+)"/g, (m, v) => { const raw = v.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&'); return ` href="${esc(linkTo(raw, from, known) ?? raw)}"`; })}</figure>`);
+      else out.push(`<pre><code${fence[2] ? ` class="lang-${esc(fence[2])}"` : ''}>${codeBlock(body, fence[2])}</code></pre>${fence[2] === 'mermaid' ? '<p class="quiet">A picture the portal does not draw: GitHub shows it.</p>' : ''}`);
       if (closes) i++;
       continue;
     }
@@ -113,7 +118,7 @@ export function markdown(md, { from = '', known = new Set() } = {}) {
       out.push(`<blockquote>${markdown(quote.join('\n'), ctx)}</blockquote>`);
       continue;
     }
-    if (/^\s*<[a-z][^>]*>/i.test(line)) { out.push(rawHtml(line, ctx)); i++; continue; }
+    if (/^\s*<\/?[a-z][^>]*>/i.test(line)) { out.push(rawHtml(line, ctx)); i++; continue; }
     if (!line.trim()) { i++; continue; }
     const para = [];
     for (; i < lines.length && lines[i].trim() && !/^(#{1,6}\s|\s*```|\s*~~~|\s*\||\s*(?:[-*+]|\d+[.)])\s|\s*>)/.test(lines[i]); i++) para.push(lines[i].trim());
@@ -184,12 +189,13 @@ export function menuHtml(sections, current = '', maps = {}) {
     const open = s.title === 'Start here' || s.items.some((it) => it.path === current) ? ' open' : '';
     return `<details${open}><summary><span>${esc(s.title)}</span><small>${s.items.length}</small>${chevron}</summary>${s.items.map(link).join('')}</details>`;
   };
-  const main = [`<a href="/"${current ? '' : ' aria-current="page"'}>At a glance</a>`, maps.file && `<a href="/doc/docs/MAP.md"${current === 'docs/MAP.md' ? ' aria-current="page"' : ''}>File map</a>`,
+  const main = [`<a href="/"${current ? '' : ' aria-current="page"'}>At a glance</a>`, `<a href="/app"${current === '/app' ? ' aria-current="page"' : ''}>How the app is built</a>`, maps.file && `<a href="/doc/docs/MAP.md"${current === 'docs/MAP.md' ? ' aria-current="page"' : ''}>File map</a>`,
     maps.app && '<a href="/file/docs/flow/index.html" target="_blank">App map</a>'].filter(Boolean).join('');
   return `<div class="links">${main}</div><div id="recent" class="group" hidden><div class="cap">Opened lately</div></div><div class="group">${sections.map(block).join('')}</div>`;
 }
 
-const STYLE = `*{box-sizing:border-box}[hidden]{display:none!important}html{background:var(--p-bg)}body{margin:0;background:var(--p-bg);color:var(--p-text);font-family:var(--p-font);font-size:var(--p-s-body);line-height:1.5}
+const STYLE = `figure.picture{margin:16px 0;overflow-x:auto}svg.diagram{max-width:100%;height:auto;font-family:var(--p-font)}svg.diagram text{fill:var(--p-text);font-size:13px}svg.diagram text.small{fill:var(--p-muted);font-size:11.5px}svg.diagram .box{fill:var(--p-raised)}svg.diagram .tag{fill:var(--p-bg)}svg.diagram .node{color:var(--p-muted)}svg.diagram .edge{color:var(--p-muted)}svg.diagram .head{fill:var(--p-muted)}
+*{box-sizing:border-box}[hidden]{display:none!important}html{background:var(--p-bg)}body{margin:0;background:var(--p-bg);color:var(--p-text);font-family:var(--p-font);font-size:var(--p-s-body);line-height:1.5}
 a{color:var(--p-link)}a:hover{color:var(--p-text)}:focus-visible{outline:2px solid var(--p-link);outline-offset:2px}
 .layout{display:flex;flex-wrap:wrap;min-height:100vh}
 nav{flex:1 1 248px;max-width:300px;background:var(--p-bg);border-right:1px solid var(--p-line);padding:16px;display:flex;flex-direction:column;gap:16px;position:sticky;top:0;height:100vh;overflow:auto}

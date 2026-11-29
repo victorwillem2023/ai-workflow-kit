@@ -157,6 +157,8 @@ style rules, the feedback rounds and the done checklist.
   goes on a page or comes on "details". Not written: what is fine or went as planned (a check they asked for that found nothing: one line), what
   a script of the kit missed (a card or a note, not their read), a command (yours to run on a yes; they see one only to type it). The kit's own words (a seam, a step back, the end state, the gate,
   a spec line like "Extends:") stay in the files: say what they mean in this app (`workflow/guides/WORDS.md`).
+- **A shape is a picture**, not a list (parts, steps, a path): a Mermaid flowchart in the doc, drawn by the portal and GitHub;
+  one idea, at most 12 boxes, a few plain words a box (the gate's docs check counts them).
 - Commit messages: a subject that says what changed for the user ("Area: what changed, and what else"), then the why.
 - **One feature, one session, one commit; the owner says when it is done.** Commit and `--finish` only on "finish it" /
   "commit and push"; push only when the owner says. A hook holds this (`workflow/scripts/stop-points.mjs`): a commit or push it refuses

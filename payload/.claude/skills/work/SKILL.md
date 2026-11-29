@@ -71,8 +71,8 @@ The type label picks the route (area labels do not); the card's size how deep th
 
 **How the plan reads**: the owner reads it in a minute and answers in a word, with no kit words (`workflow/guides/WORDS.md`). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
 several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
-line above the card's six.
-Then per card, six short lines:
+line above the card's seven.
+Then per card, seven short lines:
 1. **Now**: what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a
    workflow card: what the owner runs into).
 2. **After**: the same example once it is built.
@@ -80,8 +80,10 @@ Then per card, six short lines:
    places: both, how they differ, and the one place it moves to.
 4. **Proof**: the test, said as that example.
 5. **Size**, and the other way with your pick.
-6. **Where**: the only line in the code's words: the file where the rule lives, and what moves there; with a `flow:` line,
-   the step of that flow it changes.
+6. **Fits**: whether it fits how the app is built, and what it means later, from the picture's facts (a part that keeps
+   changing, a new link between parts, a new kind of thing), with a simple example.
+7. **Picture**: `npm run picture -- <topic>` (no spec: `--files a,b`) and its link; then the only words in code: the file
+   where the rule lives, and what moves there; with a `flow:` line, the step of that flow it changes.
 
 Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
 or a letter. What is fine or holds nothing back (nothing from outside,
@@ -93,7 +95,8 @@ a card it needs that is built) is not written. The rest from the code (lines, nu
 > How: the receipt adds up the prices itself and never sees the deal; it will use the basket's total.
 > Proof: a test buys 3 shirts and checks that the receipt says 54.
 > Small. Other way: teach the receipt the deal too; quicker, but the next deal breaks it again. I'd do the first.
-> Where: `basketTotal` (src/core/basket.ts); the receipt's own sum goes.
+> Fits: yes, the order page already works this way; the next deal shows on both by itself.
+> Picture: http://127.0.0.1:8786/change/receipt-total (`basketTotal`, src/core/basket.ts)
 > Needed from you: a yes to this fix.
 
 Every plan picks the end state over a step, as `/spec` says. A way the card names is the owner's first thought: say a

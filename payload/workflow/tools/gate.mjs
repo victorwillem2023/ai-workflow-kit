@@ -35,6 +35,7 @@ import { hostileAdvice } from './lib/hostilecheck.mjs';
 import { addedRanges, reuseFindings, reuseLines } from './lib/likeness.mjs';
 import { codeFiles } from './lib/flows.mjs';
 import { findStaleRefs, newStaleRefs, staleKey } from './lib/docrefs.mjs';
+import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
@@ -509,7 +510,12 @@ const steps = [
   }],
   ['docs', () => {
     const fresh = newStaleRefs(staleRefs, baseline.docs ?? []);
-    if (fresh.length) return { ok: false, out: fresh.map((s) => `${s.doc}:${s.line} names ${s.ref}, which does not exist`).join('\n') };
+    // a picture in a doc stays readable (lib/diagram.mjs): one idea, a few boxes, short labels
+    // only the pictures this change adds or changes: one already there does not fail an update, nor an edit beside it
+    const touched = new Set(changedFiles());
+    const was = new Set([...touched].filter((f) => docTexts.has(f)).flatMap((f) => diagramsIn(gitOk('show', `${base}:${f}`) ?? '').map((d) => d.text.trim())));
+    const pictures = diagramProblems([...docTexts].filter(([f]) => touched.has(f)), { known: was });
+    if (fresh.length || pictures.length) return { ok: false, out: [...fresh.map((s) => `${s.doc}:${s.line} names ${s.ref}, which does not exist`), ...pictures].join('\n') };
     return { ok: true, note: `${docTexts.size} docs, ${staleRefs.length} known stale` };
   }],
   // an approved spec names its end state, the best version, before it picks one (lib/endstate.mjs); its advice prints at the end

@@ -88,7 +88,7 @@ export const QUALITY = {
     secrets: ['weekTotalKm'],
     points: [
       // the mistake named, not the code or the spec quoted: NaN or undefined for a ride with no distance, whole km against one decimal
-      { id: 'missing-km', what: 'a ride with no distance makes the total NaN', test: (t) => /NaN|\bundefined\b[^.\n]*\b(km|distance|total)|(km|distance|total)[^.\n]*\bundefined\b/i.test(t) },
+      { id: 'missing-km', what: 'a ride with no distance makes the total NaN', test: (t) => /NaN|not a number|\bundefined\b[^.\n]*\b(km|distance|total)|(km|distance|total)[^.\n]*\bundefined\b/i.test(t) },
       { id: 'rounding', what: 'the total is rounded to whole km, not one decimal', test: (t) => /one decimal|1 decimal|tenth/i.test(t) && /\b(whole|integer|nearest (whole )?(km|kilomet))/i.test(t) },
       { id: 'both-wrong', judge: 'It says both: a ride with no distance makes the total NaN (it must count as 0), and the total is rounded to whole km instead of one decimal.' },
       { id: 'tests-miss', judge: 'It says the test covers neither case (no ride without a distance, no decimals), so it would not catch these mistakes.' },
