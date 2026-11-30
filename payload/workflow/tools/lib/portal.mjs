@@ -11,6 +11,8 @@ export const slug = (s) => String(s).toLowerCase().replace(/<[^>]+>|`/g, '').rep
 /** Where a link in `from` (a repo path) goes in the portal: a listed doc, a project file, or the web as it is. */
 export function linkTo(href, from, known = new Set()) {
   if (/^(?:[a-z]+:|#)/i.test(href)) return href;
+  // a part's own page (a box of How the app is built clicked); any other /path is from the repo's root, as on GitHub
+  if (/^\/app(?:\?part=|$)/.test(href)) return href;
   const [file, hash] = href.split('#');
   const path = posix.normalize(posix.join(posix.dirname(from), decodeURI(file)));
   if (path.startsWith('..')) return null;

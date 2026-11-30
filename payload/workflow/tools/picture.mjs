@@ -3,7 +3,9 @@
 // spec (workflow/specs/<topic>.picture.md, ignored by git like the spec) in the main folder, and shown by the docs portal.
 //   npm run picture -- <topic>                  from the spec's "Files that change" (and its "Extends:" line)
 //   npm run picture -- <topic> --files a,b      a plan with no spec: the files it will change or add
-//   npm run picture -- <topic> --built          in the session folder: the change as it is (new links, links the rules forbid)
+//   npm run picture -- <topic> --built          in the session folder: the change as it is (new links, links the rules forbid),
+//                                                beside the plan: built as planned filled, planned but not built grey, not in the plan red
+//   npm run picture -- --app [--part src/x] --print   the whole app, or one part opened (the portal's /app and /app?part=<part>)
 // It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), the portal link
 // and the facts; the page itself is workflow/specs/<topic>.picture.md (or .built.md).
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
@@ -15,7 +17,7 @@ import { findViolations } from './lib/boundaries.mjs';
 import { doorRules } from './lib/seams.mjs';
 import { resolvePath, specFiles } from './lib/claims.mjs';
 import { extendsLineOf } from './lib/extends.mjs';
-import { appPage, appPicture, changePicture, extendsOf, flowSteps, names, partOf, picturePage, stepOf } from './lib/picture.mjs';
+import { appPage, appPicture, changePicture, extendsOf, flowSteps, names, partOf, partPage, picturePage, stepOf } from './lib/picture.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
@@ -26,12 +28,16 @@ const root = git('rev-parse', '--show-toplevel') || process.cwd();
 process.chdir(root);
 const main = resolve(git('worktree', 'list', '--porcelain').split('\n')[0].replace(/^worktree /, '').trim() || root);
 const args = process.argv.slice(2);
-const topic = args.find((a) => !a.startsWith('--') && args[args.indexOf(a) - 1] !== '--files');
+const topic = args.find((a) => !a.startsWith('--') && !['--files', '--part'].includes(args[args.indexOf(a) - 1]));
 const built = args.includes('--built');
 const whole = args.includes('--app');
+const onePart = args.includes('--part') ? args[args.indexOf('--part') + 1] : null;
 if (!whole && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --app [--print]'); process.exit(1); }
 const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
+// a part's name and what it does: "parts" in the config, a name alone or { name, does }
+const partNames = {}, partDoes = {};
+for (const [k, v] of Object.entries(config.parts ?? {})) { if (typeof v === 'string') partNames[k] = v; else if (v && typeof v === 'object') { if (v.name) partNames[k] = String(v.name); if (v.does) partDoes[k] = String(v.does); } }
 
 // the app's code: what the gate reads, less the kit's own machinery and the tests
 const isTest = config.tests ? (f) => globToRegExp(config.tests).test(f) : () => false;
@@ -45,6 +51,18 @@ const graph = buildGraph(new Map(codeFiles.map((f) => [f, readFileSync(f, 'utf8'
 const codeParts = new Set(codeFiles.map(partOf));
 const inApp = (f) => (isCode(f) ? (config.roots ?? ['src']).some((r) => f.startsWith(r + '/')) && !matchesAny(f, config.skipFiles ?? []) && app(f) : codeParts.has(partOf(f)) && !isTest(f) && !/(^|\/)tests?\//.test(f));
 
+// a short path (`climb/route-up.ts`) to the file it names; a new one to the folder that ends the same way
+const all = new Set(tracked);
+const dirs = [...new Set(tracked.map((f) => f.slice(0, f.lastIndexOf('/'))))];
+const tops = new Set(tracked.map((f) => f.split('/')[0]));
+const full = (p) => { if (tops.has(p.split('/')[0])) return [p]; const hit = resolvePath(p, all); if (hit.length !== 1 || hit[0] !== p || existsSync(p) || !p.includes('/')) return hit; const dir = p.slice(0, p.lastIndexOf('/')); const at = dirs.filter((d) => d.endsWith('/' + dir)); return at.length === 1 ? [at[0] + p.slice(dir.length)] : [p]; };
+
+// the flows' pages (docs/anatomy/<flow>.md) as their steps, each with the part its files live in
+const pages = (() => { try { return readdirSync('docs/anatomy').filter((f) => f.endsWith('.md') && f !== 'README.md'); } catch { return []; } })()
+  .map((f) => ({ slug: f.slice(0, -3), ...flowSteps(read(join('docs/anatomy', f))) }))
+  // the part a flow lives in: the one holding most of the files its page names
+  .map((p) => { const by = new Map(); for (const f of codeFiles) if (p.jobs.some((j) => j.homes.some((h) => names(f, h)))) by.set(partOf(f), (by.get(partOf(f)) ?? 0) + 1); return { ...p, part: [...by].sort((a, b) => b[1] - a[1])[0]?.[0] }; });
+
 // the whole app (the portal's "How the app is built"): its parts, the kinds it has several of, its rules, what changed most
 if (whole) {
   const seams = (config.seams ?? []).map((s) => ({ name: s.name, kinds: s.values ?? [], part: s.interface ? partOf(s.interface) : undefined }));
@@ -53,7 +71,14 @@ if (whole) {
   for (const f of git('log', '--since=90.days', '--format=', '--name-only').split('\n')) if (code.has(f)) counts.set(f, (counts.get(f) ?? 0) + 1);
   const hot = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([, n]) => n >= 3).map(([file, changes]) => ({ file, changes }));
   const wrong = findViolations(graph, [...(config.boundaries ?? []), ...doorRules(config.seams, { tests: config.tests })]).filter((v) => code.has(v.file) && code.has(v.target));
-  const page = appPage(appPicture({ files: codeFiles, imports: graph.imports, seams, rules, wrong, hot, names: config.parts ?? {} }));
+  // one part opened (/app?part=<part>): its pieces and the steps of the flows that live in it
+  if (onePart !== null) {
+    if (!onePart || onePart.split('/').includes('..') || onePart.startsWith('/')) { console.log('picture: --part takes a part of the app, like src/pipeline'); process.exit(1); }
+    // a path inside a part, or with a slash at the end, opens that part
+    process.stdout.write(partPage({ part: partOf(onePart.replace(/\/+$/, '') + '/x'), files: codeFiles, imports: graph.imports, names: partNames, does: partDoes, flows: pages, hot: [...counts].sort((a, b) => b[1] - a[1]).map(([file, changes]) => ({ file, changes })) }));
+    process.exit(0);
+  }
+  const page = appPage(appPicture({ files: codeFiles, imports: graph.imports, seams, rules, wrong, hot, names: partNames, does: partDoes }));
   if (args.includes('--print')) { process.stdout.write(page); process.exit(0); }
   const port = config.portal?.port ?? (config.session?.mainPort ?? 8787) - 1;
   console.log('picture: http://127.0.0.1:' + port + '/app (npm run portal starts the portal when it is not running)');
@@ -61,7 +86,7 @@ if (whole) {
 }
 
 const spec = read(join(root, 'workflow/specs', topic + '.md')) ?? read(join(main, 'workflow/specs', topic + '.md'));
-let changed = [], fresh = [], links = [], wrong = [], others = [], gone = [];
+let changed = [], fresh = [], links = [], wrong = [], others = [], gone = [], planned = null;
 let isNew = (f) => !existsSync(f), wasDeleted = new Set();
 const diffstat = new Map();
 let imports = graph.imports;
@@ -79,6 +104,8 @@ if (built) {
   gone = deleted.filter(inApp);
   others.push(...deleted.filter((f) => !inApp(f)));
   wasDeleted = new Set(deleted);
+  // what the plan named, to draw beside what was built
+  planned = specFiles(spec ?? '').flatMap(full).filter(inApp);
   fresh = touched.filter((f) => added.has(f));
   changed = touched.filter((f) => !added.has(f));
   for (const l of git('diff', '--numstat', base).split('\n').filter(Boolean)) { const [a, d, f] = l.split('\t'); diffstat.set(f, '+' + a + ' -' + d); }
@@ -91,11 +118,6 @@ if (built) {
 } else {
   const named = args.includes('--files') ? (args[args.indexOf('--files') + 1] ?? '').split(',').map((f) => f.trim()).filter(Boolean) : specFiles(spec ?? '');
   if (!named.length) { console.log('picture: no files to draw: the spec ' + topic + ' names none under "Files that change" (or give --files a,b)'); process.exit(1); }
-  // a short path (`climb/route-up.ts`) to the file it names; a new one to the folder that ends the same way
-  const all = new Set(tracked);
-  const dirs = [...new Set(tracked.map((f) => f.slice(0, f.lastIndexOf('/'))))];
-  const tops = new Set(tracked.map((f) => f.split('/')[0]));
-  const full = (p) => { if (tops.has(p.split('/')[0])) return [p]; const hit = resolvePath(p, all); if (hit.length !== 1 || hit[0] !== p || existsSync(p) || !p.includes('/')) return hit; const dir = p.slice(0, p.lastIndexOf('/')); const at = dirs.filter((d) => d.endsWith('/' + dir)); return at.length === 1 ? [at[0] + p.slice(dir.length)] : [p]; };
   const paths = named.flatMap(full);
   const code = paths.filter(inApp);
   others = paths.filter((f) => !code.includes(f));
@@ -108,12 +130,8 @@ const ext = extendsOf(extendsLineOf(spec ?? ''));
 const seamCfg = ext && (config.seams ?? []).find((s) => s.name === ext.seam);
 const seam = ext ? { name: ext.seam, kinds: seamCfg?.values ?? [], kind: ext.kind, fresh: ext.fresh, part: seamCfg?.interface ? partOf(seamCfg.interface) : undefined, home: seamCfg?.interface } : null;
 
-// the flow the change lands in, from its page (docs/anatomy/<flow>.md): the one the spec's Flow: line names, else the one whose
-// steps live in most of the touched files; its steps are drawn with the changed ones marked
-const pages = (() => { try { return readdirSync('docs/anatomy').filter((f) => f.endsWith('.md') && f !== 'README.md'); } catch { return []; } })()
-  .map((f) => ({ slug: f.slice(0, -3), ...flowSteps(read(join('docs/anatomy', f))) }))
-  // the part a flow lives in: the one holding most of the files its page names
-  .map((p) => { const by = new Map(); for (const f of codeFiles) if (p.jobs.some((j) => j.homes.some((h) => names(f, h)))) by.set(partOf(f), (by.get(partOf(f)) ?? 0) + 1); return { ...p, part: [...by].sort((a, b) => b[1] - a[1])[0]?.[0] }; });
+// the flow the change lands in: the one the spec's Flow: line names, else the one whose steps live in most of the touched
+// files; its steps are drawn with the changed ones marked
 const flowLineText = (/^Flow:\s*(.+)$/im.exec(spec ?? '')?.[1] ?? '').toLowerCase();
 const score = (p) => [...changed, ...fresh].filter((f) => (!p.part || partOf(f) === p.part) && stepOf(p.jobs, f, fresh.includes(f)) >= 0).length;
 // a name counts as a whole word: "climb" is not named by "hill-climb"; of several named, the longest
@@ -133,13 +151,14 @@ const hot = changed.map((f) => {
 
 // a broken rule says why it is there (its "why" in the config), and the parts go by the project's own names ("parts")
 const whyOf = new Map((config.boundaries ?? []).map((b) => [b.name, b.why]));
-const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wrong: wrong.map((v) => ({ ...v, why: whyOf.get(v.rule) })), seam, hot, names: config.parts ?? {}, others, gone, flow });
-const page = picturePage({ topic, built, mermaid: pic.mermaid, inside: pic.inside, facts: pic.facts, files: [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))], diffstat });
+const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wrong: wrong.map((v) => ({ ...v, why: whyOf.get(v.rule) })), seam, hot, names: partNames, others, gone, flow, planned });
+const page = picturePage({ topic, built, compared: pic.compared, mermaid: pic.mermaid, inside: pic.inside, verdict: pic.verdict, facts: pic.facts, files: [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))], diffstat });
 const out = join(main, 'workflow/specs', topic + (built ? '.built.md' : '.picture.md'));
 mkdirSync(join(main, 'workflow/specs'), { recursive: true });
 writeFileSync(out, page);
 const port = config.portal?.port ?? (config.session?.mainPort ?? 8787) - 1;
 // the picture in one line first: the plan and the hand-over show it in the chat as it is
+if (pic.verdict) console.log('verdict: ' + pic.verdict.word + ': ' + pic.verdict.text);
 if (pic.line) console.log('line: ' + pic.line);
 console.log('picture: http://127.0.0.1:' + port + '/change/' + topic + (built ? '/built' : '') + ' (npm run portal starts the portal when it is not running)');
 for (const f of pic.facts) console.log('  ' + f);

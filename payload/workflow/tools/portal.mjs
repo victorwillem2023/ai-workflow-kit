@@ -170,10 +170,17 @@ async function answer(req, res) {
     return send(200, TYPES['.html'], page({ title: titleOf(doc.path, doc.text), doc: doc.path, crumb, body: docBody(markdown(doc.text, { from: doc.path, known })) }));
   }
   // the whole app as a picture (npm run picture -- --app), made from the code each time it is opened
-  if (path === '/app') {
+  if (path === '/app' && !new URL(req.url, url).searchParams.get('part')) {
     const text = await new Promise((done) => execFile(process.execPath, ['workflow/tools/picture.mjs', '--app', '--print'], { encoding: 'utf8', timeout: 30000, maxBuffer: 8 << 20 }, (e, out) => done(e ? '' : String(out))));
     const body = text ? docBody(markdown(text, { from: '', known })) : '<h1>How the app is built</h1><p class="quiet">The picture could not be made: run <code>npm run picture -- --app</code> to see why.</p>';
     return send(200, TYPES['.html'], page({ title: 'How the app is built', current: '/app', body }));
+  }
+  // one part of the app opened (a box clicked on /app): its pieces and the steps of its flows
+  const part = path === '/app' ? new URL(req.url, url).searchParams.get('part') : null;
+  if (part && !part.split('/').includes('..')) {
+    const text = await new Promise((done) => execFile(process.execPath, ['workflow/tools/picture.mjs', '--app', '--part', part, '--print'], { encoding: 'utf8', timeout: 30000, maxBuffer: 8 << 20 }, (e, out) => done(e ? '' : String(out))));
+    const body = text ? docBody(markdown(text, { from: '', known })) : '<h1>Not found</h1><p class="quiet">That part could not be opened.</p>';
+    return send(text ? 200 : 404, TYPES['.html'], page({ title: 'Inside ' + part, current: '/app', body }));
   }
   // the picture of one change (npm run picture): made beside its spec, which git ignores, so it is read here by its topic
   const change = /^\/change\/([\w.-]+?)(\/built)?$/.exec(path);

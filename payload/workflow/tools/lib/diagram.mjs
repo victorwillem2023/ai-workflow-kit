@@ -42,6 +42,7 @@ function styleOf(text) {
     if (k === 'stroke' && COLOR.test(v ?? '')) out.stroke = v;
     if (k === 'stroke-width' && /^\d+(\.\d+)?(px)?$/.test(v ?? '')) out.width = parseFloat(v);
     if (k === 'stroke-dasharray' && /^[\d\s.]+$/.test(v ?? '')) out.dash = v;
+    if (k === 'fill' && COLOR.test(v ?? '')) out.fill = v;
   }
   return out;
 }
@@ -238,11 +239,12 @@ export function diagramSvg(text) {
   for (const n of f.nodes.values()) {
     const st = n.style ?? {};
     const color = st.stroke ? ' style="color:' + esc(st.stroke) + '"' : '';
-    const s = stroke({ ...st, stroke: undefined });
+    // a fill of its own wins over the theme's box colour (an inline style beats the class)
+    const line = stroke({ ...st, stroke: undefined }), s = line + (st.fill ? ' style="fill:' + esc(st.fill) + '"' : '');
     const { x, y, w, h } = n;
     let shape;
     if (n.shape === 'diamond') shape = '<polygon points="' + (x + w / 2) + ',' + y + ' ' + (x + w) + ',' + (y + h / 2) + ' ' + (x + w / 2) + ',' + (y + h) + ' ' + x + ',' + (y + h / 2) + '" class="box" stroke="currentColor"' + s + '/>';
-    else if (n.shape === 'store') shape = '<path d="M' + x + ',' + (y + 6) + ' a' + w / 2 + ',6 0 0,0 ' + w + ',0 v' + (h - 12) + ' a' + w / 2 + ',6 0 0,1 ' + -w + ',0 z" class="box" stroke="currentColor"' + s + '/><path d="M' + x + ',' + (y + 6) + ' a' + w / 2 + ',6 0 0,1 ' + w + ',0" fill="none" stroke="currentColor"' + s + '/>';
+    else if (n.shape === 'store') shape = '<path d="M' + x + ',' + (y + 6) + ' a' + w / 2 + ',6 0 0,0 ' + w + ',0 v' + (h - 12) + ' a' + w / 2 + ',6 0 0,1 ' + -w + ',0 z" class="box" stroke="currentColor"' + s + '/><path d="M' + x + ',' + (y + 6) + ' a' + w / 2 + ',6 0 0,1 ' + w + ',0" fill="none" stroke="currentColor"' + line + '/>';
     else if (n.shape === 'circle') shape = '<circle cx="' + (x + w / 2) + '" cy="' + (y + h / 2) + '" r="' + w / 2 + '" class="box" stroke="currentColor"' + s + '/>';
     else shape = '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="' + (n.shape === 'stadium' ? h / 2 : n.shape === 'round' ? 12 : 5) + '" class="box" stroke="currentColor"' + s + '/>';
     const top = y + h / 2 - (n.lines.length * LINE) / 2 + 13 + (n.shape === 'store' ? 4 : 0);

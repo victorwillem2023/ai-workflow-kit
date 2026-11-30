@@ -66,8 +66,24 @@ export function stepOf(jobs, file, isNew = false) {
   return jobs.findIndex((j) => j.homes.some((h) => h.includes('/') && !h.endsWith('/') && ('/' + dir(file)).endsWith('/' + dir(h.replace(/^\.?\//, '')))));
 }
 
+/** A part's piece a file belongs to: the folder right under the part, or the file itself; and that piece's name in words. */
+const pieceIn = (part, f) => { const rest = f.slice(part.length + 1).split('/'); return rest.length > 1 ? part + '/' + rest[0] : f; };
+const pieceName = (part, p) => (p.slice(part.length + 1).includes('/') ? p.split('/').pop() : base(p).replace(/\.[^.]+$/, '')).replace(/[-_]+/g, ' ');
+
+// what a part does, by its folder, when the project has not said it ("parts" in the config: { "name", "does" })
+const DOES = { web: 'what people see and tap', ui: 'what people see and tap', client: 'what people see and tap', frontend: 'what people see and tap',
+  pages: 'the pages people open', components: 'pieces the screens are made of', core: 'decides what the app does',
+  domain: 'decides what the app does', rules: 'decides what the app does', server: 'takes requests and sends answers',
+  api: 'takes requests and sends answers', backend: 'takes requests and sends answers', data: 'keeps what is saved', db: 'keeps what is saved',
+  store: 'keeps what is saved', storage: 'keeps what is saved', jobs: 'work that runs on its own', workers: 'work that runs on its own',
+  lib: 'helpers the other parts share', utils: 'helpers the other parts share', shared: 'helpers the other parts share', infra: 'how the app is hosted',
+  config: 'the settings' };
+
+/** The portal's page of one part: its path encoded, so a folder like (auth) or [locale] stays one link. */
+const appLink = (part) => '/app?part=' + encodeURIComponent(part).replace(/[()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+
 /** Mermaid text built box by box: an arrow's colour goes by its place in the list, so the list is kept here. */
-function chart() {
+function chart(built = false) {
   const out = ['flowchart LR'], edges = [], styles = [];
   const q = (lines) => '"' + lines.join('<br>').replace(/"/g, '#quot;') + '"';
   return {
@@ -76,9 +92,14 @@ function chart() {
     edge(a, b, how = 'plain') {
       if (how === 'bad') styles.push('  linkStyle ' + edges.length + ' stroke:#d33,stroke-width:3px');
       if (how === 'new') styles.push('  linkStyle ' + edges.length + ' stroke:#2e8b57');
-      edges.push('  ' + a + (how === 'bad' ? ' -->|breaks a rule| ' : how === 'new' ? ' ==>|new| ' : how === 'with' ? ' -.- ' : ' --> ') + b);
+      // back: the second arrow of two parts that need each other (a loop: a change in one can break the other)
+      if (how === 'back') styles.push('  linkStyle ' + edges.length + ' stroke:#c2410c,stroke-width:2px');
+      edges.push('  ' + a + (how === 'bad' ? ' -->|breaks a rule| ' : how === 'new' ? ' ==>|new| ' : how === 'back' ? ' -->|and back| ' : how === 'with' ? ' -.- ' : ' --> ') + b);
     },
-    text: () => [...out, ...edges, '  classDef changed stroke:#d08700,stroke-width:3px', '  classDef new stroke:#2e8b57,stroke-width:2px,stroke-dasharray:5 4', ...styles].join('\n'),
+    // planned: outlined; built: filled; built but not in the plan: red; planned but not built: grey, dashed
+    text: () => [...out, ...edges, ...(built ? ['  classDef changed stroke:#d08700,stroke-width:3px,fill:#d0870040', '  classDef new stroke:#2e8b57,stroke-width:2px,fill:#2e8b5740',
+      '  classDef planned stroke:#8a8a8a,stroke-width:2px,stroke-dasharray:5 4', '  classDef unplanned stroke:#d33,stroke-width:3px,fill:#dd333340']
+      : ['  classDef changed stroke:#d08700,stroke-width:3px', '  classDef new stroke:#2e8b57,stroke-width:2px,stroke-dasharray:5 4']), ...styles].join('\n'),
   };
 }
 
@@ -88,6 +109,10 @@ const short = (s, n = 5) => { const w = String(s).split(/\s+/).filter(Boolean); 
 const counted = (c, f) => (c && f ? c + ' changed, ' + f + ' new' : c ? plural(c, 'file') + ' change' + (c === 1 ? 's' : '') : plural(f, 'new file'));
 // a name that leaves room for the line under it within the words a box may have
 const fit = (name, under) => short(name, Math.max(2, MAX_WORDS - 1 - under.split(' ').length));
+const words = (lines) => lines.join(' ').split(/\s+/).filter(Boolean).length;
+// a box's look: built but not in the plan, changes, new, planned but not built
+const look = (h) => (h.u ? 'unplanned' : h.c ? 'changed' : h.f ? 'new' : h.p ? 'planned' : '');
+const what = (h) => (h.c || h.f ? counted(h.c, h.f) : h.p ? 'planned, not built' : 'No change');
 
 /**
  * The picture and its facts: a strip of the app's main parts (the touched ones and those linked to them, the arrows that touch
@@ -100,9 +125,12 @@ const fit = (name, under) => short(name, Math.max(2, MAX_WORDS - 1 - under.split
  *   hot      [{ file, changes, lines, max }] touched files changed often or near their size limit
  *   names    the project's own names for its parts ({ "src/pipeline": "Route building" }, "parts" in the config)
  *   flow     flowSteps() of the flow page that names the touched files, with part: the part its files live in, or null
+ *   planned  as built: the files the plan named; a box built as planned is filled, one planned but not built outlined, one
+ *            built but not in the plan red
+ * The verdict comes first: { word: 'Fits' | 'Watch', text }.
  *   most     the most boxes in a picture
  */
-export function changePicture({ files = [], imports = new Map(), changed = [], fresh = [], links = [], wrong = [], seam = null, hot = [], names: own = {}, most = 10, others = [], gone = [], flow = null } = {}) {
+export function changePicture({ files = [], imports = new Map(), changed = [], fresh = [], links = [], wrong = [], seam = null, hot = [], names: own = {}, most = 10, others = [], gone = [], flow = null, planned = null } = {}) {
   // a change that touches no part of the app (a test, a doc, the kit's own tools) has no picture: one sentence says so
   const nameOf = (part) => own[part] ?? PLAIN[folderOf(part)] ?? folderOf(part);
   // in a sentence: "the screens", "the app's rules"; a project's own name as it wrote it
@@ -112,17 +140,27 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
     const removed = [...new Set(gone.map(partOf))];
     const facts = removed.length ? ['It removes the last code of ' + removed.map(said).join(', ') + ', and changes no other part of the app.']
       : others.length ? ['No part of the app changes: only ' + others.join(', ') + '.'] : ['Nothing changes yet.'];
-    return { mermaid: null, inside: null, line: null, touched: [], shown: [], facts };
+    return { mermaid: null, inside: null, line: null, verdict: null, touched: [], shown: [], facts };
   }
   const sizes = new Map();
   for (const f of files) sizes.set(partOf(f), (sizes.get(partOf(f)) ?? 0) + 1);
   const touchedBy = new Map();
-  const slot = (f) => { const p = partOf(f); if (!touchedBy.has(p)) touchedBy.set(p, { changed: [], fresh: [] }); return touchedBy.get(p); };
+  const slot = (f) => { const p = partOf(f); if (!touchedBy.has(p)) touchedBy.set(p, { changed: [], fresh: [], planned: [] }); return touchedBy.get(p); };
+  // as built, beside the plan: what it named and was not built, and what was built that it did not name
+  const built = Array.isArray(planned) && planned.length > 0;
+  const plannedSet = new Set(planned ?? []), builtSet = new Set([...changed, ...fresh, ...gone]);
+  const notBuilt = built ? planned.filter((f) => !builtSet.has(f)) : [];
+  const unplanned = new Set(built ? [...builtSet].filter((f) => !plannedSet.has(f)) : []);
+  const isNewFile = (f) => fresh.includes(f) || !files.includes(f);
+  // how often a box's files changed lately: the most of any of them (hot lists only the ones changed often)
+  const lately = (fs) => Math.max(0, ...hot.filter((h) => h.changes && fs.includes(h.file)).map((h) => h.changes));
+  const withLately = (lines, fs) => { const n = lately(fs); return n && words([...lines, n + '× lately']) <= MAX_WORDS ? [...lines, n + '× lately'] : lines; };
   for (const f of changed) slot(f).changed.push(f);
   for (const f of fresh) slot(f).fresh.push(f);
   // a deleted file counts in its part; a part the change removes whole is said, not drawn
   for (const f of gone) if (sizes.has(partOf(f))) slot(f).changed.push(f);
   const removed = [...new Set(gone.map(partOf).filter((p) => !sizes.has(p)))];
+  for (const f of notBuilt) slot(f).planned.push(f);
   // the links between parts as they are today (the imports of the files the change does not add)
   const weight = new Map();
   const add = (a, b) => { if (a === b) return; const k = a + SEP + b; weight.set(k, (weight.get(k) ?? 0) + 1); };
@@ -131,7 +169,8 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
   for (const l of links) add(partOf(l.from), partOf(l.to));
   const bad = new Map();
   for (const v of wrong) bad.set(partOf(v.file) + SEP + partOf(v.target), v);
-  const touched = [...touchedBy.keys()];
+  const touched = [...touchedBy.keys()].filter((p) => touchedBy.get(p).changed.length || touchedBy.get(p).fresh.length);
+  const drawn = [...touched, ...[...touchedBy.keys()].filter((p) => !touched.includes(p))];
 
   // the touched part opened below the strip: the one with the most touched files
   const zoom = [...touched].sort((a, b) => (touchedBy.get(b).changed.length + touchedBy.get(b).fresh.length) - (touchedBy.get(a).changed.length + touchedBy.get(a).fresh.length))[0];
@@ -140,7 +179,7 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
   const kindsIn = !seam?.part || seam.part === zoom;
   const kindsBoxes = !seam ? 0 : seam.fresh ? 1 : Math.min(5, (seam.kinds ?? []).filter((k) => k !== seam.kind).length) + (seam.kind ? 1 : 0);
   let inside = null, home = null, marked = [], drewFlow = false;
-  const pic = chart();
+  const pic = chart(built);
   // the kinds of a thing the app has several of: a small box each under the box that holds them, the new one green
   const kinds = (c, at) => {
     if (!seam || !at) return;
@@ -152,21 +191,24 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
     if (seam.kind) { c.box('kn', [cap(short(seam.kind, 6)) + ' (new)'], 'new'); c.edge(at, 'kn', 'with'); }
   };
   const inZoom = (f) => partOf(f) === zoom;
-  const zoomChanged = zt.changed, zoomFresh = zt.fresh;
+  const zoomChanged = zt.changed, zoomFresh = zt.fresh, zoomPlanned = zt.planned;
+  const count = (c, f, p) => ({ c: c.length, f: f.length, p: p.length, u: [...c, ...f].filter((x) => unplanned.has(x)).length });
   // a flow's steps only for the part it lives in: a bare name on its page (select.ts) says nothing about another part's file
-  const steps = flow?.jobs?.length && (!flow.part || flow.part === zoom) ? flow.jobs.map((j, i) => ({ ...j, c: zoomChanged.filter((f) => stepOf(flow.jobs, f) === i), f: zoomFresh.filter((f) => stepOf(flow.jobs, f, true) === i) })) : [];
+  const steps = flow?.jobs?.length && (!flow.part || flow.part === zoom) ? flow.jobs.map((j, i) => ({ ...j, c: zoomChanged.filter((f) => stepOf(flow.jobs, f) === i), f: zoomFresh.filter((f) => stepOf(flow.jobs, f, true) === i), p: zoomPlanned.filter((f) => stepOf(flow.jobs, f, isNewFile(f)) === i) })) : [];
   if (steps.some((s) => s.c.length || s.f.length)) {
     // its flow's steps in order, the ones it changes marked
-    const first = steps.findIndex((s) => s.c.length || s.f.length);
+    const first = steps.findIndex((s) => s.c.length || s.f.length || s.p.length);
     const room = Math.max(3, most - kindsBoxes - 1);
     const from = steps.length <= room ? 0 : Math.max(0, Math.min(first - 1, steps.length - room));
     const win = steps.slice(from, from + room);
-    const c = chart();
-    win.forEach((s, i) => { const what = s.c.length || s.f.length ? counted(s.c.length, s.f.length) : 'No change'; c.box('s' + i, [fit(cap(s.name), what), what], s.c.length ? 'changed' : s.f.length ? 'new' : ''); });
+    const c = chart(built);
+    win.forEach((s, i) => { const h = count(s.c, s.f, s.p), w = what(h); c.box('s' + i, withLately([fit(cap(s.name), w), w], [...s.c, ...s.f]), look(h)); });
     for (let i = 1; i < win.length; i++) c.edge('s' + (i - 1), 's' + i);
     const placed = new Set(win.flatMap((s) => [...s.c, ...s.f]));
     const loose = [...zoomChanged, ...zoomFresh].filter((f) => !placed.has(f));
-    if (loose.length) c.box('o', ['Other files', counted(loose.filter((f) => !zoomFresh.includes(f)).length, loose.filter((f) => zoomFresh.includes(f)).length)], loose.some((f) => !zoomFresh.includes(f)) ? 'changed' : 'new');
+    // a planned file no step holds: in the same box, so nothing the plan named goes missing
+    const loosePlanned = zoomPlanned.filter((f) => !win.some((s) => s.p.includes(f)));
+    if (loose.length || loosePlanned.length) { const h = count(loose.filter((f) => !zoomFresh.includes(f)), loose.filter((f) => zoomFresh.includes(f)), loosePlanned); c.box('o', ['Other files', what(h)], look(h)); }
     const at = win.findIndex((s) => seam?.home && s.homes.some((h) => names(seam.home, h)));
     if (kindsIn) kinds(c, 's' + (at >= 0 ? at : Math.max(0, win.findIndex((s) => s.c.length || s.f.length))));
     marked = win.filter((s) => s.c.length || s.f.length).map((s) => s.name.toLowerCase());
@@ -174,13 +216,13 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
     drewFlow = true;
   } else {
     // its pieces: a folder under it, or a file of its own; the touched ones and the pieces linked to them
-    const rest = (f) => f.slice(zoom.length + 1).split('/');
-    const pieceOf = (f) => (rest(f).length > 1 ? zoom + '/' + rest(f)[0] : f);
-    const pname = (p) => (p.slice(zoom.length + 1).includes('/') ? p.split('/').pop() : base(p).replace(/\.[^.]+$/, '')).replace(/[-_]+/g, ' ');
+    const pieceOf = (f) => pieceIn(zoom, f), pname = (p) => pieceName(zoom, p);
     const all = new Set(files.filter(inZoom).map(pieceOf));
-    const hit = new Map();
-    for (const f of zoomChanged) { const p = pieceOf(f); hit.set(p, { c: (hit.get(p)?.c ?? 0) + 1, f: hit.get(p)?.f ?? 0 }); }
-    for (const f of zoomFresh) { const p = pieceOf(f); hit.set(p, { c: hit.get(p)?.c ?? 0, f: (hit.get(p)?.f ?? 0) + 1 }); }
+    const hit = new Map(), filesOf = new Map();
+    const put = (f, key) => { const p = pieceOf(f); const h = hit.get(p) ?? { c: 0, f: 0, p: 0, u: 0 }; h[key]++; if (unplanned.has(f)) h.u++; hit.set(p, h); if (key !== 'p') filesOf.set(p, [...(filesOf.get(p) ?? []), f]); };
+    for (const f of zoomChanged) put(f, 'c');
+    for (const f of zoomFresh) put(f, 'f');
+    for (const f of zoomPlanned) put(f, 'p');
     const room = most - kindsBoxes;
     if (new Set([...all, ...hit.keys()]).size >= 2 && hit.size <= room) {
       const pw = new Map();
@@ -193,8 +235,8 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
       for (const [k, w] of pw) { const [a, b] = k.split(SEP); if (hit.has(a) && !hit.has(b)) near.set(b, (near.get(b) ?? 0) + w); if (hit.has(b) && !hit.has(a)) near.set(a, (near.get(a) ?? 0) + w); }
       const shown = [...hit.keys(), ...[...near].sort((x, y) => y[1] - x[1]).slice(0, Math.max(0, room - hit.size)).map(([p]) => p)];
       const id = (p) => 'z' + shown.indexOf(p);
-      const c = chart();
-      for (const p of shown) { const h = hit.get(p); c.box(id(p), h ? [fit(cap(pname(p)), counted(h.c, h.f)), counted(h.c, h.f)] : [short(cap(pname(p)))], !h ? '' : h.c ? 'changed' : 'new'); }
+      const c = chart(built);
+      for (const p of shown) { const h = hit.get(p); c.box(id(p), h ? withLately([fit(cap(pname(p)), what(h)), what(h)], filesOf.get(p) ?? []) : [short(cap(pname(p)))], h ? look(h) : ''); }
       for (const k of pw.keys()) {
         const [a, b] = k.split(SEP);
         if (!shown.includes(a) || !shown.includes(b) || (!hit.has(a) && !hit.has(b))) continue;
@@ -202,7 +244,7 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
       }
       const at = seam?.home && inZoom(seam.home) && shown.includes(pieceOf(seam.home)) ? pieceOf(seam.home) : shown[0];
       if (kindsIn) kinds(c, id(at));
-      marked = [...hit.keys()].map((p) => pname(p));
+      marked = [...hit.keys()].filter((p) => hit.get(p).c || hit.get(p).f).map((p) => pname(p));
       inside = { title: 'Inside ' + nameOf(zoom).replace(/^The /, 'the '), mermaid: c.text() };
     }
   }
@@ -215,22 +257,26 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
     if (touchedBy.has(a) && !touchedBy.has(b)) { near.set(b, (near.get(b) ?? 0) + w); if (!side.has(b)) side.set(b, 1); }
     if (touchedBy.has(b) && !touchedBy.has(a)) { near.set(a, (near.get(a) ?? 0) + w); side.set(a, -1); }
   }
-  const room = Math.max(0, most - touched.length - (kindsOut ? kindsBoxes : 0));
+  const room = Math.max(0, most - drawn.length - (kindsOut ? kindsBoxes : 0));
   const context = [...near].sort((x, y) => y[1] - x[1]).slice(0, room).map(([p]) => p);
-  const shown = [...context.filter((p) => side.get(p) < 0), ...touched, ...context.filter((p) => side.get(p) > 0)];
+  const shown = [...context.filter((p) => side.get(p) < 0), ...drawn, ...context.filter((p) => side.get(p) > 0)];
   const idOf = (part) => 'p' + shown.indexOf(part);
   // the kinds under the part that holds them when it is drawn, else under the first touched part
   if (kindsOut) home = seam.part && shown.includes(seam.part) ? seam.part : touched[0];
   for (const p of shown) {
     const t = touchedBy.get(p);
     // a touched part says what changes in it, counted (the files are listed under the picture); the others only their name
-    const what = t && [t.changed.length ? t.changed.length + ' changed' : '', t.fresh.length ? t.fresh.length + ' new' : ''].filter(Boolean).join(', ');
-    pic.box(idOf(p), t ? [nameOf(p), nameOf(p).toLowerCase() === folderOf(p).toLowerCase() ? what : folderOf(p) + ': ' + what] : [nameOf(p)], !t ? '' : t.changed.length ? 'changed' : 'new');
+    if (!t) { pic.box(idOf(p), [nameOf(p)]); continue; }
+    const h = count(t.changed, t.fresh, t.planned);
+    const sum = h.c || h.f ? [h.c ? h.c + ' changed' : '', h.f ? h.f + ' new' : ''].filter(Boolean).join(', ') : 'planned, not built';
+    pic.box(idOf(p), withLately([nameOf(p), nameOf(p).toLowerCase() === folderOf(p).toLowerCase() ? sum : folderOf(p) + ': ' + sum], [...t.changed, ...t.fresh]), look(h));
   }
   for (const k of weight.keys()) {
     const [a, b] = k.split(SEP);
     if (!shown.includes(a) || !shown.includes(b) || (!touchedBy.has(a) && !touchedBy.has(b) && !bad.has(k))) continue;
-    pic.edge(idOf(a), idOf(b), bad.has(k) ? 'bad' : !before.has(k) ? 'new' : 'plain');
+    // two parts that need each other: the second arrow says so
+    const loop = weight.has(b + SEP + a) && shown.indexOf(b) < shown.indexOf(a) && !bad.has(k) && before.has(k);
+    pic.edge(idOf(a), idOf(b), bad.has(k) ? 'bad' : !before.has(k) ? 'new' : loop ? 'back' : 'plain');
   }
   if (home) kinds(pic, idOf(home));
 
@@ -262,16 +308,44 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
     facts.push('A file that is costly to change: ' + base(h.file) + ', ' + why + '.');
   }
   if (removed.length) facts.push('It removes the last code of ' + list(removed.map(said)) + '.');
-  return { mermaid: pic.text(), inside, line, facts, touched, shown };
+  // two parts that needed each other already, one of them touched
+  function loopsOf() { return [...before].filter((k) => { const [a, b] = k.split(SEP); return before.has(b + SEP + a) && touched.includes(a) && (!touched.includes(b) || a < b); }); }
+  if (built) {
+    if (unplanned.size) facts.push('**Not in the plan:** ' + list([...unplanned].slice(0, 5).map(base)) + (unplanned.size > 5 ? ' and ' + (unplanned.size - 5) + ' more' : '') + '.');
+    if (notBuilt.length) facts.push('Planned but not built: ' + list(notBuilt.slice(0, 5).map(base)) + (notBuilt.length > 5 ? ' and ' + (notBuilt.length - 5) + ' more' : '') + '.');
+    if (!unplanned.size && !notBuilt.length) facts.push('Built as planned: every file the plan named, and no other.');
+  }
+
+  // a loop that was there before is said, not the verdict: on an app with one, every picture would say Watch
+  for (const k of loopsOf()) facts.push(cap(k.split(SEP).map(said).join(' and ')) + ' need each other' + (k.split(SEP).every((p) => shown.includes(p)) && !bad.has(k) && !bad.has(k.split(SEP).reverse().join(SEP)) ? ' (the arrow and back)' : '') + ': a change in one can break the other.');
+  // the verdict, on top: the one thing to look at, or why it fits
+  const busiest = [...hot].filter((h) => h.changes).sort((x, y) => y.changes - x.changes)[0];
+  const firstBad = [...bad.values()][0];
+  const firstNew = [...weight.keys()].find((k) => !before.has(k) && !bad.has(k));
+  const beside = (seam?.kinds ?? []).filter((k) => k !== seam?.kind);
+  const verdict = firstBad ? { word: 'Watch', text: said(partOf(firstBad.file)) + ' now reaches ' + said(partOf(firstBad.target)) + ', which a rule of the project forbids' }
+    : unplanned.size ? { word: 'Watch', text: 'it changed ' + list([...new Set([...unplanned].map(partOf))].map(said)) + ' in files the plan did not name' }
+    : firstNew ? { word: 'Watch', text: firstNew.split(SEP).map(said).join(' now reaches ') }
+    : newParts.length ? { word: 'Watch', text: 'it starts a new part of the app: ' + list(newParts.map(said)) }
+    : seam?.fresh ? { word: 'Watch', text: 'it starts something the app will have several kinds of: ' + seam.name }
+    : busiest ? { word: 'Watch', text: 'the file ' + base(busiest.file) + ' changed ' + busiest.changes + ' times in 3 months: a change there often needs another' }
+    : seam?.kind ? { word: 'Fits', text: seam.kind + ' in its own file, one more of the ' + seam.name + (beside.length ? ' beside ' + list(beside.slice(0, 3)) : '') }
+    : touched.length === 1 ? { word: 'Fits', text: 'it stays inside ' + said(touched[0]) + (marked.length ? ', in ' + list(marked.slice(0, 3)) : '') }
+    : { word: 'Fits', text: 'it changes ' + list(touched.map(said)) + ', and adds no link between parts' };
+  verdict.text = verdict.text.replace(/^\w/, (c) => c.toUpperCase());
+  return { mermaid: pic.text(), inside, line, verdict, facts, touched, shown, compared: built };
 }
 
 /**
  * The picture of the whole app, for the portal's "How the app is built": its main parts (the biggest and most linked, at most
- * 'most' boxes), what each needs, the kinds of things it has several of (seams), and its rules with why each is there.
+ * 'most' boxes) from the screens at the top to the saved data at the bottom, each saying what it does and opening its own page
+ * (/app?part=<part>) when clicked, the kinds of things it has several of (seams), and its rules with why each is there.
  *   seams [{ name, kinds: [], part }]   rules [{ name, why }]   hot [{ file, changes }] the files changed most lately
+ *   does  what each part does in a few words ({ "src/pipeline": "turns a request into routes" }); a known folder has its own
  */
-export function appPicture({ files = [], imports = new Map(), seams = [], rules = [], wrong = [], hot = [], names = {}, most = 10 } = {}) {
+export function appPicture({ files = [], imports = new Map(), seams = [], rules = [], wrong = [], hot = [], names = {}, does = {}, most = 10 } = {}) {
   const nameOf = (part) => names[part] ?? PLAIN[folderOf(part)] ?? folderOf(part);
+  const doesOf = (part) => does[part] ?? DOES[folderOf(part)];
   const said = (part) => names[part] ?? (PLAIN[folderOf(part)] ? 'the ' + PLAIN[folderOf(part)].replace(/^The /, '').replace(/^\w/, (c) => (PLAIN[folderOf(part)].startsWith('The ') ? c : c.toLowerCase())) : 'the ' + folderOf(part) + ' folder');
   const sizes = new Map();
   for (const f of files) sizes.set(partOf(f), (sizes.get(partOf(f)) ?? 0) + 1);
@@ -283,8 +357,13 @@ export function appPicture({ files = [], imports = new Map(), seams = [], rules 
   const ranked = [...sizes.keys()].sort((a, b) => (sizes.get(b) + (links.get(b) ?? 0)) - (sizes.get(a) + (links.get(a) ?? 0)));
   const shown = ranked.slice(0, Math.max(1, most - shownSeams.length));
   const idOf = (part) => 'p' + shown.indexOf(part);
-  const out = ['flowchart LR'];
-  for (const p of shown) out.push('  ' + idOf(p) + '["' + (nameOf(p) + '<br>' + (nameOf(p).toLowerCase() === folderOf(p).toLowerCase() ? '' : folderOf(p) + ': ') + plural(sizes.get(p), 'file')).replace(/"/g, '#quot;') + '"]');
+  // top to bottom: an arrow points to what a part needs, so the screens come first and the saved data last
+  const out = ['flowchart TD'];
+  for (const p of shown) {
+    // what it does in the box when it fits the box's words, else how big it is
+    const d = doesOf(p), second = d && (nameOf(p) + ' ' + d).split(/\s+/).length <= MAX_WORDS ? d : plural(sizes.get(p), 'file');
+    out.push('  ' + idOf(p) + '["' + (nameOf(p) + '<br>' + second).replace(/"/g, '#quot;') + '"]');
+  }
   // a link one of the project's rules forbids is red, as in the picture of a change
   const bad = new Map(wrong.map((v) => [partOf(v.file) + SEP + partOf(v.target), v]));
   const styles = [];
@@ -292,7 +371,9 @@ export function appPicture({ files = [], imports = new Map(), seams = [], rules 
   for (const k of weight.keys()) {
     const [a, b] = k.split(SEP);
     if (!shown.includes(a) || !shown.includes(b)) continue;
-    if (bad.has(k)) { out.push('  ' + idOf(a) + ' -->|breaks a rule| ' + idOf(b)); styles.push('  linkStyle ' + n + ' stroke:#d33,stroke-width:3px'); } else out.push('  ' + idOf(a) + ' --> ' + idOf(b));
+    if (bad.has(k)) { out.push('  ' + idOf(a) + ' -->|breaks a rule| ' + idOf(b)); styles.push('  linkStyle ' + n + ' stroke:#d33,stroke-width:3px'); }
+    else if (weight.has(b + SEP + a) && ranked.indexOf(a) > ranked.indexOf(b)) { out.push('  ' + idOf(a) + ' -->|and back| ' + idOf(b)); styles.push('  linkStyle ' + n + ' stroke:#c2410c,stroke-width:2px'); }
+    else out.push('  ' + idOf(a) + ' --> ' + idOf(b));
     n++;
   }
   shownSeams.forEach((s, i) => {
@@ -303,14 +384,19 @@ export function appPicture({ files = [], imports = new Map(), seams = [], rules 
     out.push('  k' + i + '["' + (title + (row.trim() ? '<br>' + row.trim() : '')).replace(/"/g, '#quot;') + '"]');
     if (s.part && shown.includes(s.part)) out.push('  ' + idOf(s.part) + ' -.- k' + i);
   });
+  // a part opens its own page
+  for (const p of shown) out.push('  click ' + idOf(p) + ' "' + appLink(p) + '"');
   out.push(...styles);
   const facts = [];
   const rest = ranked.length - shown.length;
   facts.push("The app's " + plural(ranked.length, 'part') + (rest ? ', the ' + shown.length + ' biggest shown (' + plural(rest, 'smaller one') + ' left out)' : '') + ':');
   for (const p of shown) {
     const needs = [...weight.keys()].filter((k) => k.startsWith(p + SEP)).map((k) => k.split(SEP)[1]).filter((b) => shown.includes(b));
-    facts.push('  - **' + nameOf(p) + '** (' + folderOf(p) + ', ' + plural(sizes.get(p), 'file') + ')' + (needs.length ? ': needs ' + list(needs.map(said)) : '') + '.');
+    const d = doesOf(p);
+    facts.push('  - [**' + nameOf(p) + '**](' + appLink(p) + ') (' + folderOf(p) + ', ' + plural(sizes.get(p), 'file') + ')' + (d ? ': ' + d : '') + (needs.length ? (d ? '; needs ' : ': needs ') + list(needs.map(said)) : '') + '.');
   }
+  const unsaid = shown.filter((p) => !doesOf(p));
+  if (unsaid.length) facts.push('What ' + list(unsaid.map(said)) + (unsaid.length === 1 ? ' does' : ' do') + ' is not said yet: give it a few words under "parts" in workflow/config.json ({ "' + unsaid[0] + '": { "name": "…", "does": "…" } }).');
   for (const s of seams) facts.push('**' + s.name.charAt(0).toUpperCase() + s.name.slice(1) + '**: ' + ((s.kinds ?? []).length ? list(s.kinds) : 'none yet') + '. A new one adds its own file and keeps what they all have in common.');
   for (const v of [...bad.values()].slice(0, 3)) facts.push('**Breaks a rule today:** a link from ' + said(partOf(v.file)) + ' to ' + said(partOf(v.target)) + '. (' + base(v.file) + ' uses ' + base(v.target) + '; the rule: ' + v.rule + ')');
   for (const r of rules) facts.push('**A rule:** ' + (r.why ? r.why.replace(/\.?$/, '.') + ' (' + r.name + ')' : r.name + '.'));
@@ -320,16 +406,58 @@ export function appPicture({ files = [], imports = new Map(), seams = [], rules 
 
 /** The whole-app page (Markdown). */
 export function appPage({ mermaid, facts }) {
-  return ['# How the app is built', '', "Made from the code as it is now. An arrow: that part needs the one it points to. A dashed line: the kinds of something that part holds.", '',
+  return ['# How the app is built', '', "Made from the code as it is now. An arrow: that part needs the one it points to (and back: they need each other). A dashed line: the kinds of something that part holds. Click a part to open it.", '',
     '~~~mermaid', mermaid, '~~~', '', ...facts.map((f) => (f.startsWith('  - ') ? f : '- ' + f)), ''].join('\n');
 }
 
+/**
+ * One part opened, for the portal's /app?part=<part>: what it does, what uses it and what it needs, its pieces (a folder right
+ * under it, or a file) with the links between them, and the steps of each flow that lives in it (flows: [{ slug, title,
+ * jobs, part }] from docs/anatomy).
+ */
+export function partPage({ part, files = [], imports = new Map(), names = {}, does = {}, flows = [], hot = [], most = 12 } = {}) {
+  const nameOf = (p) => names[p] ?? PLAIN[folderOf(p)] ?? folderOf(p);
+  const mine = files.filter((f) => partOf(f) === part);
+  if (!mine.length) return '# Not a part of the app\n\nNo code file of the app is in ' + part + '.\n';
+  const sizes = new Map(), weight = new Map(), users = new Map(), needs = new Map();
+  for (const f of mine) sizes.set(pieceIn(part, f), (sizes.get(pieceIn(part, f)) ?? 0) + 1);
+  for (const [f, tos] of imports) for (const t of tos) {
+    const a = partOf(f), b = partOf(t);
+    if (a === part && b === part) { const x = pieceIn(part, f), y = pieceIn(part, t); if (x !== y) weight.set(x + SEP + y, (weight.get(x + SEP + y) ?? 0) + 1); }
+    else if (b === part && a !== part) users.set(a, (users.get(a) ?? 0) + 1);
+    else if (a === part && b !== part) needs.set(b, (needs.get(b) ?? 0) + 1);
+  }
+  const links = new Map();
+  for (const [k, w] of weight) for (const p of k.split(SEP)) links.set(p, (links.get(p) ?? 0) + w);
+  const ranked = [...sizes.keys()].sort((a, b) => (sizes.get(b) + (links.get(b) ?? 0)) - (sizes.get(a) + (links.get(a) ?? 0)));
+  const shown = ranked.slice(0, most);
+  const c = chart();
+  shown.forEach((p, i) => c.box('z' + i, [short(cap(pieceName(part, p))), plural(sizes.get(p), 'file')]));
+  for (const k of weight.keys()) { const [a, b] = k.split(SEP); if (shown.includes(a) && shown.includes(b)) c.edge('z' + shown.indexOf(a), 'z' + shown.indexOf(b)); }
+  const d = does[part] ?? DOES[folderOf(part)];
+  const by = (m) => list([...m].sort((x, y) => y[1] - x[1]).map(([p]) => nameOf(p)));
+  const out = ['# Inside ' + nameOf(part), '', (d ? cap(d) + '. ' : '') + plural(mine.length, 'file') + ' in ' + part + '.' + (users.size ? ' Used by ' + by(users) + '.' : '') + (needs.size ? ' Needs ' + by(needs) + '.' : ''), '',
+    'Its pieces: a folder in it, or a file of its own. An arrow: that piece needs the one it points to.' + (ranked.length > shown.length ? ' The ' + shown.length + ' biggest of ' + ranked.length + ' shown.' : ''), '',
+    '~~~mermaid', c.text().replace(/\n  classDef[^\n]*/g, ''), '~~~', ''];
+  for (const fl of flows.filter((f) => f.part === part && f.jobs.length).slice(0, 3)) {
+    const s = chart();
+    const jobs = fl.jobs.slice(0, most);
+    jobs.forEach((j, i) => s.box('s' + i, [short(cap(j.name), MAX_WORDS)]));
+    for (let i = 1; i < jobs.length; i++) s.edge('s' + (i - 1), 's' + i);
+    out.push('## ' + (fl.title || fl.slug), '', 'Its steps in order ([its page](docs/anatomy/' + fl.slug + '.md)).', '', '~~~mermaid', s.text().replace(/\n  classDef[^\n]*/g, ''), '~~~', '');
+  }
+  const busy = hot.filter((h) => partOf(h.file) === part).slice(0, 3);
+  if (busy.length) out.push('- Changed most in the last 3 months: ' + busy.map((h) => base(h.file) + ' (' + plural(h.changes, 'time') + ')').join(', ') + '.', '');
+  out.push('[Back to the whole app](/app)', '');
+  return out.join('\n');
+}
+
 /** The picture's page (Markdown): the picture, how to read it, what it shows, and the files folded under it. */
-export function picturePage({ topic, built = false, mermaid, inside = null, facts, files = [], diffstat = new Map() }) {
+export function picturePage({ topic, built = false, compared = built, mermaid, inside = null, verdict = null, facts, files = [], diffstat = new Map() }) {
   // as planned, a link to each file as it is now; as built, the files are in the session folder, which the portal does not serve
   const rows = files.map((f) => '- ' + (built ? '\x60' + f.path + '\x60' : '[' + f.path + '](' + f.path + ')') + ' ' + (f.fresh ? '(new)' : f.gone ? '(deleted)' : '(changes)') + (diffstat.has(f.path) ? ': ' + diffstat.get(f.path) : ''));
-  return ['# What ' + topic + ' changes' + (built ? ', as built' : ', as planned'), '',
-    (built ? 'Made from what was built.' : 'Made from the plan, before anything is built.') + (mermaid ? " An arrow between parts: that part needs the one it points to; between steps: the order they run in. Small boxes under a box: the kinds of a thing it holds. Orange: changes. Green, dashed box: new. Red: breaks one of the project's rules." : ''), '',
+  return ['# What ' + topic + ' changes' + (built ? ', as built' : ', as planned'), '', ...(verdict ? ['**' + verdict.word + ':** ' + verdict.text + '.', ''] : []),
+    (built ? 'Made from what was built.' : 'Made from the plan, before anything is built.') + (mermaid ? " An arrow between parts: that part needs the one it points to (and back: they need each other); between steps: the order they run in. Small boxes under a box: the kinds of a thing it holds. Orange: changes. Green: new." + (compared ? ' Filled: built as planned. Grey, dashed: planned, not built. Red: built but not in the plan, or a link that breaks a rule.' : " Red: breaks one of the project's rules.") : ''), '',
     ...(mermaid ? ['~~~mermaid', mermaid, '~~~', ''] : []), ...(inside ? ['## ' + inside.title, '', '~~~mermaid', inside.mermaid, '~~~', ''] : []), ...facts.map((f) => '- ' + f), '',
     '<details><summary>The files (' + files.length + ')</summary>', '', ...(rows.length ? rows : ['- none named yet']), '', '</details>', ''].join('\n');
 }

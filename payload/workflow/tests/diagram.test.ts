@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramProblems, diagramSize, diagramSvg, diagramsIn, parseFlowchart } from '../../workflow/tools/lib/diagram.mjs';
-import { appPage, appPicture, changePicture, extendsOf, flowSteps, partOf, picturePage, stepOf } from '../../workflow/tools/lib/picture.mjs';
+import { appPage, appPicture, changePicture, extendsOf, flowSteps, partOf, partPage, picturePage, stepOf } from '../../workflow/tools/lib/picture.mjs';
 import { markdown } from '../../workflow/tools/lib/portal.mjs';
 
 const fence = (t: string) => ['# Doc', '', '~~~mermaid', t, '~~~', ''].join('\n');
@@ -122,7 +122,7 @@ describe('the picture of one change', () => {
     const cleanup = changePicture({ files, imports, gone: ['src/core/old.ts', 'src/legacy/a.ts'] });
     assert.ok(cleanup.facts.includes('It removes the last code of the legacy folder.'), cleanup.facts.join('\n'));
     assert.ok(!cleanup.facts.some((f) => /new part/i.test(f)), cleanup.facts.join('\n'));
-    assert.deepEqual(changePicture({ files, gone: ['src/legacy/a.ts'] }), { mermaid: null, inside: null, line: null, touched: [], shown: [], facts: ['It removes the last code of the legacy folder, and changes no other part of the app.'] });
+    assert.deepEqual(changePicture({ files, gone: ['src/legacy/a.ts'] }), { mermaid: null, inside: null, line: null, verdict: null, touched: [], shown: [], facts: ['It removes the last code of the legacy folder, and changes no other part of the app.'] });
     assert.deepEqual(changePicture({ files }).facts, ['Nothing changes yet.']);
     // a style added beside the screens' code is no new part; a new folder with its code is
     assert.ok(!changePicture({ files, fresh: ['src/web/style.css'] }).facts.some((f) => /new part/i.test(f)));
@@ -194,6 +194,49 @@ describe('the picture of one change, opened', () => {
     const m = String(p.mermaid), core = /(p\d)\["The app's rules"\]/.exec(m)?.[1];
     assert.ok(core && m.includes(core + ' -.- kn'), m);
   });
+  it('says its verdict first: Fits, or Watch with the one thing to look at; a busy file on its box', () => {
+    const fits = changePicture({ files, imports, names, flow: flowSteps(page), changed: ['src/pipeline/ways-up/mapped.ts'], fresh: ['src/pipeline/ways-up/ferrata.ts'], seam: { name: 'route types', kinds: ['walk', 'climb'], kind: 'via ferrata' } });
+    assert.deepEqual(fits.verdict, { word: 'Fits', text: 'Via ferrata in its own file, one more of the route types beside walk and climb' });
+    assert.match(picturePage({ topic: 't', mermaid: fits.mermaid, verdict: fits.verdict, facts: fits.facts }), /^# What t changes, as planned\n\n\*\*Fits:\*\* Via ferrata/);
+    const watch = changePicture({ files, imports, names, changed: ['src/web/map.ts'], links: [{ from: 'src/web/map.ts', to: 'src/data/store.ts' }] });
+    assert.equal(watch.verdict?.word, 'Watch');
+    assert.match(String(changePicture({ files, imports, changed: ['src/web/map.ts'], fresh: ['src/billing/a.ts'] }).verdict?.text), /^It starts a new part of the app: the billing folder$/);
+    // as built with no plan to compare with, the page does not explain fills it does not draw
+    const alone = changePicture({ files, imports, changed: ['src/web/map.ts'], planned: [] });
+    assert.doesNotMatch(picturePage({ topic: 't', built: true, compared: alone.compared, mermaid: alone.mermaid, facts: alone.facts }), /Filled/);
+    assert.match(String(watch.verdict?.text), /^The screens now reaches the saved data$/i);
+    const busy = changePicture({ files, imports, names, flow: flowSteps(page), changed: ['src/pipeline/ways-up/mapped.ts'], hot: [{ file: 'src/pipeline/ways-up/mapped.ts', changes: 13 }] });
+    assert.match(String(busy.inside?.mermaid), /\["Ways up<br>1 file changes<br>13× lately"\]/);
+    assert.equal(busy.verdict?.word, 'Watch');
+  });
+  it('two parts that needed each other already: the arrow back says so, in a fact, not the verdict', () => {
+    const loop = new Map([...imports, ['src/data/store.ts', ['src/pipeline/select.ts']]]);
+    const p = changePicture({ files, imports: loop, names, changed: ['src/pipeline/select.ts'] });
+    assert.match(String(p.mermaid), /-->\|and back\|/);
+    assert.ok(p.facts.some((f) => /need each other/.test(f)), p.facts.join('\n'));
+    assert.equal(p.verdict?.word, 'Fits');
+  });
+  it('as built, beside the plan: filled when built as planned, grey when planned but not built, red when not in the plan', () => {
+    const p = changePicture({ files, imports, names, flow: flowSteps(page), changed: ['src/pipeline/ways-up/mapped.ts', 'src/pipeline/select.ts'],
+      planned: ['src/pipeline/ways-up/mapped.ts', 'src/pipeline/resolve/top.ts'] });
+    const m = String(p.inside?.mermaid);
+    assert.match(m, /\["Ways up<br>1 file changes"\]:::changed/);
+    assert.match(m, /\["Find the tops<br>planned, not built"\]:::planned/);
+    assert.match(m, /\["Pick the finish<br>1 file changes"\]:::unplanned/);
+    assert.match(m, /classDef changed [^\n]*fill:/);
+    assert.ok(p.facts.includes('**Not in the plan:** select.ts.'), p.facts.join('\n'));
+    assert.ok(p.facts.includes('Planned but not built: top.ts.'), p.facts.join('\n'));
+    assert.equal(p.verdict?.word, 'Watch');
+    const svg = String(diagramSvg(m));
+    assert.match(svg, /style="fill:#d0870040"/);
+  });
+  it('one part opened: what it does, who uses it, its pieces and its flows', () => {
+    const text = partPage({ part: 'src/pipeline', files, imports, names, flows: [{ ...flowSteps(page), slug: 'hikes-to-a-top', part: 'src/pipeline' }] });
+    assert.match(text, /^# Inside Route building\n\n5 files in src\/pipeline\. Used by Server\. Needs Saved data\./);
+    assert.match(text, /## Hikes to a top[\s\S]*\[its page\]\(docs\/anatomy\/hikes-to-a-top\.md\)/);
+    assert.deepEqual(diagramProblems([['p.md', text]]), []);
+    assert.match(markdown(text), /<svg class="diagram"/);
+  });
   it('a box hanging under another keeps the row of arrows straight, in the order written', () => {
     const svg = String(diagramSvg('flowchart LR\n  a[A] --> b[B]\n  b --> c[C]\n  b -.- k0[K0]\n  b -.- k1[K1]'));
     const y = (t: string) => Number(new RegExp('<text x="[\\d.]+" y="([\\d.]+)" text-anchor="middle">' + t + '<').exec(svg)?.[1]);
@@ -209,9 +252,16 @@ describe('the picture of the whole app', () => {
   it('names each part plainly, says what it needs, and marks a link a rule forbids', () => {
     const p = appPicture({ files, imports, seams: [{ name: 'route types', kinds: ['walk', 'climb'], part: 'src/core' }],
       rules: [{ name: 'core is pure', why: 'The rules work on their own' }], wrong: [{ file: 'src/core/a.ts', target: 'src/server/d.ts', rule: 'core is pure' }] });
-    assert.match(String(p.mermaid), /\["The app's rules<br>core: 2 files"\]/);
+    // top to bottom, each part saying what it does, a click opening it
+    assert.match(String(p.mermaid), /^flowchart TD/);
+    assert.match(String(p.mermaid), /\["The app's rules<br>decides what the app does"\]/);
+    assert.match(String(p.mermaid), /click p\d "\/app\?part=src%2Fcore"/);
+    assert.match(markdown(appPage(p)), /<a href="\/app\?part=src%2Fcore">/);
+    // a folder with brackets stays one link; a root link of a doc still goes to the repo's file
+    assert.match(String(appPicture({ files: ['src/(auth)/a.ts'] }).mermaid), /click p0 "\/app\?part=src%2F%28auth%29"/);
+    assert.match(markdown('[guide](/docs/GUIDE.md)', { from: 'README.md' }), /href="\/file\/docs\/GUIDE\.md"/);
     assert.match(String(p.mermaid), /-->\|breaks a rule\|/);
-    assert.ok(p.facts.includes("  - **Screens** (web, 1 file): needs the app's rules."), p.facts.join('\n'));
+    assert.ok(p.facts.includes("  - [**Screens**](/app?part=src%2Fweb) (web, 1 file): what people see and tap; needs the app's rules."), p.facts.join('\n'));
     assert.ok(p.facts.includes('**Route types**: walk and climb. A new one adds its own file and keeps what they all have in common.'));
     assert.ok(p.facts.includes('**A rule:** The rules work on their own. (core is pure)'));
     assert.ok(p.facts.some((f) => f.startsWith("**Breaks a rule today:** a link from the app's rules to the server.")));

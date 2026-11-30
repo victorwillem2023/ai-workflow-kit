@@ -80,9 +80,8 @@ Then per card these lines, *Where* and *Later* only when they have something to 
    places: both, how they differ, and the one place it moves to. The only words in code: the file where the rule lives; with a `flow:` line, the step of that flow it changes.
 4. **Size**, and the other way with your pick.
 5. **Where**: what `npm run picture -- <topic>` prints after `line:` (no spec: `--files a,b`), as it is; none, no line.
-6. **Later**: when the picture's facts show something to judge (a new link
-   between parts, a broken rule, a part that keeps changing, a new kind of thing), say what it means later with a simple
-   example, and the picture's link. A change that fits, or touches no part of the app, gets no line.
+6. **Later**: when its `verdict:` says Watch, what that means later with a simple example, and the picture's link. Fits,
+   or no part of the app changed: no line.
 
 Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
 or a letter. What is fine or holds nothing back (nothing from outside, a card it needs that is built) is not written.
