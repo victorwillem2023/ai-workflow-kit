@@ -2,6 +2,14 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.37.0**: **a plan's picture says first whether the change fits, the built one shows it beside the plan, and the whole-app
+  page says what each part does.** `npm run picture` prints `verdict: Fits: …` or `Watch: …` (a broken rule, files the
+  plan did not name, a new link between parts, a new part, a file changed often lately) and puts it on top of the page; a busy
+  file's count is on its box ("8× lately"); two parts that need each other get an arrow "and back". `--built` draws the plan
+  beside what was built: filled as planned, grey and dashed planned but not built, red built but not in the plan. *How the app
+  is built* runs top to bottom, each part says what it does, and a click opens the part's own page (its pieces, its flows'
+  steps). The `/work` plan's *Later* line follows the verdict. After updating: optionally give a part its words in the
+  config, `"parts": { "src/pipeline": { "name": "Route building", "does": "turns a request into routes" } }`.
 - **4.36.0**: **a plan's picture opens the part it changes, draws its flow's steps, and comes as one line in the chat.**
   `npm run picture` draws a strip of the main parts (the changed one and those linked to it, an arrow only where it touches a
   change) and under it the changed part opened: the steps of its flow from `docs/anatomy/<flow>.md`, the changed step marked
