@@ -2,6 +2,14 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.36.0**: **a plan's picture opens the part it changes, draws its flow's steps, and comes as one line in the chat.**
+  `npm run picture` draws a strip of the main parts (the changed one and those linked to it, an arrow only where it touches a
+  change) and under it the changed part opened: the steps of its flow from `docs/anatomy/<flow>.md`, the changed step marked
+  ("Find the tops → **Ways up** → Pick the finish"), or its folders and files when no flow page names them. Each kind of the
+  thing it extends is its own small box, the new one green. It prints the picture as one line
+  (`line: Screens → [Route building: ways up] → Saved data`): every `/work` plan shows it as *Where*, the hand-over when the
+  build reached a part or step the plan did not name. After updating: nothing to do; a flow page makes the pictures of its part
+  show steps.
 - **4.35.1**: **a plan reads in half a minute, and a change outside the app gets no empty picture.** A `/work` plan is
   at most 120 words, a sentence a line: Now, After, How, Size, and a *Later* line only when the picture shows something to judge
   (a new link between parts, a broken rule, a part that keeps changing); commands, paths and lists come on "details". The kit's
