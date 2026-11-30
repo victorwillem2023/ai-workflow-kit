@@ -163,20 +163,25 @@ function layout(f) {
     }
   }
   // a box joined by a line with no arrowhead sits right under its partner, so the line between them crosses no other box
+  // several under one box keep the order they were written in
+  const under = new Map();
   for (const e of f.edges) {
     if (e.arrow || layer.get(e.from) !== layer.get(e.to)) continue;
     const l = layers[layer.get(e.from)];
     l.splice(l.indexOf(e.to), 1);
-    l.splice(l.indexOf(e.from) + 1, 0, e.to);
+    l.splice(l.indexOf(e.from) + 1 + (under.get(e.from) ?? 0), 0, e.to);
+    under.set(e.from, (under.get(e.from) ?? 0) + 1);
   }
-  return { layers: layers.filter(Boolean), back, layer };
+  // a box that hangs under its partner does not count when a layer is centred: the arrows' row stays straight
+  const hangs = new Set(f.edges.filter((e) => !e.arrow && layer.get(e.from) === layer.get(e.to)).map((e) => e.to));
+  return { layers: layers.filter(Boolean), back, layer, hangs };
 }
 
 /** A flowchart as SVG, or null when it is not the simple kind (see parseFlowchart). */
 export function diagramSvg(text) {
   const f = parseFlowchart(text);
   if (!f || !f.nodes.size) return null;
-  const { layers, back, layer } = layout(f);
+  const { layers, back, layer, hangs } = layout(f);
   const size = (n) => {
     let w = Math.max(...n.lines.map((l) => l.length)) * CH + PADX * 2, h = n.lines.length * LINE + PADY * 2;
     if (n.shape === 'diamond') { w *= 1.4; h *= 1.5; }
@@ -190,7 +195,8 @@ export function diagramSvg(text) {
   const GAP = 60 + Math.max(0, ...f.edges.map((e) => (e.label ? e.label.length * 6.6 + 24 : 0)));
   // the layer's depth across (its widest box in LR) and each layer's length along
   const across = layers.map((l) => Math.max(...l.map((id) => (lr ? f.nodes.get(id).w : f.nodes.get(id).h))));
-  const along = layers.map((l) => l.reduce((s, id) => s + (lr ? f.nodes.get(id).h : f.nodes.get(id).w), 0) + STACK * (l.length - 1));
+  const length = (l) => l.reduce((s, id) => s + (lr ? f.nodes.get(id).h : f.nodes.get(id).w), 0) + STACK * (l.length - 1);
+  const along = layers.map((l) => length(l.filter((id) => !hangs.has(id)).length ? l.filter((id) => !hangs.has(id)) : l));
   const longest = Math.max(...along);
   let at = 10;
   layers.forEach((l, li) => {

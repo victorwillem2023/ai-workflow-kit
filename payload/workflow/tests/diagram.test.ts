@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { diagramProblems, diagramSize, diagramSvg, diagramsIn, parseFlowchart } from '../../workflow/tools/lib/diagram.mjs';
-import { appPage, appPicture, changePicture, extendsOf, partOf, picturePage } from '../../workflow/tools/lib/picture.mjs';
+import { appPage, appPicture, changePicture, extendsOf, flowSteps, partOf, picturePage, stepOf } from '../../workflow/tools/lib/picture.mjs';
 import { markdown } from '../../workflow/tools/lib/portal.mjs';
 
 const fence = (t: string) => ['# Doc', '', '~~~mermaid', t, '~~~', ''].join('\n');
@@ -69,14 +69,21 @@ describe('the picture of one change', () => {
   it('marks the parts a plan touches and new files, shows their neighbours, and counts the rest', () => {
     const p = changePicture({ files, imports, changed: ['src/core/basket.ts'], fresh: ['src/core/deals.ts'] });
     assert.deepEqual(p.touched, ['src/core']);
-    assert.match(String(p.mermaid), /p0\["The app's rules<br>core: 1 changed, 1 new"\]:::changed/);
-    assert.match(String(p.mermaid), /p\d --> p0/);
+    assert.match(String(p.mermaid), /p\d\["The app's rules<br>core: 1 changed, 1 new"\]:::changed/);
+    // the parts around it carry only their name, and what uses it stands left of it in the one line the chat shows
+    assert.match(String(p.mermaid), /p\d\["Screens"\]\n/);
+    assert.equal(p.line, "Screens → Server → [The app's rules: basket, deals]");
+    // the part it changes, opened: its pieces, the touched ones counted
+    assert.equal(p.inside?.title, "Inside the app's rules");
+    assert.match(String(p.inside?.mermaid), /\["Basket<br>1 file changes"\]:::changed/);
+    assert.match(String(p.inside?.mermaid), /\["Deals<br>1 new file"\]:::new/);
+    assert.match(String(p.inside?.mermaid), /\["Prices"\]/);
     assert.equal(p.facts[0], "It changes 1 of the app's 4 parts: the app's rules.");
   });
   it('as built: a link the rules forbid is red and named, a new link between parts green', () => {
     const p = changePicture({ files, imports, changed: ['src/core/basket.ts', 'src/server/routes.ts'], links: [{ from: 'src/core/basket.ts', to: 'src/web/page.ts' }, { from: 'src/server/routes.ts', to: 'src/web/page.ts' }],
       wrong: [{ file: 'src/core/basket.ts', target: 'src/web/page.ts', rule: 'core is pure', why: 'The rules work on their own' }], names: { 'src/server': 'The shop server' } });
-    assert.match(String(p.mermaid), /p0 -->\|breaks a rule\| p\d/);
+    assert.match(String(p.mermaid), /p\d -->\|breaks a rule\| p\d/);
     assert.match(String(p.mermaid), /p\d ==>\|new\| p\d/);
     assert.match(String(p.mermaid), /linkStyle \d+ stroke:#d33/);
     assert.ok(p.facts.some((f) => f === "**Breaks a rule:** a link from the app's rules to the screens. The rules work on their own. (basket.ts uses page.ts; the rule: core is pure)"), p.facts.join('\n'));
@@ -86,11 +93,14 @@ describe('the picture of one change', () => {
     assert.deepEqual(extendsOf('route types, a new kind: ferry'), { seam: 'route types', kind: 'ferry' });
     assert.equal(extendsOf('none: a fix'), null);
     const p = changePicture({ files, imports, changed: ['src/core/basket.ts'], seam: { name: 'route types', kinds: ['walk', 'climb'], kind: 'ferry' }, hot: [{ file: 'src/core/basket.ts', changes: 9, lines: 380, max: 400 }] });
-    assert.match(String(p.mermaid), /kinds\["Route types<br>walk, climb<br>\+ ferry \(new\)"\]:::new/);
+    // each kind its own box under the part that holds them, the new one green
+    const kinds = String(p.inside?.mermaid);
+    assert.match(kinds, /k0\["Walk"\]\n  k1\["Climb"\]\n  kn\["Ferry \(new\)"\]:::new/);
+    assert.match(kinds, / -\.- kn/);
     assert.ok(p.facts.includes('It adds ferry to the route types, beside walk and climb.'));
     const many = changePicture({ files, changed: ['src/core/basket.ts'], seam: { name: 'route types', kinds: ['walk', 'climb', 'ferry', 'bus'], kind: 'tram' } });
-    assert.deepEqual(diagramProblems([['p.md', fence(String(many.mermaid))]]), []);
-    assert.match(String(many.mermaid), /…/);
+    assert.deepEqual(diagramProblems([['p.md', fence(String(many.mermaid))], ['q.md', fence(String(many.inside?.mermaid))]]), []);
+    assert.match(String(many.inside?.mermaid), /\["Tram \(new\)"\]/);
     assert.ok(p.facts.includes('A file that is costly to change: basket.ts, changed 9 times in the last 3 months, and 380 lines of the 400 a file may have.'));
   });
   it('its page keeps within the docs check: few boxes, and the portal draws it', () => {
@@ -112,7 +122,7 @@ describe('the picture of one change', () => {
     const cleanup = changePicture({ files, imports, gone: ['src/core/old.ts', 'src/legacy/a.ts'] });
     assert.ok(cleanup.facts.includes('It removes the last code of the legacy folder.'), cleanup.facts.join('\n'));
     assert.ok(!cleanup.facts.some((f) => /new part/i.test(f)), cleanup.facts.join('\n'));
-    assert.deepEqual(changePicture({ files, gone: ['src/legacy/a.ts'] }), { mermaid: null, touched: [], shown: [], facts: ['It removes the last code of the legacy folder, and changes no other part of the app.'] });
+    assert.deepEqual(changePicture({ files, gone: ['src/legacy/a.ts'] }), { mermaid: null, inside: null, line: null, touched: [], shown: [], facts: ['It removes the last code of the legacy folder, and changes no other part of the app.'] });
     assert.deepEqual(changePicture({ files }).facts, ['Nothing changes yet.']);
     // a style added beside the screens' code is no new part; a new folder with its code is
     assert.ok(!changePicture({ files, fresh: ['src/web/style.css'] }).facts.some((f) => /new part/i.test(f)));
@@ -121,6 +131,75 @@ describe('the picture of one change', () => {
     const none = picturePage({ topic: 'measure', mermaid: outside.mermaid, facts: outside.facts, files: [{ path: 'tests/stress/trips.ts', fresh: true }] });
     assert.doesNotMatch(none, /mermaid|An arrow/);
     assert.match(markdown(none), /No part of the app changes/);
+  });
+});
+
+describe('the picture of one change, opened', () => {
+  const files = ['src/web/map.ts', 'src/server/routes.ts', 'src/data/store.ts', 'src/core/types.ts', 'src/pipeline/resolve/top.ts', 'src/pipeline/ways-up/mapped.ts',
+    'src/pipeline/ways-up/access.ts', 'src/pipeline/select.ts', 'src/pipeline/multiday/climb-plan.ts'];
+  const imports = new Map([['src/web/map.ts', ['src/server/routes.ts']], ['src/server/routes.ts', ['src/pipeline/select.ts', 'src/data/store.ts']], ['src/pipeline/select.ts', ['src/pipeline/ways-up/mapped.ts']],
+    ['src/pipeline/ways-up/mapped.ts', ['src/pipeline/resolve/top.ts', 'src/data/store.ts']]]);
+  const page = ['# Hikes to a top', '', '| Job, in order | Its home | Its home in the end state | Marks |', '|---|---|---|---|',
+    '| 1. Find the tops | \x60resolve/\x60 | \x60climb/context.ts\x60 | none |', '| 2. Ways up | \x60ways-up/mapped.ts\x60, \x60ways-up/access.ts\x60 \x60waysUp\x60 | \x60climb/ways-up/\x60 | |',
+    '| 3. Pick the finish | \x60select.ts\x60 | the same | |', '| 4. Plan the days | \x60multiday/climb-plan.ts\x60 | | |'].join('\n');
+  const names = { 'src/pipeline': 'Route building' };
+  it("reads a flow's page as its steps and where each lives", () => {
+    const flow = flowSteps(page);
+    assert.equal(flow.title, 'Hikes to a top');
+    assert.deepEqual(flow.jobs.map((j) => j.name), ['Find the tops', 'Ways up', 'Pick the finish', 'Plan the days']);
+    assert.deepEqual(flow.jobs[1].homes, ['ways-up/mapped.ts', 'ways-up/access.ts']);
+    assert.deepEqual(flow.jobs[0].ends, ['climb/context.ts']);
+  });
+  it('draws the flow with the step it changes marked, a new file beside a step in that step, and says it in one line', () => {
+    const p = changePicture({ files, imports, names, flow: flowSteps(page), changed: ['src/pipeline/ways-up/mapped.ts'], fresh: ['src/pipeline/ways-up/ferrata.ts'] });
+    assert.equal(p.inside?.title, 'Inside Route building: Hikes to a top');
+    assert.match(String(p.inside?.mermaid), /s0\["Find the tops<br>No change"\]\n  s1\["Ways up<br>1 changed, 1 new"\]:::changed/);
+    assert.match(String(p.inside?.mermaid), /s0 --> s1\n  s1 --> s2\n  s2 --> s3/);
+    assert.equal(p.line, 'Server → [Route building: ways up] → Saved data');
+    assert.ok(p.facts.includes('In hikes to a top, the step it changes: ways up.'), p.facts.join('\n'));
+    assert.deepEqual(diagramProblems([['p.md', picturePage({ topic: 't', mermaid: p.mermaid, inside: p.inside, facts: p.facts })]]), []);
+    assert.match(markdown(picturePage({ topic: 't', mermaid: p.mermaid, inside: p.inside, facts: p.facts })), /<h2[^>]*>Inside Route building[\s\S]*<svg class="diagram"/);
+  });
+  it('a new file belongs to one step: the one that names it, else the one with a file in its very folder', () => {
+    const jobs = [{ name: 'a', homes: ['src/pipeline/ways-up/mapped.ts'], ends: [] }, { name: 'b', homes: ['src/pipeline/select.ts'], ends: [] }, { name: 'c', homes: ['ways-up/access.ts'], ends: [] }];
+    assert.equal(stepOf(jobs, 'src/pipeline/ways-up/ferrata.ts', true), 0);
+    assert.equal(stepOf(jobs, 'src/pipeline/other.ts', true), 1);
+    assert.equal(stepOf(jobs, 'src/pipeline/ways-up/access.ts'), 2);
+    assert.equal(stepOf(jobs, 'src/pipeline/ways-up/ferrata.ts'), -1);
+  });
+  it("a flow's steps are drawn only for the part it lives in", () => {
+    const p = changePicture({ files: [...files, 'src/web/select.ts'], imports, names, flow: { ...flowSteps(page), part: 'src/pipeline' }, changed: ['src/web/select.ts'] });
+    assert.doesNotMatch(String(p.inside?.title ?? ''), /Hikes/);
+    assert.ok(!p.facts.some((f) => /hikes to a top/i.test(f)));
+  });
+  it('with no flow page, opens the part into its folders; an arrow only where it touches a change', () => {
+    const p = changePicture({ files, imports, names, changed: ['src/pipeline/ways-up/mapped.ts'] });
+    assert.equal(p.inside?.title, 'Inside Route building');
+    const inside = String(p.inside?.mermaid);
+    assert.match(inside, /z0\["Ways up<br>1 file changes"\]:::changed/);
+    assert.match(inside, /\["Select"\][\s\S]*\["Resolve"\]/);
+    // the strip: web and server are not linked to the change, so no arrow between them is drawn
+    assert.doesNotMatch(String(p.mermaid), /Screens/);
+    assert.ok(!/p\d --> p\d[\s\S]*p\d --> p\d[\s\S]*p\d --> p\d/.test(String(p.mermaid)), String(p.mermaid));
+  });
+  it('kinds that live in another touched part hang under that part in the strip, not inside the opened one', () => {
+    const p = changePicture({ files, imports, names, flow: flowSteps(page), changed: ['src/pipeline/ways-up/mapped.ts', 'src/pipeline/select.ts', 'src/core/types.ts'],
+      seam: { name: 'route types', kinds: ['walk'], kind: 'ferry', part: 'src/core', home: 'src/core/types.ts' } });
+    assert.doesNotMatch(String(p.inside?.mermaid), /Ferry/);
+    assert.match(String(p.mermaid), /kn\["Ferry \(new\)"\]:::new/);
+  });
+  it('kinds in an untouched part drawn beside the change hang under that part', () => {
+    const p = changePicture({ files, imports: new Map([...imports, ['src/pipeline/select.ts', ['src/core/types.ts']]]), names, changed: ['src/pipeline/select.ts'],
+      seam: { name: 'route types', kinds: ['walk'], kind: 'ferry', part: 'src/core', home: 'src/core/types.ts' } });
+    const m = String(p.mermaid), core = /(p\d)\["The app's rules"\]/.exec(m)?.[1];
+    assert.ok(core && m.includes(core + ' -.- kn'), m);
+  });
+  it('a box hanging under another keeps the row of arrows straight, in the order written', () => {
+    const svg = String(diagramSvg('flowchart LR\n  a[A] --> b[B]\n  b --> c[C]\n  b -.- k0[K0]\n  b -.- k1[K1]'));
+    const y = (t: string) => Number(new RegExp('<text x="[\\d.]+" y="([\\d.]+)" text-anchor="middle">' + t + '<').exec(svg)?.[1]);
+    assert.equal(y('A'), y('B'));
+    assert.equal(y('B'), y('C'));
+    assert.ok(y('K0') < y('K1'));
   });
 });
 

@@ -61,7 +61,7 @@ over 15 km"). These parts, and nothing else:
 On "details", not before: the edge cases with what each gives (the spec's cases and the tests), the server log as `--serve`
 printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`), the ends the app
 map shows as changed (`docs/flow/index.html`, with the map module), and the picture as built (`npm run picture -- <topic> --built` in
-the session folder: its link).
+the session folder: its link; its `line:` in the hand-over when it names a part or step the plan's *Where* did not).
 
 Before you send it: `node workflow/scripts/session.mjs --handover <topic>` (main comes in, so a clash shows now, while the
 work is fresh: settle it and run it again; the card moves to *Waiting for your check*).

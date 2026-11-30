@@ -72,14 +72,15 @@ The type label picks the route (area labels do not); the card's size how deep th
 **How the plan reads**: the owner reads it in half a minute and answers in a word: at most 120 words, a sentence a line, no kit words (`workflow/guides/WORDS.md`). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
 several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
 line above the card's.
-Then per card, four lines, and a fifth only when it has something to show:
+Then per card these lines, *Where* and *Later* only when they have something to show:
 1. **Now**: what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a
    workflow card: what the owner runs into).
 2. **After**: the same example once it is built, and that a test checks it.
 3. **How**: the cause as far as it is known, and the fix, in the owner's words. A rule decided in two
    places: both, how they differ, and the one place it moves to. The only words in code: the file where the rule lives; with a `flow:` line, the step of that flow it changes.
 4. **Size**, and the other way with your pick.
-5. **Later**: run `npm run picture -- <topic>` (no spec: `--files a,b`). When its facts show something to judge (a new link
+5. **Where**: what `npm run picture -- <topic>` prints after `line:` (no spec: `--files a,b`), as it is; none, no line.
+6. **Later**: when the picture's facts show something to judge (a new link
    between parts, a broken rule, a part that keeps changing, a new kind of thing), say what it means later with a simple
    example, and the picture's link. A change that fits, or touches no part of the app, gets no line.
 
@@ -92,6 +93,7 @@ Commands, paths, lists, the test's steps and numbers from the code go in the spe
 > After: both say 54, and a test checks it.
 > How: the receipt adds up the prices itself and misses the deal; it will use the basket's total, in basket.ts.
 > Small. Other way: teach the receipt the deal too, but the next deal breaks it again. I'd do the first.
+> Where: Screens → [The app's rules: basket] → Saved data
 > Needed from you: a yes to this fix.
 
 Every plan picks the end state over a step, as `/spec` says. A way the card names is the owner's first thought: say a
