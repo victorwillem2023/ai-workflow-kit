@@ -406,7 +406,7 @@ const steps = [
   wide && ['width', () => {
     if (!('width' in baseline)) return { ok: true, note: `${Object.keys(wide).length} folders over ${config.width.max ?? 25} files, no baseline yet: npm run gate -- --update-baseline` };
     const up = widened(wide, baseline.width);
-    if (up.length) return { ok: false, out: up.map((x) => `${x.folder} holds ${x.now} files directly${x.was ? ` (was ${x.was})` : `, the limit is ${config.width.max ?? 25}`}. Group them by job in a sub-folder with a front door`).join('\n') };
+    if (up.length) return { ok: false, out: up.map((x) => `${x.folder} holds ${x.now} files directly${x.was ? ` (was ${x.was})` : `, the limit is ${config.width.max ?? 25}`}. Group them by job in a sub-folder with a front door (npm run move -- <files> <folder> --door <folder> --job "<what it does>")`).join('\n') };
     return { ok: true, note: `${Object.keys(wide).length} wide folders, none wider` };
   }],
   contracts && (contracts.results.length || contracts.loose.length || contracts.uncovered.length || contracts.lumped.length) && ['contracts', () => {

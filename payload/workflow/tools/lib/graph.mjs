@@ -180,7 +180,7 @@ export function projectAliases(apps, read) {
 }
 
 /** The files an aliased import may be (`@/server/db` -> ['src/server/db']), for the aliases that apply to `from`. */
-function aliasTargets(from, spec, aliases) {
+export function aliasTargets(from, spec, aliases) {
   const out = [];
   for (const a of aliases) {
     if (a.dir && !from.startsWith(a.dir)) continue;
@@ -193,12 +193,16 @@ function aliasTargets(from, spec, aliases) {
   return out;
 }
 
-const candidates = (base) => {
+export const candidates = (base) => {
   const stem = base.replace(/\.(?:js|mjs)$/, '');
   // a folder stands for its index file (`import('../variants')` is src/variants/index.tsx)
-  return [base, base + '.ts', base + '.tsx', base + '.mjs', base + '.js', base + '/index.ts', base + '/index.tsx', base + '/index.mjs', base + '/index.js', stem + '.ts', stem + '.tsx'];
+  // a declaration file before a folder's index, as TypeScript looks (`./types` is types.d.ts); Node's own TypeScript
+  // extensions last (`./x.mjs` is x.mts)
+  return [base, base + '.ts', base + '.tsx', base + '.d.ts', base + '.mjs', base + '.js', base + '/index.ts', base + '/index.tsx', base + '/index.mjs', base + '/index.js', stem + '.ts', stem + '.tsx',
+    base.replace(/\.mjs$/, '.mts'), base.replace(/\.cjs$/, '.cts')];
 };
 
+/** The project file an import names (a relative path, or an alias of the tsconfig), or null for a package. */
 export function resolveImport(from, spec, known, aliases = []) {
   if (!spec.startsWith('.')) {
     // the nearest tsconfig first (an app's own before the root's), then the longest alias (`@/*` before baseUrl's `*`); the

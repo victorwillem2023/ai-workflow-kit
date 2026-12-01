@@ -12,6 +12,7 @@
   "health": "node workflow/tools/health.mjs",
   "anatomy": "node workflow/tools/anatomy.mjs",
   "measure": "node workflow/tools/measure.mjs",
+  "move": "node workflow/tools/move.mjs",
   "protect": "node workflow/tools/protect.mjs",
   "updates": "node workflow/tools/updates.mjs",
   "secops": "node workflow/tools/secops.mjs",
