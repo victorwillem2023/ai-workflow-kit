@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.38.0**: **one command moves files or folders and keeps every import working, and gives a folder its front door.**
+  `npm run move -- <from>... <to>` moves them (git keeps them as renames), rewrites every import of them and their own
+  imports the way each was written (relative, an alias, `.js`), renames their paths in the config and the baseline, and lists a
+  pattern or a doc line that still names an old path. `--door <folder> --job "<what it does>"` writes the folder's
+  `index.ts`, which re-exports what outside code imports from it, and points those imports at the folder; a file the folder
+  itself needs keeps its direct import, so no circle. It writes nothing when an import would break, and says "not yet" for a
+  language other than TypeScript and JavaScript. The gate's "folder too wide" failure names it. After updating: nothing to do.
 - **4.37.0**: **a plan's picture says first whether the change fits, the built one shows it beside the plan, and the whole-app
   page says what each part does.** `npm run picture` prints `verdict: Fits: …` or `Watch: …` (a broken rule, files the
   plan did not name, a new link between parts, a new part, a file changed often lately) and puts it on top of the page; a busy
