@@ -62,7 +62,7 @@
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORDS.md": 2289,
     "payload/workflow/guides/WORKFLOW.md": 15345,
-    "payload/workflow/tools/README.md": 80548,
+    "payload/workflow/tools/README.md": 82216,
     "starter/CLAUDE.md": 16087,
     "starter/src/core/CLAUDE.md": 625
   },
@@ -94,7 +94,7 @@
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
     "payload/workflow/guides/WORDS.md": "4.34.0: design ideas explained with a simple example from the app, as the owner asked",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
-    "payload/workflow/tools/README.md": "4.34.0: the picture command and the whole-app page, read when an agent needs the command (a reference, not read every chat)",
+    "payload/workflow/tools/README.md": "4.38.0: the move command (4.38) and the circles check now naming folder loops: both are what the gate does, read when it fails",
     "starter/CLAUDE.md": "4.33.0: kit words stay out of what the owner reads (+197; the rest from 4.30-4.33 was never recorded)"
   }
 }

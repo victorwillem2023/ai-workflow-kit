@@ -1,5 +1,5 @@
-// Two checks on the shape of the code, read from the import graph (graph.mjs): files that import each other in a circle, and
-// source files no test reaches. Pure: the graph comes in. Both are kept by a baseline in the gate: what is there may stay, a new one fails.
+// Checks on the shape of the code, read from the import graph (graph.mjs): files or folders that import each other in a circle,
+// and source files no test reaches. Pure: the graph comes in. Both are kept by a baseline in the gate: what is there may stay, a new one fails.
 
 /** The import circles: each a sorted list of the files in it (a.ts imports b.ts and b.ts, directly or through others, imports a.ts). */
 export function importCycles(imports) {
@@ -30,6 +30,53 @@ export function importCycles(imports) {
   };
   for (const v of imports.keys()) if (!index.has(v)) visit(v);
   return out.sort((a, b) => a[0].localeCompare(b[0]));
+}
+
+/**
+ * The folders that import each other in a circle though no file does (build/ imports edit/ and edit/ imports build/, each
+ * through other files): each { folders, through }, the folders sorted ("src/core/build/") and one file import per step
+ * ("src/core/build/a.ts -> src/core/edit/b.ts"). Two folders count when they sit side by side under one parent.
+ */
+export function folderCycles(imports) {
+  const edges = new Map(), via = new Map();
+  const circleOf = new Map(importCycles(imports).flatMap((g, n) => g.map((f) => [f, n])));
+  for (const [from, tos] of imports) for (const to of tos) {
+    if (circleOf.has(from) && circleOf.get(from) === circleOf.get(to)) continue; // a file circle, named by importCycles already
+    const a = from.split('/'), b = to.split('/');
+    let i = 0;
+    while (i < a.length - 1 && i < b.length - 1 && a[i] === b[i]) i++;
+    if (i >= a.length - 1 || i >= b.length - 1) continue; // one of them is a file right in the shared folder
+    const fa = a.slice(0, i + 1).join('/') + '/', fb = b.slice(0, i + 1).join('/') + '/';
+    if (!edges.has(fa)) edges.set(fa, []);
+    if (!edges.get(fa).includes(fb)) edges.get(fa).push(fb);
+    if (!via.has(fa + '\0' + fb)) via.set(fa + '\0' + fb, `${from} -> ${to}`);
+  }
+  return importCycles(edges).map((folders) => ({
+    folders,
+    through: [...via].filter(([k]) => { const [x, y] = k.split('\0'); return folders.includes(x) && folders.includes(y); }).map(([, v]) => v).sort(),
+  }));
+}
+
+/** A circle's or a group's line with its parts in one order ("b <-> a" is "a <-> b"): a baseline line still matches after a move. */
+// copied tests first ('a.test.ts:"x = 1" ~ b.test.ts:"x = 2"'): a test's name may hold ' = ' or ' <-> ', so each part starts at a file
+export function groupKey(line) {
+  const tests = / ~ (?=\S+:["'`])/;
+  if (tests.test(line)) return line.split(tests).sort().join(' ~ ');
+  for (const sep of [' <-> ', ' = ']) if (line.includes(sep)) return line.split(sep).sort().join(sep);
+  return line;
+}
+
+/**
+ * A folderCycles line after its folders moved, named the way folderCycles names it: each folder cut to the one that sits side by
+ * side with the others under their shared parent ("src/domain/core/ <-> src/web/" is "src/domain/ <-> src/web/"). A line where
+ * one folder holds another is left as it is.
+ */
+export function sideBySide(line) {
+  const parts = line.split(' <-> ').map((p) => p.split('/').filter(Boolean));
+  let i = 0;
+  while (parts.every((p) => p.length > i + 1) && parts.every((p) => p[i] === parts[0][i])) i++;
+  const named = [...new Set(parts.map((p) => p.slice(0, i + 1).join('/') + '/'))];
+  return named.length < parts.length ? line : named.sort().join(' <-> ');
 }
 
 /** The source files (`isSource`) that no test file reaches through imports, sorted. */

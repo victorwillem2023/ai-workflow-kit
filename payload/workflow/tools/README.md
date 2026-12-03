@@ -68,7 +68,8 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
 - **nesting** (when `functions.maxDepth` is set): an `if`, loop or `try` nested deeper than that inside a function fails (read from
   the indentation); a deep one in the baseline may not get deeper.
 - **circles**: files that import each other in a circle fail, unless the circle is in the baseline: move what they share into a
-  file both import.
+  file both import. So do two folders side by side whose files import each other both ways (build/ and edit/), once the
+  baseline has `folderCycles`.
 - **untested** (when `untested` is in the config; TypeScript and JavaScript): a source file no test reaches through imports fails,
   unless it is in the baseline. A file that only starts the app goes in `untested.ignore`.
 - **variants** (with `"ui": { "boards": "components" }`, only with `--all`): a file left in `ui.variants` (`src/variants`) fails. With a

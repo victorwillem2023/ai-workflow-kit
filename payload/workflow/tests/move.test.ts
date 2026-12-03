@@ -6,6 +6,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, write
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { linesNaming, planDoor, planMove, renameJsonPaths } from '../../workflow/tools/lib/move.mjs';
+import { groupKey } from '../../workflow/tools/lib/structure.mjs';
 import { aliasesFrom } from '../../workflow/tools/lib/graph.mjs';
 
 const tree = (o: Record<string, string>) => new Map(Object.entries(o));
@@ -61,6 +62,10 @@ describe('the paths in the config and the baseline', () => {
     const r = renameJsonPaths(text, new Map([['src/core/peak.ts', 'src/core/climb/peak.ts'], ['src/core/top-a.ts', 'src/core/climb/top-a.ts'], ['src/old/x.ts', 'src/new/x.ts']]), new Map([['src/old', 'src/new']]));
     assert.equal(r.text, '{\n  "sizes": { "src/core/climb/peak.ts": 310, "src/core/peaks.ts": 2 },\n  "functions": { "src/core/climb/peak.ts:find": 70 },\n  "docs": ["docs/A.md|src/core/climb/peak.ts"],\n  "seams": [{ "files": ["src/core/top-*.ts", "src/new/**"] }]\n}\n');
     assert.equal(r.changed, 4);
+    // a line it renames is tidied; one that names no moved path keeps its order
+    const sorted = renameJsonPaths('["src/z.ts <-> src/core/peak.ts", "src/y.ts <-> src/x.ts"]', new Map([['src/core/peak.ts', 'src/a.ts']]), new Map(), (s) => groupKey(s));
+    assert.equal(sorted.text, '["src/a.ts <-> src/z.ts", "src/y.ts <-> src/x.ts"]');
+    assert.equal(sorted.changed, 1);
     assert.deepEqual(r.globs, ['"src/core/top-*.ts" no longer names src/core/climb/top-a.ts']);
     assert.deepEqual(linesNaming('See src/core/peak.ts.\nsrc/core/peaks.ts\n', ['src/core/peak.ts']), ['1: See src/core/peak.ts.']);
   });
@@ -117,7 +122,8 @@ describe('npm run move on a project', () => {
       cpSync('workflow/tools', join(dir, 'workflow/tools'), { recursive: true });
       const put = (f: string, t: string) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), t); };
       put('workflow/config.json', JSON.stringify({ seams: [{ name: 'to-a-top', files: ['src/core/peak.ts'] }] }, null, 2));
-      put('workflow/tools/baseline.json', '{ "sizes": { "src/core/peak.ts": 300 } }\n');
+      put('workflow/tools/baseline.json', '{ "sizes": { "src/core/peak.ts": 300 }, "cycles": ["src/core/geo.ts <-> src/core/peak.ts"], "reasons": { "x": "z = src/core/peak.ts" } }\n');
+      put('workflow/tools/unused-baseline.json', '{ "unused": ["exports: src/core/peak.ts: peak"] }\n');
       put('src/core/peak.ts', "import { dist } from './geo';\nexport const peak = dist;\n");
       put('src/core/geo.ts', 'export const dist = 1;\n');
       put('src/web/view.ts', "import { peak } from '../core/peak';\n");
@@ -136,7 +142,9 @@ describe('npm run move on a project', () => {
       assert.equal(readFileSync(join(dir, 'src/web/view.ts'), 'utf8'), "import { peak } from '../core/climb';\n");
       assert.equal(readFileSync(join(dir, 'src/core/climb/index.ts'), 'utf8'), "// A hike to a top.\nexport { peak } from './peak';\n");
       assert.match(readFileSync(join(dir, 'workflow/config.json'), 'utf8'), /"src\/core\/climb\/peak\.ts"/);
-      assert.equal(readFileSync(join(dir, 'workflow/tools/baseline.json'), 'utf8'), '{ "sizes": { "src/core/climb/peak.ts": 300 } }\n');
+      // a circle's files stay in sorted order, so the gate still knows it; the unused baseline follows the move too
+      assert.equal(readFileSync(join(dir, 'workflow/tools/baseline.json'), 'utf8'), '{ "sizes": { "src/core/climb/peak.ts": 300 }, "cycles": ["src/core/climb/peak.ts <-> src/core/geo.ts"], "reasons": { "x": "z = src/core/climb/peak.ts" } }\n');
+      assert.equal(readFileSync(join(dir, 'workflow/tools/unused-baseline.json'), 'utf8'), '{ "unused": ["exports: src/core/climb/peak.ts: peak"] }\n');
       // moved with git mv: a rename, its new imports not staged
       assert.match(git('status', '--porcelain').stdout, /^RM src\/core\/peak\.ts -> src\/core\/climb\/peak\.ts$/m);
       // a new case only is a rename git keeps, on Windows too

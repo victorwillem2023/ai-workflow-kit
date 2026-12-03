@@ -7,13 +7,14 @@
 //        then <folder>/index.ts re-exports what code outside the folder imports from it, and those imports name the folder
 //   --dry   only print what would change
 // It moves the files (git keeps them as renames), rewrites every import of them (relative paths and tsconfig aliases, the way
-// each was written) and the moved files' own imports, and renames their paths in workflow/config.json and the baseline. It
+// each was written) and the moved files' own imports, and renames their paths in workflow/config.json and both baselines. It
 // lists the docs that name a moved path; npm run map, the typecheck and the tests come after.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, posix } from 'node:path';
 import { projectAliases } from './lib/graph.mjs';
+import { groupKey, sideBySide } from './lib/structure.mjs';
 import { linesNaming, NOT_YET, planDoor, planMove, renameJsonPaths, SCRIPT } from './lib/move.mjs';
 
 const git = (...a) => execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 << 20 });
@@ -83,7 +84,16 @@ const rewritten = [...plan.texts].filter(([f, t]) => t !== texts.get(oldOf.get(f
 const after = new Map([...texts].map(([f, t]) => [moves.get(f) ?? f, t]));
 for (const [f, t] of plan.texts) after.set(f, t);
 const knownAfter = new Set(all.map((f) => moves.get(f) ?? f));
-const jsons = ['workflow/config.json', 'workflow/tools/baseline.json'].filter((f) => existsSync(f)).map((f) => ({ f, ...renameJsonPaths(readFileSync(f, 'utf8'), moves, folders) }));
+// the gate's baseline and the unused one too: a known circle, copy or unused export keeps matching under its new path
+// (only the lines of its circles and copies are put back in order: a reason or a rule name is left as written; a folder circle
+// is named again by the folders side by side, the way the gate names it after a folder moved deeper or higher)
+const gateBaseline = config.baseline ?? 'workflow/tools/baseline.json';
+const linesIn = (text, keys) => { try { const b = JSON.parse(text); return new Set(keys.flatMap((k) => b[k] ?? [])); } catch { return new Set(); } };
+const jsons = ['workflow/config.json', gateBaseline, 'workflow/tools/unused-baseline.json'].filter((f) => existsSync(f)).map((f) => {
+  const text = readFileSync(f, 'utf8'), gate = f === gateBaseline;
+  const groups = gate ? linesIn(text, ['cycles', 'copies']) : new Set(), loops = gate ? linesIn(text, ['folderCycles']) : new Set();
+  return { f, ...renameJsonPaths(text, moves, folders, (renamed, old) => (loops.has(old) ? sideBySide(renamed) : groups.has(old) ? groupKey(renamed) : renamed)) };
+});
 
 // 2. the door, on the files as they are after the move
 let door = null;

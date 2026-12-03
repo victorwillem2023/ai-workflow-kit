@@ -38,7 +38,7 @@ import { findStaleRefs, newStaleRefs, staleKey } from './lib/docrefs.mjs';
 import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
-import { importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
+import { folderCycles, groupKey, importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
 import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
@@ -139,6 +139,11 @@ const only = (globs) => new Map([...files].filter(([f]) => matchesAny(f, globs))
 const depths = config.functions?.maxDepth ? deepFunctions(only(config.functions.include), config.functions.maxDepth) : null;
 // files that import each other in a circle: one line per circle
 const cycles = importCycles(graph.imports).map((g) => g.join(' <-> '));
+// folders side by side that import each other in a circle through their files, with no file circle to show it
+// (only in the source the size check reads, tests left out: the kit's own workflow/ folders are not the project's)
+const inSource = (f) => matchesAny(f, config.width?.include ?? config.size?.include ?? ['src/**']) && !isTest(f); // a test beside the code links no folders
+const folderLoops = folderCycles(new Map([...graph.imports].filter(([f]) => inSource(f)).map(([f, tos]) => [f, tos.filter(inSource)])));
+const known = (list, k) => (list ?? []).some((b) => groupKey(b) === groupKey(k)); // a baseline line in another order, after a move, is the same
 // source files no test reaches (only when `untested` is set, and only where the gate can follow imports into the tests)
 const untested = config.untested && config.testPicking !== false ? untestedFiles(graph, (f) => matchesAny(f, config.untested.include) && !matchesAny(f, config.untested.ignore ?? []), isTest) : null;
 // functions with the same body in two places (only when `copies` is set): one line per group, a new line fails
@@ -224,6 +229,7 @@ if (flag('--update-baseline')) {
   }
   if (copies) next.copies = copies;
   next.cycles = cycles;
+  next.folderCycles = folderLoops.map((l) => l.folders.join(' <-> '));
   // a rules file over its budget is only taken as it is the first time; one that grew past what was recorded is refused
   const fatter = overBudget.filter(([f, , size]) => size > (baseline.budget?.[f] ?? 0));
   if (fatter.length && !owned) {
@@ -423,9 +429,12 @@ const steps = [
     return { ok: true, note: `${Object.keys(depths).length} known` };
   }],
   ['circles', () => {
-    const fresh = cycles.filter((k) => !(baseline.cycles ?? []).includes(k));
-    if (fresh.length) return { ok: false, out: fresh.map((k) => `${k} import each other in a circle: move what they share into a file both import`).join('\n') };
-    return { ok: true, note: `${cycles.length} known` };
+    const fresh = cycles.filter((k) => !known(baseline.cycles, k));
+    const loops = 'folderCycles' in baseline ? folderLoops.filter((l) => !known(baseline.folderCycles, l.folders.join(' <-> '))) : [];
+    const say = (l) => `${l.folders.join(' <-> ')} import each other in a circle through their files (${l.through.slice(0, 4).join('; ')}${l.through.length > 4 ? '; ...' : ''}): move what both need into a folder both import, or make them one folder`;
+    if (fresh.length || loops.length) return { ok: false, out: [...fresh.map((k) => `${k} import each other in a circle: move what they share into a file both import`), ...loops.map(say)].join('\n') };
+    const folders = 'folderCycles' in baseline ? `, ${folderLoops.length} between folders` : folderLoops.length ? `; ${folderLoops.length} between folders, no baseline yet: npm run gate -- --update-baseline` : '';
+    return { ok: true, note: `${cycles.length} known${folders}` };
   }],
   untested && ['untested', () => {
     const fresh = untested.filter((f) => !(baseline.untested ?? []).includes(f));
@@ -450,7 +459,7 @@ const steps = [
     return { ok: true, note: `${naming.length} known` };
   }],
   copies && ['copies', () => {
-    const fresh = copies.filter((k) => !(baseline.copies ?? []).includes(k));
+    const fresh = copies.filter((k) => !known(baseline.copies, k));
     const say = (k) => (k.includes(' ~ ') ? `${k.replaceAll(' ~ ', ' and ')} are the same test with other values: make it one test over a list of cases` : `${k.replaceAll(' = ', ' and ')} have the same body: keep one and call it from both places`);
     if (fresh.length) return { ok: false, out: fresh.map(say).join('\n') };
     return { ok: true, note: `${copies.length} known` };

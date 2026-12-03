@@ -127,9 +127,10 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * A JSON file (workflow/config.json, the baseline) with each moved path renamed where it stands whole inside a string
  * ("src/core/geo.ts", "src/core/geo.ts:distance", "docs/X.md|src/core/geo.ts", a moved folder's "src/core/climb/**"), its
  * layout kept. moves: old file -> new file; folders: old folder -> new folder. Returns the text, how many strings changed, and
- * globs: each pattern that named a moved file before and does not after (to fix by hand: "src/core/top-*.ts").
+ * globs: each pattern that named a moved file before and does not after (to fix by hand: "src/core/top-*.ts"). tidy, when given,
+ * rewrites each renamed string once more, given the old one too (the gate's baseline puts a circle's files back in sorted order).
  */
-export function renameJsonPaths(text, moves, folders = new Map()) {
+export function renameJsonPaths(text, moves, folders = new Map(), tidy = (s) => s) {
   const pairs = [...folders, ...moves].sort((a, b) => b[0].length - a[0].length);
   const to = new Map(pairs);
   const re = pairs.length ? new RegExp(`(?<![\\w./@-])(${pairs.map(([o]) => esc(o)).join('|')})(?![\\w-]|\\.\\w)`, 'g') : null;
@@ -144,8 +145,9 @@ export function renameJsonPaths(text, moves, folders = new Map()) {
       if (re) re.lastIndex = 0;
     }
     if (!re) return token;
-    const next = s.replace(re, (m) => to.get(m));
-    if (next === s) return token;
+    const renamed = s.replace(re, (m) => to.get(m));
+    if (renamed === s) return token; // a line that names no moved path is left as it is, its order too
+    const next = tidy(renamed, s);
     changed++;
     return JSON.stringify(next);
   });

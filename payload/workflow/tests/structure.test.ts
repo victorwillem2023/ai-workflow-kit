@@ -1,7 +1,7 @@
 // The shape checks: import circles and untested files (workflow/tools/lib/structure.mjs), deep nesting and copied tests (funclen.mjs).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { importCycles, untestedFiles } from '../../workflow/tools/lib/structure.mjs';
+import { folderCycles, groupKey, importCycles, sideBySide, untestedFiles } from '../../workflow/tools/lib/structure.mjs';
 import { deepFunctions, copiedTests } from '../../workflow/tools/lib/funclen.mjs';
 
 describe('import circles', () => {
@@ -9,6 +9,25 @@ describe('import circles', () => {
     const g = new Map([['a.ts', ['b.ts']], ['b.ts', ['c.ts']], ['c.ts', ['a.ts']], ['d.ts', ['a.ts']], ['e.ts', []]]);
     assert.deepEqual(importCycles(g), [['a.ts', 'b.ts', 'c.ts']]);
     assert.deepEqual(importCycles(new Map([['a.ts', ['b.ts']], ['b.ts', ['c.ts']], ['c.ts', []]])), []);
+  });
+  it('names two folders whose files import each other both ways, though no file circle does; a file circle is not said twice', () => {
+    const g = new Map([['src/build/a.ts', ['src/edit/b.ts']], ['src/edit/c.ts', ['src/build/deep/d.ts']], ['src/edit/b.ts', []], ['src/build/deep/d.ts', ['src/x.ts']], ['src/x.ts', []]]);
+    assert.deepEqual(importCycles(g), []);
+    assert.deepEqual(folderCycles(g), [{ folders: ['src/build/', 'src/edit/'], through: ['src/build/a.ts -> src/edit/b.ts', 'src/edit/c.ts -> src/build/deep/d.ts'] }]);
+    const files = new Map([['src/build/a.ts', ['src/edit/b.ts']], ['src/edit/b.ts', ['src/build/a.ts']]]);
+    assert.deepEqual(folderCycles(files), []);
+    assert.deepEqual(folderCycles(new Map([['src/build/a.ts', ['src/edit/b.ts']], ['src/edit/b.ts', []]])), []);
+  });
+  it('a folder circle moved deeper or higher is named by the folders side by side, as the gate names it', () => {
+    assert.equal(sideBySide('src/domain/core/ <-> src/web/'), 'src/domain/ <-> src/web/');
+    assert.equal(sideBySide('src/web/ <-> src/a/b/'), 'src/a/ <-> src/web/');
+    assert.equal(sideBySide('src/a/x/ <-> src/a/y/'), 'src/a/x/ <-> src/a/y/');
+    assert.equal(sideBySide('src/a/ <-> src/a/b/'), 'src/a/ <-> src/a/b/');
+  });
+  it('a line read in any order is the same line', () => {
+    assert.equal(groupKey('src/z.ts <-> src/a.ts'), 'src/a.ts <-> src/z.ts');
+    assert.equal(groupKey('b.ts:f = a.ts:f'), 'a.ts:f = b.ts:f');
+    assert.equal(groupKey('t/b.test.ts:"x = 2" ~ t/a.test.ts:"x = 1"'), 't/a.test.ts:"x = 1" ~ t/b.test.ts:"x = 2"');
   });
 });
 
