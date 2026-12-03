@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.40.1**: **the board triage follows the picked goal.** Its "focus:" line names the goal's next card (the one
+  `--next` and `--focus` give), not the best card of the whole board, and the cards without a value label list the goal's
+  first. After updating: nothing to do.
 - **4.40.0**: **a card of an area whose cards run bigger than their label gets a size up when its effort is set.**
   `npm run board -- --add` and `--rate <n> effort <size>` count the measure `npm run shipped` keeps per area: 1.4 times the
   label or more is a size up, 0.7 or less a size down, said in the command's line and on the card ("Sized up for its area ...
