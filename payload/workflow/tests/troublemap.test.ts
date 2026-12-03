@@ -28,8 +28,7 @@ describe('the trouble-spot map', () => {
     assert.deepEqual(parts[0].files, [{ file: 'src/core/total.ts', ships: 7, back: 1 }], 'a test or a doc never counts; a file once is no pattern');
     assert.deepEqual(parts[0].ships.map((s) => s.tag), ['#106', '#105', '#104', '#103'], 'the last ships, newest first');
     assert.equal(parts[1].files.length, 0);
-    const mermaid = troubleMermaid('flowchart TD\n  p0["Prices"]\n  click p0 "/app?part=src%2Fcore"', { 'src/core': 'p0' }, ['src/core', 'src/router'], { 'src/router': 'Router' });
-    assert.doesNotMatch(mermaid, /click/, 'the page stands alone: no link to the portal');
+    const mermaid = troubleMermaid('flowchart TD\n  p0["Prices"]', { 'src/core': 'p0' }, ['src/core', 'src/router'], { 'src/router': 'Router' });
     assert.match(mermaid, /t0\["Router<br>src\/router"\]/, 'a flagged part the picture does not draw gets its own box');
     assert.match(mermaid, /class p0,t0 hot/);
     const html = troublePageHtml({ card: { number: 7, title: 'Tax ' + HOSTILE }, why: ['code: #7 ...'], mermaid, parts });

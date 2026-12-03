@@ -14,7 +14,6 @@
 //   --next [n]                   the n (5) startable cards to build next: first-version cards first, then value for the effort (lib/rank.mjs),
 //                                the effort counted as what such cards really took here once enough shipped (lib/shipped.mjs); under a card a
 //                                "code:" line when it is likely to change a file to clean up first (lib/cardcode.mjs)
-//   --next [n] --json            the same as fields: the tie, the next cards, the waiting ones, the triage (lib/boardview.mjs)
 //   --focus [--all]              the focus block: where the picked one stands, or the best blocks to pick from (one theme each, lib/focus.mjs)
 //   --focus "<theme>" [n,m]      picks a block (its proposed cards, or the ones named); --focus --add <n>[,m] puts more cards in it;
 //                                --focus --clear drops it. While a block is picked, --next offers only its cards
@@ -55,7 +54,6 @@ import { renderTriage, triage, triageLine } from './lib/triage.mjs';
 import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
 import { freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
-import { boardView } from './lib/boardview.mjs';
 import { ghRun } from './lib/gh.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
@@ -800,12 +798,6 @@ async function main() {
     const focus = await withinFocus(config, all, everyRanked);
     const ranked = focus.ranked;
     const n = Number(value('--next')) || 5;
-    if (argv.includes('--json')) {
-      // the same ranking as fields, for the docs portal (lib/boardview.mjs)
-      const { waiting: held, loops } = waitingCards(all, { columns: board.columns.filter((c) => STARTABLE.includes(c)) });
-      console.log(JSON.stringify({ ...boardView({ ranked, tie: topTie(ranked), waiting: held, loops, inboxCount: inbox(all, undefined, toolIssues).length, triage: triage(all, { ...triageOptions(), goal: goalOf(focus) }), n, repo: board.repo }), focus: focus.line, was: focus.before[0]?.startsWith('you were on') ? focus.before[0] : null }));
-      return;
-    }
     for (const l of focus.before) console.log(l);
     if (!ranked.length) console.log('board: no open card can be started (Backlog, Needs a board or decision, Ready), or each waits for another');
     // a tie at the top is said as one, never dressed up as an order (the card number is no reason): the owner picks, once

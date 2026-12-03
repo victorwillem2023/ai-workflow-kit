@@ -1,7 +1,7 @@
 // Pictures in the docs: a Mermaid flowchart (the text GitHub draws too) drawn as SVG here, with no package and no network, so the
-// portal shows it offline. Only the simple part of Mermaid: "flowchart LR" or "TD", boxes, arrows with a label, classDef/class
+// kit's pages show it offline. Only the simple part of Mermaid: "flowchart LR" or "TD", boxes, arrows with a label, classDef/class
 // (stroke, width, dashes), linkStyle (an arrow's colour) and click links. Anything else (a subgraph, a sequence diagram) gives
-// null: the portal then shows the text, and GitHub still draws it. Pure: text in, text out.
+// null: GitHub still draws it. Pure: text in, text out.
 
 const OPEN = [['([', '])', 'stadium'], ['[(', ')]', 'store'], ['((', '))', 'circle'], ['[[', ']]', 'rect'], ['[', ']', 'rect'], ['(', ')', 'round'], ['{', '}', 'diamond'], ['>', ']', 'rect']];
 const EDGE = /^\s*(-\.+->|-\.+-|={2,}>|={3,}|-{2,}>|-{3,}|--\s*([^-|>][^|>]*?)\s*-->|-\.\s*([^.>][^>]*?)\s*\.->|==\s*([^=>][^>]*?)\s*==>)\s*(?:\|([^|]*)\|)?\s*/;

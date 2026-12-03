@@ -1,16 +1,15 @@
 // The picture of one change, for the owner to judge before it is built and to check after (lib/picture.mjs): the app's main
-// parts, what the change touches marked, the links between them, and the facts under it in plain words. Written beside the
-// spec (workflow/specs/<topic>.picture.md, ignored by git like the spec) in the main folder, and shown by the docs portal.
+// parts, what the change touches marked, the links between them, and the facts under it in plain words, as a page beside the
+// spec (workflow/specs/, ignored by git like the spec) in the main folder.
 //   npm run picture -- <topic>                  from the spec's "Files that change" (and its "Extends:" line)
 //   npm run picture -- <topic> --files a,b      a plan with no spec: the files it will change or add
 //   npm run picture -- <topic> --built          in the session folder: the change as it is (new links, links the rules forbid),
 //                                                beside the plan: built as planned filled, planned but not built grey, not in the plan red;
 //                                                and the change page, file by file (lib/changepage.mjs), with the review's findings
 //   --no-open                                   make the page, open nothing (it opens by itself: lib/showpage.mjs)
-//   npm run picture -- --app [--part src/x] --print   the whole app, or one part opened (the portal's /app and /app?part=<part>)
 //   npm run picture -- --trouble '<json>'        the trouble-spot map (lib/troublemap.mjs): { card, why, files, areas }, from board --show
 // It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), where its page
-// opened and the facts; the pages are workflow/specs/<topic>.picture.html (or .change.html), and .picture.md (.built.md) for the portal.
+// opened and the facts; the pages are workflow/specs/<topic>.picture.html (or .change.html).
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
@@ -20,7 +19,7 @@ import { findViolations } from './lib/boundaries.mjs';
 import { doorRules } from './lib/seams.mjs';
 import { resolvePath, specFiles } from './lib/claims.mjs';
 import { extendsLineOf } from './lib/extends.mjs';
-import { appPage, appPicture, changePicture, extendsOf, flowSteps, names, partName, partOf, partPage, picturePage, stepOf } from './lib/picture.mjs';
+import { appPicture, changePicture, extendsOf, flowSteps, names, partName, partOf, stepOf } from './lib/picture.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
@@ -35,12 +34,10 @@ const root = git('rev-parse', '--show-toplevel') || process.cwd();
 process.chdir(root);
 const main = resolve(git('worktree', 'list', '--porcelain').split('\n')[0].replace(/^worktree /, '').trim() || root);
 const args = process.argv.slice(2);
-const topic = args.find((a) => !a.startsWith('--') && !['--files', '--part', '--trouble'].includes(args[args.indexOf(a) - 1]));
+const topic = args.find((a) => !a.startsWith('--') && !['--files', '--trouble'].includes(args[args.indexOf(a) - 1]));
 const trouble = args.includes('--trouble') ? args[args.indexOf('--trouble') + 1] : null;
 const built = args.includes('--built');
-const whole = args.includes('--app');
-const onePart = args.includes('--part') ? args[args.indexOf('--part') + 1] : null;
-if (!whole && trouble === null && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --app [--print]'); process.exit(1); }
+if (trouble === null && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --trouble "<json>"'); process.exit(1); }
 const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 // a part's name and what it does: "parts" in the config, a name alone or { name, does }
@@ -93,32 +90,9 @@ if (trouble !== null) {
   process.exit(0);
 }
 
-// the whole app (the portal's "How the app is built"): its parts, the kinds it has several of, its rules, what changed most
-if (whole) {
-  const seams = (config.seams ?? []).map((s) => ({ name: s.name, kinds: s.values ?? [], part: s.interface ? partOf(s.interface) : undefined }));
-  const rules = (config.boundaries ?? []).map((b) => ({ name: b.name, why: b.why }));
-  const code = new Set(codeFiles), counts = new Map();
-  for (const f of git('log', '--since=90.days', '--format=', '--name-only').split('\n')) if (code.has(f)) counts.set(f, (counts.get(f) ?? 0) + 1);
-  const hot = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).filter(([, n]) => n >= 3).map(([file, changes]) => ({ file, changes }));
-  const wrong = findViolations(graph, [...(config.boundaries ?? []), ...doorRules(config.seams, { tests: config.tests })]).filter((v) => code.has(v.file) && code.has(v.target));
-  // one part opened (/app?part=<part>): its pieces and the steps of the flows that live in it
-  if (onePart !== null) {
-    if (!onePart || onePart.split('/').includes('..') || onePart.startsWith('/')) { console.log('picture: --part takes a part of the app, like src/pipeline'); process.exit(1); }
-    // a path inside a part, or with a slash at the end, opens that part
-    process.stdout.write(partPage({ part: partOf(onePart.replace(/\/+$/, '') + '/x'), files: codeFiles, imports: graph.imports, names: partNames, does: partDoes, flows: pages, hot: [...counts].sort((a, b) => b[1] - a[1]).map(([file, changes]) => ({ file, changes })) }));
-    process.exit(0);
-  }
-  const page = appPage(appPicture({ files: codeFiles, imports: graph.imports, seams, rules, wrong, hot, names: partNames, does: partDoes }));
-  if (args.includes('--print')) { process.stdout.write(page); process.exit(0); }
-  const port = config.portal?.port ?? (config.session?.mainPort ?? 8787) - 1;
-  console.log('picture: http://127.0.0.1:' + port + '/app (npm run portal starts the portal when it is not running)');
-  process.exit(0);
-}
-
 const spec = read(join(root, 'workflow/specs', topic + '.md')) ?? read(join(main, 'workflow/specs', topic + '.md'));
 let changed = [], fresh = [], links = [], wrong = [], others = [], gone = [], planned = null;
 let isNew = (f) => !existsSync(f), wasDeleted = new Set(), base = '';
-const diffstat = new Map();
 let imports = graph.imports;
 if (built) {
   base = git('merge-base', MAIN, 'HEAD');
@@ -138,7 +112,6 @@ if (built) {
   planned = specFiles(spec ?? '').flatMap(full).filter(inApp);
   fresh = touched.filter((f) => added.has(f));
   changed = touched.filter((f) => !added.has(f));
-  for (const l of git('diff', '--numstat', base).split('\n').filter(Boolean)) { const [a, d, f] = l.split('\t'); diffstat.set(f, '+' + a + ' -' + d); }
   // the imports as they were: the changed files as on main, the new files left out; what the change adds is the difference
   const was = buildGraph(new Map(changed.filter(isCode).map((f) => [f, git('show', base + ':' + f)])), [...graph.known], { aliases });
   imports = new Map([...graph.imports].filter(([f]) => !added.has(f)).map(([f, tos]) => [f, changed.includes(f) ? was.imports.get(f) ?? [] : tos]));
@@ -183,10 +156,7 @@ const hot = changed.map((f) => {
 const whyOf = new Map((config.boundaries ?? []).map((b) => [b.name, b.why]));
 const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wrong: wrong.map((v) => ({ ...v, why: whyOf.get(v.rule) })), seam, hot, names: partNames, others, gone, flow, planned });
 const pageFiles = [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))];
-const page = picturePage({ topic, built, compared: pic.compared, mermaid: pic.mermaid, inside: pic.inside, verdict: pic.verdict, facts: pic.facts, files: pageFiles, diffstat });
-const out = join(main, 'workflow/specs', topic + (built ? '.built.md' : '.picture.md'));
 mkdirSync(join(main, 'workflow/specs'), { recursive: true });
-writeFileSync(out, page);
 // the picture in one line first: the plan and the hand-over show it in the chat as it is
 if (pic.verdict) console.log('verdict: ' + pic.verdict.word + ': ' + pic.verdict.text);
 if (pic.line) console.log('line: ' + pic.line);

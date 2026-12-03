@@ -187,6 +187,20 @@ describe('"(not installed)" marks', () => {
     assert.doesNotMatch(updated.stdout, /kept, because the project changed them/);
     rmSync(d, { recursive: true, force: true });
   });
+  it('a script for a tool the kit dropped goes at the update while it is the kit\'s own line; one the project changed stays', () => {
+    const d = folder();
+    spawnSync('git', ['init', '-q'], { cwd: d });
+    assert.equal(spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--repo', 'o/x', '--modules', 'none'], { encoding: 'utf8' }).status, 0);
+    const pkg = () => JSON.parse(readFileSync(join(d, 'package.json'), 'utf8'));
+    const set = (cmd) => writeFileSync(join(d, 'package.json'), JSON.stringify({ ...pkg(), scripts: { ...pkg().scripts, portal: cmd } }, null, 2) + '\n');
+    set('node workflow/tools/portal.mjs');
+    assert.equal(spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--update'], { encoding: 'utf8' }).status, 0);
+    assert.equal(pkg().scripts.portal, undefined, 'the kit\'s portal line is gone with the portal');
+    set('node tools/our-docs.mjs');
+    spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--update'], { encoding: 'utf8' });
+    assert.equal(pkg().scripts.portal, 'node tools/our-docs.mjs');
+    rmSync(d, { recursive: true, force: true });
+  });
 });
 
 describe('what changed for you', () => {

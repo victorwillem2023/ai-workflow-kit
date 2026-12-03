@@ -38,13 +38,13 @@ export function troubleParts({ records = [], files = [], areas = [], last = 50, 
 }
 
 /**
- * The app picture's Mermaid text with the flagged parts red and no links out (the page stands alone). ids: part -> box id; a
- * flagged part the picture has no box for (code it does not draw) gets a box of its own.
+ * The app picture's Mermaid text with the flagged parts red. ids: part -> box id; a flagged part the picture has no box for
+ * (code it does not draw) gets a box of its own.
  */
 export function troubleMermaid(mermaid, ids, parts, names = {}) {
   const extra = parts.filter((p) => !ids[p]).map((p, i) => ['t' + i, p]);
   const hot = [...parts.map((p) => ids[p]).filter(Boolean), ...extra.map(([id]) => id)];
-  return [...String(mermaid).split('\n').filter((l) => !/^\s*click\s/.test(l)), ...extra.map(([id, p]) => '  ' + id + '["' + (partName(p, names) + '<br>' + p).replace(/"/g, '#quot;') + '"]'),
+  return [String(mermaid), ...extra.map(([id, p]) => '  ' + id + '["' + (partName(p, names) + '<br>' + p).replace(/"/g, '#quot;') + '"]'),
     // a see-through red: readable in the light and the dark look
     ...(hot.length ? ['  classDef hot stroke:#d33,stroke-width:4px,fill:#dd333340', '  class ' + hot.join(',') + ' hot'] : [])].join('\n');
 }

@@ -1,7 +1,7 @@
 // The picture of one change, for the owner before a build and after it (workflow/tools/picture.mjs): the app's main parts as
 // boxes, the links between them from the imports, and what this change touches marked: orange where it changes, green dashed
 // where it is new, a red arrow for a link the project's layer rules do not allow. Written as a Mermaid flowchart (lib/diagram.mjs
-// draws it in the portal, GitHub draws it too), with the plain facts under it that say whether the change fits. Pure.
+// draws it on the plan's page, GitHub draws it too), with the plain facts under it that say whether the change fits. Pure.
 import { MAX_WORDS } from './diagram.mjs';
 
 /** The part a file belongs to: its first two folders under a root ("src/core"), or its first folder ("tools"). */
@@ -80,9 +80,6 @@ const DOES = { web: 'what people see and tap', ui: 'what people see and tap', cl
   store: 'keeps what is saved', storage: 'keeps what is saved', jobs: 'work that runs on its own', workers: 'work that runs on its own',
   lib: 'helpers the other parts share', utils: 'helpers the other parts share', shared: 'helpers the other parts share', infra: 'how the app is hosted',
   config: 'the settings' };
-
-/** The portal's page of one part: its path encoded, so a folder like (auth) or [locale] stays one link. */
-const appLink = (part) => '/app?part=' + encodeURIComponent(part).replace(/[()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
 /** Mermaid text built box by box: an arrow's colour goes by its place in the list, so the list is kept here. */
 function chart(built = false) {
@@ -339,16 +336,15 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
 }
 
 /**
- * The picture of the whole app, for the portal's "How the app is built": its main parts (the biggest and most linked, at most
- * 'most' boxes) from the screens at the top to the saved data at the bottom, each saying what it does and opening its own page
- * (/app?part=<part>) when clicked, the kinds of things it has several of (seams), and its rules with why each is there.
- *   seams [{ name, kinds: [], part }]   rules [{ name, why }]   hot [{ file, changes }] the files changed most lately
+ * The picture of the whole app, for the trouble-spot map (lib/troublemap.mjs): its main parts (the biggest and most linked, at
+ * most 'most' boxes, and every part in keep) from the screens at the top to the saved data at the bottom, each saying what it
+ * does, the kinds of things it has several of (seams) and a link a rule forbids in red. ids: each part's box.
+ *   seams [{ name, kinds: [], part }]   wrong [{ file, target }]
  *   does  what each part does in a few words ({ "src/pipeline": "turns a request into routes" }); a known folder has its own
  */
-export function appPicture({ files = [], imports = new Map(), seams = [], rules = [], wrong = [], hot = [], names = {}, does = {}, most = 10, keep = [] } = {}) {
+export function appPicture({ files = [], imports = new Map(), seams = [], wrong = [], names = {}, does = {}, most = 10, keep = [] } = {}) {
   const nameOf = (part) => names[part] ?? PLAIN[folderOf(part)] ?? folderOf(part);
   const doesOf = (part) => does[part] ?? DOES[folderOf(part)];
-  const said = (part) => names[part] ?? (PLAIN[folderOf(part)] ? 'the ' + PLAIN[folderOf(part)].replace(/^The /, '').replace(/^\w/, (c) => (PLAIN[folderOf(part)].startsWith('The ') ? c : c.toLowerCase())) : 'the ' + folderOf(part) + ' folder');
   const sizes = new Map();
   for (const f of files) sizes.set(partOf(f), (sizes.get(partOf(f)) ?? 0) + 1);
   const weight = new Map();
@@ -387,80 +383,6 @@ export function appPicture({ files = [], imports = new Map(), seams = [], rules 
     out.push('  k' + i + '["' + (title + (row.trim() ? '<br>' + row.trim() : '')).replace(/"/g, '#quot;') + '"]');
     if (s.part && shown.includes(s.part)) out.push('  ' + idOf(s.part) + ' -.- k' + i);
   });
-  // a part opens its own page
-  for (const p of shown) out.push('  click ' + idOf(p) + ' "' + appLink(p) + '"');
   out.push(...styles);
-  const facts = [];
-  const rest = ranked.length - shown.length;
-  facts.push("The app's " + plural(ranked.length, 'part') + (rest ? ', the ' + shown.length + ' biggest shown (' + plural(rest, 'smaller one') + ' left out)' : '') + ':');
-  for (const p of shown) {
-    const needs = [...weight.keys()].filter((k) => k.startsWith(p + SEP)).map((k) => k.split(SEP)[1]).filter((b) => shown.includes(b));
-    const d = doesOf(p);
-    facts.push('  - [**' + nameOf(p) + '**](' + appLink(p) + ') (' + folderOf(p) + ', ' + plural(sizes.get(p), 'file') + ')' + (d ? ': ' + d : '') + (needs.length ? (d ? '; needs ' : ': needs ') + list(needs.map(said)) : '') + '.');
-  }
-  const unsaid = shown.filter((p) => !doesOf(p));
-  if (unsaid.length) facts.push('What ' + list(unsaid.map(said)) + (unsaid.length === 1 ? ' does' : ' do') + ' is not said yet: give it a few words under "parts" in workflow/config.json ({ "' + unsaid[0] + '": { "name": "…", "does": "…" } }).');
-  for (const s of seams) facts.push('**' + s.name.charAt(0).toUpperCase() + s.name.slice(1) + '**: ' + ((s.kinds ?? []).length ? list(s.kinds) : 'none yet') + '. A new one adds its own file and keeps what they all have in common.');
-  for (const v of [...bad.values()].slice(0, 3)) facts.push('**Breaks a rule today:** a link from ' + said(partOf(v.file)) + ' to ' + said(partOf(v.target)) + '. (' + base(v.file) + ' uses ' + base(v.target) + '; the rule: ' + v.rule + ')');
-  for (const r of rules) facts.push('**A rule:** ' + (r.why ? r.why.replace(/\.?$/, '.') + ' (' + r.name + ')' : r.name + '.'));
-  if (hot.length) facts.push('Changed most in the last 3 months: ' + hot.slice(0, 3).map((h) => base(h.file) + ' (' + plural(h.changes, 'time') + ')').join(', ') + '.');
-  return { mermaid: out.join('\n'), facts, ids: Object.fromEntries(shown.map((p) => [p, idOf(p)])) };
-}
-
-/** The whole-app page (Markdown). */
-export function appPage({ mermaid, facts }) {
-  return ['# How the app is built', '', "Made from the code as it is now. An arrow: that part needs the one it points to (and back: they need each other). A dashed line: the kinds of something that part holds. Click a part to open it.", '',
-    '~~~mermaid', mermaid, '~~~', '', ...facts.map((f) => (f.startsWith('  - ') ? f : '- ' + f)), ''].join('\n');
-}
-
-/**
- * One part opened, for the portal's /app?part=<part>: what it does, what uses it and what it needs, its pieces (a folder right
- * under it, or a file) with the links between them, and the steps of each flow that lives in it (flows: [{ slug, title,
- * jobs, part }] from docs/anatomy).
- */
-export function partPage({ part, files = [], imports = new Map(), names = {}, does = {}, flows = [], hot = [], most = 12 } = {}) {
-  const nameOf = (p) => names[p] ?? PLAIN[folderOf(p)] ?? folderOf(p);
-  const mine = files.filter((f) => partOf(f) === part);
-  if (!mine.length) return '# Not a part of the app\n\nNo code file of the app is in ' + part + '.\n';
-  const sizes = new Map(), weight = new Map(), users = new Map(), needs = new Map();
-  for (const f of mine) sizes.set(pieceIn(part, f), (sizes.get(pieceIn(part, f)) ?? 0) + 1);
-  for (const [f, tos] of imports) for (const t of tos) {
-    const a = partOf(f), b = partOf(t);
-    if (a === part && b === part) { const x = pieceIn(part, f), y = pieceIn(part, t); if (x !== y) weight.set(x + SEP + y, (weight.get(x + SEP + y) ?? 0) + 1); }
-    else if (b === part && a !== part) users.set(a, (users.get(a) ?? 0) + 1);
-    else if (a === part && b !== part) needs.set(b, (needs.get(b) ?? 0) + 1);
-  }
-  const links = new Map();
-  for (const [k, w] of weight) for (const p of k.split(SEP)) links.set(p, (links.get(p) ?? 0) + w);
-  const ranked = [...sizes.keys()].sort((a, b) => (sizes.get(b) + (links.get(b) ?? 0)) - (sizes.get(a) + (links.get(a) ?? 0)));
-  const shown = ranked.slice(0, most);
-  const c = chart();
-  shown.forEach((p, i) => c.box('z' + i, [short(cap(pieceName(part, p))), plural(sizes.get(p), 'file')]));
-  for (const k of weight.keys()) { const [a, b] = k.split(SEP); if (shown.includes(a) && shown.includes(b)) c.edge('z' + shown.indexOf(a), 'z' + shown.indexOf(b)); }
-  const d = does[part] ?? DOES[folderOf(part)];
-  const by = (m) => list([...m].sort((x, y) => y[1] - x[1]).map(([p]) => nameOf(p)));
-  const out = ['# Inside ' + nameOf(part), '', (d ? cap(d) + '. ' : '') + plural(mine.length, 'file') + ' in ' + part + '.' + (users.size ? ' Used by ' + by(users) + '.' : '') + (needs.size ? ' Needs ' + by(needs) + '.' : ''), '',
-    'Its pieces: a folder in it, or a file of its own. An arrow: that piece needs the one it points to.' + (ranked.length > shown.length ? ' The ' + shown.length + ' biggest of ' + ranked.length + ' shown.' : ''), '',
-    '~~~mermaid', c.text().replace(/\n  classDef[^\n]*/g, ''), '~~~', ''];
-  for (const fl of flows.filter((f) => f.part === part && f.jobs.length).slice(0, 3)) {
-    const s = chart();
-    const jobs = fl.jobs.slice(0, most);
-    jobs.forEach((j, i) => s.box('s' + i, [short(cap(j.name), MAX_WORDS)]));
-    for (let i = 1; i < jobs.length; i++) s.edge('s' + (i - 1), 's' + i);
-    out.push('## ' + (fl.title || fl.slug), '', 'Its steps in order ([its page](docs/anatomy/' + fl.slug + '.md)).', '', '~~~mermaid', s.text().replace(/\n  classDef[^\n]*/g, ''), '~~~', '');
-  }
-  const busy = hot.filter((h) => partOf(h.file) === part).slice(0, 3);
-  if (busy.length) out.push('- Changed most in the last 3 months: ' + busy.map((h) => base(h.file) + ' (' + plural(h.changes, 'time') + ')').join(', ') + '.', '');
-  out.push('[Back to the whole app](/app)', '');
-  return out.join('\n');
-}
-
-/** The picture's page (Markdown): the picture, how to read it, what it shows, and the files folded under it. */
-export function picturePage({ topic, built = false, compared = built, mermaid, inside = null, verdict = null, facts, files = [], diffstat = new Map() }) {
-  // as planned, a link to each file as it is now; as built, the files are in the session folder, which the portal does not serve
-  const rows = files.map((f) => '- ' + (built ? '\x60' + f.path + '\x60' : '[' + f.path + '](' + f.path + ')') + ' ' + (f.fresh ? '(new)' : f.gone ? '(deleted)' : '(changes)') + (diffstat.has(f.path) ? ': ' + diffstat.get(f.path) : ''));
-  return ['# What ' + topic + ' changes' + (built ? ', as built' : ', as planned'), '', ...(verdict ? ['**' + verdict.word + ':** ' + verdict.text + '.', ''] : []),
-    (built ? 'Made from what was built.' : 'Made from the plan, before anything is built.') + (mermaid ? " An arrow between parts: that part needs the one it points to (and back: they need each other); between steps: the order they run in. Small boxes under a box: the kinds of a thing it holds. Orange: changes. Green: new." + (compared ? ' Filled: built as planned. Grey, dashed: planned, not built. Red: built but not in the plan, or a link that breaks a rule.' : " Red: breaks one of the project's rules.") : ''), '',
-    ...(mermaid ? ['~~~mermaid', mermaid, '~~~', ''] : []), ...(inside ? ['## ' + inside.title, '', '~~~mermaid', inside.mermaid, '~~~', ''] : []), ...facts.map((f) => '- ' + f), '',
-    '<details><summary>The files (' + files.length + ')</summary>', '', ...(rows.length ? rows : ['- none named yet']), '', '</details>', ''].join('\n');
+  return { mermaid: out.join('\n'), ids: Object.fromEntries(shown.map((p) => [p, idOf(p)])) };
 }

@@ -4,7 +4,6 @@
 // shipped without a retro (/retro), a working first version nobody asked yet whether AI could make better (/advise ai), and the roadmap's own stage and sign (docs/company/ROADMAP.md). Facts only (the board, docs/decisions/*-launch.md, docs/market/MARKET.md, git); the rules are in
 // lib/stage.mjs. A board that cannot be reached leaves its rules out. Prints nothing when there is nothing to say.
 //   node workflow/tools/stage.mjs
-//   node workflow/tools/stage.mjs --json             the same in a few words each (title, command, time), for the docs portal
 //   node workflow/tools/stage.mjs --enter run|market   start a stage: the kit's update brings that stage's folder (docs/run/ with
 //                                                      its guides, docs/market/), from the kit on this computer (git config workflow.kit)
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
@@ -13,7 +12,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { listCards } from './lib/board.mjs';
 import { shipping } from './lib/retro.mjs';
-import { BEFORE_DEPLOY, readRoadmap, stageItems, stageNudges } from './lib/stage.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
+import { BEFORE_DEPLOY, readRoadmap, stageNudges } from './lib/stage.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { ghRun } from './lib/gh.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return null; } };
@@ -77,9 +76,5 @@ const facts = {
   roadmap,
   daysSinceRetro: lastRetro ? Math.floor((Date.now() / 1000 - Number(lastRetro)) / 86400) : null,
 };
-// --json: the same in a few words each, for the docs portal (lib/stage.mjs, stageItems)
-if (process.argv.includes('--json')) console.log(JSON.stringify(stageItems(facts)));
-else {
-  const lines = stageNudges(facts);
-  if (lines.length) console.log(lines.map((l) => `stage: ${l}`).join('\n'));
-}
+const lines = stageNudges(facts);
+if (lines.length) console.log(lines.map((l) => `stage: ${l}`).join('\n'));

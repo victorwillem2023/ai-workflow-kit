@@ -47,6 +47,9 @@ export function addModuleSections({ kit, target, modules, markFile, fill, markAb
  * after its own and in its own layout (its own win, except npm's placeholder test). Then a tsconfig.json that was there before and
  * checks nothing by itself (a framework starter's: "files": [] and references) gets the gate its own, tsconfig.gate.json.
  */
+// the kit's scripts for tools it no longer ships, with the exact line it wrote (one the owner changed is theirs and stays)
+const RETIRED_SCRIPTS = { portal: 'node workflow/tools/portal.mjs' };
+
 export function writeScripts({ kit, target, prefix, lang, langs, modules, absentScripts, gateOnly, done }) {
   const pkgPath = join(target, 'package.json');
   const scripts = JSON.parse(readFileSync(join(kit, 'starter', 'package-scripts.json'), 'utf8'));
@@ -58,6 +61,8 @@ export function writeScripts({ kit, target, prefix, lang, langs, modules, absent
   if (gateOnly) for (const name of Object.keys(scripts)) if (!MINIMAL_SCRIPTS.includes(name)) delete scripts[name];
   const own = { ...(pkg.scripts ?? {}) };
   if (/no test specified/.test(own.test ?? '')) delete own.test;
+  // a script an older kit wrote for a tool it no longer ships: removed while it is still the kit's own line
+  for (const [name, cmd] of Object.entries(RETIRED_SCRIPTS)) if (own[name] === cmd) { delete own[name]; done.removed.push(`package.json: npm run ${name}`); }
   pkg.scripts = { ...own, ...Object.fromEntries(Object.entries(scripts).filter(([k]) => !(k in own))) };
   const writePkg = () => {
     const was = existsSync(pkgPath) ? readFileSync(pkgPath, 'utf8') : null;

@@ -1,5 +1,5 @@
 // The pages the owner sees without asking, one standalone HTML file each (lib/showpage.mjs opens it): everything inline, no
-// network, no portal. The change page (npm run picture -- <topic> --built, and every hand-over): the session's real diff as a
+// network. The change page (npm run picture -- <topic> --built, and every hand-over): the session's real diff as a
 // graph of files grouped by the app's parts, added green, changed orange, removed red, and the files that use a changed one grey;
 // the imports as arrows, a link a project rule forbids red with the rule's reason; a click on a file shows its before and after
 // (unified or side by side, only the changed stretches open); the review's findings pinned to their files. The plan page
