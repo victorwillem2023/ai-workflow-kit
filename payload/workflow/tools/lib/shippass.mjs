@@ -55,7 +55,8 @@ export function isTreeish(dir, ref) {
 export function untrackedInputs(dir) {
   const h = createHash('sha1').update(existsSync(join(dir, '.env')) ? readFileSync(join(dir, '.env')) : '');
   const specs = join(dir, 'workflow/specs');
-  if (existsSync(specs)) for (const f of readdirSync(specs).sort()) { const p = join(specs, f); if (statSync(p).isFile()) h.update(`\0${f}\0`).update(readFileSync(p)); }
+  // the pages the tools make there (board, change and plan pages, .html) are no input of the gate
+  if (existsSync(specs)) for (const f of readdirSync(specs).sort()) { const p = join(specs, f); if (!f.endsWith('.html') && statSync(p).isFile()) h.update(`\0${f}\0`).update(readFileSync(p)); }
   return h.digest('hex');
 }
 

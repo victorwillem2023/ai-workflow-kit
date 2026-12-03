@@ -21,7 +21,7 @@ then stop.
 ## Asked which cards go together
 
 "Which cards go together?", "what can I run side by side?": run `npm run board -- --together` and print its lines as they
-are. Add nothing, read no card or board page, and stop.
+are (its page opens by itself). Add nothing, read no card, and stop.
 
 ## Otherwise: four read-only commands
 
@@ -41,7 +41,7 @@ are. Add nothing, read no card or board page, and stop.
    phase up again when no such line is printed.
 3. **`npm run board -- --next 3`**: the cards to start, best first (the dependency graph first, then the owner's labels).
    - **`today:`**: the free room filled in the goal's order. Offer it first, as one choice in plain words ("Start three things
-     side by side today: ... (/work 561 131 383)"), with its `after:` line; one card at a time is one of the other choices.
+     side by side today: ... (/work 561 131 383)"); what waits is on the page. One card at a time is another choice.
    - **`where you stopped:`**: the line the last session left. Say it first; a fact in it git can tell (pushed, committed, a
      folder or branch) is checked with git first, and git wins.
    - **`unlocked:`**: a card just finished lets another start. Say it first, in one line ("#607 is done, so the refactor #609
@@ -95,10 +95,8 @@ are. Add nothing, read no card or board page, and stop.
 
 ## Faster, together
 
-Each `together, ...` line of `npm run board -- --next` is one offer, with its reason and its command. Pass on at most two
-of them as choices, in plain words: "Do #a and #b together, one change and one check (both small, both on the route page).
-(/work a b)"; "Build #a, and #b right on top of it while you try #a (#b needs #a). (/work a b)"; "Build #a, #b and #c at the
-same time (about as long as the longest, and you try three things at the end). (/work a b c)". No such line: offer none.
+The `together, ...` lines of `npm run board -- --next` are drawn on the board page that opens by itself: offer at most one, in
+plain words, with its command. No such line: none.
 
 ## End with ONE question
 

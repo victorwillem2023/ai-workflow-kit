@@ -48,7 +48,7 @@
 //   --inbox                      open issues not on the board yet (feedback, error alerts); --adopt <number> --label <type>... puts one on it
 // A failure prints one plain sentence and exits 1.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
@@ -68,6 +68,7 @@ import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
 import { areaFiles, calibrate, comingBack, sizedEffort as sizedEffortOf, smallAreas, withSized } from './lib/shipped.mjs';
 import { flowLine, flowsFor, flowsOf } from './lib/flows.mjs';
+import { boardColumns, boardPageHtml } from './lib/boardpage.mjs'; import { showPage } from './lib/showpage.mjs';
 import { codeAdvice, feelLine, filesNamed } from './lib/cardcode.mjs'; import { onPhone, surfacesOf } from './lib/surfaces.mjs';
 import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, laterLines, laterNotes, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
 import { balanceLine, expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
@@ -576,6 +577,21 @@ function notedLater(board, cards, since) {
   try { return r.status === 0 ? laterNotes(JSON.parse(r.stdout), cards, since) : []; } catch { return []; }
 }
 
+/**
+ * The board as a picture (lib/boardpage.mjs), opened where the owner looks (lib/showpage.mjs; --no-open: made, not opened): what is
+ * in progress, what starts now, what waits and why, what comes later, with the goal's cards marked. Nothing to show: one line.
+ */
+function boardPage(config, all, ranked, plan, goal, lines) {
+  const offers = lines.filter((l) => l.startsWith('together, ')).map((l) => l.slice(10)), notes = lines.filter((l) => !l.startsWith('together, '));
+  const data = boardColumns({ ranked, all, plan, startable: STARTABLE, unsorted: TO_SORT, goal: goal?.cards ?? [], types: config.board.types ?? [], repo: config.board.repo });
+  if (!data) { console.log('page: none, no card is in progress or can start'); return; }
+  const main = mainOf(root), file = join(main, 'workflow', 'specs', 'board.html');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, boardPageHtml({ ...data, goal: goal?.name ?? null, start: plan?.sessions.length ? `/work ${plan.sessions.flat().join(' ')}` : null, offers, notes }));
+  const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && resolve(main) !== resolve(root) ? root : null;
+  console.log(argv.includes('--no-open') ? `page: ${file}` : showPage(file, { session }));
+}
+
 /** For --next: the ranking kept to the picked focus while it is not finished, and the lines to say around it. */
 async function withinFocus(config, all, ranked) {
   const board = config.board;
@@ -787,8 +803,11 @@ async function main() {
     const waiting = inbox(all, undefined, toolIssues).length;
     if (waiting) console.log(`(${waiting} open issue${waiting === 1 ? ' is' : 's are'} not on the board yet: npm run board -- --inbox)`);
     // today's plan first (lib/today.mjs), then which of the cards to start go together (lib/together.mjs)
-    if (ranked.length) for (const l of todayLines(await todayFor(board, all, ranked))) console.log(l);
-    for (const l of await togetherFor(board, all, ranked.slice(0, 12))) console.log(l);
+    const plan = ranked.length ? await todayFor(board, all, ranked) : null;
+    if (plan) for (const l of todayLines(plan)) console.log(l);
+    const offers = await togetherFor(board, all, ranked.slice(0, 12));
+    for (const l of offers) console.log(l);
+    boardPage(config, all, ranked, plan, focus.goal, offers);
     for (const l of focus.after) console.log(l);
     // more cards opened than closed this week: said, never asked (lib/focus.mjs)
     const balance = balanceLine(all);
@@ -830,6 +849,7 @@ async function main() {
     if (named.length === 1 && candidates.length) { console.log(besideLine(await todayFor(board, all, candidates), named[0])); return; }
     const lines = await togetherFor(board, all, candidates, { whole: !named.length });
     console.log(lines.length ? lines.join('\n') : 'board: nothing says these go together: one card at a time, best first');
+    if (!named.length) boardPage(config, all, candidates, candidates.length ? await todayFor(board, all, candidates) : null, focus.goal, lines);
   } else if (argv.includes('--room')) {
     // the limit on work in progress, as an exit code: /work and /build ask before they start one more
     // work, not cards: the cards one session carries count once (lib/focus.mjs roomToStart)

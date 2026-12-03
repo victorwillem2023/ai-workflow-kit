@@ -11,3 +11,9 @@ export interface ChangeData {
   findings?: { n: number; text: string; id: string | null; line: number | null }[];
 }
 export function changePageHtml(data: ChangeData): string;
+/** Text made safe for HTML. */
+export function esc(s: unknown): string;
+/** Data as JSON that is safe inside a script element. */
+export function json(v: unknown): string;
+/** A standalone page: its own style and script, nothing loaded from anywhere. */
+export function shell(title: string, css: string, body: string, script?: string): string;

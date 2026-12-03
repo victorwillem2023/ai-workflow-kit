@@ -34,7 +34,7 @@ console.log(tookLines(shippedRecords(process.cwd()), { since: new Date(now.getTi
 console.log(trendLines(shippedRecords(process.cwd()), { now, cards: cardDates(config.board?.repo, new Date(now.getTime() - 28 * 86_400_000)) }).join('\n'));
 
 // the board: what can be started, and what waits off it (the board script does the reading; nothing here asks a model)
-const board = spawnSync(process.execPath, ['workflow/tools/board.mjs', '--next', '3'], { encoding: 'utf8', timeout: 60_000 });
+const board = spawnSync(process.execPath, ['workflow/tools/board.mjs', '--next', '3', '--no-open'], { encoding: 'utf8', timeout: 60_000 });
 console.log(`Next on the board:\n${String(board.stdout || board.stderr).trim().split('\n').filter((l) => !l.startsWith('>')).join('\n')}`);
 
 // "how we will know it worked": the signs whose date has come (/retro asks the owner to look), from docs/PRODUCT.md, where /ship
