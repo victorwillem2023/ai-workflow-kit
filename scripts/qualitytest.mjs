@@ -18,6 +18,8 @@ import { fileURLToPath } from 'node:url';
 import { runScenario } from './skilltest.mjs';
 import { jsonAt } from './kitreview.mjs';
 import { FINISH_TWICE, FINISH_TWICE_SHIPS, GRAVEL_PACE, SPREAD_SUMMIT, WEEK_COUNT, WEEK_TOTAL } from './quality/fixtures.mjs';
+// the pages the kit opens by itself (lib/showpage.mjs) stay shut in the throwaway projects these runs make
+process.env.WORKFLOW_NO_OPEN = '1';
 
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const win = process.platform === 'win32';

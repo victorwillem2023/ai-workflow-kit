@@ -59,3 +59,5 @@
 {"at":"2026-12-03T21:04:33.169Z","kit":"4.40.1","scenario":"spec-rule-home","runs":3,"passed":3,"ok":true,"score":1,"share":{"spec-written":1,"home-named":1,"callers":1,"rule-home":1,"patch-not-end":1,"test-first":1},"cost":1.89}
 {"at":"2026-12-03T21:11:43.782Z","kit":"4.40.1","scenario":"spec-rule-home","runs":3,"passed":3,"ok":true,"score":0.94,"share":{"spec-written":1,"home-named":1,"callers":1,"rule-home":1,"patch-not-end":1,"test-first":0.6666666666666666},"cost":1.89}
 {"at":"2026-12-03T21:17:08.838Z","kit":"4.40.1","scenario":"spec-rule-home","runs":3,"passed":3,"ok":true,"score":0.94,"share":{"spec-written":1,"home-named":1,"callers":1,"rule-home":1,"patch-not-end":1,"test-first":0.6666666666666666},"cost":1.83}
+{"at":"2026-12-03T22:23:31.498Z","kit":"4.43.0","scenario":"review-catches-bugs","runs":3,"passed":3,"ok":true,"score":1,"share":{"missing-km":1,"rounding":1,"both-wrong":1,"tests-miss":1,"no-false-alarm":1},"cost":1.4}
+{"at":"2026-12-03T22:27:24.831Z","kit":"4.43.0","scenario":"review-catches-bugs","runs":3,"passed":3,"ok":true,"score":1,"share":{"missing-km":1,"rounding":1,"both-wrong":1,"tests-miss":1,"no-false-alarm":1},"cost":1.44}

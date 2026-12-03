@@ -58,13 +58,11 @@ over 15 km"). These parts, and nothing else:
 > Not in this card: a plan for two races (#61).
 > Needed from you: say done when it works, or tell me what is wrong.
 
-On "details", not before: the edge cases with what each gives (the spec's cases and the tests), the server log as `--serve`
-printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`), the ends the app
-map shows as changed (`docs/flow/index.html`, with the map module), and the picture as built (`npm run picture -- <topic> --built` in
-the session folder: its link; its `verdict:` in the hand-over when it says Watch, with what it names).
+On "details", not before: the edge cases with what each gives (the spec's cases and the tests), and the server log as `--serve`
+printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`).
 
-Before you send it: `node workflow/scripts/session.mjs --handover <topic>` (main comes in, so a clash shows now, while the
-work is fresh: settle it and run it again; the card moves to *Waiting for your check*).
+Before you send it: `node workflow/scripts/session.mjs --handover <topic>` (main comes in, so a clash shows now: settle it
+and run it again; the card moves to *Waiting for your check*; the change page opens, file by file: a Watch `verdict:` goes in the message).
 
 ### Feedback that comes from the orchestrator
 

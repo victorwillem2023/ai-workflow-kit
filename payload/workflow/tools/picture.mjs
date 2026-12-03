@@ -4,24 +4,28 @@
 //   npm run picture -- <topic>                  from the spec's "Files that change" (and its "Extends:" line)
 //   npm run picture -- <topic> --files a,b      a plan with no spec: the files it will change or add
 //   npm run picture -- <topic> --built          in the session folder: the change as it is (new links, links the rules forbid),
-//                                                beside the plan: built as planned filled, planned but not built grey, not in the plan red
+//                                                beside the plan: built as planned filled, planned but not built grey, not in the plan red;
+//                                                and the change page, file by file (lib/changepage.mjs), with the review's findings
+//   --no-open                                   make the page, open nothing (it opens by itself: lib/showpage.mjs)
 //   npm run picture -- --app [--part src/x] --print   the whole app, or one part opened (the portal's /app and /app?part=<part>)
-// It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), the portal link
-// and the facts; the page itself is workflow/specs/<topic>.picture.md (or .built.md).
+// It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), where its page
+// opened and the facts; the pages are workflow/specs/<topic>.picture.html (or .change.html), and .picture.md (.built.md) for the portal.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildGraph, projectAliases } from './lib/graph.mjs';
 import { findViolations } from './lib/boundaries.mjs';
 import { doorRules } from './lib/seams.mjs';
 import { resolvePath, specFiles } from './lib/claims.mjs';
 import { extendsLineOf } from './lib/extends.mjs';
-import { appPage, appPicture, changePicture, extendsOf, flowSteps, names, partOf, partPage, picturePage, stepOf } from './lib/picture.mjs';
+import { appPage, appPicture, changePicture, extendsOf, flowSteps, names, partName, partOf, partPage, picturePage, stepOf } from './lib/picture.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
-
+import { changePageHtml, findingsOf, parsePatch, planPageHtml } from './lib/changepage.mjs';
+import { showPage } from './lib/showpage.mjs';
+import { GENERATED } from './lib/shipped.mjs';
 // core.quotePath off: a name with an accent comes back as written, not quoted
 const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
 const root = git('rev-parse', '--show-toplevel') || process.cwd();
@@ -87,11 +91,11 @@ if (whole) {
 
 const spec = read(join(root, 'workflow/specs', topic + '.md')) ?? read(join(main, 'workflow/specs', topic + '.md'));
 let changed = [], fresh = [], links = [], wrong = [], others = [], gone = [], planned = null;
-let isNew = (f) => !existsSync(f), wasDeleted = new Set();
+let isNew = (f) => !existsSync(f), wasDeleted = new Set(), base = '';
 const diffstat = new Map();
 let imports = graph.imports;
 if (built) {
-  const base = git('merge-base', MAIN, 'HEAD');
+  base = git('merge-base', MAIN, 'HEAD');
   if (!base) { console.log('picture: no ' + MAIN + ' to compare with: run --built in the session folder'); process.exit(1); }
   const status = git('diff', '--name-status', '--no-renames', base).split('\n').filter(Boolean).map((l) => l.split('\t'));
   const added = new Set([...status.filter(([s]) => s === 'A').map(([, f]) => f), ...git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean)]);
@@ -152,13 +156,60 @@ const hot = changed.map((f) => {
 // a broken rule says why it is there (its "why" in the config), and the parts go by the project's own names ("parts")
 const whyOf = new Map((config.boundaries ?? []).map((b) => [b.name, b.why]));
 const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wrong: wrong.map((v) => ({ ...v, why: whyOf.get(v.rule) })), seam, hot, names: partNames, others, gone, flow, planned });
-const page = picturePage({ topic, built, compared: pic.compared, mermaid: pic.mermaid, inside: pic.inside, verdict: pic.verdict, facts: pic.facts, files: [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))], diffstat });
+const pageFiles = [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))];
+const page = picturePage({ topic, built, compared: pic.compared, mermaid: pic.mermaid, inside: pic.inside, verdict: pic.verdict, facts: pic.facts, files: pageFiles, diffstat });
 const out = join(main, 'workflow/specs', topic + (built ? '.built.md' : '.picture.md'));
 mkdirSync(join(main, 'workflow/specs'), { recursive: true });
 writeFileSync(out, page);
-const port = config.portal?.port ?? (config.session?.mainPort ?? 8787) - 1;
 // the picture in one line first: the plan and the hand-over show it in the chat as it is
 if (pic.verdict) console.log('verdict: ' + pic.verdict.word + ': ' + pic.verdict.text);
 if (pic.line) console.log('line: ' + pic.line);
-console.log('picture: http://127.0.0.1:' + port + '/change/' + topic + (built ? '/built' : '') + ' (npm run portal starts the portal when it is not running)');
+// its page, opened where the owner looks: in a session with Orca its own browser tab, else the browser (lib/showpage.mjs)
+const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && resolve(root) !== main ? root : null;
+const html = join(main, 'workflow/specs', topic + (built ? '.change.html' : '.picture.html'));
+const pageOf = built ? changeData() : pic.mermaid ? planPageHtml({ topic, verdict: pic.verdict, mermaid: pic.mermaid, inside: pic.inside, facts: pic.facts, files: pageFiles,
+  intro: "Made from the plan, before anything is built. An arrow: that part needs the one it points to. Orange: changes. Green: new. Red: breaks one of the project's rules." }) : null;
+if (pageOf) { writeFileSync(html, pageOf); console.log(args.includes('--no-open') ? 'page: ' + html : showPage(html, { session })); }
+else { rmSync(html, { force: true }); console.log('page: none, ' + (built ? 'nothing changed against ' + MAIN + ' yet' : 'no part of the app changes')); }
 for (const f of pic.facts) console.log('  ' + f);
+
+/** The change page's data, from the real diff against main (lib/changepage.mjs), as HTML; null when nothing changed. */
+function changeData() {
+  const raw = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 }); } catch { return ''; } };
+  // counted as the finish counts them (lib/shipped.mjs): a binary or a generated file is left out, a new file is all added lines
+  const rows = git('diff', '--numstat', '--no-renames', base).split('\n').filter(Boolean).map((l) => l.split('\t'));
+  // a file each: a repository git does not know comes as its folder, which is no file to show
+  const loose = git('ls-files', '--others', '--exclude-standard').split('\n').filter((f) => f && !f.endsWith('/') && existsSync(f) && statSync(f).isFile());
+  for (const f of loose) { const t = read(f); rows.push(t == null || t.slice(0, 8000).includes('\0') ? ['-', '-', f] : [String((t.match(/\n/g)?.length ?? 0) + (t && !t.endsWith('\n') ? 1 : 0)), '0', f]); }
+  const kept = rows.filter(([a, , f]) => a !== '-' && !GENERATED.test(f));
+  if (!kept.length) return null;
+  const paths = kept.map((r) => r[2]), inChange = new Set(paths);
+  const lines = {};
+  const known = paths.filter((f) => !loose.includes(f));
+  for (let i = 0; i < known.length; i += 40) Object.assign(lines, parsePatch(raw('diff', '-U100000', '--no-color', '--no-ext-diff', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', base, '--', ...known.slice(i, i + 40)), known.slice(i, i + 40)));
+  for (const f of loose) if (inChange.has(f)) { const t = (read(f) ?? '').replace(/\r\n/g, '\n'); lines[f] = (t.endsWith('\n') ? t.slice(0, -1) : t).split('\n').map((l) => ['+', l]); }
+  // what the plan named, as written: a file of the app it did not name needs a look
+  const named = new Set(specFiles(spec ?? '').flatMap(full));
+  const nodes = kept.map(([a, d, f], i) => ({ id: 'n' + i, path: f, part: partOf(f), kind: isNew(f) ? 'added' : wasDeleted.has(f) ? 'removed' : 'changed', added: Number(a), removed: Number(d), unplanned: named.size > 0 && inApp(f) && !named.has(f), lines: lines[f] ?? null }));
+  const idOf = new Map(nodes.map((n) => [n.path, n.id]));
+  const add = (f, kind = 'affected') => { if (!idOf.has(f)) { const n = { id: 'n' + nodes.length, path: f, part: partOf(f), kind, added: 0, removed: 0, lines: null }; nodes.push(n); idOf.set(f, n.id); } return idOf.get(f); };
+  // the files that use a changed one, most-linked first, at most 40
+  const users = [...graph.imports].filter(([f]) => !inChange.has(f)).map(([f, tos]) => [f, tos.filter((t) => inChange.has(t)).length]).filter(([, n]) => n).sort((x, y) => y[1] - x[1]);
+  for (const [f] of users.slice(0, 40)) add(f);
+  const bad = new Map(wrong.map((v) => [v.file + '\t' + v.target, { rule: v.rule, why: whyOf.get(v.rule) ?? '' }]));
+  for (const v of wrong) { add(v.file); add(v.target); }
+  const links = [];
+  for (const n of [...nodes]) for (const t of graph.imports.get(n.path) ?? []) if (idOf.has(t)) links.push({ from: n.id, to: idOf.get(t), bad: bad.get(n.path + '\t' + t) ?? null });
+  // the parts left to right as they need each other: a part before the ones it uses
+  const parts = [...new Set(nodes.map((n) => n.part))], layer = new Map(parts.map((p) => [p, 0]));
+  const partById = new Map(nodes.map((n) => [n.id, n.part]));
+  for (let k = 0; k < parts.length; k++) for (const l of links) { const a = partById.get(l.from), b = partById.get(l.to); if (a !== b) layer.set(b, Math.max(layer.get(b), Math.min(parts.length, layer.get(a) + 1))); }
+  // the app's own parts first, then the rest (docs, tests, scripts)
+  const own = new Set(nodes.filter((n) => inApp(n.path)).map((n) => n.part));
+  parts.sort((x, y) => Number(own.has(y)) - Number(own.has(x)) || layer.get(x) - layer.get(y) || x.localeCompare(y));
+  // the review's list (/review step 3): not a .md file, so the gate still finds the one spec in the folder
+  const review = read(join(root, 'workflow/specs', topic + '.review.txt')) ?? read(join(main, 'workflow/specs', topic + '.review.txt'));
+  const findings = findingsOf(review, nodes.map((n) => n.path)).map((f) => ({ n: f.n, text: f.text, id: f.path ? idOf.get(f.path) : null, line: f.line }));
+  return changePageHtml({ topic, verdict: pic.verdict, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
+    skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
+}

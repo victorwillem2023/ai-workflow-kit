@@ -1,4 +1,5 @@
 export function partOf(file: string): string;
+export function partName(part: string, own?: Record<string, string>): string;
 export function extendsOf(line: string | null | undefined): { seam: string; kind: string | null; fresh?: boolean } | null;
 export interface PictureInput {
   files?: string[]; imports?: Map<string, string[]>; changed?: string[]; fresh?: string[];

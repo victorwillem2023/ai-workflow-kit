@@ -1,13 +1,13 @@
 ---
 name: review
-description: Review a finished {{PROJECT}} build with fresh eyes before it ships ("/review <topic>"): reads only the spec and the diff, and says in plain words what does not match. Read-only; never fixes, never commits.
+description: Review a finished {{PROJECT}} build with fresh eyes before it ships ("/review <topic>"): reads only the spec and the diff, and says in plain words what does not match. Changes no code, never fixes or commits.
 model: opus
 ---
 
 # /review <topic>
 
-`/ship` runs this by itself, in a subagent that has not seen the build; the owner can also run it in a new chat. Never run it
-in the chat that built the feature: the builder does not grade its own work. Change no file.
+`/ship` runs this by itself, in a subagent that has not seen the build; the owner can also run it in a new chat. Never in the
+chat that built it: the builder does not grade its own work. Change no file but the list (step 3).
 Work in the session folder `../{{PREFIX}}-<topic>`.
 
 ## 1. Read
@@ -20,12 +20,12 @@ Work in the session folder `../{{PREFIX}}-<topic>`.
    new feature is mostly new files, so read each one that matters, whole (never `git add` them to see them: a later
    `--catch-up` would refuse).
 4. **Beside it**: `node workflow/scripts/session.mjs --beside <topic>`: what the sessions changing the same files decide there.
-5. **The picture as built**: `npm run picture -- <topic> --built`: a red link, or a part the spec does not name, is a finding.
+5. **As built**: `npm run picture -- <topic> --built --no-open`: a red link, or a part the spec does not name, is a finding.
 
 ## 2. Answer these
 
 Each answer that is no comes with the file and line. **In a prototype** (`npm run levels`) whose spec answers no to every
-Security trigger, answer the first three groups only, not *Safety* or *The person using it*.
+Security trigger, answer the first three groups only.
 
 **Does it do the job, and only the job?**
 - **Does it do what the spec says the user sees?** Name anything missing, and anything built that the spec never asked for.
@@ -96,14 +96,12 @@ A short list, worst first, in plain words, with one example each. Say "nothing f
 > 2. The test buys without a voucher, so it would not catch 1 (tests/basket.test.ts). (tests)
 > Needed from you: a yes to send both back to the build.
 
-Run by `/ship`, no owner waits: leave out the last line.
-
- Do not suggest extra
-features or clean-ups.
+Run by `/ship`, no owner waits: leave out the last line. No extra features or clean-ups. Save the list to
+`workflow/specs/<topic>.review.txt` and run it without `--no-open`: it pins each finding.
 
 End each finding with its kind in brackets, one of: `missing` (the spec asked for it), `extra` (built, never asked for),
 `tests` (bent, or would not catch its mistake), `two-ways` (a second way of doing one job, the design not taken),
 `messier`, `rule-copied` (or a rule with no row), `safety`, `data`, `other`. `/ship` counts them per card
-(`npm run shipped`), so a kind that keeps coming back is seen and caught earlier, in the plan.
+(`npm run shipped`) to catch a kind that keeps coming back in the plan.
 
 **This project's own**: when `.claude/project/review.md` exists, read it before you start: it holds this project's own steps and rules for /review, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).

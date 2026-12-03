@@ -14,11 +14,10 @@
 // seen in its sidebar and on the phone) and its state follows the card (in progress, in review). Orca that cannot be reached is one
 // warning line, never a stop: the folder is then made next to the main one, as without an orchestrator. ORCA: not yet tried in a real project.
 // WORKFLOW_ORCA (tests): a node script that stands in for the orca command.
-import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, lstatSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { git, gitQuiet, main, sessionCfg, worktrees, sameDir, FIRST_PORT, SESSION_ENV, usedPorts, free, warmTypecheck, bringSpec, cardOf, moveAndSay, stopServer } from './session-core.mjs';
-import { unlinkModules } from './session-stop.mjs'; import { MAIN } from '../tools/lib/branch.mjs'; import { noteSessionFolder } from '../tools/lib/sessionfiles.mjs'; import { checkClaims } from './session-claims.mjs';
+import { unlinkModules } from './session-stop.mjs'; import { orcaRun, quoted } from '../tools/lib/orca.mjs'; import { MAIN } from '../tools/lib/branch.mjs'; import { noteSessionFolder } from '../tools/lib/sessionfiles.mjs'; import { checkClaims } from './session-claims.mjs';
 
 /** Who makes the session folders and runs the agents in them: 'orca', or '' (the kit itself, in folders next to the main one). */
 export const ORCHESTRATOR = String(sessionCfg.orchestrator ?? '').toLowerCase() === 'orca' ? 'orca' : '';
@@ -108,19 +107,6 @@ export const sessionNote = (cards, port) => [cards ? `card #${String(cards).spli
 // ---- Orca (https://orca.dev): its command line, as its own guide for agents gives it (skill-guides/orca-cli.md) ----
 let orcaDown = false;
 let active = ORCHESTRATOR === 'orca'; // --connect orca switches it on for its own run, before the setting is read again
-const quoted = (a) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `"${String(a).replace(/"/g, '\\"')}"`);
-
-/** Runs orca with `args`: spawnSync's result. On Windows the command may be a .cmd file, which needs a shell (the arguments are quoted). */
-export function orcaRun(args, { timeout = 30000 } = {}) {
-  const custom = process.env.WORKFLOW_ORCA;
-  const opts = { encoding: 'utf8', windowsHide: true, maxBuffer: 16 << 20, timeout };
-  if (custom) return spawnSync(process.execPath, [custom, ...args], opts);
-  const res = spawnSync('orca', args, opts);
-  if (res.error?.code !== 'ENOENT' || process.platform !== 'win32') return res;
-  // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
-  return spawnSync(['orca', ...args.map(quoted)].join(' '), { ...opts, shell: true });
-}
-
 /** orca's answer as JSON, or null with the reason in `why` (not installed, not running, refused). After one failure it is not asked again. */
 export function orca(args, why = {}, { extra = false } = {}) {
   if (orcaDown) return null;

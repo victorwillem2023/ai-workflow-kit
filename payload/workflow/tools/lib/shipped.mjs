@@ -17,7 +17,7 @@ const SAY = { missing: 'something the spec asked for was missing', extra: 'somet
   'two-ways': 'a second way of doing one job', messier: 'code that grew messier to fit the change', 'rule-copied': 'a rule written a second time', safety: 'a safety finding', data: 'an unsafe data change', other: 'another finding' };
 const EFFORTS = ['small', 'medium', 'large'];
 // files a script writes: they say nothing about the size of the work
-const GENERATED = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|go\.sum|uv\.lock)$|^docs\/(MAP|README)\.md$/;
+export const GENERATED = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|go\.sum|uv\.lock)$|^docs\/(MAP|README)\.md$/;
 
 const median = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));

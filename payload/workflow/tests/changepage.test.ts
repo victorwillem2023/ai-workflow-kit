@@ -1,0 +1,145 @@
+// The change page (workflow/tools/picture.mjs --built, lib/changepage.mjs): made from a real diff against main in a throwaway
+// project, its files as added, changed, removed and affected, a link a rule forbids in red, the review's findings pinned, a file's
+// text kept as text; nothing changed, no page; opened in a session's Orca tab or the browser, and a hand-over that still goes
+// through when nothing can open it.
+import { after, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { changePageHtml, findingsOf, parsePatch } from '../../workflow/tools/lib/changepage.mjs';
+import { git as sgit, makeRepo, ran, roots, run } from './session-repo';
+
+const made: string[] = [];
+after(() => { for (const d of [...made, ...roots]) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', WORKFLOW_NO_OPEN: '' };
+const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const put = (dir: string, f: string, text: string) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); };
+const HOSTILE = '</script><img src=x onerror="alert(1)">';
+
+/** A project on main (screens, rules, data), and a branch "tidy" that adds, changes and removes a file and breaks a rule. */
+function project(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'changepage '));
+  made.push(dir);
+  cpSync(resolve('workflow/tools'), join(dir, 'workflow/tools'), { recursive: true });
+  put(dir, 'workflow/config.json', JSON.stringify({ roots: ['src'], tests: 'tests/**/*.test.ts', parts: { 'src/core': 'Prices' },
+    boundaries: [{ name: 'core-not-web', from: 'src/core/**', forbid: ['src/web/**'], why: 'The prices never reach into the screens' }] }));
+  put(dir, '.gitignore', 'workflow/specs/\n');
+  put(dir, 'src/core/total.ts', 'export const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);\n');
+  put(dir, 'src/core/old.ts', 'export const old = 1;\n');
+  put(dir, 'src/web/view.ts', 'export const view = 1;\n');
+  put(dir, 'src/web/basket.ts', "import { total } from '../core/total';\nexport const shown = total([1]);\n");
+  put(dir, 'src/data/store.ts', "import { total } from '../core/total';\nexport const kept = total([2]);\n");
+  git(dir, 'init', '-q', '-b', 'main'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'start');
+  git(dir, 'checkout', '-qb', 'tidy');
+  put(dir, 'src/core/total.ts', "import { view } from '../web/view';\nexport const total = (xs: number[]) => xs.reduce((a, b) => a + b, view - 1);\n// " + HOSTILE + '\n');
+  rmSync(join(dir, 'src/core/old.ts'));
+  // a repository of its own inside, which git lists as a folder
+  mkdirSync(join(dir, 'vendor/lib'), { recursive: true }); git(join(dir, 'vendor/lib'), 'init', '-q'); put(dir, 'vendor/lib/x.ts', 'x\n'); git(join(dir, 'vendor/lib'), 'add', '-A'); git(join(dir, 'vendor/lib'), 'commit', '-qm', 'x');
+  put(dir, 'src/core/deal.ts', "export const deal = (n: number) => n - 1;\n");
+  return dir;
+}
+const picture = (dir: string, extra: Record<string, string> = {}, ...a: string[]) => spawnSync(process.execPath, ['workflow/tools/picture.mjs', 'tidy', '--built', ...a], { cwd: dir, env: { ...ENV, ...extra }, encoding: 'utf8' });
+const dataOf = (html: string) => JSON.parse(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(html)![1]);
+/** A node script that stands in for a program: it writes its arguments to a log and answers as told. */
+function stub(dir: string, name: string, body: string): string { const f = join(dir, name + '.cjs'); writeFileSync(f, "const fs=require('fs');fs.appendFileSync(process.env.STUB_LOG,JSON.stringify(process.argv.slice(2))+'\\n');" + body); return f; }
+const calls = (log: string) => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as string[]) : []);
+
+describe('the change page', () => {
+  it('shows each file as added, changed, removed or affected, the forbidden link red with its reason, and a file\'s text as text', () => {
+    const dir = project();
+    put(dir, 'workflow/specs/tidy.review.txt', '1. The total counts the deal twice (src/core/total.ts:2). (missing)\n2. Nothing pins it in a test. (tests)\n');
+    // the owner's own git settings never change how the diff is read
+    const r = picture(dir, { WORKFLOW_NO_OPEN: '1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'diff.noprefix', GIT_CONFIG_VALUE_0: 'true' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const file = join(dir, 'workflow/specs/tidy.change.html');
+    assert.match(r.stdout, /^page: .*tidy\.change\.html$/m);
+    const html = readFileSync(file, 'utf8');
+    const d = dataOf(html);
+    const kind = (p: string) => d.nodes.find((n: { path: string }) => n.path === p)?.kind;
+    assert.deepEqual([kind('src/core/deal.ts'), kind('src/core/total.ts'), kind('src/core/old.ts'), kind('src/data/store.ts'), kind('src/web/basket.ts')], ['added', 'changed', 'removed', 'affected', 'affected']);
+    assert.equal(d.parts.find((p: { part: string }) => p.part === 'src/core').name, 'Prices', 'a part goes by the project\'s own name');
+    assert.deepEqual([d.totals.files, d.totals.added, d.totals.removed], [3, 4, 2]);
+    const id = (p: string) => d.nodes.find((n: { path: string }) => n.path === p).id;
+    const red = d.links.find((l: { from: string; to: string }) => l.from === id('src/core/total.ts') && l.to === id('src/web/view.ts'));
+    assert.equal(red?.bad?.why, 'The prices never reach into the screens');
+    assert.equal(d.links.find((l: { from: string }) => l.from === id('src/data/store.ts'))?.bad, null, 'a link no rule forbids is plain');
+    // the review's first finding is pinned to its file and line, the second names none and is only listed
+    assert.deepEqual(d.findings.map((f: { id: string | null; line: number | null }) => [f.id, f.line]), [[id('src/core/total.ts'), 2], [null, null]]);
+    // the hostile line is data, never markup: the page holds it only escaped
+    assert.ok(!html.includes(HOSTILE), 'the file\'s text never reaches the page as markup');
+    assert.ok(d.nodes.find((n: { path: string }) => n.path === 'src/core/old.ts').lines.length, 'a changed file has its lines');
+    assert.ok(d.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').lines.some((l: string[]) => l[0] === '+' && l[1].includes(HOSTILE)));
+    assert.doesNotMatch(html, /<(?:link|img)[^>]+(?:src|href)="https?:/, 'nothing is loaded from the internet');
+  });
+  it('makes no page when nothing changed against main, and says so in one line', () => {
+    const dir = project();
+    git(dir, 'checkout', '-q', '--', '.'); git(dir, 'clean', '-qfd', 'src'); git(dir, 'reset', '-q', '--hard');
+    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^page: none, nothing changed against main yet$/m);
+    assert.equal(existsSync(join(dir, 'workflow/specs/tidy.change.html')), false);
+  });
+  it('opens in the browser, and when nothing can open it the command still ends well with the file\'s path', () => {
+    const dir = project();
+    const log = join(dir, 'open.log');
+    const ok = picture(dir, { WORKFLOW_OPEN: stub(dir, 'open-ok', ''), STUB_LOG: log });
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.match(ok.stdout, /^page: .*tidy\.change\.html \(open in the browser\)$/m);
+    assert.equal(calls(log)[0][0], pathToFileURL(join(dir, 'workflow/specs/tidy.change.html')).href);
+    const no = picture(dir, { WORKFLOW_OPEN: stub(dir, 'open-no', 'process.exit(1)'), STUB_LOG: log });
+    assert.equal(no.status, 0, no.stderr);
+    assert.match(no.stdout, /^page: .*tidy\.change\.html \(could not open it: open the file in a browser\)$/m);
+  });
+  it('opens in the session\'s own Orca tab, and a second run reloads that tab instead of adding one', () => {
+    const dir = project();
+    git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'tidy'); git(dir, 'checkout', '-q', 'main');
+    const cfg = JSON.parse(readFileSync(join(dir, 'workflow/config.json'), 'utf8'));
+    writeFileSync(join(dir, 'workflow/config.json'), JSON.stringify({ ...cfg, session: { orchestrator: 'orca' } }));
+    git(dir, 'commit', '-qam', 'orca');
+    const wt = join(dir, 'wt'); git(dir, 'worktree', 'add', '-q', wt, 'tidy');
+    writeFileSync(join(wt, 'workflow/config.json'), JSON.stringify({ ...cfg, session: { orchestrator: 'orca' } }));
+    const log = join(dir, 'orca.log');
+    const url = pathToFileURL(join(dir, 'workflow/specs/tidy.change.html')).href;
+    const orca = stub(dir, 'orca', "const a=process.argv.slice(2);console.log(JSON.stringify(a[0]==='tab'&&a[1]==='list'?{result:{tabs:JSON.parse(process.env.TABS||'[]')}}:{ok:true}))");
+    const first = spawnSync(process.execPath, [join(dir, 'workflow/tools/picture.mjs'), 'tidy', '--built'], { cwd: wt, env: { ...ENV, WORKFLOW_ORCA: orca, STUB_LOG: log }, encoding: 'utf8' });
+    assert.match(first.stdout, /\(open in the session's browser tab\)/, first.stdout + first.stderr);
+    const made1 = calls(log).find((c) => c[0] === 'tab' && c[1] === 'create')!;
+    assert.deepEqual([made1[2], made1[3], made1[4], made1[6]], ['--url', url, '--worktree', '--focus']);
+    assert.match(made1[5], /^path:.*wt$/, 'in the session folder\'s own tab');
+    writeFileSync(log, '');
+    spawnSync(process.execPath, [join(dir, 'workflow/tools/picture.mjs'), 'tidy', '--built'], { cwd: wt, env: { ...ENV, WORKFLOW_ORCA: orca, STUB_LOG: log, TABS: JSON.stringify([{ browserPageId: 'p1', url }]) }, encoding: 'utf8' });
+    assert.deepEqual(calls(log).map((c) => c.slice(0, 2).join(' ')), ['tab list', 'reload --page', 'tab switch']);
+  });
+  it('reads a diff and the review\'s findings, and a big change is drawn only as it is clicked', () => {
+    const patch = 'diff --git a/src/a b.ts b/src/a b.ts\nindex 1..2 100644\n--- a/src/a b.ts\n+++ b/src/a b.ts\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n\\ No newline at end of file\ndiff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n';
+    assert.deepEqual(parsePatch(patch, ['src/a b.ts', 'logo.png']), { 'src/a b.ts': [[' ', 'keep'], ['-', 'old'], ['+', 'new']], 'logo.png': null });
+    assert.deepEqual(findingsOf('> 1. A voucher shows the old total (web/basket.ts:41). (missing)\n>    It adds the prices itself.\n', ['src/web/basket.ts']),
+      [{ n: 1, text: 'A voucher shows the old total (web/basket.ts:41). (missing) It adds the prices itself.', path: 'src/web/basket.ts', line: 41 }]);
+    const nodes = Array.from({ length: 100 }, (_, i) => ({ id: 'n' + i, path: 'src/core/f' + i + '.ts', part: 'src/core', kind: 'added' as const, added: 30, removed: 0, lines: Array.from({ length: 30 }, (_, k) => ['+', 'line ' + k] as ['+', string]) }));
+    const html = changePageHtml({ topic: 'big', nodes, parts: [{ part: 'src/core', name: 'Rules' }], totals: { files: 100, added: 3000, removed: 0 } });
+    assert.doesNotMatch(html, /<table/, 'no diff is built before a file is clicked');
+    assert.equal(dataOf(html).nodes.length, 100);
+  });
+});
+
+describe('the hand-over opens the change page', () => {
+  it('still goes through when nothing can open the page, and says where the page is', () => {
+    const r = makeRepo();
+    cpSync(resolve('workflow/tools'), join(r.main, 'workflow/tools'), { recursive: true });
+    sgit(r.main, 'add', '-A'); sgit(r.main, 'commit', '-qm', 'tools'); sgit(r.main, 'push', '-q');
+    ran(r, 'h');
+    writeFileSync(join(r.wt('h'), 'h.txt'), 'being built\n');
+    // the last review's findings, fixed since: the build handed over again shows none of them
+    mkdirSync(join(r.wt('h'), 'workflow/specs'), { recursive: true });
+    writeFileSync(join(r.wt('h'), 'workflow/specs/h.review.txt'), '1. The total is wrong (h.txt:1). (missing)\n');
+    r.env.WORKFLOW_NO_OPEN = ''; r.env.WORKFLOW_OPEN = stub(r.root, 'open-no', 'process.exit(1)'); r.env.STUB_LOG = join(r.root, 'open.log');
+    const h = run(r, '--handover', 'h');
+    assert.ok(h.ok, h.out);
+    assert.match(h.out, /^page: .*h\.change\.html \(could not open it: open the file in a browser\)$/m);
+    assert.equal(existsSync(join(r.wt('h'), 'workflow/specs/h.review.txt')), false);
+    assert.doesNotMatch(readFileSync(join(r.main, 'workflow/specs/h.change.html'), 'utf8'), /The total is wrong/);
+  });
+});
