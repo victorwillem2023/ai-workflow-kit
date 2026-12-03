@@ -21,7 +21,7 @@
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import './lib/frommain.mjs'; // a session folder with an older kit than the main folder's: the main folder's copy runs instead (lib/frommain.mjs)
 import { checkPackages, describeMissing, packagesFix } from '../../workflow/scripts/packages.mjs';
-import { testPlan } from './lib/testplan.mjs';
+import { gateOnlySettings, testPlan } from './lib/testplan.mjs';
 import { errorRuleFindings, notRead } from './lib/errorrules.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
@@ -326,12 +326,16 @@ function adviceOnly() {
 if (flag('--advice')) adviceOnly();
 
 const changed = changedFiles();
+// workflow/config.json changed only in the gate's own settings (lib/testplan.mjs GATE_SETTINGS): the checks read the new
+// values, and no test is picked for it (neither the kit's tests nor, for a file no test names, the whole suite)
+const gateSettings = changed.includes('workflow/config.json') ? gateOnlySettings(gitOk('show', `${base}:workflow/config.json`), readFileSync('workflow/config.json', 'utf8')) : null;
+const forTests = gateSettings ? changed.filter((f) => f !== 'workflow/config.json') : changed;
 // "reach": "direct" in workflow/levels.json: only the tests that import a changed file themselves (never for the whole suite)
-const reach = affectedTests(graph, changed, { isTest, ignore: config.ignoreChanged, isCode, naming: config.testsNaming, depth: levels.reach === 'direct' && !wholeSuite ? 1 : Infinity });
+const reach = affectedTests(graph, forTests, { isTest, ignore: config.ignoreChanged, isCode, naming: config.testsNaming, depth: levels.reach === 'direct' && !wholeSuite ? 1 : Infinity });
 // a language whose tests the gate cannot pick by file (`testPicking: false`): the whole suite, unless only docs changed
-if (config.testPicking === false) { reach.all = changed.some((f) => !matchesAny(f, config.ignoreChanged)); reach.tests = []; }
+if (config.testPicking === false) { reach.all = forTests.some((f) => !matchesAny(f, config.ignoreChanged)); reach.tests = []; }
 // which tests run (lib/testplan.mjs): the kit's own only when the machinery changed (on GitHub too), with --kit or WORKFLOW_KIT_TESTS
-const plan = testPlan({ whole: wholeSuite, unknown: reach.all, reached: reach.tests, allTests: [...graph.files.keys()].filter(isTest), changed,
+const plan = testPlan({ whole: wholeSuite, unknown: reach.all, reached: reach.tests, allTests: [...graph.files.keys()].filter(isTest), changed: forTests,
   forced: Boolean(process.env.WORKFLOW_KIT_TESTS && process.env.WORKFLOW_KIT_TESTS !== '0') || flag('--kit') || config.testPicking === false, matches: matchesAny,
   kitTests: config.kitTests, kitMachinery: config.kitMachinery, skipKit: process.env.WORKFLOW_KIT_TESTS === '0' });
 
@@ -570,7 +574,7 @@ const steps = [
   ['typecheck', () => {
     // a change of only docs and settings (`ignoreChanged`, the files no test is picked for either) cannot break a type: not run
     // again for it (the notes commit, a doc edit). With --all, at /ship in a pilot or in production, and on GitHub it always runs.
-    if (!wholeSuite && !process.env.CI && changed.every((f) => matchesAny(f, config.ignoreChanged))) return { ok: true, note: changed.length ? 'only docs and settings changed: nothing it reads' : 'nothing changed' };
+    if (!wholeSuite && !process.env.CI && forTests.every((f) => matchesAny(f, config.ignoreChanged))) return { ok: true, note: changed.length ? `only docs and settings changed${gateSettings ? ` (the gate's own: ${gateSettings.join(', ')})` : ''}: nothing it reads` : 'nothing changed' };
     return run(config.commands.typecheck);
   }],
   ['tests', () => {

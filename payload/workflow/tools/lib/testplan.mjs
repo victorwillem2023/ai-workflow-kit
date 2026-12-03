@@ -35,3 +35,20 @@ export function testPlan({ whole, unknown, reached, allTests, changed, forced, m
   if (!picked.length) return { mode: 'none', files: [], whole: false, note: `no tests reached by this change${left}` };
   return { mode: 'files', files: picked, whole: false, note: `${picked.length} test files${left}` };
 }
+
+// the settings in workflow/config.json that only say how strict the gate's own checks are: no test reads them, so a change to
+// them alone runs no test (it ran the kit's tests and, with no test naming the file, the whole suite)
+export const GATE_SETTINGS = ['size', 'functions', 'untested', 'width', 'budget', 'testSeconds', 'scope', 'copies', 'naming',
+  'ratchets', 'failTailLines', 'boundaries', 'docs', 'ignoreChanged'];
+
+/**
+ * The top-level settings that differ between two texts of workflow/config.json, when every one of them is a gate setting
+ * (`keys`): those keys, sorted; null when another setting changed too, nothing changed, or a text is missing or not JSON.
+ */
+export function gateOnlySettings(before, after, keys = GATE_SETTINGS) {
+  let b, a;
+  try { b = JSON.parse(before); a = JSON.parse(after); } catch { return null; }
+  if (!b || !a || typeof b !== 'object' || typeof a !== 'object') return null;
+  const moved = [...new Set([...Object.keys(b), ...Object.keys(a)])].filter((k) => JSON.stringify(b[k]) !== JSON.stringify(a[k])).sort();
+  return moved.length && moved.every((k) => keys.includes(k)) ? moved : null;
+}

@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { matchesAny } from '../../workflow/tools/lib/glob.mjs';
-import { testPlan } from '../../workflow/tools/lib/testplan.mjs';
+import { gateOnlySettings, testPlan } from '../../workflow/tools/lib/testplan.mjs';
 
 const allTests = ['tests/core/plan.test.ts', 'tests/server/goal.test.ts', 'workflow/tests/board.test.ts', 'workflow/tests/session-stack.test.ts'];
 const base = { whole: false, unknown: false, reached: [] as string[], allTests, changed: ['src/core/plan.ts'], forced: false, matches: matchesAny };
@@ -42,5 +42,21 @@ describe('which tests the gate runs', () => {
     const p = testPlan({ ...base, whole: true, allTests: many });
     assert.equal(p.mode, 'files');
     assert.equal(p.files.length, 400);
+  });
+});
+
+describe('a settings change only the gate reads', () => {
+  const was = JSON.stringify({ size: { maxLines: 300 }, naming: { files: 'kebab' }, board: { wip: 2 }, session: { prefix: 'app' } }, null, 2);
+  const now = (o: Record<string, unknown>) => JSON.stringify({ ...JSON.parse(was), ...o }, null, 2);
+  it('names the gate settings that moved, when nothing else did (layout alone is no change)', () => {
+    assert.deepEqual(gateOnlySettings(was, now({ size: { maxLines: 250 }, naming: { files: 'camel' } })), ['naming', 'size']);
+    assert.deepEqual(gateOnlySettings(was, now({ copies: { minLines: 8 } })), ['copies'], 'a gate setting added');
+    assert.equal(gateOnlySettings(was, JSON.stringify(JSON.parse(was))), null, 'the same settings, laid out otherwise');
+  });
+  it('is null when another setting moved too, or a text is missing or not JSON', () => {
+    assert.equal(gateOnlySettings(was, now({ size: { maxLines: 250 }, board: { wip: 3 } })), null);
+    assert.equal(gateOnlySettings(was, now({ session: { prefix: 'x' } })), null);
+    assert.equal(gateOnlySettings(null, was), null, 'a new settings file');
+    assert.equal(gateOnlySettings(was, '{ not json'), null);
   });
 });
