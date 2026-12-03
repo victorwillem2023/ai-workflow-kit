@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.43.0**: **a settings change only the gate reads no longer runs the kit's own tests.** When `workflow/config.json`
+  changes only in the gate's own settings (sizes, functions, naming, copies, width, budgets, ratchets and the like), a full run
+  (`--all`, `/ship` past a prototype) runs the project's tests without the kit's. Any other setting runs as before.
+  After updating: nothing to do.
 - **4.42.0**: **a code comment that names a file or folder that is gone fails the gate.** The docs step reads the comments
   in the code too: a path under `src/`, `tests/`, `docs/` (the roots the docs are checked for) that no longer exists fails
   in a file the change touches, or when the change removed or moved it; in a monorepo it is looked for from the file's app too.
