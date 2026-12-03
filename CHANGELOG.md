@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.47.0**: **the docs portal is gone.** `/portal` and `npm run portal` are removed, with what only the portal read
+  (`board --next --json`, `phase --json`, `stage.mjs --json`, `picture --app` and `--part`, the `.picture.md` pages). The
+  pages that open by themselves replace it: the change page, the board page, the trouble-spot map. After updating: nothing to
+  do; the update takes the portal's files and its `package.json` line out (a line you changed stays).
 - **4.46.0**: **the trouble-spot map: `/work` on a card the records flag opens where it lands.** A card with a
   `code:` or `step back:` line opens a page by itself: the app's parts, the flagged ones red, and under each the files
   changed most there, how often, and the last ships there. A card on a quiet part opens nothing. One offline page per card
