@@ -29,7 +29,7 @@ line is an offer of its own: cards that go in one session, one after another, or
 
 ## 1. Read the card
 
-`npm run board -- --show <n>`. Never read the whole board. Then check, in this order:
+`npm run board -- --show <n> --spots`. Never read the whole board. Then check, in this order:
 
 - **Closed, or in *Done***: say so and stop.
 - **Someone else's** (assigned to another person, or in *In progress* with their session): say so and stop. In a team, take
@@ -42,12 +42,11 @@ line is an offer of its own: cards that go in one session, one after another, or
   label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
   code does today (`workflow/guides/TAKEOVER.md`, *2. A test before the first change*).
-- **A `step back:`, `code:` or `flow:` line** (`--show` prints them under the address). `step back:`: the part keeps
-  coming back, and that is a stop: the plan's first point is the reshape (in a prototype the short round,
+- **A `step back:`, `code:` or `flow:` line** (`--show` prints them under the address; with `--spots` the first two open a map of
+  the flagged part). `step back:`: a stop: the plan's first point is the reshape (in a prototype the short round,
   `/anatomy <part> short`), and the fix waits for it. Only the owner's own reason lets the fix go first: `npm run board --
-  --skip-step-back <n> "<their words>"`, then plan the fix; never propose the skip yourself. `code:`: a file the card
-  will likely change is costly or keeps coming back; say so in one sentence with what the plan does: reshape or test first when that fits the
-  card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the step of that flow it changes (its job on the page); "no page
+  --skip-step-back <n> "<their words>"`, then plan the fix; never propose the skip yourself. `code:`: one sentence on
+  what the plan does about that file: reshape or test first when that fits the card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the step of that flow it changes (its job on the page); "no page
   yet": its first step writes the page as the code is now, from the skeleton the line names (about 15 minutes, once per
   flow).
 - **What it needs first**: `npm run board -- --graph` shows the tree built from the cards' "Depends on:" lines (with a goal

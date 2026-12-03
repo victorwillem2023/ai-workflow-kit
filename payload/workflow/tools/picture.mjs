@@ -8,11 +8,12 @@
 //                                                and the change page, file by file (lib/changepage.mjs), with the review's findings
 //   --no-open                                   make the page, open nothing (it opens by itself: lib/showpage.mjs)
 //   npm run picture -- --app [--part src/x] --print   the whole app, or one part opened (the portal's /app and /app?part=<part>)
+//   npm run picture -- --trouble '<json>'        the trouble-spot map (lib/troublemap.mjs): { card, why, files, areas }, from board --show
 // It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), where its page
 // opened and the facts; the pages are workflow/specs/<topic>.picture.html (or .change.html), and .picture.md (.built.md) for the portal.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildGraph, projectAliases } from './lib/graph.mjs';
 import { findViolations } from './lib/boundaries.mjs';
@@ -25,6 +26,8 @@ import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
 import { changePageHtml, findingsOf, parsePatch, planPageHtml } from './lib/changepage.mjs';
 import { showPage } from './lib/showpage.mjs';
+import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
+import { shippedRecords } from './lib/codestate.mjs';
 import { GENERATED } from './lib/shipped.mjs';
 // core.quotePath off: a name with an accent comes back as written, not quoted
 const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
@@ -32,11 +35,12 @@ const root = git('rev-parse', '--show-toplevel') || process.cwd();
 process.chdir(root);
 const main = resolve(git('worktree', 'list', '--porcelain').split('\n')[0].replace(/^worktree /, '').trim() || root);
 const args = process.argv.slice(2);
-const topic = args.find((a) => !a.startsWith('--') && !['--files', '--part'].includes(args[args.indexOf(a) - 1]));
+const topic = args.find((a) => !a.startsWith('--') && !['--files', '--part', '--trouble'].includes(args[args.indexOf(a) - 1]));
+const trouble = args.includes('--trouble') ? args[args.indexOf('--trouble') + 1] : null;
 const built = args.includes('--built');
 const whole = args.includes('--app');
 const onePart = args.includes('--part') ? args[args.indexOf('--part') + 1] : null;
-if (!whole && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --app [--print]'); process.exit(1); }
+if (!whole && trouble === null && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --app [--print]'); process.exit(1); }
 const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 // a part's name and what it does: "parts" in the config, a name alone or { name, does }
@@ -66,6 +70,28 @@ const pages = (() => { try { return readdirSync('docs/anatomy').filter((f) => f.
   .map((f) => ({ slug: f.slice(0, -3), ...flowSteps(read(join('docs/anatomy', f))) }))
   // the part a flow lives in: the one holding most of the files its page names
   .map((p) => { const by = new Map(); for (const f of codeFiles) if (p.jobs.some((j) => j.homes.some((h) => names(f, h)))) by.set(partOf(f), (by.get(partOf(f)) ?? 0) + 1); return { ...p, part: [...by].sort((a, b) => b[1] - a[1])[0]?.[0] }; });
+
+// the trouble-spot map: the parts a card lands on that the records flag, red on the app's picture, with what keeps coming back there
+if (trouble !== null) {
+  let t;
+  try { t = JSON.parse(trouble); } catch { console.log('picture: --trouble takes { card, why, files, areas } as JSON'); process.exit(1); }
+  const parts = troubleParts({ records: shippedRecords(root), files: t.files ?? [], areas: t.areas ?? [] });
+  // a page per card: cards started one after another keep their own
+  const file = join(main, 'workflow', 'specs', 'trouble' + (Number(t.card?.number) ? '-' + Number(t.card.number) : '') + '.html');
+  if (!parts.length) { rmSync(file, { force: true }); console.log('page: none, no shipped record says which part of the code that is'); process.exit(0); }
+  const pic = appPicture({ files: codeFiles, imports: graph.imports, names: partNames, does: partDoes, keep: parts.map((p) => p.part) });
+  const html = troublePageHtml({ card: t.card ?? null, why: t.why ?? [], mermaid: troubleMermaid(pic.mermaid, pic.ids, parts.map((p) => p.part), partNames), parts, names: partNames });
+  // the same page opened in the last 10 minutes (the card read twice, by /work and then /spec): not opened again
+  if (read(file) === html && Date.now() - statSync(file).mtimeMs < 10 * 60e3) { console.log('page: ' + file + ' (open already)'); process.exit(0); }
+  mkdirSync(join(main, 'workflow', 'specs'), { recursive: true });
+  writeFileSync(file, html);
+  const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && main !== resolve(root) ? root : null;
+  const said = args.includes('--no-open') ? 'page: ' + file : showPage(file, { session });
+  // not opened: dated back, so the next time opens it
+  if (!/\(open in /.test(said)) utimesSync(file, 0, 0);
+  console.log(said);
+  process.exit(0);
+}
 
 // the whole app (the portal's "How the app is built"): its parts, the kinds it has several of, its rules, what changed most
 if (whole) {

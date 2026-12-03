@@ -47,7 +47,7 @@
 //   --close <number> "<reason>"  close a card the owner decided against, the reason as its last comment
 //   --inbox                      open issues not on the board yet (feedback, error alerts); --adopt <number> --label <type>... puts one on it
 // A failure prints one plain sentence and exits 1.
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -127,10 +127,14 @@ const sizedEffort = (board, label, labels) => sizedEffortOf(label, labels, measu
 const focusOptions = (board) => ({ areas: board.labels?.areas ?? [], firstVersion: board.labels?.milestone?.[0], size: board.focusSize ?? 5, measured: measured() });
 /** For each card given, its "code:" line (lib/cardcode.mjs) or nothing: a Map of card number -> line. */
 function codeLines(config, cards, open) {
+  return new Map([...codeAdvices(config, cards, open)].map(([n, a]) => [n, a.line]));
+}
+/** The same, each as lib/cardcode.mjs gives it ({ file, kind, line }): the file is what the trouble-spot map marks. */
+function codeAdvices(config, cards, open) {
   const spots = codeHotspots(root, config, { n: 12 });
   const records = shippedRecords(root);
   const o = { spots, records, areas: config.board.labels?.areas ?? [], open, health: config.board.health ?? HEALTH, back: comingBack(records).files };
-  return new Map(cards.map((c) => [c.number, codeAdvice(c, o)?.line]).filter(([, l]) => l));
+  return new Map(cards.map((c) => [c.number, codeAdvice(c, o)]).filter(([, a]) => a?.line));
 }
 const upkeepOf = (board, all) => upkeepDue(all, { health: board.health ?? HEALTH, every: board.upkeepEvery ?? 8 });
 
@@ -578,6 +582,23 @@ function notedLater(board, cards, since) {
 }
 
 /**
+ * The trouble-spot map (picture.mjs --trouble, lib/troublemap.mjs) for a card a "code:" or "step back:" line falls on: the parts
+ * flagged red on the app's picture, with what keeps coming back there. A file or an area, as the lines name them. Never fails --show.
+ */
+function troubleMap(config, c, why, named) {
+  const tool = join(root, 'workflow', 'tools', 'picture.mjs');
+  if (!existsSync(tool)) return;
+  // a step back names an area (one of the board's) or a file; a code: line always a file
+  // (the board's areas and the records' own, an area renamed since included)
+  const areas = new Set([...(config.board.labels?.areas ?? []), ...shippedRecords(root).flatMap((r) => r.areas ?? [])].map((a) => String(a).replace(/^area:\s*/i, '').toLowerCase()));
+  const isFile = (p) => !areas.has(String(p).toLowerCase());
+  const input = { card: { number: c.number, title: c.title, url: c.url ?? null }, why, files: named.filter((p) => p && isFile(p)), areas: named.filter((p) => p && !isFile(p)) };
+  const r = spawnSync(process.execPath, [tool, '--trouble', JSON.stringify(input), ...(argv.includes('--no-open') ? ['--no-open'] : [])], { cwd: root, encoding: 'utf8', timeout: 60_000, windowsHide: true });
+  const line = String(r.stdout ?? '').split('\n').find((l) => l.startsWith('page:'));
+  console.log(line ?? `page: the trouble-spot map could not be made (${r.error?.code ?? 'exit ' + r.status})`);
+}
+
+/**
  * The board as a picture (lib/boardpage.mjs), opened where the owner looks (lib/showpage.mjs; --no-open: made, not opened): what is
  * in progress, what starts now, what waits and why, what comes later, with the goal's cards marked. Nothing to show: one line.
  */
@@ -744,8 +765,9 @@ async function main() {
   } else if (argv.includes('--show')) {
     const c = readCard(board, run, cardNumber(value('--show')));
     // the code's state, when this card is likely to change a file it points at; the open cards are read only then (is one that work already?)
-    let code = codeLines(config, [c], []).get(c.number);
-    if (code) { try { code = codeLines(config, [c], listCards(board, run, { wholeText: true })).get(c.number) ?? code; } catch { /* the line without the card that does it */ } }
+    let adv = codeAdvices(config, [c], []).get(c.number);
+    if (adv) { try { adv = codeAdvices(config, [c], listCards(board, run, { wholeText: true })).get(c.number) ?? adv; } catch { /* the line without the card that does it */ } }
+    const code = adv?.line;
     // the flow the card lands in, with its page or the first card's job of writing it (lib/flows.mjs): from the files it names
     // or its "Touches" line, else its area's usual files
     let flow = null;
@@ -758,16 +780,18 @@ async function main() {
     } catch { /* no flows to read: the card without the line */ }
     // a gesture or motion on a phone is proven there first (lib/cardcode.mjs; the words: ui.feel in the config)
     // a part that keeps coming back: the step back under the card too, so /work <n> offers it before the fix
-    let back = null;
+    let back = null, hit = null;
     // (a code health card is that step back itself, as it gets no code: line)
     if (!c.labels.includes(config.board.health ?? HEALTH)) try {
-      const hit = stepBackOf(config, c);
+      hit = stepBackOf(config, c);
       const skip = hit && readSkips(root).findLast((s) => s.card === c.number && s.part === hit.part);
       back = !hit ? null : skip ? `step back skipped by the owner on ${skip.at.slice(0, 10)}: "${skip.reason}" (the fix goes on; the reshape stays due)` : `${hit.line} (the owner can skip it for this card with a reason: npm run board -- --skip-step-back ${c.number} "<why>")`;
     } catch { /* no records: the card without the line */ }
     const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
       `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, back, flow, feel].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
+    // --spots (/work, the card it starts): the trouble-spot map; a card read for its text or label opens nothing
+    if ((adv || hit) && argv.includes('--spots')) troubleMap(config, c, [code, back].filter(Boolean), [adv?.file, hit?.part]);
   } else if (argv.includes('--next')) {
     // what to build next, by the owner's labels and a fixed sum (lib/rank.mjs), never by a model's taste
     const all = listCards(board, run);

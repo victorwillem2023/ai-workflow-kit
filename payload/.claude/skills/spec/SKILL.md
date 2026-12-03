@@ -24,8 +24,7 @@ the vision becomes cards for later, not this spec.
 ## 1. Read the card and what is there now
 
 - `npm run board -- --show <n>`: its title, column, labels and text. Never read the whole board.
-  - A `code:` line in it names a file this card is likely to change that is already costly (changed often and too big, no
-    test, in the way of earlier cards). Open that file before you choose a design: it is the first candidate for *When the
+  - A `code:` line names a costly file this card likely changes. Open that file before you choose a design: it is the first candidate for *When the
     end state needs a split or a refactor first* in step 2, and the plan says what it does about it.
 - Its type label (`ui`, `feature`, `bug` or `workflow`) goes on the spec's "Card:" line. A card with none: ask which. A
   `spike` card goes to `/spike`, not a spec.

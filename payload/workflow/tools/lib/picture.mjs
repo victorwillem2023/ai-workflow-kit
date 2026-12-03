@@ -345,7 +345,7 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
  *   seams [{ name, kinds: [], part }]   rules [{ name, why }]   hot [{ file, changes }] the files changed most lately
  *   does  what each part does in a few words ({ "src/pipeline": "turns a request into routes" }); a known folder has its own
  */
-export function appPicture({ files = [], imports = new Map(), seams = [], rules = [], wrong = [], hot = [], names = {}, does = {}, most = 10 } = {}) {
+export function appPicture({ files = [], imports = new Map(), seams = [], rules = [], wrong = [], hot = [], names = {}, does = {}, most = 10, keep = [] } = {}) {
   const nameOf = (part) => names[part] ?? PLAIN[folderOf(part)] ?? folderOf(part);
   const doesOf = (part) => does[part] ?? DOES[folderOf(part)];
   const said = (part) => names[part] ?? (PLAIN[folderOf(part)] ? 'the ' + PLAIN[folderOf(part)].replace(/^The /, '').replace(/^\w/, (c) => (PLAIN[folderOf(part)].startsWith('The ') ? c : c.toLowerCase())) : 'the ' + folderOf(part) + ' folder');
@@ -357,7 +357,8 @@ export function appPicture({ files = [], imports = new Map(), seams = [], rules 
   for (const [k, w] of weight) for (const p of k.split(SEP)) links.set(p, (links.get(p) ?? 0) + w);
   const shownSeams = seams.slice(0, 2);
   const ranked = [...sizes.keys()].sort((a, b) => (sizes.get(b) + (links.get(b) ?? 0)) - (sizes.get(a) + (links.get(a) ?? 0)));
-  const shown = ranked.slice(0, Math.max(1, most - shownSeams.length));
+  // keep: parts shown whatever their size (the trouble map's flagged ones)
+  const shown = [...new Set([...keep.filter((p) => sizes.has(p)), ...ranked])].slice(0, Math.max(1, most - shownSeams.length, keep.length));
   const idOf = (part) => 'p' + shown.indexOf(part);
   // top to bottom: an arrow points to what a part needs, so the screens come first and the saved data last
   const out = ['flowchart TD'];
@@ -403,7 +404,7 @@ export function appPicture({ files = [], imports = new Map(), seams = [], rules 
   for (const v of [...bad.values()].slice(0, 3)) facts.push('**Breaks a rule today:** a link from ' + said(partOf(v.file)) + ' to ' + said(partOf(v.target)) + '. (' + base(v.file) + ' uses ' + base(v.target) + '; the rule: ' + v.rule + ')');
   for (const r of rules) facts.push('**A rule:** ' + (r.why ? r.why.replace(/\.?$/, '.') + ' (' + r.name + ')' : r.name + '.'));
   if (hot.length) facts.push('Changed most in the last 3 months: ' + hot.slice(0, 3).map((h) => base(h.file) + ' (' + plural(h.changes, 'time') + ')').join(', ') + '.');
-  return { mermaid: out.join('\n'), facts };
+  return { mermaid: out.join('\n'), facts, ids: Object.fromEntries(shown.map((p) => [p, idOf(p)])) };
 }
 
 /** The whole-app page (Markdown). */
