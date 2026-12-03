@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.42.0**: **a code comment that names a file or folder that is gone fails the gate.** The docs step reads the comments
+  in the code too: a path under `src/`, `tests/`, `docs/` (the roots the docs are checked for) that no longer exists fails
+  in a file the change touches, or when the change removed or moved it; in a monorepo it is looked for from the file's app too.
+  Ones already there elsewhere are counted, not failed. After updating: nothing to do.
 - **4.41.0**: **each item of a spec names the test that fails without it.** The spec template writes each item of *What
   the user sees* and *When it fails* as a bullet ending with `Test: "<name>"`. In an approved spec where an item names a test,
   the gate fails on each item that names none, on a placeholder or "TBD", and on items written as a paragraph; a spec where no
