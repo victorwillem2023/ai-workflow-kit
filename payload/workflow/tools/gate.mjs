@@ -34,7 +34,7 @@ import { securityAdvice, addedLines } from './lib/securityscan.mjs';
 import { hostileAdvice } from './lib/hostilecheck.mjs';
 import { addedRanges, reuseFindings, reuseLines } from './lib/likeness.mjs';
 import { codeFiles } from './lib/flows.mjs';
-import { findStaleRefs, newStaleRefs, staleKey } from './lib/docrefs.mjs';
+import { commentRefs, findStaleRefs, placesOf, newStaleRefs, staleKey } from './lib/docrefs.mjs';
 import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
@@ -161,6 +161,18 @@ const docFiles = git('ls-files', '--cached', '--others', '--exclude-standard').s
 const docTexts = new Map(docFiles.map((f) => [f, readFileSync(f, 'utf8')]));
 const npmScripts = existsSync('package.json') ? Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {}) : [];
 const staleRefs = findStaleRefs(docTexts, (p) => existsSync(p), npmScripts);
+// comments in the code that name a path that is gone (the kit's own workflow/ files left out): kept by the same docs baseline;
+// a path is looked for from the repository's root and, in a monorepo, from the root of the app the file is in
+const appRoots = (config.apps ?? []).map((a) => a.root).filter(Boolean);
+const staleComments = commentRefs(new Map([...files].filter(([f]) => !f.startsWith('workflow/'))), (p) => existsSync(p), appRoots);
+// a new one fails in a file this change touches, or when this change removed or moved that path; one elsewhere from before is
+// counted (an update never fails on it)
+const freshComments = () => {
+  const touched = new Set(changedFiles());
+  const gone = gitOk('diff', '--name-only', '--no-renames', '--diff-filter=D', base)?.split('\n').filter(Boolean) ?? [];
+  const removed = (s) => placesOf(s.ref, s.doc, appRoots).some((p) => gone.some((g) => g === p || g.startsWith(p.endsWith('/') ? p : `${p}/`)));
+  return newStaleRefs(staleComments, baseline.docs ?? []).filter((s) => touched.has(s.doc) || removed(s));
+};
 
 // rules files over their size budget (`budget`: path or glob -> bytes): [file, budget, size]
 // (the size as committed: \r\n counts as \n, so a Windows checkout with core.autocrlf=true measures the same as Linux and CI;
@@ -186,7 +198,7 @@ if (flag('--update-baseline')) {
   if (upd.message) console.log(upd.message);
   // a new broken import rule or a doc naming a file that does not exist is fixed, not accepted (after the first baseline)
   const newRules = newViolations(violations, baseline.boundaries ?? []);
-  const newRefs = newStaleRefs(staleRefs, baseline.docs ?? []);
+  const newRefs = [...newStaleRefs(staleRefs, baseline.docs ?? []), ...freshComments()];
   const newNames = naming && 'naming' in baseline ? naming.filter((n) => !baseline.naming.includes(n.key)) : [];
   if ((newRules.length || newRefs.length || newNames.length) && !reason) {
     console.log('baseline not written: fix these instead of accepting them (or --allow-growth "<reason>"):');
@@ -195,7 +207,7 @@ if (flag('--update-baseline')) {
     for (const n of newNames) console.log(`  ${n.line}`);
     process.exit(1);
   }
-  const next = { boundaries: violations.map((v) => v.key).sort(), sizeMeasure: 'work', sizes: upd.next, ...(baseline.allowed ? { allowed: Object.fromEntries(Object.entries(baseline.allowed).filter(([f]) => f in upd.next)) } : {}), docs: staleRefs.map(staleKey).sort() };
+  const next = { boundaries: violations.map((v) => v.key).sort(), sizeMeasure: 'work', sizes: upd.next, ...(baseline.allowed ? { allowed: Object.fromEntries(Object.entries(baseline.allowed).filter(([f]) => f in upd.next)) } : {}), docs: [...new Set([...staleRefs, ...staleComments].map(staleKey))].sort() };
   if (naming) next.naming = naming.map((n) => n.key).sort();
   if (funcs) {
     const fu = updateSizes(funcs, baseline.functions ?? {}, reason);
@@ -524,8 +536,9 @@ const steps = [
     const touched = new Set(changedFiles());
     const was = new Set([...touched].filter((f) => docTexts.has(f)).flatMap((f) => diagramsIn(gitOk('show', `${base}:${f}`) ?? '').map((d) => d.text.trim())));
     const pictures = diagramProblems([...docTexts].filter(([f]) => touched.has(f)), { known: was });
-    if (fresh.length || pictures.length) return { ok: false, out: [...fresh.map((s) => `${s.doc}:${s.line} names ${s.ref}, which does not exist`), ...pictures].join('\n') };
-    return { ok: true, note: `${docTexts.size} docs, ${staleRefs.length} known stale` };
+    const comments = freshComments();
+    if (fresh.length || pictures.length || comments.length) return { ok: false, out: [...fresh.map((s) => `${s.doc}:${s.line} names ${s.ref}, which does not exist`), ...comments.map((s) => `${s.doc}:${s.line}: a comment names ${s.ref}, which does not exist: name where it is now, or take it out`), ...pictures].join('\n') };
+    return { ok: true, note: `${docTexts.size} docs, ${staleRefs.length} known stale${staleComments.length ? `; ${staleComments.length} comment${staleComments.length === 1 ? '' : 's'} naming a gone path` : ''}` };
   }],
   // an approved spec names its end state, the best version, before it picks one (lib/endstate.mjs); its advice prints at the end
   ['spec', () => {

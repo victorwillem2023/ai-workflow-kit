@@ -2,7 +2,7 @@
 // Pure function, in-memory docs; no disk.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { findStaleRefs, newStaleRefs } from '../../workflow/tools/lib/docrefs.mjs';
+import { commentRefs, findStaleRefs, newStaleRefs, placesOf } from '../../workflow/tools/lib/docrefs.mjs';
 
 const docs = (o: Record<string, string>) => new Map(Object.entries(o));
 const has = (...paths: string[]) => (p: string) => paths.includes(p);
@@ -36,5 +36,37 @@ describe('doc references', () => {
     const stale = findStaleRefs(d, () => false, []);
     const fresh = newStaleRefs(stale, ['a.md|src/old.ts']);
     assert.deepEqual(fresh.map((s) => s.ref), ['src/newer.ts']);
+  });
+});
+
+describe('comments that name a gone path', () => {
+  const has = (...paths: string[]) => (p: string) => paths.includes(p);
+  it('reads the paths in line and block comments, a folder too, and names the ones that are gone with their line', () => {
+    const code = new Map([['src/web/view.ts', [
+      "import { peak } from '../core/peak'; // the top, from src/core/peak.ts",
+      '/* the old list: src/core/old-list.ts.',
+      ' * moved to src/core/climb/ in #839 */',
+      "const url = 'https://example.com/src/core/x.ts'; // see docs/HOW.md:12",
+      "const s = 'src/core/gone.ts'; // not a comment above",
+      '// a pattern: src/core/*.ts, a placeholder: src/<part>/index.ts',
+    ].join('\n')]]);
+    assert.deepEqual(commentRefs(code, has('src/core/peak.ts', 'docs/HOW.md')), [
+      { doc: 'src/web/view.ts', line: 2, ref: 'src/core/old-list.ts' },
+      { doc: 'src/web/view.ts', line: 3, ref: 'src/core/climb/' }]);
+  });
+  it('reads "# " comments, and leaves a private field (#x) alone', () => {
+    assert.deepEqual(commentRefs(new Map([['src/a.py', '# reads tests/fixtures/a.json\nx = 1']]), has()), [{ doc: 'src/a.py', line: 1, ref: 'tests/fixtures/a.json' }]);
+    assert.deepEqual(commentRefs(new Map([['src/a.ts', 'const n = this.#src/tests/gone.ts;']]), has()), [], 'a # in code is no comment');
+    assert.deepEqual(commentRefs(new Map([['src/a.py', 'x = load()  # reads tests/fixtures/gone.json']]), has()).map((r) => r.ref), ['tests/fixtures/gone.json'], 'a # after code in Python');
+    assert.deepEqual(commentRefs(new Map([['src/a.ts', "/* lint: off */ import x from 'src/legacy/x';"]]), has()), [], 'the code after a one-line block comment is no comment');
+    assert.deepEqual(commentRefs(new Map([['src/a.ts', "const header = '// generated from src/schema/old.json'; // made by src/gen.ts"]]), has()), [{ doc: 'src/a.ts', line: 1, ref: 'src/gen.ts' }], 'a // inside quotes is text');
+    assert.deepEqual(commentRefs(new Map([['src/a.ts', 'const s = "it\'s"; // built from src/core/gone.ts']]), has()), [{ doc: 'src/a.ts', line: 1, ref: 'src/core/gone.ts' }], 'an apostrophe in a string');
+    assert.deepEqual(commentRefs(new Map([['src/a.ts', '// one per kind: src/core/geo-<kind>.ts, src/a.{ts,tsx}, src/core/geo.*']]), has()), [], 'a placeholder, a list or a glob is no path');
+  });
+  it('looks for a path from the file\'s own app in a monorepo too', () => {
+    assert.deepEqual(placesOf('src/core/peak.ts', 'apps/web/src/view.ts', ['apps/web/', 'apps/api']), ['src/core/peak.ts', 'apps/web/src/core/peak.ts']);
+    const app = new Map([['apps/web/src/view.ts', '// from src/core/peak.ts']]);
+    assert.deepEqual(commentRefs(app, has('apps/web/src/core/peak.ts'), ['apps/web/']), []);
+    assert.equal(commentRefs(app, has('apps/web/src/core/peak.ts')).length, 1, 'without the app it is gone');
   });
 });
