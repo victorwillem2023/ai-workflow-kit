@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.39.0**: **two folders whose files import each other both ways fail the gate, and a move keeps the baseline matching.**
+  The circles check names two folders side by side that import each other through their files (one import per direction)
+  though no file circle shows it: move what both need into a folder both import, or make them one folder. A known circle or
+  copy matches in any order. `npm run move` renames paths in the unused baseline too, and keeps a moved circle's line the way
+  the gate names it. After updating: `npm run gate -- --update-baseline` once, to take today's folder circles as known (until
+  then the check only counts them).
 - **4.38.0**: **one command moves files or folders and keeps every import working, and gives a folder its front door.**
   `npm run move -- <from>... <to>` moves them (git keeps them as renames), rewrites every import of them and their own
   imports the way each was written (relative, an alias, `.js`), renames their paths in the config and the baseline, and lists a
