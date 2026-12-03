@@ -19,7 +19,7 @@ import './lib/nowindow.mjs'; // no console window per child process on Windows (
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { addRecord, FINDINGS, otherWords, parseHard, parseReview, recordsText, shipRecord, tookLines, trendLines, withNote } from './lib/shipped.mjs'; import { cardDates } from './lib/gh.mjs';
+import { addRecord, FINDINGS, otherWords, parseHard, parseReview, recordsText, shipRecord, sizedFrom, tookLines, trendLines, withNote } from './lib/shipped.mjs'; import { cardDates } from './lib/gh.mjs';
 import { shippedFile, shippedRecords } from './lib/codestate.mjs';
 import { featureChats, sessionStart } from './lib/featurechats.mjs';
 import { tokens as tokenCount } from './lib/sessioncost.mjs';
@@ -35,14 +35,18 @@ const value = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i +
 const values = (name) => argv.flatMap((a, i) => (a === name && argv[i + 1] !== undefined ? [argv[i + 1]] : []));
 const save = (records) => writeFileSync(shippedFile(main), recordsText(records));
 
-/** The labels of the cards together, read from the board; none when it cannot be read (the record is kept without them). */
+/** The labels of the cards together, read from the board, and the effort they had before any was sized for its area (the biggest,
+ *  as the record's effort; null when none was): nothing when the board cannot be read (the record is kept without them). */
 async function labelsOf(cards, board) {
-  if (!board?.repo || !cards.length) return [];
+  if (!board?.repo || !cards.length) return { labels: [], sizedFrom: null };
   try {
     const { readCard } = await import('./lib/board.mjs');
     const { ghRun } = await import('./lib/gh.mjs');
-    return [...new Set(cards.flatMap((n) => readCard(board, ghRun, n).labels))];
-  } catch { return []; }
+    const read = cards.map((n) => readCard(board, ghRun, n));
+    const before = read.map((c) => sizedFrom(c.body) ?? c.labels.map((l) => /^effort:\s*(\w+)/i.exec(l)?.[1]?.toLowerCase()).find(Boolean));
+    const sized = read.some((c) => sizedFrom(c.body));
+    return { labels: [...new Set(read.flatMap((c) => c.labels))], sizedFrom: sized ? ['large', 'medium', 'small'].find((e) => before.includes(e)) ?? null : null };
+  } catch { return { labels: [], sizedFrom: null }; }
 }
 
 if (argv.includes('--record')) {
@@ -56,7 +60,7 @@ if (argv.includes('--record')) {
   const record = shipRecord({
     topic, cards, subject: value('--subject') ?? '', started, numstat: git(dir, 'diff', '--numstat', '--no-renames', MAIN, 'HEAD'),
     added: git(dir, 'diff', '--name-only', '--no-renames', '--diff-filter=A', MAIN, 'HEAD'),
-    labels: await labelsOf(cards, config.board), areas: config.board?.labels?.areas ?? [], types: config.board?.types ?? [],
+    ...(await labelsOf(cards, config.board)), areas: config.board?.labels?.areas ?? [], types: config.board?.types ?? [],
     ...(({ tokens, tokensWhy, rounds }) => ({ tokens, tokensWhy, rounds }))(chats),
     // the kit the project had when it shipped: what cards cost is compared across kit updates (lib/shipped.mjs, kitLine)
     kit: (() => { try { return /^version=(\S+)/m.exec(readFileSync(join(main, 'workflow', 'record'), 'utf8'))?.[1] ?? null; } catch { return null; } })(),

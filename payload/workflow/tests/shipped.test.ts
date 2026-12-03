@@ -2,7 +2,7 @@
 // say together: what the effort labels really mean here, which files got in the way, what the review keeps finding.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addRecord, areaFiles, calibrate, comingBack, hardFiles, otherWords, smallAreas, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, tookLines, withNote } from '../../workflow/tools/lib/shipped.mjs';
+import { addRecord, areaFiles, calibrate, comingBack, hardFiles, otherWords, smallAreas, parseHard, parseNumstat, parseRecords, parseReview, recordsText, reviewPatterns, shipRecord, sizedEffort, sizedFrom, sizeForArea, tookLines, withNote, withSized } from '../../workflow/tools/lib/shipped.mjs';
 import { chatWork } from '../../workflow/tools/lib/chatwork.mjs';
 import { rankCards, scoreCard } from '../../workflow/tools/lib/rank.mjs';
 import { hotspots } from '../../workflow/tools/lib/hotspots.mjs';
@@ -94,6 +94,33 @@ describe('what the records say together', () => {
     assert.match(ranked[0].why, /effort medium \(measured: 1\.2 small ones\)/);
     assert.match(ranked[2].why, /effort small \(UI cards run 2 times their label\)/);
     assert.equal(scoreCard(card(4, ['value: high']), undefined, measured).score, scoreCard(card(4, ['value: high'])).score, 'a card with no effort label is counted as before');
+  });
+  it('a card of an area that runs bigger than its label goes a size up when its effort is set, and is not counted bigger twice', () => {
+    const up = sizeForArea('small', ['ui', 'area: UI'], { 'area: UI': 1.7 });
+    assert.deepEqual(up, { effort: 'medium', from: 'small', area: 'area: UI', factor: 1.7 });
+    assert.deepEqual(sizeForArea('Medium', ['area: Trips'], { 'area: Trips': 0.6 })?.effort, 'small', 'one that runs smaller goes a size down');
+    assert.deepEqual([sizeForArea('large', ['area: UI'], { 'area: UI': 2 }), sizeForArea('small', ['area: Maps'], { 'area: UI': 2 }), sizeForArea(undefined, ['area: UI'], { 'area: UI': 2 })], [null, null, null], 'large stays large; another area or no effort: as given');
+    const names = ['effort: small', 'Effort: Medium'];
+    assert.deepEqual(sizedEffort('effort: small', ['area: UI'], { 'area: UI': 1.7 }, names), { label: 'Effort: Medium', sized: up, say: '; effort medium, not small: UI cards here run about 1.7 times their label (npm run shipped)' });
+    assert.deepEqual(sizedEffort('effort: medium', ['area: UI'], { 'area: UI': 1.7 }, names), { label: 'effort: medium', sized: null, say: '' }, 'the board has no large label: as given');
+    assert.equal(sizedEffort('effort: small', ['area: UI'], undefined, names).label, 'effort: small', 'nothing measured yet: as given');
+    const body = withSized('**What it would do.** a map.\n', up);
+    assert.equal(body, '**What it would do.** a map.\n\nSized up for its area: UI cards here run about 1.7 times their label (was small).');
+    assert.equal(sizedFrom(body), 'small');
+    assert.equal(withSized(body, null), '**What it would do.** a map.', 'rated again with no sizing: the line goes');
+    assert.equal(withSized(body, { ...up, factor: 1.5 }).match(/Sized up/g)?.length, 1, 'rated again: one line, replaced');
+    // the ranking counts the area once: the label already carries it
+    const measured = { cost: { small: 1, medium: 2, large: 4, measured: ['small', 'medium'] }, areas: { 'area: UI': 2 } };
+    const sized = { number: 5, title: 'a map', state: 'open', labels: ['value: high', 'effort: medium', 'area: UI'], column: 'Backlog', body };
+    assert.equal(scoreCard(sized, undefined, measured).score, scoreCard(sized, undefined, { ...measured, areas: {} }).score);
+    assert.match(scoreCard(sized, undefined, measured).why, /effort medium \(.*sized for its area\)/);
+  });
+  it('a card sized for its area is measured against its size before, so the area keeps its number', () => {
+    const ui = (from?: string) => many('medium', [250, 250, 250, 250], { areas: ['area: UI'], ...(from ? { sizedFrom: from } : {}) });
+    assert.deepEqual(calibrate([...records, ...ui('small')]).areas, { 'area: UI': 2.5 });
+    assert.deepEqual(calibrate([...records, ...ui()]).areas, {}, 'measured against medium they look the right size');
+    assert.equal(shipRecord({ topic: 'x', labels: ['effort: medium'], sizedFrom: 'small' }).sizedFrom, 'small');
+    assert.equal(shipRecord({ topic: 'x', labels: ['effort: medium'], sizedFrom: 'medium' }).sizedFrom, undefined);
   });
   it('a file that got in the way of two cards is named, and is one of the things the code says to work on', () => {
     const hard = hardFiles([rec('a', 'small', 10, { cards: [12], hard: [{ file: 'src/plan.ts', why: 'two jobs in one function' }] }), rec('b', 'small', 10, { hard: [{ file: 'src/plan.ts', why: 'no seam for the week' }, { file: 'src/once.ts', why: 'x' }] })]);

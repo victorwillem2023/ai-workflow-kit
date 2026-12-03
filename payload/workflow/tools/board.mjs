@@ -52,7 +52,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
-import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
+import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
 import { freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
 import { boardView } from './lib/boardview.mjs';
@@ -66,7 +66,7 @@ import { readLevels } from './lib/levels.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
-import { areaFiles, calibrate, comingBack, smallAreas } from './lib/shipped.mjs';
+import { areaFiles, calibrate, comingBack, sizedEffort as sizedEffortOf, smallAreas, withSized } from './lib/shipped.mjs';
 import { flowLine, flowsFor, flowsOf } from './lib/flows.mjs';
 import { codeAdvice, feelLine, filesNamed } from './lib/cardcode.mjs'; import { onPhone, surfacesOf } from './lib/surfaces.mjs';
 import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, laterLines, laterNotes, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
@@ -121,6 +121,8 @@ function readFocus() {
 // what the effort labels really cost here, once enough cards shipped (lib/shipped.mjs calibrate); read once per run
 let measuredNow;
 const measured = () => (measuredNow ??= (() => { const m = calibrate(shippedRecords(root)); return m.cost || Object.keys(m.areas).length ? m : null; })());
+// a card's effort once its area's measure is counted (lib/shipped.mjs sizedEffort)
+const sizedEffort = (board, label, labels) => sizedEffortOf(label, labels, measured()?.areas, labelGroups(board).effort);
 const focusOptions = (board) => ({ areas: board.labels?.areas ?? [], firstVersion: board.labels?.milestone?.[0], size: board.focusSize ?? 5, measured: measured() });
 /** For each card given, its "code:" line (lib/cardcode.mjs) or nothing: a Map of card number -> line. */
 function codeLines(config, cards, open) {
@@ -678,14 +680,19 @@ async function main() {
     const title = value('--add');
     if (!title?.trim()) throw new BoardError(`--add needs a title. ${usage}`);
     const file = value('--body-file');
-    const body = file ? readFileSync(file, 'utf8') : '';
+    let body = file ? readFileSync(file, 'utf8') : '';
     // --unsorted: a card the agent made on its own (an open point, something noticed): it waits for the owner's yes (--accept)
     const unsorted = argv.includes('--unsorted');
-    const labels = values('--label');
+    // an effort in an area whose cards run bigger (or smaller) than their label goes a size up (or down), and the card says so
+    const given = values('--label');
+    const effort = given.find((l) => /^effort:/i.test(l));
+    const sizing = effort ? sizedEffort(board, effort, given) : { sized: null, say: '' };
+    const labels = given.map((l) => (l === effort ? sizing.label : l));
+    if (sizing.sized) body = withSized(body, sizing.sized);
     const card = createCard(board, run, { title, body, labels: [...labels, ...(unsorted ? [TO_SORT] : [])], column: value('--column') ?? board.columns[0] });
     // a missing label is said with the command that sets it, never refused: cards are added by hand too
     const lacks = missingLabels(board, card.number, labels);
-    console.log(`board: #${card.number} made in ${value('--column') ?? board.columns[0]}${unsorted ? ', waiting for the owner\'s yes before it is offered (npm run board -- --accept ' + card.number + ')' : ''}: ${card.url}${lacks.length ? `; ${lacks.join(', ')}` : ''}`);
+    console.log(`board: #${card.number} made in ${value('--column') ?? board.columns[0]}${unsorted ? ', waiting for the owner\'s yes before it is offered (npm run board -- --accept ' + card.number + ')' : ''}: ${card.url}${sizing.say}${lacks.length ? `; ${lacks.join(', ')}` : ''}`);
   } else if (argv.includes('--move')) {
     const number = cardNumber(value('--move'));
     const column = argv[argv.indexOf('--move') + 2];
@@ -864,7 +871,17 @@ async function main() {
   } else if (argv.includes('--rate')) {
     const number = cardNumber(value('--rate'));
     const at = argv.indexOf('--rate');
-    console.log(`board: #${number} is ${rateCard(board, run, number, argv[at + 2], argv[at + 3])} now`);
+    if (argv[at + 2] !== 'effort') console.log(`board: #${number} is ${rateCard(board, run, number, argv[at + 2], argv[at + 3])} now`);
+    else {
+      // the effort as estimated, a size up (or down) when the card's area runs bigger (or smaller) than its label; the card says so
+      const card = readCard(board, run, number);
+      const sizing = sizedEffort(board, `effort: ${argv[at + 3] ?? ''}`, card.labels);
+      const set = rateCard(board, run, number, 'effort', sizing.sized ? sizing.sized.effort : argv[at + 3]);
+      // the sizing line written, replaced, or taken off when the area no longer runs off its label
+      const body = withSized(card.body, sizing.sized);
+      if (body !== String(card.body ?? '').trimEnd()) writeBody(board, run, number, body);
+      console.log(`board: #${number} is ${set} now${sizing.say}`);
+    }
   } else if (argv.includes('--triage')) {
     // the view for /tidy: what needs a decision so nothing piles up, and the focus (lib/triage.mjs)
     console.log(renderTriage(triage(listCards(board, run), triageOptions())));

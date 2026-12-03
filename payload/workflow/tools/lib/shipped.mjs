@@ -39,7 +39,7 @@ export function parseNumstat(text) {
  * `kit`: the kit version the project had then (workflow/record), so what cards cost can be compared across kit updates.
  * `labels`: the labels of its cards together; the effort is the biggest of them (cards built as one are as big as the biggest).
  */
-export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', added = null, labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null }) {
+export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', added = null, labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null, sizedFrom = null }) {
   const changed = parseNumstat(numstat);
   const efforts = labels.map((l) => /^effort:\s*(\w+)/i.exec(l)?.[1]?.toLowerCase()).filter((e) => EFFORTS.includes(e));
   const begun = started ? new Date(started) : null;
@@ -50,7 +50,10 @@ export function shipRecord({ topic, cards = [], subject = '', at = new Date(), s
     files: changed.map((f) => f.file), lines: changed.reduce((t, f) => t + f.lines, 0),
     // the files the card made new (`git diff --name-only --diff-filter=A`): npm run health's new files a card (lib/seams.mjs workPerCard)
     ...(added == null ? {} : { added: String(added).split(/\r?\n/).map((f) => f.trim()).filter((f) => f && !GENERATED.test(f)) }),
-    effort: EFFORTS.findLast((e) => efforts.includes(e)) ?? null, areas: areas.filter((a) => labels.includes(a)), type: types.find((t) => labels.includes(t)) ?? null,
+    effort: EFFORTS.findLast((e) => efforts.includes(e)) ?? null,
+    // the effort before the card was sized for its area: the area's measure compares with it, or it would drift back to 1
+    ...(sizedFrom && EFFORTS.includes(sizedFrom) && sizedFrom !== EFFORTS.findLast((e) => efforts.includes(e)) ? { sizedFrom } : {}),
+    areas: areas.filter((a) => labels.includes(a)), type: types.find((t) => labels.includes(t)) ?? null,
     tokens: tokens || null, ...(tokens ? {} : tokensWhy ? { tokensWhy } : {}), measure: 'chats', kit: kit || null, rounds: rounds ?? null, review: null, hard: [],
   };
 }
@@ -133,12 +136,51 @@ export function calibrate(records, { min = 5 } = {}) {
   }
   const areas = {};
   for (const a of new Set(records.flatMap((r) => r.areas ?? []))) {
-    const ratios = records.filter((r) => (r.areas ?? []).includes(a) && enough(r.effort)).map((r) => r.lines / by[r.effort].lines);
+    // a card sized for its area is compared with its size before (sizedFrom), so the measure keeps saying what the area runs at
+    const base = (r) => r.sizedFrom ?? r.effort;
+    const ratios = records.filter((r) => (r.areas ?? []).includes(a) && enough(base(r))).map((r) => r.lines / by[base(r)].lines);
     const f = ratios.length >= 4 ? round1(clamp(median(ratios), 0.5, 2.5)) : 1;
     if (f >= 1.4 || f <= 0.7) areas[a] = f;
   }
   const outliers = records.filter((r) => enough(r.effort) && r.lines >= 2.5 * by[r.effort].lines).reverse();
   return { n: records.length, by, cost, areas, outliers };
+}
+
+/**
+ * A card's size once its area's measure is counted: a card of an area whose cards run 1.4 times their label or more (calibrate's
+ * `areas`) goes one size up, 0.7 and less one down. { effort, from, area, factor } when it moves, else null (a large card
+ * stays large and a small one small: the ranking still counts their area).
+ */
+export function sizeForArea(effort, labels, areas = {}) {
+  const at = EFFORTS.indexOf(String(effort ?? '').toLowerCase());
+  const area = Object.keys(areas ?? {}).find((a) => labels.includes(a));
+  if (at < 0 || !area) return null;
+  const to = EFFORTS[at + (areas[area] >= 1.4 ? 1 : areas[area] <= 0.7 ? -1 : 0)];
+  return to && to !== EFFORTS[at] ? { effort: to, from: EFFORTS[at], area, factor: areas[area] } : null;
+}
+
+/**
+ * The effort label to set on a card (`label`, "effort: small"), with its area's measure counted: { label, sized, say }, the label
+ * of the board's `names` one size up or down, the sizing (sizeForArea) and the words that tell it; as given when the area runs at
+ * its label, nothing is measured, or the board has no label of that size.
+ */
+export function sizedEffort(label, labels, areas, names = []) {
+  const sized = sizeForArea(/^effort:\s*(\w+)/i.exec(String(label ?? ''))?.[1], labels, areas);
+  const to = sized && names.find((l) => l.toLowerCase() === `effort: ${sized.effort}`);
+  if (!to) return { label, sized: null, say: '' };
+  return { label: to, sized, say: `; effort ${sized.effort}, not ${sized.from}: ${name(sized.area)} cards here run about ${sized.factor} times their label (npm run shipped)` };
+}
+
+// the line on a card sized for its area: its size before, so the ranking does not count the area twice and the measure stays true
+const SIZED = /^\W*sized (?:up|down) for its area\b.*\(was (small|medium|large)\)/im;
+/** The effort a card had before it was sized for its area (its "Sized up for its area ... (was small)" line), or null. */
+export const sizedFrom = (body) => SIZED.exec(String(body ?? ''))?.[1] ?? null;
+/** The card's text with its sizing line replaced by the one for `sized` (sizeForArea), or taken out when null. */
+export function withSized(body, sized) {
+  const kept = String(body ?? '').split('\n').filter((l) => !SIZED.test(l)).join('\n').trimEnd();
+  if (!sized) return kept;
+  const line = `Sized ${EFFORTS.indexOf(sized.effort) > EFFORTS.indexOf(sized.from) ? 'up' : 'down'} for its area: ${name(sized.area)} cards here run about ${sized.factor} times their label (was ${sized.from}).`;
+  return kept ? `${kept}\n\n${line}` : line;
 }
 
 /**
@@ -268,7 +310,7 @@ export function tookLines(all, { since = null, min = 5 } = {}) {
   }
   if (c.cost) out.push(`  measured: a medium card is ${c.cost.medium} small ones and a large one ${c.cost.large} (the ranking counts effort with these; a label with fewer than ${min} cards keeps the usual 2 and 4)`);
   else out.push(`  the ranking still counts a medium card as 2 small ones and a large as 4: it measures them once small and one other label have ${min} shipped cards each`);
-  for (const [a, f] of Object.entries(c.areas)) out.push(`  ${name(a)} cards run about ${f} times their label: ${f > 1 ? 'label the next ones a size up, or split them' : 'their labels can go a size down'}`);
+  for (const [a, f] of Object.entries(c.areas)) out.push(`  ${name(a)} cards run about ${f} times their label: ${f > 1 ? 'an effort set there goes a size up by itself (split a large one)' : 'an effort set there goes a size down by itself'}`);
   const big = c.outliers.filter((r) => recent.includes(r)).slice(0, 4);
   if (big.length) out.push(`  bigger than they looked: ${big.map((r) => `${tag(r)} (${r.effort}: ${r.lines} lines${r.rounds != null ? `, ${plural(r.rounds, 'round')}` : ''})`).join('; ')}`);
   const others = recent.filter((r) => r.others?.length).slice(-6).reverse();

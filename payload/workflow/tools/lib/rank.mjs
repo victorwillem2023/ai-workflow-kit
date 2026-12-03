@@ -7,6 +7,7 @@
 // cards run bigger than their label counts as that much more. The reason says so, so the sum can still be argued with.
 
 import { cardGraph } from './cardgraph.mjs';
+import { sizedFrom } from './shipped.mjs';
 
 const WORTH = { high: 3, medium: 2, low: 1 };
 const COST = { small: 1, medium: 2, large: 4, unknown: 3 };
@@ -38,11 +39,13 @@ export function scoreCard(card, firstVersion, measured = null) {
   const feasible = word(card.labels, 'feasibility');
   const worth = WORTH[value] ?? 1.5;
   // the area's factor only for a card with an effort label: with none there is no label to be bigger than
-  const area = effort === 'unknown' ? null : Object.keys(measured?.areas ?? {}).find((a) => card.labels.includes(a));
+  // nor for one sized for its area already (its "Sized up for its area" line): that would count the area twice
+  const sizedUp = Boolean(sizedFrom(card.body));
+  const area = effort === 'unknown' || sizedUp ? null : Object.keys(measured?.areas ?? {}).find((a) => card.labels.includes(a));
   const cost = (measured?.cost?.[effort] ?? COST[effort] ?? 3) * (area ? measured.areas[area] : 1);
   const score = (worth / cost) * (ODDS[feasible] ?? 0.85) + (card.labels.includes('bug') ? 0.5 : 0);
   const v1 = Boolean(firstVersion && card.labels.includes(firstVersion));
-  const sized = [measured?.cost?.measured?.includes(effort) && effort !== 'small' ? `measured: ${measured.cost[effort]} small ones` : '', area ? `${area.replace(/^area:\s*/i, '')} cards run ${measured.areas[area]} times their label` : ''].filter(Boolean).join('; ');
+  const sized = [measured?.cost?.measured?.includes(effort) && effort !== 'small' ? `measured: ${measured.cost[effort]} small ones` : '', area ? `${area.replace(/^area:\s*/i, '')} cards run ${measured.areas[area]} times their label` : '', sizedUp ? 'sized for its area' : ''].filter(Boolean).join('; ');
   const why = [v1 ? 'first version' : '', `value ${value ?? 'not set'}`, `effort ${effort}${sized ? ` (${sized})` : ''}`, feasible ? `feasibility ${feasible}` : '', card.labels.includes('bug') ? 'a bug' : ''].filter(Boolean).join(', ');
   return { ...card, score: Math.round(score * 100) / 100, v1, why };
 }

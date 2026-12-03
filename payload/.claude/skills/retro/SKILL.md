@@ -24,8 +24,8 @@ Say what they show in four lines at most: the trend, what got worse or better. N
 **What the cards took** (the lines under that heading in `npm run retro`; "no record yet" is nothing to say). Each line
 that names something is one thing to pass on, in plain words, with what to do about it:
 - *bigger than they looked*: name the card and ask, in step 2, what made it bigger. The answer is a lesson (step 3).
-- *an area's cards run about n times their label*: the next cards there get a size up, or are split
-  (`npm run board -- --rate <n> effort <size>`, on the owner's yes). The ranking already counts them that way.
+- *an area's cards run about n times their label*: setting an effort there sizes the card by itself, so rate a card with
+  its size as estimated, never a size up by hand (`npm run board -- --rate <n> effort <size>`). A large one there: offer to split it.
 - *the review found ... on n of the last m reviewed cards*: the plan is not catching it. Propose where it gets caught
   earlier: a line in the spec's template or in this project's own spec rules (`.claude/project/spec.md`), or a check
   (step 3, through `/lesson`).

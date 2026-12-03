@@ -227,6 +227,11 @@ export function rateCard(board, run, number, group, word) {
   return label;
 }
 
+/** Writes card #number's whole text (a card sized for its area gets its line: lib/shipped.mjs withSized). */
+export function writeBody(board, run, number, body) {
+  gh(run, `writing the text of #${number}`, ['issue', 'edit', String(number), '--repo', board.repo, '--body-file', '-'], body);
+}
+
 /** Takes `label` off card #number (the owner let a card an agent made onto the list: board --accept). */
 export function unlabelCard(board, run, number, label) {
   gh(run, `taking "${label}" off card #${number}`, ['issue', 'edit', String(number), '--repo', board.repo, '--remove-label', label]);
@@ -272,8 +277,8 @@ export function listCards(board, run, { wholeText = false } = {}) {
     .map((c) => ({ number: c.number, title: c.title, state: String(c.state).toLowerCase(), labels: (c.labels ?? []).map((l) => l.name),
       column: (c.projectItems ?? []).find((p) => p.status?.name)?.status.name ?? null, createdAt: c.createdAt ?? null, updatedAt: c.updatedAt ?? null, closedAt: c.closedAt ?? null,
       // otherwise only the "Depends on: #n" lines are kept from the text (lib/cardgraph.mjs), not the whole body
-      // (and its "Touches" line: what it changes, for today's plan, lib/today.mjs)
-      body: wholeText ? (c.body ?? '') : [dependsOnLines(c.body), /^\W*touches\W*[:.].*$/im.exec(String(c.body ?? ''))?.[0] ?? ''].filter(Boolean).join('\n') }));
+      // (and its "Touches" line: what it changes, for today's plan, lib/today.mjs; and its "Sized up for its area" line, for the ranking)
+      body: wholeText ? (c.body ?? '') : [dependsOnLines(c.body), /^\W*touches\W*[:.].*$/im.exec(String(c.body ?? ''))?.[0] ?? '', /^\W*sized (?:up|down) for its area\b.*$/im.exec(String(c.body ?? ''))?.[0] ?? ''].filter(Boolean).join('\n') }));
 }
 
 /** Closes card #number with the reason as its last comment (a duplicate, out of date, won't do: the owner said so). */
