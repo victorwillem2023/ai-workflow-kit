@@ -40,6 +40,18 @@ describe('the board triage', () => {
     assert.match(renderTriage(t), /^board: 8 open, 3 in progress, 2 in the backlog, 1 in the inbox\nfocus: finish #1, #2, #3; then start #5/);
     assert.match(triageLine(t), /the board needs 7 decisions: .*\/tidy/);
   });
+  it('with a goal picked, the focus starts its next card and its cards come first among those without a value', () => {
+    const more = [...cards, card(10, 'Route cost per request', 'Backlog', ['feature']), card(11, 'Cache the routing answers', 'Ready', ['feature', 'value: high'])];
+    const next = { ...more[10], why: 'value high', score: 3 };
+    const g = triage(more, { now, wip: 2, goal: { name: 'Routing engines', cards: [10, 11], ranked: [next] } });
+    assert.deepEqual([g.focus.start.map((c) => c.number), g.focus.goal], [[11], 'Routing engines'], 'the goal\'s next, not the board\'s best (#5)');
+    assert.match(renderTriage(g), /\nfocus \(goal "Routing engines"\): finish #1, #2, #3; then start #11 /);
+    const unranked = g.findings.find((f) => f.kind === 'unranked');
+    assert.deepEqual(unranked?.cards.map((c) => c.number), [10, 6]);
+    assert.match(unranked?.what ?? '', /the goal "Routing engines"'s first: 1/);
+    const none = triage(more, { now, wip: 2, goal: { name: 'Routing engines', cards: [10, 11], ranked: [] } });
+    assert.match(renderTriage(none), /focus \(goal "Routing engines"\): finish #1, #2, #3; no card of the goal can start now/);
+  });
   it("triage's too-much-started gives the same count as --room", () => {
     const sessions = [{ topic: 'export', cards: [1, 2] }];
     const grouped = triage(cards, { now, wip: 2, sessions });

@@ -27,9 +27,11 @@ export function likelyDuplicates(cards, threshold = 0.6) {
 
 /**
  * The triage: { focus, findings, counts }. Each finding: { kind, what, cards, suggest }. `sessions`: the cards each session
- * folder carries, so "too much started" counts work in progress as board --room does (lib/focus.mjs roomToStart).
+ * folder carries, so "too much started" counts work in progress as board --room does (lib/focus.mjs roomToStart). `goal`: the
+ * picked goal, { name, cards: its card numbers, ranked: its cards to start in the order board --next gives }: the focus starts
+ * there, and its cards come first among those without a value.
  */
-export function triage(cards, { now = new Date(), wip = 2, staleDays = 14, waitDays = 3, backlogMax = 30, firstVersion, columns = [], toolIssues, sessions = null } = {}) {
+export function triage(cards, { now = new Date(), wip = 2, staleDays = 14, waitDays = 3, backlogMax = 30, firstVersion, columns = [], toolIssues, sessions = null, goal = null } = {}) {
   const open = cards.filter((c) => !isDone(c)); // a card in Done is finished, open issue or not
   const inCol = (name) => open.filter((c) => c.column === name);
   const findings = [];
@@ -44,7 +46,11 @@ export function triage(cards, { now = new Date(), wip = 2, staleDays = 14, waitD
   const waiting = inbox(cards, undefined, toolIssues);
   add('inbox', `${waiting.length} open issue${waiting.length === 1 ? '' : 's'} not on the board (oldest ${Math.max(0, ...waiting.map((c) => daysSince(c.createdAt, now)))} days)`, waiting, 'adopt each with a type, or close it with a reply');
   const startable = open.filter((c) => STARTABLE.includes(c.column));
-  add('unranked', 'startable cards without a value label, so the order is a guess', startable.filter((c) => !c.labels.some((l) => /^value:/i.test(l))).slice(0, 8), 'set value and effort (/shape), or close the ones nobody would miss');
+  // the goal's own cards first: a value set elsewhere does not help the order of the work the coming days are about
+  const mine = new Set(goal?.cards ?? []);
+  const unvalued = startable.filter((c) => !c.labels.some((l) => /^value:/i.test(l)));
+  const first = unvalued.filter((c) => mine.has(c.number));
+  add('unranked', `startable cards without a value label, so the order is a guess${first.length ? ` (the goal "${goal.name}"'s first: ${first.length})` : ''}`, [...first, ...unvalued.filter((c) => !mine.has(c.number))].slice(0, 8), 'set value and effort (/shape), or close the ones nobody would miss');
   for (const [a, b] of likelyDuplicates(open)) add('duplicate', `#${a.number} and #${b.number} look like the same card`, [a, b], 'merge into the older one (move what the newer adds, close it as a duplicate)');
   const backlog = inCol(columns[0] ?? 'Backlog');
   if (backlog.length > backlogMax) {
@@ -53,14 +59,16 @@ export function triage(cards, { now = new Date(), wip = 2, staleDays = 14, waitD
   }
   const ranked = rankCards(cards, { firstVersion, columns: STARTABLE });
   const room = Math.max(0, wip - work);
-  const focus = { finish: doing, start: ranked.slice(0, Math.max(1, room)) };
+  // with a goal picked, what to start comes from the goal, the way board --next and --focus say it
+  const focus = { finish: doing, start: (goal ? goal.ranked : ranked).slice(0, Math.max(1, room)), goal: goal?.name ?? null };
   return { focus, findings, counts: { open: open.length, doing: doing.length, work, inbox: waiting.length, backlog: backlog.length } };
 }
 
 /** The triage as text: one line for the board's state, the focus, then each finding with its cards and what to do. */
 export function renderTriage({ focus, findings, counts }) {
   const out = [`board: ${counts.open} open, ${counts.work === counts.doing ? `${counts.doing} in progress` : `${counts.doing} cards in progress in ${counts.work} pieces of work`}, ${counts.backlog} in the backlog, ${counts.inbox} in the inbox`];
-  out.push(`focus: ${focus.finish.length ? `finish ${list(focus.finish)}` : 'nothing in progress'}${focus.start.length ? `; then start #${focus.start[0].number} ${focus.start[0].title} (${focus.start[0].why})` : ''}`);
+  const then = focus.start.length ? `; then start #${focus.start[0].number} ${focus.start[0].title} (${focus.start[0].why})` : focus.goal ? '; no card of the goal can start now' : '';
+  out.push(`focus${focus.goal ? ` (goal "${focus.goal}")` : ''}: ${focus.finish.length ? `finish ${list(focus.finish)}` : 'nothing in progress'}${then}`);
   if (!findings.length) out.push('nothing piles up: the board is in order');
   for (const f of findings) out.push(`- ${f.what}: ${list(f.cards)}. ${f.suggest}`);
   return out.join('\n');

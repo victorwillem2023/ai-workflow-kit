@@ -537,6 +537,9 @@ function goalPlan(all, f, ranked = []) {
 }
 const rankedOf = (board, all) => rankCards(all, { firstVersion: board.labels?.milestone?.[0], columns: board.columns.filter((c) => STARTABLE.includes(c)), measured: measured() });
 
+/** The picked goal as the triage reads it (lib/triage.mjs): its name, cards and the order to start them, from withinFocus; null without one. */
+const goalOf = (focus) => (focus.goal ? { ...focus.goal, ranked: focus.ranked } : null);
+
 /** --plan --finish "<what must work>": the goal's finish line, written before the board is read (it needs no board). */
 function saveFinish() {
   const now = readFocus();
@@ -617,7 +620,7 @@ async function withinFocus(config, all, ranked) {
   if (found.length) planSaid.push(`(${found.length} open card${found.length === 1 ? ' looks' : 's look'} like ${found.length === 1 ? 'it belongs' : 'they belong'} to this goal and ${found.length === 1 ? 'is' : 'are'} not in it: ${found.slice(0, 5).map((x) => `#${x.number}`).join(', ')}${found.length > 5 ? ', ...' : ''}; ${FOCUS_STEP} gathers them)`);
   const open = openOf(all, [...f.cards, ...f.later]).length;
   if (focus?.goal && !Array.isArray(focus.parts) && open > goalMax(board)) planSaid.push(`(this goal has ${open} open cards, too many for one go: ${FOCUS_STEP} cuts it in parts)`);
-  return { ranked: [...kept].sort(byKey), before: [...before, f.line, ...f.extra, ...planSaid], after, line: f.line };
+  return { ranked: [...kept].sort(byKey), before: [...before, f.line, ...f.extra, ...planSaid], after, line: f.line, goal: { name: focus?.theme ?? f.line, cards: [...goalOwn] } };
 }
 
 async function main() {
@@ -760,7 +763,7 @@ async function main() {
     if (argv.includes('--json')) {
       // the same ranking as fields, for the docs portal (lib/boardview.mjs)
       const { waiting: held, loops } = waitingCards(all, { columns: board.columns.filter((c) => STARTABLE.includes(c)) });
-      console.log(JSON.stringify({ ...boardView({ ranked, tie: topTie(ranked), waiting: held, loops, inboxCount: inbox(all, undefined, toolIssues).length, triage: triage(all, triageOptions()), n, repo: board.repo }), focus: focus.line, was: focus.before[0]?.startsWith('you were on') ? focus.before[0] : null }));
+      console.log(JSON.stringify({ ...boardView({ ranked, tie: topTie(ranked), waiting: held, loops, inboxCount: inbox(all, undefined, toolIssues).length, triage: triage(all, { ...triageOptions(), goal: goalOf(focus) }), n, repo: board.repo }), focus: focus.line, was: focus.before[0]?.startsWith('you were on') ? focus.before[0] : null }));
       return;
     }
     for (const l of focus.before) console.log(l);
@@ -884,7 +887,9 @@ async function main() {
     }
   } else if (argv.includes('--triage')) {
     // the view for /tidy: what needs a decision so nothing piles up, and the focus (lib/triage.mjs)
-    console.log(renderTriage(triage(listCards(board, run), triageOptions())));
+    // the picked goal's next card, as --next says it (withinFocus), so the two commands agree
+    const all = listCards(board, run);
+    console.log(renderTriage(triage(all, { ...triageOptions(), goal: goalOf(await withinFocus(config, all, rankedOf(board, all))) })));
   } else if (argv.includes('--close')) {
     const number = cardNumber(value('--close'));
     closeCard(board, run, number, argv[argv.indexOf('--close') + 2]);
