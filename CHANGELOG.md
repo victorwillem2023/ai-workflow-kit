@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.46.0**: **the trouble-spot map: `/work` on a card the records flag opens where it lands.** A card with a
+  `code:` or `step back:` line opens a page by itself: the app's parts, the flagged ones red, and under each the files
+  changed most there, how often, and the last ships there. A card on a quiet part opens nothing. One offline page per card
+  (`npm run board -- --show <n> --spots`; `--no-open` makes it without opening). After updating: nothing to do.
 - **4.45.0**: **the board as a picture: `/next` and "which cards go together?" open it by themselves.** `npm run board --
   --next` and `--together` (none named) make one offline page and open it where you look: in progress, start now (each
   session with its `/work` command), what waits and why, later; a dashed arrow for each "waits for", the goal's cards marked,
