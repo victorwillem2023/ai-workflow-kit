@@ -15,7 +15,8 @@ Owner approval: <not yet | approved on YYYY-MM-DD>
 Session: `node workflow/scripts/session.mjs <topic>` (folder `../{{PREFIX}}-<topic>`)
 
 ## What the user sees
-Plain words: what changes on screen or in the results. No file names here.
+Plain words, one bullet per thing that changes on screen or in the results, each ending with the test that fails without it.
+No file names here. `- A rest week shows in grey. Test: "shows a rest week in grey"`
 
 ## The rule and who shares it
 A fix, or a change to a rule every feature keeps to: the rule in one line, its row in `docs/ARCHITECTURE.md` (*Rules and where
@@ -25,8 +26,8 @@ New rules: <none | the rule in one line ("the API only accepts writes from this 
 to add to `docs/ARCHITECTURE.md`, *Rules and where each lives* (its home, its check, who keeps to it as a folder or a pattern, never a list of files); then `docs/ARCHITECTURE.md` is under "Docs that change">
 
 ## When it fails
-Each thing that can go wrong (bad input, a service down, a missing record): what the person sees, and its error code, so a
-test can name it. A change where nothing can fail: "nothing".
+One bullet per thing that can go wrong (bad input, a service down, a missing record): what the person sees, its error code,
+and `Test: "<the test that fails without it>"`. A change where nothing can fail: "nothing".
 
 Map ends it moves (with the app map): <the ends by their words, and how each moves: gap to built, a new end, a weak one fixed;
 or "none">
@@ -45,7 +46,7 @@ One sign we can see after it ships (people use it weekly, an error goes away, a 
 we look, and when. `/ship` puts it on the card, so the look-back is not forgotten. "Nothing to measure" is fine for a fix.
 
 ## Tests (written first)
-Each as a test name that says what the app now does, and the file it goes in.
+Each test named above, and the file it goes in; then any other, as a name that says what the app now does.
 For `src/core` / `src/pipeline` a behaviour change needs one. Hostile input: add a test for each refused case.
 
 ## Docs that change

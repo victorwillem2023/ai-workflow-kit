@@ -1,6 +1,7 @@
 // The end-state line of an approved spec: every plan says what the best version is before it picks one (/spec step 2). A spec
 // whose "End state:" line is missing, empty or still the template's placeholder fails; a spec that is a step toward the end
-// state but says neither a card nor "no card" for the rest gets an advice line. Specs not yet approved are still being written: not read. Pure.
+// state but says neither a card nor "no card" for the rest gets an advice line. Also each item of what the user sees and of when
+// it fails names the test that fails without it (itemTestProblems). Specs not yet approved are still being written: not read. Pure.
 
 /** The text after "End state:", or null when the spec has no such line. */
 export function endStateOf(spec) {
@@ -52,6 +53,56 @@ export function phoneLineProblems(specs, phone) {
     const line = phoneLineOf(text);
     if (line == null) advice.push(`advice: workflow/specs/${name} has no "On the phone:" line: say what the phone shows of this change before it is built (the spec template has the line)`);
     else if (!line || /^<[^>]*>/.test(line)) fails.push(`workflow/specs/${name}: the "On the phone:" line is empty: say what the phone shows of this change, what it leaves off and why, or "the same as on the computer" (.claude/skills/spec/SKILL.md)`);
+  }
+  return { fails, advice };
+}
+
+// the sections whose items each name a test, and where one ends ("Map ends it moves" closes the failures)
+const ITEM_SECTIONS = ['What the user sees', 'When it fails'];
+// the name after "Test:" (as the template writes it), quotes off: none when empty, the template's <placeholder>, or only a word
+// for no name yet ("TBD", "none yet", "?")
+const testName = (text) => /\bTests?:\s*(.*)$/i.exec(text)?.[1].trim().replace(/^["'`]|["'`.]+$/g, '').trim() ?? '';
+const named = (text) => { const n = testName(text); return Boolean(n) && !n.startsWith('<') && !/^(?:none|tbd|todo|later|n\/a|\?+)(?:\s+yet)?$/i.test(n); };
+// the template's answer when nothing changes or can fail: "nothing", "- None.", "Nothing changes on screen", "Nothing can fail: ..."
+const NOTHING = /^(?:(?:[-*]|\d+\.)\s*)?["'`]?(?:nothing|none|no change)(?:\W*$|:\s|\s+(?:changes on screen|can fail|on screen)\b)/i;
+
+/** One "## <title>" section of a spec: its bullets, each with its indented lines after it ([{ text, line }]), and whether it
+ *  holds other words than bullets and "nothing" (an item written as a paragraph). */
+function sectionOf(spec, title) {
+  const lines = String(spec ?? '').split(/\r?\n/);
+  // "## When it fails" or "### When it fails (and its codes)": a heading with words after it is the same section
+  const at = lines.findIndex((l) => new RegExp(`^#{2,3}\\s+${title}\\b`, 'i').test(l.trim()));
+  const bullets = []; let prose = false;
+  if (at < 0) return { bullets, prose };
+  for (let i = at + 1; i < lines.length && !/^#{1,3} /.test(lines[i]) && !/^Map ends it moves/i.test(lines[i]); i++) {
+    const l = lines[i];
+    if (!l.trim() || NOTHING.test(l.trim()) || l.trim().startsWith('|')) continue; // a table is not read: its rows are no bullets
+    if (/^[-*] |^\d+\. /.test(l)) bullets.push({ text: l, line: i + 1 });
+    else if (bullets.length && /^\s+\S/.test(l)) bullets.at(-1).text += ` ${l.trim()}`;
+    else prose = true;
+  }
+  return { bullets, prose };
+}
+
+/**
+ * Each item of what the user sees and of when it fails names the test that fails without it ("Test: <name>"), so a thing the
+ * spec asks for cannot go missing with every test green: { fails, advice } over the approved specs. In a spec where an item
+ * names one, each item that names none fails, and so do items written as a paragraph. A spec where none does (written before
+ * the template asked, or a short one such as /ui's) gets one advice line.
+ */
+export function itemTestProblems(specs) {
+  const fails = []; const advice = [];
+  for (const [name, text] of specs) {
+    if (!isApproved(text)) continue;
+    const sections = ITEM_SECTIONS.map((s) => sectionOf(text, s));
+    const bare = sections.flatMap((s) => s.bullets).filter((b) => !named(b.text));
+    const prose = ITEM_SECTIONS.filter((_, i) => sections[i].prose && !sections[i].bullets.length);
+    const says = [...bare.map((b) => `workflow/specs/${name}:${b.line}: "${b.text.replace(/^[-*\d.]+\s*/, '').slice(0, 60)}" names no test: end it with Test: "<the test that fails without it>"`),
+      ...prose.map((t) => `workflow/specs/${name}: "${t}" is a paragraph: write each item as a bullet ending with Test: "<the test that fails without it>"`)];
+    if (!says.length) continue;
+    const any = sections.some((x) => x.bullets.some((b) => named(b.text)));
+    if (any) fails.push(...says);
+    else advice.push(`advice: workflow/specs/${name}: its items name no test: end each item of "What the user sees" and "When it fails" with Test: "<the test that fails without it>" (the spec template)`);
   }
   return { fails, advice };
 }

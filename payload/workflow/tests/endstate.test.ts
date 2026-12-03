@@ -1,7 +1,7 @@
 // The end-state line of an approved spec (workflow/tools/lib/endstate.mjs): the gate refuses one with no best version named.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { endStateOf, endStateProblems } from '../../workflow/tools/lib/endstate.mjs';
+import { endStateOf, endStateProblems, itemTestProblems } from '../../workflow/tools/lib/endstate.mjs';
 
 const spec = (endState: string | null, approval = 'approved on 2026-11-18 (by running /build)') =>
   `# Spec: plan-weeks\n\nCard: #12, type feature\n${endState == null ? '' : `End state: ${endState}\n`}Owner approval: ${approval}\n`;
@@ -30,4 +30,38 @@ describe('the end state of a spec', () => {
     assert.match(bare.advice[0], /^advice: workflow\/specs\/a\.md is a step toward its end state and does not say what becomes of the rest: ask the owner/);
     assert.equal(endStateProblems([['a.md', spec('one rule decides every week. This spec: a step toward it; the rest: no card (the owner said no)')]]).advice.length, 0, 'the owner\'s no is an answer');
   });
+});
+
+describe('each item of a spec names the test that fails without it', () => {
+  const items = (sees: string, fails: string, approval = 'approved on 2026-12-03') =>
+    `# Spec: rest-week\n\nOwner approval: ${approval}\n\n## What the user sees\n${sees}\n\n## When it fails\n${fails}\n\nMap ends it moves: none\n\n## Tests (written first)\n- shows a rest week in grey\n`;
+  const fails = (spec: string) => itemTestProblems([['a.md', spec]]).fails;
+  it('passes when every item names one; "nothing" and "Nothing can fail: ..." are no items', () => {
+    assert.deepEqual(fails(items('- A rest week shows in grey. Test: "shows a rest week in grey"\n- Its days are\n  empty. Test: "a rest week has no runs"', 'nothing')), []);
+    assert.deepEqual(fails(items('- A rest week shows in grey. Test: todo items hide when done', '- Nothing can fail: it only reads')), [], 'a real name may start with "todo"');
+    assert.deepEqual(fails(items('- A. Test: "a"', '"nothing"')), [], 'the template\'s answer with its quotes');
+    assert.deepEqual(fails(items('- A. Test: "a"', '| What goes wrong | Code | Test |\n|---|---|---|\n| past week | PAST | refuses a past week |')), [], 'a table is no paragraph');
+  });
+  it('refuses each item with no test, with its line: none at all, a placeholder or a word for no name yet', () => {
+    assert.deepEqual(fails(items('- A rest week shows in grey. Test: "shows a rest week in grey"\n- The total drops', '- None of the past weeks can be edited: code PAST')), [
+      'workflow/specs/a.md:7: "The total drops" names no test: end it with Test: "<the test that fails without it>"',
+      'workflow/specs/a.md:10: "None of the past weeks can be edited: code PAST" names no test: end it with Test: "<the test that fails without it>"']);
+    for (const filler of ['"<the test that fails without it>"', 'TBD', 'none yet', '?', '"todo"']) assert.equal(fails(items('- A. Test: "a"', `- B. Test: ${filler}`)).length, 1, filler);
+    assert.equal(fails(items('- A. Tests: "a", "b"', '- B. test: "b"')).length, 0, '"Tests:" with several, and a small t, name tests too');
+    assert.equal(fails(items('- A. Test: "a"', '- Nothing is saved when the network drops, code OFFLINE')).length, 1, 'a failure that starts with "Nothing" is an item');
+  });
+  it('refuses items written as a paragraph, and reads a heading with words after it', () => {
+    assert.match(fails(items('A rest week shows in grey and its total drops.', '- A past week is refused. Test: "refuses a past week"'))[0], /"What the user sees" is a paragraph/);
+    const heading = items('- A. Test: "a"', '').replace('## When it fails\n', '### When it fails (and its codes)\n- Refused, code PAST\n');
+    assert.match(fails(heading)[0] ?? '', /"Refused, code PAST" names no test/);
+  });
+  it('only advises a spec where no item names a test (written before, or a short one), and leaves one not approved alone', () => {
+    for (const old of [items('- A rest week shows in grey', '- A past week is refused'), items('A rest week shows in grey.', 'A past week is refused.')]) {
+      const r = itemTestProblems([['a.md', old]]);
+      assert.deepEqual(r.fails, []);
+      assert.match(r.advice[0], /^advice: workflow\/specs\/a\.md: its items name no test/);
+    }
+    assert.deepEqual(itemTestProblems([['a.md', items('- x. Test: "y"\n- z', '', 'not yet')]]), { fails: [], advice: [] });
+  });
+
 });

@@ -121,7 +121,7 @@ in every section in short, plain English. When the card is only partly done, the
 - **The rule and who shares it**: `grep -n` the rule's row in `docs/ARCHITECTURE.md`, *Rules and where each lives*. The change
   goes in the file that row names, and the spec lists the kinds of case that share the rule (CLAUDE.md, rules 11 to 14).
 - **When it fails**: for each thing that can go wrong (bad input, a service down, a missing record), the error the person
-  sees and its code, so the tests can name them ("refuses a race date in the past with that reason").
+  sees, its code and its test ("refuses a race date in the past with that reason").
 - **New rules**: ask this every time and never skip the line. Does the change add a rule the code keeps from now on: who may
   call, where writes may come from, a limit, a format every caller must use? A new endpoint, a new check on input or a new
   permission usually does.
@@ -133,7 +133,7 @@ in every section in short, plain English. When the card is only partly done, the
     line says "guide and app map: the next `/docs catch-up`".
   - `docs/ARCHITECTURE.md` for a new rule always goes here.
   - Never `docs/MAP.md` or `docs/README.md`: they are generated at `--finish`.
-- **Tests**: name each one as what the app now does. Behaviour in `src/core` or `src/pipeline` needs one. Which level each
+- **Tests**: each item of what the user sees and when it fails ends with `Test: "<name>"`, the test that fails without it, named as what the app now does. Behaviour in `src/core` or `src/pipeline` needs one. Which level each
   test belongs to, and the tests a route, a bug or a query always brings: `workflow/guides/TESTING.md`, *What every change needs*.
 - **Security**: any new endpoint, file reader or outbound fetch gets its limits listed and a `security-review` before finish.
   A new endpoint follows `workflow/guides/API.md` (schema, errors, paging, limits, who may call it). A new outside host goes
