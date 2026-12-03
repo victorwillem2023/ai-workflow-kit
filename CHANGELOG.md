@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.40.0**: **a card of an area whose cards run bigger than their label gets a size up when its effort is set.**
+  `npm run board -- --add` and `--rate <n> effort <size>` count the measure `npm run shipped` keeps per area: 1.4 times the
+  label or more is a size up, 0.7 or less a size down, said in the command's line and on the card ("Sized up for its area ...
+  (was small)"). The ranking then no longer counts that card's area a second time, and the shipped record keeps the size before,
+  so the measure stays true. After updating: nothing to do; cards labelled before keep their label.
 - **4.39.0**: **two folders whose files import each other both ways fail the gate, and a move keeps the baseline matching.**
   The circles check names two folders side by side that import each other through their files (one import per direction)
   though no file circle shows it: move what both need into a folder both import, or make them one folder. A known circle or
