@@ -5,7 +5,7 @@
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -13,7 +13,8 @@ import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch } from '.
 import { git as sgit, makeRepo, ran, roots, run } from './session-repo';
 
 const made: string[] = [];
-after(() => { for (const d of [...made, ...roots]) rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
+// the borrowed packages are let go first, so removing the project never reaches into them
+after(() => { for (const d of [...made, ...roots]) { try { unlinkSync(join(d, 'node_modules')); } catch {} rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } });
 const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', WORKFLOW_NO_OPEN: '' };
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const put = (dir: string, f: string, text: string) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); };
@@ -26,7 +27,9 @@ function project(): string {
   cpSync(resolve('workflow/tools'), join(dir, 'workflow/tools'), { recursive: true });
   put(dir, 'workflow/config.json', JSON.stringify({ roots: ['src'], tests: 'tests/**/*.test.ts', parts: { 'src/core': 'Prices' },
     boundaries: [{ name: 'core-not-web', from: 'src/core/**', forbid: ['src/web/**'], why: 'The prices never reach into the screens' }] }));
-  put(dir, '.gitignore', 'workflow/specs/\n');
+  put(dir, '.gitignore', 'workflow/specs/\nnode_modules\n');
+  // the code reader from the kit project's own packages, as a project has it
+  if (existsSync(resolve('node_modules/@babel/parser'))) symlinkSync(resolve('node_modules'), join(dir, 'node_modules'), 'junction');
   put(dir, 'src/core/total.ts', 'export const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);\n');
   put(dir, 'src/core/old.ts', 'export const old = 1;\n');
   put(dir, 'src/web/view.ts', 'export const view = 1;\n');
@@ -131,6 +134,7 @@ describe('the change page', () => {
     assert.deepEqual([deal.app, deal.unplanned], [true, true]);
     assert.match(html, /not in the plan: the deal/, 'an unplanned file is said in its own opening words');
     assert.match(html, /<div id="details" class="hide">/, 'every file and the code are one click away, not first');
+    assert.match(html, /href="#step=n\d+"/, 'a dot opens its step');
     assert.match(html, /href="#details=n\d+@2"/, 'a finding on the brief opens its own line');
     // the build changed after the brief was written (a round of feedback): the brief is said to be out of date, until it is written again
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 2;\n');
@@ -144,6 +148,36 @@ describe('the change page', () => {
     const r2 = picture(dir, { WORKFLOW_NO_OPEN: '1' });
     assert.match(r2.stdout, /^brief: none written: the page starts from the plan's end state/m);
     assert.equal(dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8')).brief.headline, 'the basket and the receipt agree.');
+  });
+  it('reads each changed file aloud as a step, its changed line beside the one it replaced', { skip: !existsSync(resolve('node_modules/@babel/parser')) && 'no @babel/parser here: npm i -D @babel/parser' }, () => {
+    const dir = project();
+    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const d = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const total = d.steps[d.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').id];
+    assert.equal(total.order.title, 'total');
+    assert.deepEqual(total.order.steps.map((s: { st: string }) => s.st), ['changed']);
+    assert.equal(d.reader, true);
+    const old = d.steps[d.nodes.find((n: { path: string }) => n.path === 'src/core/old.ts').id];
+    assert.deepEqual(old.fns.map((f: { st: string }) => f.st), [], 'a removed file with no function lists none');
+    // the builder's words for the step, marked from the code step they name
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n\nPath: You pay > The total is added up = total.ts\n\nStep: total.ts\nTitle: The total is added up\n1: Add up the basket | Before, it left the deal out.\n');
+    assert.equal(picture(dir, { WORKFLOW_NO_OPEN: '1' }).status, 0);
+    const d2 = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const t2 = d2.steps[d2.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').id];
+    assert.deepEqual([t2.title, t2.written.rows[0].st, t2.written.rows[0].by], ['The total is added up', 'changed', 'code']);
+    assert.deepEqual(d2.path.map((p: { title: string; changed: boolean }) => [p.title, p.changed]), [['You pay', false], ['The total is added up', true]]);
+    // one Step for two files doing one job: one page, the second file's dot opens the first's; a file with no Step is said
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n\nStep: total.ts, old.ts, src/core/total.ts\nTitle: The total, and the old one gone\n1: Add up the basket\n');
+    const r3 = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    const d3 = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const id3 = (p: string) => d3.nodes.find((n: { path: string }) => n.path === p).id;
+    assert.deepEqual([d3.steps[id3('src/core/old.ts')].sameAs, d3.steps[id3('src/core/old.ts')].title], [id3('src/core/total.ts'), 'The total, and the old one gone']);
+    assert.match(r3.stdout, /^brief: no Step: for src\/core\/deal\.ts/m);
+    assert.doesNotMatch(r3.stdout, /in an earlier Step/, 'one file named twice in one Step is not two Steps');
+    // a file whose own steps the code reads and that changed keeps its own page: the shared page's numbers are not its
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: total.ts, deal.ts\n1: Add up the basket\n');
+    assert.match(picture(dir, { WORKFLOW_NO_OPEN: '1' }).stdout, /deal\.ts has changed steps of its own/);
   });
   it('reads a brief and a file\'s opening words by fixed rules', () => {
     assert.deepEqual(briefOf('Now: It loads early.\nheadline:  Maps load early. \n', '').cards, [{ title: '', before: '', now: 'It loads early.', files: [] }]);

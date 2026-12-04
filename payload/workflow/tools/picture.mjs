@@ -6,6 +6,8 @@
 //   npm run picture -- <topic> --built          in the session folder: the change as it is (new links, links the rules forbid),
 //                                                beside the plan: built as planned filled, planned but not built grey, not in the plan red;
 //                                                and the change page, file by file (lib/changepage.mjs), with the review's findings
+//   --steps                                     with --built: each changed file's steps as the code reads them, numbered, for
+//                                                the brief's Step sections (lib/briefsteps.mjs)
 //   --no-open                                   make the page, open nothing (it opens by itself: lib/showpage.mjs)
 //   npm run picture -- --trouble '<json>'        the trouble-spot map (lib/troublemap.mjs): { card, why, files, areas }, from board --show
 // It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), where its page
@@ -24,7 +26,10 @@ import { appPicture, changePicture, extendsOf, flowSteps, names, partName, partO
 import { codeTest } from './lib/lang.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
-import { briefOf, changePageHtml, findingsOf, parsePatch, planPageHtml } from './lib/changepage.mjs';
+import { fileNamed, stepWords } from './lib/briefsteps.mjs';
+import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
+import { loadParser, projectWords, readable } from './lib/codereader.mjs';
+import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
@@ -38,12 +43,17 @@ const args = process.argv.slice(2);
 const topic = args.find((a) => !a.startsWith('--') && !['--files', '--trouble'].includes(args[args.indexOf(a) - 1]));
 const trouble = args.includes('--trouble') ? args[args.indexOf('--trouble') + 1] : null;
 const built = args.includes('--built');
+// the code reader for the change page's steps (lib/codereader.mjs): the project's own, or none
+const parser = built ? await loadParser(process.cwd()) : null;
 if (trouble === null && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --trouble "<json>"'); process.exit(1); }
 const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 // a part's name and what it does: "parts" in the config, a name alone or { name, does }
 const partNames = {}, partDoes = {};
 for (const [k, v] of Object.entries(config.parts ?? {})) { if (typeof v === 'string') partNames[k] = v; else if (v && typeof v === 'object') { if (v.name) partNames[k] = String(v.name); if (v.does) partDoes[k] = String(v.does); } }
+
+// a part with no name of its own or plain one: what its folder's CLAUDE.md says it is ("# src/router: our own router, in Rust")
+const titled = (part) => { const t = /^#\s+[^:\n]+:\s+([^\n]+)/.exec(read(join(part, 'CLAUDE.md')) ?? '')?.[1]?.split(/[,;(—]/)[0].trim(); return t && !/notes|where things are|^rules/i.test(t) && t.length < 40 ? t[0].toUpperCase() + t.slice(1) : null; };
 
 // the app's code: what the gate reads, less the kit's own machinery and the tests
 const isTest = config.tests ? (f) => globToRegExp(config.tests).test(f) : () => false;
@@ -55,6 +65,7 @@ const aliases = projectAliases(config.apps, read);
 const graph = buildGraph(new Map(codeFiles.map((f) => [f, readFileSync(f, 'utf8')])), tracked.filter((f) => !isCode(f)), { aliases });
 // a file of the app's own: code the gate reads, or another file (styles, a page, data) in a part that holds some
 const codeParts = new Set(codeFiles.map(partOf));
+for (const p of new Set(tracked.filter((f) => (config.roots ?? ['src']).some((r) => f.startsWith(r + '/'))).map(partOf))) if (!partNames[p] && partName(p) === p.split('/').pop()) { const t = titled(p); if (t) partNames[p] = t; }
 const inApp = (f) => (isCode(f) ? (config.roots ?? ['src']).some((r) => f.startsWith(r + '/')) && !matchesAny(f, config.skipFiles ?? []) && app(f) : codeParts.has(partOf(f)) && !isTest(f) && !/(^|\/)tests?\//.test(f));
 
 // a short path (`climb/route-up.ts`) to the file it names; a new one to the folder that ends the same way
@@ -237,6 +248,59 @@ function changeData() {
   if (brief.stale) console.log('brief: written before the last change to the build: still true? (workflow/specs/' + topic + '.brief.txt)');
   if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
   if (brief.names.length) console.log('brief: names from the code in its lines: ' + brief.names.join(', '));
-  return changePageHtml({ topic, verdict: pic.verdict, brief, appParts: new Set(codeFiles.map(partOf)).size, planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
+  // each changed file as a step: read aloud against before, where its code went, what leans on it; the way a request goes
+  const reading = nodes.filter((n) => n.kind !== 'affected' && n.app && readable(n.path));
+  if (reading.length && !parser) console.log('steps: not read aloud: the project has no code reader (npm i -D @babel/parser)');
+  const words = parser && reading.length ? projectWords(codeFiles.filter(readable).map((f) => [f, read(f) ?? ''])) : null;
+  const per = words ? changeSteps(parser, reading.map((n) => ({ path: n.path, was: n.kind === 'added' ? null : raw('show', base + ':' + n.path), now: n.kind === 'removed' ? null : read(n.path) })), words) : {};
+  const titles = new Map();
+  // the steps the agent wrote (lib/briefsteps.mjs): each on one changed file, its title used wherever the file is named
+  if (brief.sections.late) console.log('brief: ' + brief.sections.late + ' Headline:/Card: lines come after the sections and are not read: put them first');
+  const ownPaths = nodes.filter((x) => x.kind !== 'affected' && x.app).map((x) => x.path), written = new Map();
+  // a Step may name several files doing one job: one page, the first file's; the others open it
+  const sameAs = new Map();
+  for (const w of brief.sections.steps) {
+    const named = w.file.split(/\s*,\s*/).filter(Boolean).map((name) => { const f = fileNamed(name, ownPaths); if (!f) console.log('brief: Step: ' + name + ' names no one changed file'); return f; }).filter(Boolean);
+    // a file the reader reads with changed steps of its own keeps its own page: the shared page's numbers are the first file's
+    const fs = [...new Set(named)].filter((f, i) => { if (i === 0 || !(per[f]?.fns ?? []).some((x) => x.st !== 'moved')) return true; console.log('brief: Step: ' + w.file + ': ' + f + ' has changed steps of its own (functions the code reads): give it its own Step'); return false; });
+    if (!fs.length) continue;
+    for (const f of fs) {
+      if (written.has(f) || sameAs.has(f)) console.log('brief: Step: ' + f + ' is in an earlier Step too: only this one is shown');
+      if (f === fs[0]) { written.set(f, w); sameAs.delete(f); } else { sameAs.set(f, fs[0]); written.delete(f); }
+      if (w.title) titles.set(f, w.title);
+    }
+  }
+  // every changed file of the app opens a page in words: one with none is said, so the builder writes it
+  const unwritten = ownPaths.filter((f) => !written.has(f) && !sameAs.has(f));
+  if (brief.wrote && unwritten.length) console.log('brief: no Step: for ' + unwritten.join(', ') + ' (its dot opens no page in words)');
+  const titleOf = (f) => { if (!titles.has(f)) titles.set(f, openingWords((read(f) ?? raw('show', base + ':' + f)).split('\n').slice(0, 60).map((l) => ['+', l])) || 'a file in ' + partName(partOf(f), partNames).toLowerCase()); return titles.get(f); };
+  const screen = (f) => partName(partOf(f), partNames) === 'Screens' || /^(web|ui|client|frontend|pages|components|screens|views)$/.test(partOf(f).split('/').pop());
+  // a link to a step only for a file this change changed: a file only linked to it has no step
+  const stepIds = new Set(nodes.filter((x) => x.kind !== 'affected' && x.app).map((x) => x.id));
+  const up = importersOf(graph.imports), named2 = (f) => ({ title: titleOf(f), id: stepIds.has(idOf.get(f)) ? idOf.get(f) : null });
+  const steps = {};
+  for (const n of nodes.filter((x) => x.kind !== 'affected' && x.app)) {
+    const lean = graph.imports.has(n.path) || up.has(n.path) ? leaning(n.path, graph.imports, up, screen) : { seen: [], askedBy: [], asks: [] };
+    steps[n.id] = { title: titleOf(n.path), ...(per[n.path] ?? {}), lean: { seen: lean.seen.map(named2), askedBy: lean.askedBy.map(named2), asks: lean.asks.map(named2) } };
+    for (const m of steps[n.id].moved ?? []) m.from = titleOf(m.from);
+    for (const m of steps[n.id].movedOut ?? []) m.to = titleOf(m.to);
+    for (const x of steps[n.id].fns ?? []) if (x.from) x.from = titleOf(x.from);
+    if (sameAs.has(n.path)) steps[n.id].sameAs = idOf.get(sameAs.get(n.path));
+    if (!written.has(n.path)) continue;
+    steps[n.id].written = stepWords(written.get(n.path), per[n.path]);
+    for (const p of steps[n.id].written.problems) console.log('brief: Step: ' + written.get(n.path).file + ': ' + p);
+  }
+  // for the writer: each changed file's steps as the code reads them, numbered as a Step's rows name them
+  if (args.includes('--steps')) for (const n of reading) {
+    const o = per[n.path]?.order;
+    console.log('steps: ' + n.path + (o ? ' (' + o.title + ')' : !parser ? ': not read (no code reader: npm i -D @babel/parser)' : per[n.path]?.unread ? ': the reader could not read it' : ': no function in its order changed'));
+    o?.steps.forEach((s, i) => console.log('  ' + String(i + 1).padStart(2) + ' ' + (o.st === 'new' ? 'new' : s.st).padEnd(7) + ' ' + '  '.repeat(s.d) + s.t));
+    const other = (per[n.path]?.fns ?? []).filter((f) => f.key !== o?.key && f.st !== 'moved');
+    if (other.length) console.log('  outside the order (Outside: <name> | <words>): ' + other.map((f) => f.key + ' ' + f.st).join(', '));
+  }
+  // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
+  const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
+  const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);
+  return changePageHtml({ topic, verdict: pic.verdict, brief, reader: !!parser, steps, path, way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : null, appParts: new Set(codeFiles.map(partOf)).size, planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
     skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
 }

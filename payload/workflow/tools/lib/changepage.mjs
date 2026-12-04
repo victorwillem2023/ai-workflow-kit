@@ -4,6 +4,7 @@
 // the imports as arrows, a link a project rule forbids red with the rule's reason; a click on a file shows its before and after
 // (unified or side by side, only the changed stretches open); the review's findings pinned to their files. The plan page
 // (npm run picture -- <topic>): the plan's picture as drawn by lib/diagram.mjs, with its verdict and facts. Pure: data in, HTML out.
+import { briefSections, sectionsAt, sectionWords } from './briefsteps.mjs';
 import { diagramSvg } from './diagram.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -69,7 +70,9 @@ const CODE_NAME = /\x60[^\x60]+\x60|\b[a-z][\w-]*\.(?:[mc]?[jt]sx?|rs|py|go|css|
 export function briefOf(text, spec) {
   const cards = [];
   let headline = null;
-  for (const l of String(text ?? '').split(/\r?\n/)) {
+  // the sections (a rule, a strip, the path, the steps: lib/briefsteps.mjs) come after the cards, and are theirs
+  const all = String(text ?? ''), at = sectionsAt(all), sections = briefSections(all);
+  for (const l of (at < 0 ? all : all.slice(0, at)).split(/\r?\n/)) {
     const m = /^\s*(headline|card|before|now|files)\s*:\s*(.*?)\s*$/i.exec(l);
     const k = m?.[1].toLowerCase();
     // an empty "Card:" still starts a card, so the lines under it never land in the one before
@@ -88,8 +91,9 @@ export function briefOf(text, spec) {
   const seen = sees.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, '').replace(/\s*Test:.*$/, '').trim()).filter((t) => said(t) && !/^none\b/i.test(t));
   const from = headline ? 'brief' : end ? 'plan' : null;
   const kept = cards.filter((c) => c.title || c.before || c.now);
-  const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now])].join('\n');
-  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0, cards: kept, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
+  const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now]), sectionWords(sections)].join('\n');
+  const any = sections.rules.length + sections.strips.length + sections.steps.length + (sections.path ? 1 : 0);
+  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0, cards: kept, sections, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
 }
 
 /** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, cut to about 90 characters;
@@ -101,13 +105,16 @@ export function openingWords(lines) {
   for (const [, t] of kept) {
     const l = t.trim();
     if (!out.length && (!l || l.startsWith('#!') || /^['"]use strict['"];?$/.test(l))) continue;
+    // a banner (// ======) is no words
+    if (/^(?:\/\/[/!]?|#|\/?\*+\/?)\s*[=\-*#~_]{3,}\s*$/.test(l)) continue;
     // a # comment has a space after it: a style sheet's #id and Rust's #[...] are code
     const m = /^(?:\/\/[/!]?|#(?=\s|$)|\/\*\*?|\*\/?|--|<!--|"""|''')\s?(.*?)(?:\*\/|-->|"""|''')?$/.exec(l);
     if (!m) break;
     if (m[1]) out.push(m[1]);
     else if (out.length) break;
   }
-  const first = out.join(' ').split(/(?<=[.;:!?])\s|\s—\s/)[0].replace(/[.:;]$/, '').trim();
+  // a bracket with a card number, a code name or a path in it is for the code's readers, not the owner's
+  const first = out.join(' ').split(/(?<=[.;:!?])\s|\s—\s/)[0].replace(/\s*\([^()]*(?:#\d|\x60|\/|\.(?:[mc]?[jt]sx?|rs|py|go|css|html|json|md|sql|ya?ml)\b)[^()]*\)/g, '').replace(/\x60([^\x60]*)\x60/g, '$1').replace(/[.:;]$/, '').trim();
   const cut = first.lastIndexOf(' ', 88);
   return first.length <= 90 ? first : first.slice(0, cut > 40 ? cut : 88) + '…';
 }
@@ -140,6 +147,10 @@ export function planPageHtml({ topic, verdict = null, intro = '', mermaid = null
 }
 
 
+const STEP_CSS = '.brief .box h2{margin-top:0}.aside .st{font-size:12px;font-weight:600;margin-right:10px}.aside .st.new{color:var(--add)}.aside .st.changed{color:var(--chg)}.way>.stop{flex:1 1 0;min-width:120px}' + '.sides{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin-top:10px}.side{border:1.5px solid var(--line);border-radius:10px;padding:12px 14px}.side h3{margin:0 0 8px;font-size:15px}.side.gain{background:var(--addbg);border-color:var(--add)}.chip.case.new{background:var(--add);border-color:var(--add);color:#fff;font-weight:600}.chip.case.moved{text-decoration:line-through;border-style:dashed;color:var(--muted)}.stop.new{border-color:var(--add);background:var(--addbg)}.stop.pass{color:var(--text)}.stop.strip{max-width:none;flex:1;min-width:150px}.stop.strip.end{border-color:var(--add);background:var(--addbg)}b.val{color:var(--chg)}.closer{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.pick>div{border:1.5px solid var(--line);border-radius:8px;padding:8px 12px}.pick>div:first-child{border-color:var(--add);background:var(--addbg)}.pick small{display:block;color:var(--muted)}.chip.mt.changed{background:#c2740033;border-color:var(--chg);font-weight:600}.about{font-size:17px;color:var(--text);max-width:760px}' + '.box h2{margin-top:0}.way{display:flex;flex-wrap:wrap;align-items:stretch;gap:8px}.way .arrow{align-self:center;color:var(--muted)}.stop{display:flex;flex-direction:column;justify-content:center;border:1.5px solid var(--line);border-radius:10px;padding:10px 14px;max-width:220px;color:var(--text);text-decoration:none;background:var(--panel)}.stop.chg{border-color:var(--chg);background:#c2740018}.stop.start{border-color:var(--pick)}.stop small{color:var(--chg)}' +
+  '.crumb{font-size:13px;color:var(--muted)}ol.order{list-style:none;margin:10px 0 0;padding:0}ol.order li{display:flex;gap:12px;align-items:flex-start;border-radius:8px;padding:9px 12px;margin:6px 0;background:var(--bg)}ol.order li.new{background:var(--addbg)}ol.order li.changed{background:#c274001f}ol.order li.gone{opacity:.8}ol.order li.gone .t{text-decoration:line-through;color:var(--del)}' +
+  'ol.order .n{flex:none;width:24px;height:24px;border-radius:50%;background:var(--line);text-align:center;font-size:12.5px;line-height:24px}ol.order .t{flex:1}ol.order .st{font-size:12px;color:var(--muted);white-space:nowrap}ol.order li.new .st{color:var(--add)}ol.order li.changed .st{color:var(--chg)}ol.order .was{display:block;color:var(--muted);font-size:13px}' +
+  '.aside{border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px;margin-top:8px}.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.cols h3{font-size:14px;margin:0 0 6px}a.chip,span.chip{display:inline-block;margin:0 6px 6px 0;color:var(--text);text-decoration:none}a.chip.on{background:var(--chg);border-color:var(--chg);color:#fff}';
 const BRIEF_CSS = 'main.brief{max-width:1080px;margin:0 auto;padding:26px 24px 40px}.eyebrow{color:var(--muted);font-size:13px}main.brief h1{font-size:30px;line-height:1.2;margin:6px 0 4px}' +
   '.from{color:var(--muted);font-size:11.5px;margin:2px 0 0}.warn{color:var(--chg);font-size:13px;margin:6px 0}main.brief h2{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}' +
   '.box{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px 18px}.box.vWatch{border-color:var(--chg);background:#c2740014}.box .word{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.box.vWatch .word{color:var(--chg)}.box.vFits .word{color:var(--add)}' +
@@ -149,6 +160,43 @@ const BRIEF_CSS = 'main.brief{max-width:1080px;margin:0 auto;padding:26px 24px 4
   'table.plan{width:100%;border-collapse:collapse}table.plan td{padding:10px 6px;border-top:1px solid var(--line);vertical-align:middle}table.plan td:first-child{white-space:nowrap;padding-right:18px}table.plan td.dots{white-space:normal;width:34%}table.plan td.words{color:var(--muted)}table.plan td.words.not{color:var(--chg)}' +
   'a.dot{display:inline-block;width:16px;height:16px;border-radius:50%;margin:2px;background:var(--pick)}a.dot.not{background:var(--chg)}a.dot.none{background:var(--aff)}a.dot.removed{background:transparent;border:2.5px solid var(--del)}.key{float:right;font-size:12.5px;color:var(--muted);text-transform:none;letter-spacing:0}.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px}' +
   'footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:30px;padding-top:14px;color:var(--muted)}main.brief a{color:var(--pick)}.back{font-size:13px;color:var(--pick);margin-left:12px}';
+
+/** The brief's written pictures (lib/briefsteps.mjs): a rule's outcomes with the cases under each (one that moved crossed out
+ * where it was, marked where it went), and a strip of settings in plain units, the values in [brackets] lit. */
+function sectionsHtml(b, mark) {
+  const s = b.sections;
+  if (!s) return '';
+  const lit = (t) => esc(t).replace(/\[([^\]]+)\]/g, '<b class="val">$1</b>');
+  let h = '';
+  for (const r of s.rules) h += '<section class="box" style="margin-top:22px"><h2>' + esc(r.title) + '</h2>' + (r.says ? '<p>' + esc(r.says) + '</p>' : '') + '<div class="sides">' +
+    r.sides.map((x) => '<div class="side' + (x.cases.some((c) => c.mark === 'new') ? ' gain' : '') + '"><h3>' + esc(x.name) + '</h3><div class="chips">' +
+      x.cases.map((c) => '<span class="chip case ' + (c.mark ?? '') + '">' + esc(c.t) + (c.mark === 'new' ? ' · new here' : '') + '</span>').join('') + '</div></div>').join('') + '</div></section>' + mark;
+  for (const r of s.strips) h += '<section class="box" style="margin-top:22px"><h2>' + esc(r.title) + '</h2>' + (r.says ? '<p>' + esc(r.says) + '</p>' : '') + '<div class="way">' +
+    r.boxes.map((x, i) => (i ? '<span class="arrow">→</span>' : '') + '<div class="stop strip' + (i === r.boxes.length - 1 ? ' end' : '') + '"><b>' + lit(x.head) + '</b>' + (x.sub ? '<small>' + lit(x.sub) + '</small>' : '') + '</div>').join('') + '</div></section>' + mark;
+  return h;
+}
+
+/** The way a request goes through the change, its changed steps coloured and the ones it only passes through as small print. */
+function wayHtml(d) {
+  // as the agent wrote it: a stop on a changed file marked from the file (new or changed), the others as plain steps
+  if (d.path?.length) return '<h2>Where a request goes, and what changed on the way</h2><div class="way">' + d.path.map((s, i) => (i ? '<span class="arrow">→</span>' : '') +
+    (s.id ? '<a class="stop ' + (s.added ? 'new' : 'chg') + '" href="#step=' + encodeURIComponent(s.id) + '">' : '<span class="stop ' + (i ? 'pass' : 'start') + '">') + '<b>' + esc(s.title) + '</b>' + (s.id ? '<small>' + (s.added ? 'new' : s.removed ? 'removed' : 'changed') + '</small></a>' : '</span>')).join('') + '</div>' +
+    '<p class="from">Click a step to see what happens in it.</p>';
+  if (!d.way || d.way.length < 2) return '';
+  const shown = d.way.filter((s, i) => s.changed || i === 0), passed = d.way.length - shown.length;
+  return '<h2>Where a request goes, and what changed on the way</h2><div class="way">' + shown.map((s, i) => (i ? '<span class="arrow">→</span>' : '') +
+    (s.id ? '<a class="stop ' + (s.changed ? 'chg' : 'start') + '" href="#step=' + encodeURIComponent(s.id) + '">' : '<span class="stop start">') + '<b>' + esc(s.title) + '</b>' + (s.changed ? '<small>' + esc(d.nodes.find((n) => n.id === s.id)?.kind === 'added' ? 'new' : 'changed') + '</small>' : '') + (s.id ? '</a>' : '</span>')).join('') + '</div>' +
+    '<p class="from">' + (passed ? passed + (passed === 1 ? ' step' : ' steps') + ' in between only pass the request on and are left out. ' : '') + 'Click a step to see what happens in it.</p>';
+}
+/** Where the code went: the functions that left a file and turned up in another, unchanged or changed. */
+function wentHtml(d) {
+  const rows = [];
+  for (const n of d.nodes) for (const m of d.steps?.[n.id]?.moved ?? []) rows.push({ n, m });
+  if (!rows.length) return '';
+  return '<h2>Where the code went</h2><div class="box"><table class="plan">' + rows.map(({ n, m }) => '<tr><td>' + esc(m.from) + ' → <a href="#step=' + encodeURIComponent(n.id) + '">' + esc(d.steps[n.id].title) + '</a></td><td class="words">' +
+    (m.same ? m.same + ' moved unchanged' : '') + '</td><td class="words' + (m.changed.length ? ' not' : '') + '">' + (m.changed.length ? esc(m.changed.length + ' moved and changed: ' + m.changed.slice(0, 3).join('; ')) : '') + '</td></tr>').join('') +
+    '</table><p class="from">A part that moved and changed is worth a look in a change that should change nothing.</p></div>';
+}
 
 /** The brief, the page's first level: what the change does for people, its verdict and reach, the Before/Now cards, and the
  * plan against what was built; every file and the code are behind "The details" (#details, the second view). */
@@ -160,11 +208,11 @@ function briefHtml(d) {
   const added = app.reduce((s, n) => s + n.added, 0);
   const about = added < 100 ? String(added) : 'about ' + Number(added.toPrecision(2)).toLocaleString('en');
   const at = (id, line) => '#details=' + encodeURIComponent(id) + (line ? '@' + line : '');
-  const from = (t) => '<p class="from">' + t + '</p>';
-  const WRITTEN = 'Written by the agent that built it.', STALE = 'Written by the agent that built it, before its last change: it may be out of date.';
+  const from = (t) => (t ? '<p class="from">' + t + '</p>' : '');
+  const WRITTEN = '', STALE = 'Written by the agent that built it, before its last change: it may be out of date.';
   let h = '<main class="brief" id="brief"><div class="eyebrow">' + esc(d.topic) + ' · ' + plural(app.length, 'file') + ' in the app, ' + about + ' new lines</div>' +
     '<h1>' + esc(b.headline ?? 'What ' + d.topic + ' changes') + '</h1>' +
-    (b.from === 'brief' ? from(b.stale ? STALE : WRITTEN) : b.from === 'plan' ? from("The plan's end state, written before the build.") : '') +
+    (b.from === 'brief' && b.stale ? from(STALE) : '') +
     (b.names.length ? '<p class="warn">The written lines use names from the code (' + esc(b.names.join(', ')) + '): this page is meant to be read without them.</p>' : '');
   // the verdict, and how far it reached: the parts it changes, named, and the parts that use them
   const changedParts = [...new Set(app.map((n) => n.part))];
@@ -181,6 +229,7 @@ function briefHtml(d) {
   if (b.cards.length) h += '<h2>What is different now</h2><div class="cards">' + b.cards.map((c) => '<section class="box card"><h3>' + esc(c.title) + '</h3>' + (isNot(c) ? '<div class="lbl" style="color:var(--chg);margin:-6px 0 4px">PARTLY NOT IN THE PLAN</div>' : '') +
     (c.before ? '<div class="lbl">BEFORE</div><p>' + esc(c.before) + '</p>' : '') + (c.now ? '<div class="lbl now">NOW</div><p>' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + from(b.stale ? STALE : WRITTEN);
   else if (b.seen.length) h += '<h2>What the plan said people would see</h2><ul class="list">' + b.seen.map((t) => '<li>' + inline(t) + '</li>').join('') + '</ul>' + from('From the plan, written before the build: the agent wrote no Before and Now for this page.');
+  h += sectionsHtml(b, from(b.stale ? STALE : WRITTEN)) + wayHtml(d) + wentHtml(d);
   // the plan against what was built: a row per part, a dot per file
   const rows = d.parts.filter((p) => app.some((n) => n.part === p.part));
   if (rows.length) {
@@ -190,9 +239,9 @@ function briefHtml(d) {
       const short = (w) => { const t = w.split(' (')[0].replace(/…$/, ''); const at = t.lastIndexOf(' ', 58), c = t.length <= 60 ? t : t.slice(0, at > 25 ? at : 58) + '…'; return /^[A-Z][a-z]/.test(c) ? c[0].toLowerCase() + c.slice(1) : c; };
       const words = [...new Set(not.map((n) => n.what).filter(Boolean).map(short))];
       const say = !d.planned ? '' : !not.length ? 'all as planned' : 'not in the plan: ' + (words.length ? words.slice(0, 3).join('; ') : plural(not.length, 'file')) + (not.length > Math.min(words.length, 3) ? ' (and ' + (not.length - Math.min(words.length, 3)) + ' more)' : '');
-      h += '<tr><td>' + esc(p.name) + '</td><td class="dots">' + ns.map((n) => '<a class="dot ' + (!d.planned ? 'none' : n.unplanned ? 'not' : '') + (n.kind === 'removed' ? ' removed' : '') + '" href="' + at(n.id) + '" title="' + esc(n.path.slice(n.path.lastIndexOf('/') + 1)) + (n.kind === 'removed' ? ' (removed)' : n.kind === 'added' ? ' (new)' : '') + '"></a>').join('') + '</td><td class="words' + (not.length ? ' not' : '') + '">' + esc(say) + '</td></tr>';
+      h += '<tr><td>' + esc(p.name) + '</td><td class="dots">' + ns.map((n) => '<a class="dot ' + (!d.planned ? 'none' : n.unplanned ? 'not' : '') + (n.kind === 'removed' ? ' removed' : '') + '" href="#step=' + encodeURIComponent(n.id) + '" title="' + esc(n.path.slice(n.path.lastIndexOf('/') + 1)) + (n.kind === 'removed' ? ' (removed)' : n.kind === 'added' ? ' (new)' : '') + '"></a>').join('') + '</td><td class="words' + (not.length ? ' not' : '') + '">' + esc(say) + '</td></tr>';
     }
-    h += '</table><p class="from">' + (d.planned ? 'One dot is one file. ' : 'The plan named no files, so nothing is compared. ') + 'Click a dot to open it. Read from the code and the plan.</p></div>';
+    h += '</table><p class="from">' + (d.planned ? 'One dot is one file. ' : 'The plan named no files, so nothing is compared. ') + 'Click a dot to open it.</p></div>';
   }
   // the footer: what to tidy later, and the way into every file
   const ids = new Set(app.map((n) => n.id)), seen = new Set(), pairs = [];
@@ -238,9 +287,9 @@ export function changePageHtml(data) {
     (d.findings.length ? '<h2>The review found</h2><ol class="list">' + d.findings.map((f, i) => '<li>' + (f.id ? '<a class="jump" data-f="' + i + '">' + esc(f.text) + '</a>' : esc(f.text)) + '</li>').join('') + '</ol>' : '') +
     (bad.length ? '<h2>Breaks a rule</h2><ul class="list">' + bad.map((l) => '<li><a class="jump" data-node="' + esc(l.from) + '">' + esc(byId.get(l.from)?.path) + '</a> uses ' + esc(byId.get(l.to)?.path) + ': ' + esc(l.bad.why || l.bad.rule) + '</li>').join('') + '</ul>' : '') +
     '</header>';
-  const body = briefHtml(d) + '<div id="details" class="hide">' + head + '<div class="wrap"><div id="graph"><svg id="wires"></svg><div id="cols"></div></div><div id="diff"><div class="empty">Click a file to see its before and after.</div></div></div></div>' +
+  const body = briefHtml(d) + '<main class="brief hide" id="step"></main><div id="details" class="hide">' + head + '<div class="wrap"><div id="graph"><svg id="wires"></svg><div id="cols"></div></div><div id="diff"><div class="empty">Click a file to see its before and after.</div></div></div></div>' +
     '<script type="application/json" id="data">' + json(d) + '</script>';
-  return shell('Change: ' + d.topic, BRIEF_CSS + PAGE_CSS, body, '(' + client.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
+  return shell('Change: ' + d.topic, BRIEF_CSS + STEP_CSS + PAGE_CSS, body, '(' + client.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
 }
 
 /* The page's own script, run in the browser: it draws the columns and the arrows, and a file's diff only when the file is
@@ -379,12 +428,111 @@ function client(D) {
   // opened on the first finding, else the first file that needs a look, else the biggest change of the first part
   const order = D.parts.flatMap((p) => D.nodes.filter((n) => n.part === p.part && n.kind !== 'affected').sort((a, b) => b.added + b.removed - a.added - a.removed));
   const first = D.findings.find((f) => f.id) || order.find(looks) || order[0];
-  // the brief first; #details (or #details=<file id>, from a dot or a finding) shows every file, drawn only once it is seen
+  // a step: one changed file, in plain words (the second level, between the brief and the code)
+  const stepBox = document.getElementById('step');
+  const STATE = { new: 'new', changed: 'changed', same: 'as before', moved: 'moved, unchanged', movedChanged: 'moved and changed', removed: 'gone' };
+  const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+  const link = (href, text, cls) => { const a = el('a', cls, text); a.href = href; return a; };
+  // a step as the agent wrote it (lib/briefsteps.mjs): its sentences, each marked from the code steps it names
+  function writtenView(w, n) {
+    if (w.about) stepBox.append(el('p', 'about', w.about));
+    const box = el('section', 'box'); box.append(el('h2', null, 'What happens here, in order'));
+    const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'], num = (k) => NUM[k] || String(k);
+    // the code's changed steps no sentence names count too: the line never says less changed than the list shows
+    const ch = w.rows.filter((r) => r.st === 'new' || r.st === 'changed').length + w.unsaid.length;
+    box.append(el('p', null, n.kind === 'added' ? 'All of it is new.' : w.quiet && !ch ? 'It changed in a detail these steps do not show: read the code.' : ch ? (ch === w.rows.length + w.unsaid.length ? (ch === 1 ? 'Its one step changed.' : 'All of its ' + num(ch) + ' steps changed.') : cap(num(ch)) + ' of the ' + num(w.rows.length + w.unsaid.length) + ' steps changed. The rest works as it did.') : 'Its steps work as they did.'));
+    const ol = el('ol', 'order'); let k = 0;
+    for (const r of w.rows) {
+      const li = el('li', r.st || ''); li.append(el('span', 'n', String(++k)));
+      const t = el('span', 't'); t.append(el('b', null, r.t)); if (r.before) t.append(el('span', 'was', r.before)); li.append(t);
+      li.append(el('span', 'st', STATE[r.st] || 'not checked'));
+      ol.append(li);
+    }
+    for (const u of w.unsaid) { const li = el('li', u.st); li.append(el('span', 'n', '·'), el('span', 't', u.t), el('span', 'st', STATE[u.st] + ' · not said above')); ol.append(li); }
+    for (const g of w.gone) { const li = el('li', 'gone'); li.append(el('span', 'n', '–'), el('span', 't', g), el('span', 'st', 'no longer')); ol.append(li); }
+    box.append(ol);
+    for (const x of w.outside) { const a = el('div', 'aside'); a.append(el('span', 'st ' + x.st, STATE[x.st] + ', outside this order  '), el('b', null, cap(x.t))); box.append(a); }
+    stepBox.append(box);
+    if (!w.closer.length) return;
+    stepBox.append(el('h2', null, w.closer.length === 1 ? 'The change, closer' : 'The ' + num(w.closer.length) + ' changes, closer'));
+    const grid = el('div', 'closer');
+    for (const c of w.closer) {
+      const card = el('section', 'box card'); card.append(el('h3', null, c.title));
+      if (c.pick.length) { const p = el('div', 'pick'); for (const x of c.pick) { const d = el('div'); d.append(el('div', 'lbl' + (p.children.length ? '' : ' now'), x.when.toUpperCase()), el('b', null, x.then)); if (x.sub) d.append(el('small', null, x.sub)); p.append(d); } card.append(p); }
+      if (c.match.length) { card.append(el('p', null, 'These must all match:')); const m = el('div', 'chips'); for (const x of c.match) m.append(el('span', 'chip mt' + (x.changed ? ' changed' : ''), x.t + (x.changed ? ' · changed' : ''))); card.append(m); }
+      if (c.note) card.append(el('p', 'quiet', c.note));
+      if (c.before) card.append(el('div', 'lbl', 'BEFORE'), el('p', null, c.before));
+      if (c.now) card.append(el('div', 'lbl now', 'NOW'), el('p', null, c.now));
+      grid.append(card);
+    }
+    stepBox.append(grid);
+  }
+  function stepView(n) {
+    if (n.kind === 'affected') { location.replace('#details=' + encodeURIComponent(n.id)); return; }
+    const s = (D.steps || {})[n.id] || { title: n.path, lean: { seen: [], askedBy: [], asks: [] } };
+    // the stops the brief shows: the changed ones and where it starts, so 'step 2 of 3' counts what the owner saw
+    const way = D.path && D.path.length ? D.path : (D.way || []).filter((w, i) => w.changed || i === 0), at = way.findIndex((w) => w.id === n.id);
+    stepBox.replaceChildren();
+    const crumb = el('div', 'crumb'); crumb.append(link('#', D.topic), document.createTextNode(at >= 0 ? ' › step ' + (at + 1) + ' of ' + way.length + ' on the way a request goes' : ' › ' + (D.parts.find((p) => p.part === n.part) || {}).name));
+    stepBox.append(crumb, el('h1', null, cap(s.title)));
+    const said = { added: 'New in this change.', removed: 'Removed by this change.', changed: 'Changed by this change.' }[n.kind] + (n.unplanned ? ' The plan did not name it.' : '');
+    const o = s.order, w = s.written;
+    // the agent's own words on what the step is for replace the plain kind line
+    if (!w?.about) stepBox.append(el('p', 'say', said));
+    // the code's own steps, read aloud: shown when the agent wrote none; with words written, the code is behind "Read the code"
+    const codeBox = el('details', 'code'); codeBox.append(el('summary', null, "The code's own steps, read aloud by fixed rules"));
+    // a file that shares its page with others (one Step for several files) opens that page
+    if (s.sameAs && s.sameAs !== n.id) { location.replace('#step=' + encodeURIComponent(s.sameAs)); return; }
+    if (w) writtenView(w, n);
+    if (o) {
+      const box = el('section', 'box'); box.append(el('h2', null, 'What happens here, in order'));
+      box.append(el('p', null, cap(o.title) + ': ' + (o.st === 'new' ? 'all of it is new.' : o.quiet ? 'it changed in a detail these sentences do not show (read the code).' : o.changed + ' of its ' + o.total + ' steps changed' + (o.gone.length ? ', ' + o.gone.length + ' went' : '') + '. The rest works as it did.')));
+      const ol = el('ol', 'order'); let k = 0;
+      for (const x of o.steps.slice(0, 40)) { const li = el('li', o.st === 'new' ? '' : x.st); li.style.marginLeft = (x.d * 22) + 'px'; li.append(el('span', 'n', String(++k))); const t = el('span', 't', x.t); if (x.was) t.append(el('span', 'was', 'Before: ' + x.was)); li.append(t); if (o.st !== 'new') li.append(el('span', 'st', STATE[x.st])); ol.append(li); }
+      if (o.more) { const li = el('li', ''); li.append(el('span', 'n', '…'), el('span', 't', 'and ' + o.more + ' more steps: read the code')); ol.append(li); }
+      for (const g of o.gone) { const li = el('li', 'gone'); li.append(el('span', 'n', '–'), el('span', 't', g), el('span', 'st', 'no longer')); ol.append(li); }
+      box.append(ol);
+      box.append(el('p', 'from', 'Read from the code by fixed rules: nothing here is written by the agent.'));
+      (w ? codeBox : stepBox).append(box);
+    }
+    // its other functions that changed, came or went (a file that only lost some has no reading in order, only these)
+    if (!w) for (const f of (s.fns || []).filter((x) => (!o || x.key !== o.key) && x.st !== 'moved')) stepBox.append(el('div', 'aside', cap(STATE[f.st]) + (o ? ', outside this order' : '') + ': ' + cap(f.title) + (f.from ? ' (from ' + f.from + ')' : '')));
+    if (o || w) { /* read in order above */ } else if (!D.reader) stepBox.append(el('p', 'from', 'Its steps are not read aloud: this project has no code reader yet.'));
+    else if (s.unread) stepBox.append(el('p', 'from', 'The code reader could not read this file (it may hold code it does not know): read the code.'));
+    for (const m of s.movedOut || []) stepBox.append(el('div', 'aside', m.n + (m.n === 1 ? ' function' : ' functions') + ' moved from here to ' + m.to + '.'));
+    if (o || w || !D.reader || s.unread) { /* said above */ } else if (!(s.moved || []).length && !(s.fns || []).length && !(s.movedOut || []).length) stepBox.append(el('p', 'from', /[.](m|c)?[jt]sx?$/.test(n.path) ? 'No function in it changed: what changed is outside them (settings, types, the order of things).' : 'Its steps are read aloud for JavaScript and TypeScript files only.'));
+    for (const m of s.moved || []) stepBox.append(el('div', 'aside', (m.same ? m.same + ' moved here unchanged from ' + m.from + '. ' : '') + (m.changed.length ? m.changed.length + ' moved here from ' + m.from + ' and changed: ' + m.changed.join('; ') + '.' : '')));
+    const lean = el('section', 'box'); lean.style.marginTop = '22px';
+    lean.append(el('h2', null, 'What leans on this step'), el('p', null, 'If this step is wrong, these are the places you would see it.'));
+    const cols = el('div', 'cols');
+    for (const [h, xs] of [['People see it in', s.lean.seen], ['Asked by', s.lean.askedBy], ['It asks', s.lean.asks]]) {
+      const c = el('div'); c.append(el('h3', null, h));
+      if (!xs.length) c.append(el('span', 'quiet', 'nothing found'));
+      const said = new Set();
+      const short = (t) => { const a = t.split(' (')[0]; return a.length > 42 && a.indexOf(', ') > 12 ? a.slice(0, a.indexOf(', ')) : a; };
+      for (const x of xs.filter((y) => !said.has(short(y.title)) && said.add(short(y.title)))) c.append(x.id ? link('#step=' + encodeURIComponent(x.id), cap(short(x.title)), 'chip on') : el('span', 'chip', cap(short(x.title))));
+      cols.append(c);
+    }
+
+    lean.append(cols);
+    // nothing found anywhere (code the kit does not read, or a file nothing uses): the section says nothing, so it is left out
+    if (s.lean.seen.length + s.lean.askedBy.length + s.lean.asks.length) stepBox.append(lean);
+    const foot = el('footer', 'foot');
+    foot.append(el('span', null, (n.unplanned ? 'Not in the plan' : D.planned ? 'In the plan' : 'The plan named no files') + ' · ' + n.added + (n.added === 1 ? ' line' : ' lines') + ' added, ' + n.removed + ' removed'));
+    const right = el('span'); right.append(link('#details=' + encodeURIComponent(n.id), 'Read the code of this step'));
+    const next = way.slice(at + 1).find((w) => w.changed && w.id);
+    if (at >= 0 && next) { right.append(document.createTextNode('  ·  ')); right.append(link('#step=' + encodeURIComponent(next.id), 'Next step: ' + next.title)); }
+    foot.append(right); stepBox.append(foot);
+  }
+  // the brief first; #step=<file id> its step; #details (or #details=<file id>@<line>) every file and the code, drawn only once seen
   const brief = document.getElementById('brief'), details = document.getElementById('details');
   function route() {
+    const st = /^#step=(.+)$/.exec(location.hash), sn = st && byId.get(decodeURIComponent(st[1]));
     const m = /^#details(?:=(.+?)(?:@(\d+))?)?$/.exec(location.hash);
-    brief.classList.toggle('hide', !!m);
+    brief.classList.toggle('hide', !!m || !!sn);
+    stepBox.classList.toggle('hide', !sn);
     details.classList.toggle('hide', !m);
+    if (sn) { stepView(sn); window.scrollTo(0, 0); return; }
     if (!m) return;
     document.documentElement.style.setProperty('--head', details.querySelector('header').offsetHeight + 'px');
     // to the top first: pick() then scrolls the file's marked line into view

@@ -21,8 +21,9 @@ import rootBudget from './4.3.0-root-budget.mjs';
 import codeHealthArea from './4.4.0-code-health-area.mjs';
 import seams from './4.30.0-seams.mjs';
 import contracts from './4.33.0-contracts.mjs';
+import codeReader from './4.49.0-code-reader.mjs';
 
-export const STEPS = [docFolders, productionBack, unusedCommand, notesRule, knipAndNotes, typecheckIncremental, commandsByPhase, settingsNotCode, auditWhatShips, testsOffline, measuredDocs, upkeepConflicts, rootBudget, codeHealthArea, seams, contracts];
+export const STEPS = [docFolders, productionBack, unusedCommand, notesRule, knipAndNotes, typecheckIncremental, commandsByPhase, settingsNotCode, auditWhatShips, testsOffline, measuredDocs, upkeepConflicts, rootBudget, codeHealthArea, seams, contracts, codeReader];
 
 const parts = (v) => String(v).split('.').map(Number);
 /** a is older than b (2.9.7 < 2.9.10). */

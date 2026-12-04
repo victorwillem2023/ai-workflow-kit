@@ -129,7 +129,7 @@ export function printReport(r) {
   const hidden = (spawnSync('git', ['check-ignore', '--stdin'], { cwd: target, input: [...done.added, ...done.replaced, ...done.kept].map((f) => f.replace(/\\/g, '/')).join('\n'), encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean);
   if (hidden.length) console.log(`  hidden by .gitignore, so git will not commit them (add a !<path> line, or narrow the rule):\n${hidden.map((f) => `    ${f}`).join('\n')}`);
   console.log(`  ${r.harnessLine}`);
-  const tsInstall = (biome) => `npm i -D tsx typescript ${r.nodeTypes} knip${biome ? ' @biomejs/biome' : ''}${r.happyDom}${r.aiLibs}`;
+  const tsInstall = (biome) => `npm i -D tsx typescript ${r.nodeTypes} knip @babel/parser${biome ? ' @biomejs/biome' : ''}${r.happyDom}${r.aiLibs}`;
   if (update) {
     for (const l of updateLines(r)) console.log(l);
     console.log(`  step 1: ${lang === 'ts' ? tsInstall(false) : langs[lang].needs}`);

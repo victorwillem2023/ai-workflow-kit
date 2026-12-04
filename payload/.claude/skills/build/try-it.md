@@ -58,12 +58,12 @@ over 15 km"). These parts, and nothing else:
 > Not in this card: a plan for two races (#61).
 > Needed from you: say done when it works, or tell me what is wrong.
 
-On "details", not before: the edge cases with what each gives (the spec's cases and the tests), and the server log as `--serve`
+On "details" only: the edge cases with what each gives (the spec's cases and the tests), and the server log as `--serve`
 printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`).
 
-Before you send it: write the change page's top in plain words,
-`workflow/specs/<topic>.brief.txt` (its form: tools README, *picture*), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: settle a clash, run it again;
-the card moves to *Waiting for your check*; a Watch `verdict:` goes in the message).
+Before sending: write the change page in plain words, `workflow/specs/<topic>.brief.txt` (form: tools README,
+*picture*; a `Step:` per changed app file), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
+clash, rerun; the card goes to *Waiting for your check*; a Watch `verdict:` goes in the message).
 
 ### Feedback that comes from the orchestrator
 

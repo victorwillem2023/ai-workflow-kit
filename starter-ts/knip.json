@@ -1,4 +1,4 @@
 {
   "ignore": ["workflow/**", "tests/*.example.ts", "docs/**", "cases/**"],
-  "ignoreDependencies": ["@biomejs/biome"]
+  "ignoreDependencies": ["@biomejs/biome", "@babel/parser"]
 }

@@ -160,7 +160,7 @@ cd my-new-project            # a git repo (an existing codebase is fine: see bel
 node ../ai-workflow-kit/install.mjs . --dry-run     # what it would add, change and keep; nothing is written
 node ../ai-workflow-kit/install.mjs .               # the name, the repo and the language come from the project; give
                                                     # --project "My App" --repo owner/name when it has no GitHub remote
-npm i -D tsx typescript @types/node@^26 knip @biomejs/biome # the installer prints the exact line for the parts you took
+npm i -D tsx typescript @types/node@^26 knip @babel/parser @biomejs/biome # the installer prints the exact line for the parts you took
 ```
 **Profiles**: how much of the kit a project takes, with `--profile <name>` (the default is product):
 

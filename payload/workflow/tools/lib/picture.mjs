@@ -16,7 +16,7 @@ const PLAIN = { web: 'Screens', ui: 'Screens', client: 'Screens', frontend: 'Scr
   core: "The app's rules", domain: "The app's rules", rules: "The app's rules", server: 'Server', api: 'Server', backend: 'Server',
   data: 'Saved data', db: 'Saved data', store: 'Saved data', storage: 'Saved data', pipeline: 'Processing steps', jobs: 'Background jobs',
   workers: 'Background jobs', lib: 'Shared helpers', utils: 'Shared helpers', shared: 'Shared helpers', scripts: 'Scripts', tools: 'Tools',
-  variants: 'Design tries', infra: 'Hosting setup', config: 'Settings' };
+  variants: 'Design tries', infra: 'Hosting setup', config: 'Settings', providers: 'Outside services', integrations: 'Outside services' };
 const folderOf = (part) => (part === '.' ? 'top folder' : part.split('/').pop());
 /** A part's name for the owner: the project's own ("parts" in the config), else the plain one for its folder, else the folder. */
 export const partName = (part, own = {}) => own[part] ?? PLAIN[folderOf(part)] ?? folderOf(part);
