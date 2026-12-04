@@ -290,6 +290,10 @@ function changeData() {
     steps[n.id].written = stepWords(written.get(n.path), per[n.path]);
     for (const p of steps[n.id].written.problems) console.log('brief: Step: ' + written.get(n.path).file + ': ' + p);
   }
+  // what an unplanned file is for, in the brief's words: its Step's title (a Step over several files names their one job), else
+  // the card that names it; the plan table groups the files by it
+  const cardOf = (f) => brief.cards.find((c) => c.files.some((x) => fileNamed(x, ownPaths) === f))?.title;
+  for (const n of nodes) if (n.app && n.unplanned) { const t = written.get(sameAs.get(n.path) ?? n.path)?.title || cardOf(n.path); if (t) n.what = t; }
   // for the writer: each changed file's steps as the code reads them, numbered as a Step's rows name them
   if (args.includes('--steps')) for (const n of reading) {
     const o = per[n.path]?.order;

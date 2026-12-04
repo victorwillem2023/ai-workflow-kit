@@ -132,7 +132,8 @@ describe('the change page', () => {
     assert.match(html, /PARTLY NOT IN THE PLAN/, 'a card whose file the plan did not name says so');
     const deal = d.nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts');
     assert.deepEqual([deal.app, deal.unplanned], [true, true]);
-    assert.match(html, /not in the plan: the deal/, 'an unplanned file is said in its own opening words');
+    assert.match(html, /not in the plan: the total/, 'an unplanned file is said by the card that names it');
+    assert.match(html, /2 of its 3 files were not in the plan, all in prices\. <a href="#plan">See which/, 'the verdict says how many files the plan missed, and leads to them');
     assert.match(html, /<div id="details" class="hide">/, 'every file and the code are one click away, not first');
     assert.match(html, /href="#step=n\d+"/, 'a dot opens its step');
     assert.match(html, /href="#details=n\d+@2"/, 'a finding on the brief opens its own line');
@@ -167,6 +168,12 @@ describe('the change page', () => {
     const t2 = d2.steps[d2.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').id];
     assert.deepEqual([t2.title, t2.written.rows[0].st, t2.written.rows[0].by], ['The total is added up', 'changed', 'code']);
     assert.deepEqual(d2.path.map((p: { title: string; changed: boolean }) => [p.title, p.changed]), [['You pay', false], ['The total is added up', true]]);
+    // an unplanned file is said by the job its Step names, not its own opening words
+    put(dir, 'src/core/deal.ts', '// The deal: three for the price of two.\nexport const deal = (n: number) => n - 1;\n');
+    put(dir, 'workflow/specs/tidy.md', 'End state: x.\n## Files that change\n- `src/core/total.ts`: the total\n');
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: deal.ts\nTitle: Three for the price of two\nnew: The deal is taken off\n');
+    picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /not in the plan: three for the price of two/);
     // one Step for two files doing one job: one page, the second file's dot opens the first's; a file with no Step is said
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n\nStep: total.ts, old.ts, src/core/total.ts\nTitle: The total, and the old one gone\n1: Add up the basket\n');
     const r3 = picture(dir, { WORKFLOW_NO_OPEN: '1' });
