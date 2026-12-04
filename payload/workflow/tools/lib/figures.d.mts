@@ -19,6 +19,8 @@ export function split(s: string): string;
 export interface Stops { id: string; key: string; title: string; stops: { t: string; fresh: boolean }[] }
 /** Where a new or changed function now does nothing: the stops it opens with, when one is new. */
 export function stopsOf(files: { id: string; was: import('./codereader.mjs').Fn[] | null; now: import('./codereader.mjs').Fn[] | null }[]): Stops[];
+/** Every figure of a change as the change page draws it, and the notes for the builder about the brief. */
+export function figuresOf(input: { texts: { id: string; path: string; was: string | null; now: string | null }[]; brief: { named: { code: string; t: string }[]; cards: { title: string; before: string; now: string }[] }; lookup?: (name: string, file: { id: string; path: string; was: string | null; now: string | null }, side: 'was' | 'now') => Value | undefined; fnsOf?: ((path: string, text: string | null) => import('./codereader.mjs').Fn[] | null) | null }): { figures: (Record<string, unknown> & { id: string; name: string; title: string; by: 'brief' | 'code' })[]; notes: string[] };
 /** The values a change moved or added, file by file (was undefined: new). */
 export function valuePairs(files: { id: string; path: string; was: string | null; now: string | null }[]): Pair[];
 /** A figure's title: the builder's Name: words, else the comment over it, else its name in words. */

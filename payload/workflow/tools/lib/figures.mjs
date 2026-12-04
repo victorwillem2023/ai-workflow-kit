@@ -335,3 +335,35 @@ export function numbersNotRead(text, pairs) {
   }
   return out;
 }
+
+/** Every figure of a change, as the change page draws them, and the notes for the builder about the brief. texts: the
+ * change's code files [{ id, path, was, now }]; brief: { named, cards } (briefOf); lookup(name, file, side): a setting from
+ * a file outside the change; fnsOf(path, text): the code reader's functions (readFunctions), null when there is none. */
+export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null }) {
+  const notes = [], pairs = valuePairs(texts);
+  const ranges = rangesOf(texts, lookup);
+  // a side the reader cannot read (null though the file was there) would make every old stop look new: that file is left out
+  const read2 = fnsOf ? texts.map((t) => ({ id: t.id, was: fnsOf(t.path, t.was), now: fnsOf(t.path, t.now), t })) : [];
+  // (one whose new side cannot be read still gives its old functions, so a stop that moved out of it is no new one)
+  const stops = fnsOf ? stopsOf(read2.filter((x) => x.t.was == null || x.was).map(({ id, was, now }) => ({ id, was, now }))) : [];
+  for (const x of brief.named) if (!x.t) notes.push('brief: Name: ' + x.code + ' needs a code name, then | and a few words');
+  const namedBy = new Map(brief.named.filter((x) => x.t).map((x) => [x.code, x.t]));
+  // a new setting a range draws is in that figure, not a tile of its own (one that moved keeps its tile)
+  // (a pair of its own file, or of a file whose setting it imports by that name)
+  const usedBy = (p) => ranges.some((r) => r.names.includes(p.name) && (r.id === p.id || new RegExp('import\\s*(?:type\\s*)?\\{[^}]*\\b' + p.name + '\\b').test(texts.find((t) => t.id === r.id)?.now ?? '')));
+  const inRange = new Set(pairs.filter((p) => p.was === undefined && usedBy(p)).map((p) => p.name));
+  for (const x of brief.named.filter((y) => y.t && inRange.has(y.code))) notes.push('brief: Name: ' + x.code + ' is drawn inside the range ' + ranges.find((r) => r.names.includes(x.code)).fn + ': name that one');
+  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code) && !stops.some((s) => s.key === x.code)) notes.push('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
+  // a card may say a range's floor and cap, now and before, and where it bends
+  const rangeVals = ranges.flatMap((r) => [r, ...(r.was ? [{ ...r, ...r.was }] : [])].flatMap((x) => [{ name: r.fn, now: x.min, unit: r.unit }, { name: r.fn, now: x.max, unit: r.unit }, { name: r.fn, now: x.min / x.k, unit: r.inUnit }, { name: r.fn, now: x.max / x.k, unit: r.inUnit }]));
+  // and the numbers a 'does nothing when' figure says
+  const stopVals = stops.flatMap((s) => s.stops.flatMap((x) => (x.t.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => ({ name: s.key, now: Number(n), unit: '' }))));
+  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals, ...stopVals])) notes.push('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
+  // at most two, the shortest first: a clean-up that moves many functions would fill the page
+  // (a function the brief names is always drawn)
+  const figures = [...stops.sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
+    ...pairs.filter((p) => !inRange.has(p.name)).map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }))];
+  // shapes first, then moved values, then new ones; the first page shows six
+  figures.sort((a, b) => Number(!a.kind && !a.shape) - Number(!b.kind && !b.shape) || Number(a.was === undefined) - Number(b.was === undefined));
+  return { figures, notes };
+}
