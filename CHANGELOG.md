@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.48.0**: **the change page leads with a brief.** At the hand-over the page opens on a headline saying what the change
+  does for people, the verdict and the parts it reached, one Before/Now card per thing people notice, and the plan beside
+  what was built (a dot per file, planned or not). Files and code are behind "The details". The builder writes the brief in
+  `workflow/specs/<topic>.brief.txt`; without one the page starts from the spec. After updating: nothing to do.
 - **4.47.0**: **the docs portal is gone.** `/portal` and `npm run portal` are removed, with what only the portal read
   (`board --next --json`, `phase --json`, `stage.mjs --json`, `picture --app` and `--part`, the `.picture.md` pages). The
   pages that open by themselves replace it: the change page, the board page, the trouble-spot map. After updating: nothing to
