@@ -50,7 +50,7 @@ export function troubleMermaid(mermaid, ids, parts, names = {}) {
 }
 
 const CSS = '.map{overflow:auto;padding:12px 20px}.map svg{max-width:100%;max-height:62vh;width:auto;height:auto}.parts{display:flex;flex-wrap:wrap;gap:16px;padding:0 20px 20px}' +
-  '.part{flex:1 1 380px;border:2px solid var(--del);border-radius:10px;padding:10px 14px}.part h2{margin:0 0 6px;font-size:16px}.part h2 small{color:var(--muted);font-weight:400}' +
+  '.part{flex:1 1 380px;border:2px solid var(--bad);border-radius:10px;padding:10px 14px}.part h2{margin:0 0 6px;font-size:16px}.part h2 small{color:var(--muted);font-weight:400}' +
   '.part table{border-collapse:collapse;width:100%;font-size:13px}.part td{padding:2px 6px;border-top:1px solid var(--line)}.part td.n{text-align:right;white-space:nowrap;color:var(--muted)}' +
   '.part ul{margin:4px 0 0;padding-left:18px;font-size:13px}.part h3{font-size:12.5px;margin:10px 0 2px;color:var(--muted)}.why{margin:4px 0;font-size:13px}';
 
