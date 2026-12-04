@@ -78,6 +78,10 @@ export function sayValue(v, unit = '') {
   if (typeof v === 'string') return '"' + v + '"';
   if (v == null) return 'none';
   const num = (n) => Number(n).toLocaleString('en').replace(/,/g, ' ');
+  // a long time in days or hours, when it is a whole number of them (604800 s: 7 days)
+  const sec = unit === 'ms' ? v / 1000 : unit === 's' ? v : null;
+  if (sec != null && sec >= 86400 && sec % 86400 === 0) return round(sec / 86400) + (sec === 86400 ? ' day' : ' days');
+  if (sec != null && sec >= 7200 && sec % 3600 === 0) return round(sec / 3600) + ' h';
   if (unit === 'ms') return v >= 60000 && v % 60000 === 0 ? round(v / 60000) + ' min' : v >= 1000 || (v > 0 && v % 100 === 0) ? round(v / 1000) + ' s' : num(v) + ' ms';
   if (unit === 's') return v >= 120 && v % 60 === 0 ? round(v / 60) + ' min' : round(v) + ' s';
   if (unit === 'm') return v >= 1000 ? round(v / 1000) + ' km' : num(v) + ' m';
@@ -249,6 +253,42 @@ export function rangesOf(files, lookup = () => undefined) {
       const b = before.filter((x) => x.fn + ' ' + x.input === key)[n];
       if (b && b.min === r.min && b.max === r.max && b.k === r.k) continue;
       out.push({ id: f.id, fn: r.fn, doc: r.doc, min: r.min, max: r.max, input: r.input, k: r.k, unit: r.unit, inUnit: r.inUnit, names: r.names, was: b ? { min: b.min, max: b.max, k: b.k } : undefined });
+    }
+  }
+  return out;
+}
+
+// a step the code reader says as an early stop: "When X: stops here", or one that gives back nothing (a no is an answer)
+const STOP = /^When (.+): (?:stops here|gives back (?:nothing|an empty list))$/;
+// the stops a function opens with (a line that only works something out may sit between them)
+function opening(fn) {
+  const out = [];
+  for (const s of fn?.steps ?? []) {
+    if (s.d !== 0) break;
+    const m = STOP.exec(s.t);
+    if (!m) { if (/^Works out /.test(s.t)) continue; break; }
+    // "key is key" (this.key === key) says nothing to the owner: kept out, as a stop all the same
+    const same = /^(.+?) (?:is not|is) (.+)$/.exec(m[1]);
+    out.push(same && same[1] === same[2] ? null : m[1]);
+  }
+  return out.filter(Boolean);
+}
+/** Where a new or changed function now does nothing: the stops it opens with, read aloud by the code reader, when one is
+ * new. files: [{ id, was: Fn[] | null, now: Fn[] | null }] (readFunctions). [{ id, key, title, stops: [{ t, fresh }] }] */
+export function stopsOf(files) {
+  const out = [], before = files.flatMap((f) => f.was ?? []);
+  // a stop the old code had anywhere in the change, at any depth, is no new one (code that moved, or was split out)
+  const anywhere = new Set(before.flatMap((x) => x.steps).map((s) => STOP.exec(s.t)?.[1]).filter(Boolean));
+  // words the owner can read: short, no code left in them (brackets, "number" for an index), no one-letter names
+  const SHORT = new Set(['a', 'an', 'is', 'or', 'no', 'at', 'of', 'in', 'to', 'by', 'on', 'it', 'up', 'km', 'kg', 'ms', 'id', 'ok']);
+  const plain = (t) => t.length <= 40 && !/[()[\]{}]| number |"/.test(t) && !(t.match(/[a-z]+/gi) ?? []).some((w) => w.length <= 2 && !SHORT.has(w.toLowerCase()));
+  for (const f of files) {
+    for (const fn of f.now ?? []) {
+      // its old self: in its own file, else one of that name another file of the change had (code that moved)
+      if (before.some((x) => x.body === fn.body)) continue;
+      const old = (f.was ?? []).find((x) => x.key === fn.key) ?? before.find((x) => x.name === fn.name);
+      const was = new Set(opening(old)), stops = opening(fn).filter(plain).map((t) => ({ t, fresh: !was.has(t) && !anywhere.has(t) }));
+      if (stops.some((s) => s.fresh)) out.push({ id: f.id, key: fn.key, title: fn.title, stops });
     }
   }
   return out;

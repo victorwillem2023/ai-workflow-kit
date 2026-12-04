@@ -3,7 +3,10 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
-import { figureTitle, numbersNotRead, rangesOf, sayValue, settingsOf, shapeOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { figureTitle, numbersNotRead, rangesOf, sayValue, settingsOf, shapeOf, stopsOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { loadParser, readFunctions } from '../../workflow/tools/lib/codereader.mjs';
+
+const parse = await loadParser(process.cwd());
 
 describe('the values a change moved', () => {
   it('reads a setting before and after, with its unit and the comment over it', () => {
@@ -12,6 +15,7 @@ describe('the values a change moved', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'src/a.ts', was, now }]);
     assert.deepEqual(pairs.map((p) => [p.name, p.was, p.now]), [['WAIT_MS', 1500, 600], ['SHARE', undefined, 1 / 3], ['KEEP_MS', undefined, 600000]], 'a value that stayed is left out');
     assert.deepEqual(pairs.map((p) => sayValue(p.now, p.unit)), ['0.6 s', 'one third', '10 min']);
+    assert.deepEqual([sayValue(604800, 's'), sayValue(86400000, 'ms'), sayValue(7200, 's'), sayValue(3600, 's'), sayValue(90000, 's')], ['7 days', '1 day', '2 h', '60 min', '25 h']);
     assert.equal(sayValue(10_000, 'm'), '10 km');
     assert.equal(figureTitle(pairs[0]), 'How long the start must stay the same before its map loads');
     assert.equal(figureTitle(pairs[1]), 'A third of the length');
@@ -73,6 +77,24 @@ describe('the values a change moved', () => {
     assert.equal(rangesOf([{ id: 'n1', was: null, now: "const MIN = 1;\nconst MAX = 9;\nfunction warmRadiusM(km: number) { log('}'); return Math.min(MAX, Math.max(MIN, km * 2)); }\n" }])[0].fn, 'warmRadiusM', 'a brace in a text is no brace');
     for (const miss of ['const f = (x: number) => Math.min(MAX, Math.max(MIN, x * 2) + 5);', 'const f = (x: number) => Math.min(MAX, Math.max(MIN, x) * 2);', 'const f = (w: number, s: number) => Math.max(MIN, Math.min(MAX, w / s));', 'const f = (x: number) => Math.min(LOW, Math.max(HIGH, x * 2));', 'const f = (x: number) => Math.min(UNKNOWN, Math.max(1, x));', 'const f = (x: number) => Math.min(MAX, Math.max(MIN, f(x)));'])
       assert.deepEqual(rangesOf([{ id: 'n1', was: null, now: 'const MIN = 1;\nconst MAX = 9;\nconst LOW = 1;\nconst HIGH = 9;\n' + miss }]), [], 'no range: ' + miss);
+  });
+  it('lists where a function now does nothing, from the code reader', { skip: !parse && 'no code reader in this project' }, () => {
+    const fns = (t: string | null) => (t == null ? null : readFunctions(parse!, 'a.ts', t));
+    const was = "export function go(route: number[] | null, km: number) {\n  if (!route) return;\n  run(route);\n}\n";
+    const now = "export function go(route: number[] | null, km: number) {\n  if (!route) return;\n  if (km < 3) return [];\n  const legs = km * 2;\n  if (legs === 7) return null;\n  run(route);\n  if (km > 9) return;\n}\n";
+    assert.deepEqual(stopsOf([{ id: 'f', was: fns(was), now: fns(now) }]).map((s) => [s.key, s.stops]), [['go', [{ t: 'no route', fresh: false }, { t: 'km less than 3', fresh: true }, { t: 'legs is 7', fresh: true }]]]);
+    assert.match(figureHtml({ id: 'f', name: 'go', title: 'Go', kind: 'stops', stops: [{ t: 'km less than 3', fresh: true }] } as never), /It does nothing when.*<li class="fresh"><i>✕<\/i>km less than 3 <small>new/);
+    const moved = "export function go(route: number[] | null, km: number) {\n  if (!route) return;\n  if (km < 3) return;\n  run(route, km);\n}\n";
+    assert.deepEqual(stopsOf([{ id: 'old', was: fns(moved), now: null }, { id: 'f', was: null, now: fns(moved.replace('go(', 'went(').replace('run(route, km)', 'walk(route)')) }]), [], 'a stop the old code had, now in a new function or file');
+    for (const [miss, a, b] of [
+      ['no new stop', was, was.replace('run(route)', 'run(route, km)')],
+      ['a stop after work is no stop at the start', was, was.replace('run(route);', 'run(route);\n  if (km < 3) return;')],
+      ['a stop that throws is no "does nothing"', was, was.replace('run(route);', "if (km < 3) throw new Error('x');\n  run(route);")],
+      ['a stop that gives back a value, or a no', was, was.replace('run(route);', 'if (km < 3) return 5;\n  if (km > 50) return false;\n  run(route);')],
+      ['a one-letter name says nothing', was, was.replace('run(route);', 'const n = km;\n  if (n < 3) return;\n  run(route);')],
+      ['the same words on both sides', "class A {\n  key = 1;\n  on(key: number) {\n    run(key);\n  }\n}\n", "class A {\n  key = 1;\n  on(key: number) {\n    if (key === this.key) return;\n    run(key);\n  }\n}\n"],
+      ['a function that did not change', now, now],
+    ]) assert.deepEqual(stopsOf([{ id: 'f', was: fns(a), now: fns(b) }]), [], miss);
   });
   it('says the numbers a card states that no moved value holds', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1500;', now: 'const WAIT_MS = 600;' }]);

@@ -172,6 +172,7 @@ const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,m
   'main.brief h2.look{color:var(--chgT)}.looks{border:1px solid var(--chg);border-radius:12px;background:var(--panel);overflow:hidden}.looks a.item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text);text-decoration:none}.looks a.item+a.item{border-top:1px solid var(--line)}.looks .go{margin-left:auto;color:var(--muted)}' +
   '.pill{flex:none;display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--chgbg);color:var(--chgT)}.pill.fault{background:var(--delbg);color:var(--delT)}.pill.test{background:var(--line);color:var(--text)}.pill.rule{background:var(--delbg);color:var(--delT)}.pill.new{background:var(--addbg);color:var(--addT)}' +
   '.tile.wide{grid-column:span 2}@media (max-width:560px){.tile.wide{grid-column:auto}}.tl{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;row-gap:2px;margin:10px 0 4px}.tl .v{text-align:center;color:var(--chgT);font-size:18px}.tl .ticks{display:flex;gap:9px;border-bottom:1px solid var(--line);padding-bottom:2px}.tl .ticks i{width:2px;height:14px;background:var(--text)}.tl .pause{height:2px;background:var(--chgT);align-self:end;margin-bottom:2px}.tl .run{height:9px;border-radius:5px;background:var(--add)}.tlw{display:grid;grid-template-columns:1fr 1.2fr 1fr;font-size:12px;color:var(--muted)}.tlw span:nth-child(2){text-align:center}.tlw span:last-child{color:var(--addT);text-align:right}' +
+  'ul.stops{list-style:none;margin:0;padding:0}ul.stops li{padding:3px 0;color:var(--muted)}ul.stops li.fresh{color:var(--text);font-weight:600}ul.stops i{font-style:normal;color:var(--delT);margin-right:8px}ul.stops small{color:var(--addT);font-weight:400;margin-left:6px}' +
   '.batch{display:flex;flex-wrap:wrap;gap:3px;align-items:center;max-width:440px;margin-top:8px}.batch i{width:11px;height:11px;border-radius:2px;background:var(--add)}.batch i.o{background:none;border:1px solid var(--line);box-sizing:border-box}.batch b{color:var(--muted);font-weight:400;margin:0 3px}' +
   'svg.range{width:100%;max-width:420px;display:block;margin-top:6px}svg.range .ax{fill:none;stroke:var(--line)}svg.range .ln{fill:none;stroke:var(--add);stroke-width:3}svg.range circle{fill:var(--add)}svg.range text{fill:var(--text);font-size:11.5px;font-weight:600}svg.range text.q{fill:var(--muted);font-weight:400}' +
   'p.more{margin-top:26px}.fig .big{font-size:26px;font-weight:700;line-height:1.1}.fig .newtag{color:var(--addT);font-weight:600}.fig .read{color:var(--addT);font-size:12px;margin:10px 0 0}.bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:46px 1fr auto;gap:8px;align-items:center}.bar small{color:var(--muted)}.bar .track{height:10px;border-radius:5px;background:var(--line)}.bar .track i{display:block;height:100%;border-radius:5px;background:var(--aff)}.bar.now .track i{background:var(--chg)}.bar b{font-size:14px}.bar.now b{font-size:16px}' +
@@ -239,7 +240,10 @@ export function looksOf(d) {
 export function figureHtml(f) {
   const num = typeof f.now === 'number' && (f.was === undefined || typeof f.was === 'number');
   let body;
-  if (f.kind === 'range') {
+  if (f.kind === 'stops') {
+    // where it now does nothing: each case with a cross, the new ones marked
+    body = '<p class="quiet" style="margin:6px 0 4px;font-size:12.5px">It does nothing when</p><ul class="stops">' + f.stops.map((s) => '<li' + (s.fresh ? ' class="fresh"' : '') + '><i>✕</i>' + esc(s.t) + (s.fresh ? ' <small>new</small>' : '') + '</li>').join('') + '</ul>';
+  } else if (f.kind === 'range') {
     // the floor, the slope and the cap as a line: the value against its input, the bends where the floor and the cap begin
     const x1 = f.min / f.k, x2 = f.max / f.k, end = x2 * 1.35, X = (x) => 58 + (x / end) * 250, Y = (y) => 92 - (y / f.max) * 70;
     const say = (v) => esc(sayValue(v, f.unit)), sx = (x) => esc(sayValue(Math.round(x * 10) / 10, f.inUnit));
@@ -262,7 +266,7 @@ export function figureHtml(f) {
     const top = Math.max(Math.abs(f.was), Math.abs(f.now)) || 1, w = (v) => Math.max(2, Math.round((Math.abs(v) / top) * 100));
     body = '<div class="bars">' + [['before', f.was, ''], ['now', f.now, ' now']].map(([l, v, c]) => '<div class="bar' + c + '"><small>' + l + '</small><span class="track"><i style="width:' + w(v) + '%"></i></span><b>' + esc(sayValue(v, f.unit)) + '</b></div>').join('') + '</div>';
   } else body = '<p class="was"><s>' + esc(sayValue(f.was, f.unit)) + '</s></p><div class="down">↓</div><p class="now">' + esc(sayValue(f.now, f.unit)) + '</p>';
-  return '<section class="tile fig' + (f.shape || f.kind ? ' wide' : '') + '"><h3>' + esc(f.title) + '</h3>' + body + '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + '</p></section>';
+  return '<section class="tile fig' + (f.shape || f.kind === 'range' ? ' wide' : '') + '"><h3>' + esc(f.title) + '</h3>' + body + '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + '</p></section>';
 }
 
 /** The brief, the page's first level, in this order and nothing else: the headline, what is different, where a request goes, how

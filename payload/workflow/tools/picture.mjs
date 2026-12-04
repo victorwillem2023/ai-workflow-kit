@@ -30,8 +30,8 @@ import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
 import { fileNamed, stepWords } from './lib/briefsteps.mjs';
 import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
-import { loadParser, projectWords, readable } from './lib/codereader.mjs';
-import { figureTitle, numbersNotRead, rangesOf, sayValue, settingsOf, split, valuePairs } from './lib/figures.mjs';
+import { loadParser, projectWords, readable, readFunctions } from './lib/codereader.mjs';
+import { figureTitle, numbersNotRead, rangesOf, stopsOf, sayValue, settingsOf, split, valuePairs } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
@@ -322,6 +322,12 @@ function changeData() {
     return every.get(n) ?? undefined;
   };
   const ranges = rangesOf(texts, lookup);
+  // where a function now does nothing, read aloud by the code reader (none without one)
+  const fnsOf = (path, t) => (t == null ? null : readFunctions(parser, path, t, words ?? {}) ?? null);
+  // a side the reader cannot read (null though the file was there) would make every old stop look new: that file is left out
+  const read2 = texts.filter((t) => readable(t.path)).map((t) => ({ id: t.id, was: fnsOf(t.path, t.was), now: fnsOf(t.path, t.now), t }));
+  // (one whose new side cannot be read still gives its old functions, so a stop that moved out of it is no new one)
+  const stops = parser ? stopsOf(read2.filter((x) => x.t.was == null || x.was).map(({ id, was, now }) => ({ id, was, now }))) : [];
   for (const x of brief.named) if (!x.t) console.log('brief: Name: ' + x.code + ' needs a code name, then | and a few words');
   const namedBy = new Map(brief.named.filter((x) => x.t).map((x) => [x.code, x.t]));
   // a new setting a range draws is in that figure, not a tile of its own (one that moved keeps its tile)
@@ -329,15 +335,19 @@ function changeData() {
   const usedBy = (p) => ranges.some((r) => r.names.includes(p.name) && (r.id === p.id || new RegExp('import\\s*(?:type\\s*)?\\{[^}]*\\b' + p.name + '\\b').test(texts.find((t) => t.id === r.id)?.now ?? '')));
   const inRange = new Set(pairs.filter((p) => p.was === undefined && usedBy(p)).map((p) => p.name));
   for (const x of brief.named.filter((y) => y.t && inRange.has(y.code))) console.log('brief: Name: ' + x.code + ' is drawn inside the range ' + ranges.find((r) => r.names.includes(x.code)).fn + ': name that one');
-  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code)) console.log('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
+  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code) && !stops.some((s) => s.key === x.code)) console.log('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
   // a card may say a range's floor and cap, now and before, and where it bends
   const rangeVals = ranges.flatMap((r) => [r, ...(r.was ? [{ ...r, ...r.was }] : [])].flatMap((x) => [{ name: r.fn, now: x.min, unit: r.unit }, { name: r.fn, now: x.max, unit: r.unit }, { name: r.fn, now: x.min / x.k, unit: r.inUnit }, { name: r.fn, now: x.max / x.k, unit: r.inUnit }]));
-  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals])) console.log('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
-  const figures = [...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
+  // and the numbers a 'does nothing when' figure says
+  const stopVals = stops.flatMap((s) => s.stops.flatMap((x) => (x.t.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => ({ name: s.key, now: Number(n), unit: '' }))));
+  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals, ...stopVals])) console.log('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
+  // at most two, the shortest first: a clean-up that moves many functions would fill the page
+  // (a function the brief names is always drawn)
+  const figures = [...stops.sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
     ...pairs.filter((p) => !inRange.has(p.name)).map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }))];
   // shapes first, then moved values, then new ones; the first page shows six
   figures.sort((a, b) => Number(!a.kind && !a.shape) - Number(!b.kind && !b.shape) || Number(a.was === undefined) - Number(b.was === undefined));
-  if (args.includes('--figures')) for (const f of figures) console.log('figures: ' + f.name + ' (' + nodes.find((x) => x.id === f.id).path + '): ' + (f.kind === 'range' ? 'a range, ' + sayValue(f.min, f.unit) + ' up to ' + sayValue(f.max, f.unit) : (f.was === undefined ? 'new, ' : sayValue(f.was, f.unit) + ' → ') + sayValue(f.now, f.unit)) + ' · ' + f.title);
+  if (args.includes('--figures')) for (const f of figures) console.log('figures: ' + f.name + ' (' + nodes.find((x) => x.id === f.id).path + '): ' + (f.kind === 'stops' ? 'does nothing when ' + f.stops.map((s) => s.t + (s.fresh ? ' (new)' : '')).join('; ') : f.kind === 'range' ? 'a range, ' + sayValue(f.min, f.unit) + ' up to ' + sayValue(f.max, f.unit) : (f.was === undefined ? 'new, ' : sayValue(f.was, f.unit) + ' → ') + sayValue(f.now, f.unit)) + ' · ' + f.title);
   // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
   const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
   const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);

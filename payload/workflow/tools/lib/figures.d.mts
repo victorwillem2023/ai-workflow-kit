@@ -16,6 +16,9 @@ export interface Range { id: string; fn: string; doc: string; min: number; max: 
 export function rangesOf<F extends { id: string; was: string | null; now: string | null }>(files: F[], lookup?: (name: string, file: F, side: 'was' | 'now') => Value | undefined): Range[];
 /** A code name in words. */
 export function split(s: string): string;
+export interface Stops { id: string; key: string; title: string; stops: { t: string; fresh: boolean }[] }
+/** Where a new or changed function now does nothing: the stops it opens with, when one is new. */
+export function stopsOf(files: { id: string; was: import('./codereader.mjs').Fn[] | null; now: import('./codereader.mjs').Fn[] | null }[]): Stops[];
 /** The values a change moved or added, file by file (was undefined: new). */
 export function valuePairs(files: { id: string; path: string; was: string | null; now: string | null }[]): Pair[];
 /** A figure's title: the builder's Name: words, else the comment over it, else its name in words. */
