@@ -53,7 +53,7 @@ export function briefSections(text) {
       continue;
     }
     // a card's line after the sections is not read: counted, so the hand-over says so
-    if (/^\s*(headline|card)\s*:/i.test(l)) { out.late++; continue; }
+    if (/^\s*(headline|card|name)\s*:/i.test(l)) { out.late++; continue; }
     if (!cur) continue;
     // a row after a closer card ends the card: the rows are the step's, wherever they stand
     const r = cur.kind === 'step' ? ROW.exec(l) : null;

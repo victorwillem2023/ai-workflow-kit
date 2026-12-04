@@ -15,7 +15,10 @@ export interface ChangeData {
   steps?: Record<string, Step>; path?: { title: string; id: string | null; changed: boolean; added: boolean; removed: boolean }[] | null; way?: { title: string; id: string | null; changed: boolean }[] | null; totals?: { files: number; added: number; removed: number }; skipped?: number;
   parts?: { part: string; name: string }[]; nodes?: ChangeNode[]; links?: { from: string; to: string; bad: { rule: string; why?: string } | null }[];
   findings?: { n: number; text: string; id: string | null; line: number | null }[];
+  figures?: (import('./figures.mjs').Pair & { title: string; by?: 'brief' | 'code' })[];
 }
+/** A value the change moved, drawn as a figure: bars, a new value, or the old one struck. */
+export function figureHtml(f: import('./figures.mjs').Pair & { title: string }): string;
 export function changePageHtml(data: ChangeData): string;
 export interface Named { title: string; id: string | null }
 export interface Step {
@@ -26,7 +29,7 @@ export interface Step {
   sameAs?: string;
   order?: { key: string; title: string; st: string; steps: { d: number; t: string; st: string; was?: string }[]; more: number; changed: number; total: number; gone: string[]; quiet: boolean } | null;
 }
-export interface Brief { headline: string | null; from: 'brief' | 'plan' | null; wrote: boolean; stale?: boolean; cards: { title: string; before: string; now: string; files: string[] }[]; sections: Sections; seen: string[]; names: string[] }
+export interface Brief { headline: string | null; from: 'brief' | 'plan' | null; wrote: boolean; stale?: boolean; cards: { title: string; before: string; now: string; files: string[] }[]; named: { code: string; t: string }[] /* t '' when the line has no | */; sections: Sections; seen: string[]; names: string[] }
 /** The page's top: workflow/specs/<topic>.brief.txt as the builder wrote it, else the spec's End state and "What the user sees". */
 export function briefOf(text: string | null | undefined, spec: string | null | undefined): Brief;
 /** The first sentence of the comment a file opens with, from its diff lines; '' when it opens with code. */

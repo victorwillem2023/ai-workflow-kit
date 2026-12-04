@@ -8,6 +8,8 @@
 //                                                and the change page, file by file (lib/changepage.mjs), with the review's findings
 //   --steps                                     with --built: each changed file's steps as the code reads them, numbered, for
 //                                                the brief's Step sections (lib/briefsteps.mjs)
+//   --figures                                   with --built: the values the change moved, with their code names, for the
+//                                                brief's Name: lines (lib/figures.mjs)
 //   --no-open                                   make the page, open nothing (it opens by itself: lib/showpage.mjs)
 //   npm run picture -- --trouble '<json>'        the trouble-spot map (lib/troublemap.mjs): { card, why, files, areas }, from board --show
 // It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), where its page
@@ -29,6 +31,7 @@ import { MAIN } from './lib/branch.mjs';
 import { fileNamed, stepWords } from './lib/briefsteps.mjs';
 import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
 import { loadParser, projectWords, readable } from './lib/codereader.mjs';
+import { figureTitle, numbersNotRead, sayValue, valuePairs } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
@@ -255,7 +258,7 @@ function changeData() {
   const per = words ? changeSteps(parser, reading.map((n) => ({ path: n.path, was: n.kind === 'added' ? null : raw('show', base + ':' + n.path), now: n.kind === 'removed' ? null : read(n.path) })), words) : {};
   const titles = new Map();
   // the steps the agent wrote (lib/briefsteps.mjs): each on one changed file, its title used wherever the file is named
-  if (brief.sections.late) console.log('brief: ' + brief.sections.late + ' Headline:/Card: lines come after the sections and are not read: put them first');
+  if (brief.sections.late) console.log('brief: ' + brief.sections.late + ' Headline:/Card:/Name: lines come after the sections and are not read: put them first');
   const ownPaths = nodes.filter((x) => x.kind !== 'affected' && x.app).map((x) => x.path), written = new Map();
   // a Step may name several files doing one job: one page, the first file's; the others open it
   const sameAs = new Map();
@@ -302,9 +305,19 @@ function changeData() {
     const other = (per[n.path]?.fns ?? []).filter((f) => f.key !== o?.key && f.st !== 'moved');
     if (other.length) console.log('  outside the order (Outside: <name> | <words>): ' + other.map((f) => f.key + ' ' + f.st).join(', '));
   }
+  // the values the change moved, read from the code: the page's figures; the builder may name one (Name:), never give its numbers
+  const pairs = valuePairs(nodes.filter((x) => x.app && x.kind !== 'affected' && isCode(x.path)).map((x) => ({ id: x.id, path: x.path, was: x.kind === 'added' ? null : raw('show', base + ':' + x.path), now: x.kind === 'removed' ? null : read(x.path) })));
+  for (const x of brief.named) if (!x.t) console.log('brief: Name: ' + x.code + ' needs a code name, then | and a few words');
+  const namedBy = new Map(brief.named.filter((x) => x.t).map((x) => [x.code, x.t]));
+  for (const x of brief.named.filter((y) => y.t)) if (!pairs.some((p) => p.name === x.code)) console.log('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
+  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, pairs)) console.log('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
+  const figures = pairs.map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }));
+  // moved values first, then new ones; the first page shows six
+  figures.sort((a, b) => Number(a.was === undefined) - Number(b.was === undefined));
+  if (args.includes('--figures')) for (const f of figures) console.log('figures: ' + f.name + ' (' + nodes.find((x) => x.id === f.id).path + '): ' + (f.was === undefined ? 'new, ' : sayValue(f.was, f.unit) + ' → ') + sayValue(f.now, f.unit) + ' · ' + f.title);
   // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
   const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
   const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);
-  return changePageHtml({ topic, verdict: pic.verdict, brief, reader: !!parser, steps, path, way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : null, appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
+  return changePageHtml({ topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : null, appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
     skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
 }

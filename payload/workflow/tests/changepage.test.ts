@@ -139,6 +139,17 @@ describe('the change page', () => {
     assert.match(html, /<div id="details" class="hide">/, 'every file and the code are one click away, not first');
     assert.match(html, /href="#step=n\d+"/, 'a dot opens its step');
     assert.match(html, /href="#details=n\d+@2"/, 'a finding on the brief opens its own line');
+    // a value the change moved is a figure, read from the code; a card's number no value holds and a Name: for nothing are said
+    put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\n// How many you pay for\nexport const PAID_ITEMS = 2;\nexport const deal = (n: number) => n - 1;\n');
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nName: GONE_MS | Nothing\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
+    const fig = picture(dir, { WORKFLOW_NO_OPEN: '1' }, '--figures');
+    assert.match(fig.stdout, /^figures: PAID_ITEMS \(src\/core\/deal\.ts\): new, 2 · You pay for$/m);
+    assert.match(fig.stdout, /^brief: Name: GONE_MS names no value the change moved/m);
+    assert.match(fig.stdout, /^brief: Card "The total": 81 is in no value the change moved/m);
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<section class="tile fig"><h3>You pay for<\/h3><div class="big">2<\/div>/);
+    put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 1;\n');
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
+    picture(dir, { WORKFLOW_NO_OPEN: '1' });
     // the build changed after the brief was written (a round of feedback): the brief is said to be out of date, until it is written again
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 2;\n');
     const old = picture(dir, { WORKFLOW_NO_OPEN: '1' });

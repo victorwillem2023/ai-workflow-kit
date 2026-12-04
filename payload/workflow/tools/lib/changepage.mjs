@@ -6,6 +6,7 @@
 // (npm run picture -- <topic>): the plan's picture as drawn by lib/diagram.mjs, with its verdict and facts. Pure: data in, HTML out.
 import { briefSections, sectionsAt, sectionWords } from './briefsteps.mjs';
 import { diagramSvg } from './diagram.mjs';
+import { sayValue } from './figures.mjs';
 
 export const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 // data in a script element: nothing in a file's text can close it or start markup
@@ -68,13 +69,15 @@ const CODE_NAME = /\x60[^\x60]+\x60|\b[a-z][\w-]*\.(?:[mc]?[jt]sx?|rs|py|go|css|
  * seen: [text], names: [code names the written lines use] }.
  */
 export function briefOf(text, spec) {
-  const cards = [];
+  const cards = [], named = [];
   let headline = null;
   // the sections (a rule, a strip, the path, the steps: lib/briefsteps.mjs) come after the cards, and are theirs
   const all = String(text ?? ''), at = sectionsAt(all), sections = briefSections(all);
   for (const l of (at < 0 ? all : all.slice(0, at)).split(/\r?\n/)) {
-    const m = /^\s*(headline|card|before|now|files)\s*:\s*(.*?)\s*$/i.exec(l);
+    const m = /^\s*(headline|card|before|now|files|name)\s*:\s*(.*?)\s*$/i.exec(l);
     const k = m?.[1].toLowerCase();
+    // a figure the script found, named by the builder: its code name, then a few words (the words alone are shown)
+    if (k === 'name') { const [code, words] = m[2].split(/\s*\|\s*/); named.push({ code: code.trim(), t: (words ?? '').trim() }); continue; }
     // an empty "Card:" still starts a card, so the lines under it never land in the one before
     if (!m || (!m[2] && k !== 'card')) continue;
     if (k === 'headline') headline = m[2];
@@ -91,9 +94,9 @@ export function briefOf(text, spec) {
   const seen = sees.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, '').replace(/\s*Test:.*$/, '').trim()).filter((t) => said(t) && !/^none\b/i.test(t));
   const from = headline ? 'brief' : end ? 'plan' : null;
   const kept = cards.filter((c) => c.title || c.before || c.now);
-  const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now]), sectionWords(sections)].join('\n');
+  const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now]), ...named.map((x) => x.t).filter(Boolean), sectionWords(sections)].join('\n');
   const any = sections.rules.length + sections.strips.length + sections.steps.length + (sections.path ? 1 : 0);
-  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0, cards: kept, sections, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
+  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0, cards: kept, named, sections, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
 }
 
 /** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, cut to about 90 characters;
@@ -168,7 +171,7 @@ const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,m
   'a.fd{display:inline-block;width:13px;height:13px;border-radius:50%;margin:0 5px 2px 0;background:var(--chg)}a.fd.new{background:var(--add)}a.fd.removed{background:transparent;border:2.5px solid var(--del)}a.fd.not{box-shadow:0 0 0 1.5px var(--panel),0 0 0 3px var(--chgT)}.legend2{float:right;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--muted)}.legend2 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px;vertical-align:-1px}' +
   'main.brief h2.look{color:var(--chgT)}.looks{border:1px solid var(--chg);border-radius:12px;background:var(--panel);overflow:hidden}.looks a.item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text);text-decoration:none}.looks a.item+a.item{border-top:1px solid var(--line)}.looks .go{margin-left:auto;color:var(--muted)}' +
   '.pill{flex:none;display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--chgbg);color:var(--chgT)}.pill.fault{background:var(--delbg);color:var(--delT)}.pill.test{background:var(--line);color:var(--text)}.pill.rule{background:var(--delbg);color:var(--delT)}.pill.new{background:var(--addbg);color:var(--addT)}' +
-  'p.more{margin-top:26px}' +
+  'p.more{margin-top:26px}.fig .big{font-size:26px;font-weight:700;line-height:1.1}.fig .newtag{color:var(--addT);font-weight:600}.fig .read{color:var(--addT);font-size:12px;margin:10px 0 0}.bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:46px 1fr auto;gap:8px;align-items:center}.bar small{color:var(--muted)}.bar .track{height:10px;border-radius:5px;background:var(--line)}.bar .track i{display:block;height:100%;border-radius:5px;background:var(--aff)}.bar.now .track i{background:var(--chg)}.bar b{font-size:14px}.bar.now b{font-size:16px}' +
   '.stops{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:18px}.stops a,.stops span{border-radius:999px;padding:3px 11px;font-size:13px;text-decoration:none;border:1px solid var(--line);color:var(--muted);background:var(--panel)}.stops .changed{border-color:var(--chg);background:var(--chgbg);color:var(--chgT)}.stops .new{border-color:var(--add);border-style:dashed;background:var(--addbg);color:var(--addT)}.stops .on{background:var(--chgT);border-color:var(--chgT);color:var(--panel);font-weight:600}.stops a.home{border:0;background:none;color:var(--pick);text-decoration:underline;padding-left:0}' +
   '.count{color:var(--muted);margin:0 0 18px}.rows{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.row{display:grid;grid-template-columns:28px 1fr 24px 1fr;gap:10px;align-items:center;padding:10px 16px}.row+.row{border-top:1px solid var(--line)}' +
   '.row.same{color:var(--muted);font-size:13.5px;padding:8px 16px}.row.same .t,.row.wide .t{grid-column:2/5}.row .n{width:24px;height:24px;border-radius:50%;background:var(--chgT);color:var(--panel);font-size:12px;font-weight:700;text-align:center;line-height:24px}.row.new .n{background:var(--addT)}' +
@@ -228,6 +231,19 @@ export function looksOf(d) {
   return out;
 }
 
+/** A value the change moved, as a figure: two bars (before, now) for a number that moved, one big value for a new one, the
+ * old one struck for a text or a yes/no. Every number is read from the code (lib/figures.mjs); only the title may be the builder's. */
+export function figureHtml(f) {
+  const num = typeof f.now === 'number' && (f.was === undefined || typeof f.was === 'number');
+  let body;
+  if (f.was === undefined) body = '<div class="big">' + esc(sayValue(f.now, f.unit)) + '</div><small class="newtag">new</small>';
+  else if (num) {
+    const top = Math.max(Math.abs(f.was), Math.abs(f.now)) || 1, w = (v) => Math.max(2, Math.round((Math.abs(v) / top) * 100));
+    body = '<div class="bars">' + [['before', f.was, ''], ['now', f.now, ' now']].map(([l, v, c]) => '<div class="bar' + c + '"><small>' + l + '</small><span class="track"><i style="width:' + w(v) + '%"></i></span><b>' + esc(sayValue(v, f.unit)) + '</b></div>').join('') + '</div>';
+  } else body = '<p class="was"><s>' + esc(sayValue(f.was, f.unit)) + '</s></p><div class="down">↓</div><p class="now">' + esc(sayValue(f.now, f.unit)) + '</p>';
+  return '<section class="tile fig"><h3>' + esc(f.title) + '</h3>' + body + '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + '</p></section>';
+}
+
 /** The brief, the page's first level, in this order and nothing else: the headline, what is different, where a request goes, how
  * much of the app, what to look at, and the way to every file and the code (#details). Every figure is drawn from the code;
  * what the builder wrote is marked as theirs. */
@@ -243,9 +259,10 @@ function briefHtml(d) {
     (b.names.length ? '<p class="warn">The written lines use names from the code (' + esc(b.names.join(', ')) + '): this page is meant to be read without them.</p>' : '');
   // what is different: the builder's cards as tiles, Before small over Now; else what the plan said people would see
   const isNot = (c) => c.files.some((f) => app.some((n) => n.unplanned && (n.path === f || n.path.endsWith('/' + f))));
-  if (b.cards.length) h += '<h2>What is different</h2><div class="tiles">' + b.cards.map((c) => '<section class="tile"><h3>' + esc(c.title) + (isNot(c) ? ' <b>· not planned</b>' : '') + '</h3>' +
-    (c.before ? '<p class="was">' + esc(c.before) + '</p><div class="down">↓</div>' : '') + (c.now ? '<p class="now">' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + from(b.stale ? STALE : "The builder's words");
-  else if (b.seen.length) h += '<h2>What the plan said people would see</h2><ul class="list">' + b.seen.map((t) => '<li>' + inline(t) + '</li>').join('') + '</ul>' + from('From the plan, written before the build');
+  const figs = (d.figures ?? []).slice(0, 6);
+  if (figs.length || b.cards.length) h += '<h2>What is different</h2><div class="tiles">' + figs.map(figureHtml).join('') + b.cards.map((c) => '<section class="tile"><h3>' + esc(c.title) + (isNot(c) ? ' <b>· not planned</b>' : '') + '</h3>' +
+    (c.before ? '<p class="was">' + esc(c.before) + '</p><div class="down">↓</div>' : '') + (c.now ? '<p class="now">' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + (b.cards.length ? from((b.stale ? STALE : "The builder's words") + (figs.length ? ': the tiles without a tick' : '')) : '');
+  if (!b.cards.length && b.seen.length) h += '<h2>What the plan said people would see</h2><ul class="list">' + b.seen.map((t) => '<li>' + inline(t) + '</li>').join('') + '</ul>' + from('From the plan, written before the build');
   // where it goes: a line with a dot per stop, orange changed, green new, grey as before
   const way = stopsOf(d);
   if (way) h += '<h2>Where it goes</h2><div class="box lineBox"><ol class="line">' + way.stops.map((s) => '<li>' + (s.id ? '<a href="#step=' + encodeURIComponent(s.id) + '">' : '<span class="s">') +
@@ -302,7 +319,7 @@ export function changePageHtml(data) {
   const d = { ...data, nodes: (data.nodes ?? []).map((n) => (n.app && n.unplanned && n.what == null ? { ...n, what: openingWords(n.lines) } : n)), links: data.links ?? [], findings: data.findings ?? [], parts: data.parts ?? [] };
   // what the page's script shows besides the code: the lines to look at, the way a request goes, each file's plain title
   d.findings = d.findings.map((f) => { const w = findingWords(f.text); return { ...f, say: w.text, pill: w.pill }; });
-  d.view = { looks: looksOf(d), line: stopsOf(d), titles: Object.fromEntries(d.nodes.map((n) => [n.id, titleOf(d, n)])) };
+  d.view = { figs: (d.figures ?? []).map((f) => ({ id: f.id, html: figureHtml(f) })), looks: looksOf(d), line: stopsOf(d), titles: Object.fromEntries(d.nodes.map((n) => [n.id, titleOf(d, n)])) };
   const t = d.totals ?? { files: 0, added: 0, removed: 0 };
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   // findings pinned to no file have no line to sit at: said under the title
@@ -554,6 +571,9 @@ function client(D) {
     if (n.unplanned) sub.append(el('span', 'pill', 'Not planned'), document.createTextNode(' '));
     sub.append(document.createTextNode(count));
     stepBox.append(sub);
+    // the values this file moved, as on the first page (made there, from the code)
+    const figs = V.figs.filter((f) => f.id === n.id);
+    if (figs.length) { const t = el('div', 'tiles'); t.style.marginBottom = '18px'; t.innerHTML = figs.map((f) => f.html).join(''); stepBox.append(t); }
     const box = rows.length ? rowsOf(rows, n) : el('div', 'rows');
     // the review's findings and broken rules about this file, each one line at this step
     for (const f of D.findings.filter((x) => x.id === n.id)) { const a = link('#details=' + encodeURIComponent(n.id) + (f.line ? '@' + f.line : ''), null, 'row fault wide'); const t = el('span', 't'); t.append(el('span', 'pill fault', f.pill), el('span', null, f.say)); a.append(el('span'), t); box.append(a); }
