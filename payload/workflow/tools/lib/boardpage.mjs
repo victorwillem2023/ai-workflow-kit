@@ -2,7 +2,7 @@
 // in progress, start now (each session the free room takes, lib/today.mjs, with its command), waiting (for a card it needs, or
 // for running work on the same part) and later, best first; an arrow for each "waits for" (lib/cardgraph.mjs), the picked goal's
 // cards marked, each box with its number, title, size and type and a link to its card. Pure: data in, HTML out.
-import { esc, json, shell } from './changepage.mjs';
+import { BRIEF_CSS, esc, json, shell } from './changepage.mjs';
 import { cardGraph } from './cardgraph.mjs';
 import { afterWords } from './today.mjs';
 
@@ -54,12 +54,15 @@ export function boardColumns({ ranked = [], all = ranked, plan = null, startable
   return { columns, cards, links };
 }
 
-const CSS = '.cols{display:flex;gap:44px;align-items:flex-start;padding:16px 20px;position:relative;z-index:1;width:max-content}#wrap{position:relative;overflow:auto}' +
-  '.col{width:250px}.col h2{margin:0;font-size:15px}.col .sub{font-size:12px;color:var(--muted);margin:0 0 10px}' +
-  '.group{border:1.5px solid var(--pick);border-radius:10px;padding:8px;margin-bottom:12px}.group h3{margin:0 0 6px;font-size:12.5px;display:flex;justify-content:space-between;gap:8px}.group h3 code{color:var(--pick)}' +
-  'a.card{display:block;text-decoration:none;color:var(--text);background:var(--panel);border:1.5px solid var(--line);border-radius:8px;padding:6px 9px;margin-bottom:8px}a.card:hover{border-color:var(--pick)}' +
-  'a.card.goal{border-left:5px solid var(--add)}.card .no{font-weight:700;color:var(--muted);margin-right:4px}.card .t{font-weight:600;font-size:13px}.card .tags{margin-top:3px;font-size:11.5px;color:var(--muted)}.card .tags span{border:1px solid var(--line);border-radius:4px;padding:0 5px;margin-right:4px}' +
-  '.card .why{font-size:11.5px;color:var(--chg);margin-top:3px}.offers{margin:6px 0 0;padding-left:20px;font-size:13px}#wires{position:absolute;left:0;top:0;pointer-events:none;z-index:0}#wires path{fill:none;stroke:var(--chg);stroke-width:1.6;stroke-dasharray:5 4}';
+// on top of the change page's look (BRIEF_CSS): four columns, a session's cards in a blue frame, an arrow for each "waits for"
+const CSS = '.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;align-items:start;position:relative;z-index:1}#wrap{position:relative}' +
+  'main.brief .col h2{margin:0 0 2px}.col .sub{font-size:12.5px;color:var(--muted);margin:0 0 12px;min-height:18px}' +
+  '.group{border:1.5px solid var(--pick);border-radius:12px;padding:10px;margin-bottom:14px;background:#7aa2ff0d}.group h3{margin:0 0 8px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;gap:8px}' +
+  '.group h3 code,.box code{font-size:12.5px;text-transform:none;letter-spacing:0;color:var(--pick);border:1px solid var(--pick);border-radius:999px;padding:1px 9px}' +
+  'main.brief a.card{display:block;text-decoration:none;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-bottom:10px}a.card:hover{border-color:var(--pick)}' +
+  'a.card.goal{border-left:4px solid var(--add)}.card .no{color:var(--muted);margin-right:5px}.card .t{font-weight:600;font-size:14px;line-height:1.35}.card .tags{display:flex;gap:5px;margin-top:7px}.card .tags span{border:1px solid var(--line);border-radius:999px;padding:0 8px;font-size:11.5px;color:var(--muted)}' +
+  '.card .why{font-size:12px;color:var(--chg);margin-top:6px}.box.go{border-color:var(--pick)}.box.go .word{color:var(--pick)}.offers{margin:8px 0 0;padding-left:20px}.offers li{margin:3px 0}.offers.quiet{color:var(--muted);font-size:13px}' +
+  '@media(max-width:900px){.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:560px){.cols{grid-template-columns:1fr}#wires{display:none}}#wires{position:absolute;left:0;top:0;pointer-events:none;z-index:0;overflow:visible}#wires path{fill:none;stroke:var(--chg);stroke-width:1.6;stroke-dasharray:5 4}';
 
 /** The board page: data from boardColumns, with the goal's name, today's command, the offers of what goes together and, quieter, the other lines. */
 export function boardPageHtml({ columns, cards, links, goal = null, start = null, offers = [], notes = [] }) {
@@ -71,14 +74,21 @@ export function boardPageHtml({ columns, cards, links, goal = null, start = null
       (tags.length ? '<div class="tags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + (c.why ? '<div class="why">' + esc(c.why) + '</div>' : '') + '</a>';
   };
   const group = (g) => (g.command ? '<div class="group"><h3><span>' + esc(g.title) + '</span><code>' + esc(g.command) + '</code></h3>' + g.cards.map(box).join('') + '</div>' : g.cards.map(box).join(''));
-  const body = '<header><h1>What to start</h1>' + (goal ? '<div><span class="verdict Fits">Goal</span>' + esc(goal) + ' <span class="quiet">(its cards have a green edge)</span></div>' : '') +
-    (start ? '<div style="margin-top:6px"><b>Start now:</b> <code>' + esc(start) + '</code></div>' : '') +
-    (offers.length ? '<ul class="offers">' + offers.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul>' : '') +
-    (notes.length ? '<ul class="offers quiet">' + notes.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul>' : '') +
-    '<div class="legend quiet"><span>dashed arrow: waits for</span><span>a box opens its card</span></div></header>' +
-    '<div id="wrap"><svg id="wires"></svg><div class="cols">' + columns.map((col) => '<section class="col"><h2>' + esc(col.title) + '</h2><div class="sub">' + esc(col.sub) + '</div>' + col.groups.map(group).join('') + '</section>').join('') + '</div></div>' +
+  // the page's top, as the change page's: what to do now in one sentence, then the sessions and what goes together
+  const list = (ns) => ns.map((n) => '#' + n).join(ns.length > 2 ? ', ' : ' and ').replace(/, (#\d+)$/, ' and $1');
+  const now = columns[1].groups, doing = columns[0].groups.flatMap((g) => g.cards).length;
+  const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'], cap = (s) => s[0].toUpperCase() + s.slice(1);
+  const headline = !now.length ? 'Nothing can start now' + (doing ? ': ' + list(columns[0].groups.flatMap((g) => g.cards)) + (doing === 1 ? ' is' : ' are') + ' in progress.' : '.')
+    : now.length === 1 ? 'Start ' + list(now[0].cards) + (now[0].cards.length > 1 ? ' now, in one session.' : ' now.')
+    : cap(NUM[now.length] ?? String(now.length)) + ' sessions can start now, side by side.';
+  const body = '<main class="brief">' + (goal ? '<div class="eyebrow">Goal: ' + esc(goal) + ' (its cards have a green edge)</div>' : '') + '<h1>' + esc(headline) + '</h1>' +
+    (start || offers.length || notes.length ? '<div class="box go" style="margin-top:20px">' + (start ? '<div class="word">Start now</div><div class="say"><code>' + esc(start) + '</code></div>' : '') +
+      (offers.length ? '<ul class="offers">' + offers.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul>' : '') +
+      (notes.length ? '<ul class="offers quiet">' + notes.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul>' : '') + '</div>' : '') +
+    '<div id="wrap" style="margin-top:26px"><svg id="wires"></svg><div class="cols">' + columns.map((col) => '<section class="col"><h2>' + esc(col.title) + '</h2><div class="sub">' + esc(col.sub) + '</div>' + col.groups.map(group).join('') + '</section>').join('') + '</div></div>' +
+    '</main>' +
     '<script type="application/json" id="data">' + json(links) + '</script>';
-  return shell('Board', CSS, body, '(' + wires.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
+  return shell('Board', BRIEF_CSS + CSS, body, '(' + wires.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
 }
 
 /* In the browser: an arrow from each waiting card to the card it waits for, drawn again when the window changes size. */
@@ -87,7 +97,8 @@ function wires(links) {
   const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
   function draw() {
     const cols = wrap.querySelector('.cols');
-    svg.setAttribute('width', String(cols.scrollWidth + 40)); svg.setAttribute('height', String(cols.scrollHeight + 40));
+    // as big as the columns: a loop drawn past the edge is painted, and never makes the page scroll sideways
+    svg.setAttribute('width', String(cols.scrollWidth)); svg.setAttribute('height', String(cols.scrollHeight));
     svg.replaceChildren();
     const m = mk('marker', { id: 'h', viewBox: '0 0 10 10', refX: '9', refY: '5', markerWidth: '7', markerHeight: '7', orient: 'auto-start-reverse' });
     m.append(mk('path', { d: 'M0,0 L10,5 L0,10 z', style: 'fill:var(--chg)' }));

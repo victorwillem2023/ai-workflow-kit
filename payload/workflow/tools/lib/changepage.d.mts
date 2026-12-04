@@ -27,6 +27,8 @@ export interface Brief { headline: string | null; from: 'brief' | 'plan' | null;
 export function briefOf(text: string | null | undefined, spec: string | null | undefined): Brief;
 /** The first sentence of the comment a file opens with, from its diff lines; '' when it opens with code. */
 export function openingWords(lines: Line[] | null | undefined): string;
+/** The look the pages share (the change page's brief, the board page). */
+export const BRIEF_CSS: string;
 /** Text made safe for HTML. */
 export function esc(s: unknown): string;
 /** Data as JSON that is safe inside a script element. */
