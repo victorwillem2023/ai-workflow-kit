@@ -254,7 +254,7 @@ function changeData() {
   // each changed file as a step: read aloud against before, where its code went, what leans on it; the way a request goes
   const reading = nodes.filter((n) => n.kind !== 'affected' && n.app && readable(n.path));
   if (reading.length && !parser) console.log('steps: not read aloud: the project has no code reader (npm i -D @babel/parser)');
-  const words = parser && reading.length ? projectWords(codeFiles.filter(readable).map((f) => [f, read(f) ?? ''])) : null;
+  const words = parser && reading.length ? projectWords(codeFiles.filter(readable).map((f) => [f, read(f) ?? '']), codeFiles.filter((f) => /\.d\.(m|c)?ts$/.test(f)).map((f) => [f, read(f) ?? ''])) : null;
   const per = words ? changeSteps(parser, reading.map((n) => ({ path: n.path, was: n.kind === 'added' ? null : raw('show', base + ':' + n.path), now: n.kind === 'removed' ? null : read(n.path) })), words) : {};
   const titles = new Map();
   // the steps the agent wrote (lib/briefsteps.mjs): each on one changed file, its title used wherever the file is named

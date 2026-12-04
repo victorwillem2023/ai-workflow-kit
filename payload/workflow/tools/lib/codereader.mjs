@@ -31,8 +31,8 @@ const NOT_NAMES = new Set(['if', 'for', 'while', 'switch', 'return', 'catch', 'f
 /** The project's own words, read from its files by pattern: each function's comment cut short (a call to it is said by it),
  * only for a name defined once in the project (two functions of one name could be either), and each named setting's value
  * ("own max leg km (25)"). texts: [[path, text]]. */
-export function projectWords(texts) {
-  const doc = new Map(), consts = new Map(), defs = new Map();
+export function projectWords(texts, types = []) {
+  const doc = new Map(), consts = new Map(), defs = new Map(), fields = new Map(), seen = new Map();
   for (const [, t] of texts) for (const m of t.matchAll(DEF)) { const name = m[1] || m[2] || m[3] || m[4]; if (name && !NOT_NAMES.has(name)) defs.set(name, (defs.get(name) ?? 0) + 1); }
   for (const [, t] of texts) {
     for (const m of t.matchAll(/(?:^|\n)\s*(?:export )?const ([A-Z][A-Z0-9_]+)(?:: [\w<>|' ]+)? = ([-\d._]+|'[^'\n]*'|true|false);/g)) consts.set(m[1], m[2].replace(/_/g, ''));
@@ -42,8 +42,24 @@ export function projectWords(texts) {
       const d = cut(docText(m[1]));
       if (d && !doc.has(name)) doc.set(name, d);
     }
+    // a field's comment (an interface's, a type's or a class's), when it names a thing: "The route's points, in order." for
+    // lines; a name commented two ways in the project is left out
   }
-  return { doc, consts };
+  // (a field's comment of another kind is another meaning of that name: '' marks it)
+  for (const [, t] of [...texts, ...types]) for (const m of t.matchAll(/\/\*\*\s*((?:(?!\*\/)[^;{}])*?)\*\/\s*(?:(?:readonly|private|public|protected|static)\s+)*(\w+)\??\s*:\s*[\w[{('"]/g)) {
+    const c = cut(docText(m[1]))?.split(',')[0].trim(), d = c && c.length <= 40 && /^(?:the|a|an|its|our|their|all|each|every) /.test(c) ? c : '';
+    if (seen.has(m[2]) && seen.get(m[2]) !== d) fields.set(m[2], null); else if (!seen.has(m[2])) fields.set(m[2], d || null);
+    seen.set(m[2], d);
+  }
+  // a field of that name declared elsewhere without the comment (another type's lines) could be either: left out
+  // (any declaration of that name: a line of its own, or in a one-line type, with or without ; or a value after it)
+  for (const [, t] of [...texts, ...types]) for (const m of t.matchAll(/(^|[\n{,;])([ \t]*)((?:(?:readonly|private|public|protected|static)\s+)*)(\w+)\??\s*:\s*[^\n,;=}]+/g)) {
+    const at = m.index + m[1].length + m[2].length, before = t.slice(Math.max(0, at - 300), at);
+    m[2] = m[4];
+    if (fields.has(m[2]) && !/\/\*\*(?:(?!\*\/)[^;{}])*\*\/\s*$/.test(before)) fields.set(m[2], null);
+  }
+  for (const [k, v] of fields) if (v == null) fields.delete(k);
+  return { doc, consts, fields };
 }
 
 const OPS = { '>': 'more than', '>=': 'at least', '<': 'less than', '<=': 'at most', '===': 'is', '==': 'is', '!==': 'is not', '!=': 'is not', '+': 'plus', '-': 'minus', '*': 'times', '/': 'divided by', '&&': 'and', '||': 'or' };
@@ -53,12 +69,26 @@ const MEMBER = new Set(['MemberExpression', 'OptionalMemberExpression']);
 const WRAP = new Set(['TSAsExpression', 'TSNonNullExpression', 'TSSatisfiesExpression', 'TSTypeAssertion', 'ParenthesizedExpression', 'AwaitExpression', 'TSInstantiationExpression']);
 
 /** A reader of one file's text: words(expression) and lines(statements), with the project's own words. */
-function sayer(text, { doc = new Map(), consts = new Map() } = {}) {
+function sayer(text, { doc = new Map(), consts = new Map(), fields = new Map() } = {}) {
   const src = (n) => text.slice(n.start, n.end);
+  // a loop's or a list step's own short name said as what it stands for ("c" in cards: the card)
+  const alias = new Map();
+  // one of a list: cards -> card, entries -> entry; a list said in more words than a name: one
+  const one = (w) => (!w || /[:(),]/.test(w) || w.split(' ').length > 4 ? 'one' : w.replace(/^(?:the|a|an|all of) /, '').replace(/ies$/, 'y').replace(/(sses|shes|xes|zzes|[tnr]ches|(?:stat|b|bon|vir|camp|foc)uses)$/, (m) => m.slice(0, -2)).replace(/([^su])s$/, '$1'));
+  // "no", "any", "each" before a thing: no article after them
+  const noun = (w) => String(w).replace(/^(?:the|a|an) /, '');
   const bare = (e) => { while (e && WRAP.has(e.type)) e = e.type === 'AwaitExpression' ? e.argument : e.expression; return e; };
+  const isLength = (e) => { const b = bare(e); return MEMBER.has(b?.type) && !b.computed && b.property.name === 'length'; };
+  // a name that says a list (cards, the route's points): its length is a count; a text's (password) is not
+  const isList = (o) => { const w = nameWords(bare(o)); return !!w && /s$/.test(w) && !/ss$|us$|is$/.test(w); };
   const nameWords = (e) => {
-    if (e.type === 'Identifier') return e.name === 'undefined' ? 'nothing' : consts.has(e.name) ? split(e.name) + ' (' + consts.get(e.name) + ')' : split(e.name);
-    if (MEMBER.has(e.type) && !e.computed && e.property.type !== 'PrivateName') { const last = e.property.name; return GENERIC.has(last) ? (nameWords(bare(e.object)) ?? 'it') + ' ' + split(last) : split(last); }
+    if (e.type === 'Identifier') return alias.has(e.name) ? alias.get(e.name) : e.name === 'undefined' ? 'nothing' : consts.has(e.name) ? split(e.name) + ' (' + consts.get(e.name) + ')' : split(e.name);
+    if (MEMBER.has(e.type) && !e.computed && e.property.type !== 'PrivateName') {
+      const last = e.property.name;
+      // how many: the number of the cards; a field the project comments as a thing: its words
+      if (last === 'length' && isList(e.object)) return 'the number of ' + noun(nameWords(bare(e.object)));
+      return GENERIC.has(last) ? (nameWords(bare(e.object)) ?? 'it') + ' ' + split(last) : fields.get(last) ?? split(last);
+    }
     if (e.type === 'ThisExpression') return 'it';
     return null;
   };
@@ -73,16 +103,27 @@ function sayer(text, { doc = new Map(), consts = new Map() } = {}) {
       case 'BooleanLiteral': return e.value ? 'yes' : 'no';
       case 'NullLiteral': return 'nothing';
       case 'TemplateLiteral': return e.expressions.length ? 'a text made of ' + e.expressions.map(words).join(', ') : '"' + e.quasis.map((q) => q.value.cooked).join('') + '"';
-      case 'UnaryExpression': return e.operator === '!' ? 'no ' + words(e.argument) : e.operator === 'typeof' ? 'the type of ' + words(e.argument) : e.operator === 'void' ? words(e.argument) : e.operator + words(e.argument);
+      case 'UnaryExpression': if (e.operator === '!' && isLength(e.argument) && isList(bare(e.argument).object)) return 'no ' + noun(nameWords(bare(bare(e.argument).object)));
+        return e.operator === '!' ? 'no ' + noun(words(e.argument)) : e.operator === 'typeof' ? 'the type of ' + words(e.argument) : e.operator === 'void' ? words(e.argument) : e.operator + words(e.argument);
       case 'LogicalExpression': return e.operator === '??' ? words(e.left) : words(e.left) + ' ' + OPS[e.operator] + ' ' + words(e.right);
       case 'BinaryExpression': {
+        // x.length === 0: "no x"; x.length < 3: "fewer than 3 x"
+        if (isLength(e.left) && e.right.type === 'NumericLiteral' && isList(bare(e.left).object)) {
+          const what = noun(nameWords(bare(bare(e.left).object))), n = e.right.value;
+          if ((e.operator === '===' || e.operator === '==' || e.operator === '<=') && n === 0) return 'no ' + what;
+          if (e.operator === '<') return n === 1 ? 'no ' + what : 'fewer than ' + n + ' ' + what;
+          if (e.operator === '<=') return 'at most ' + n + ' ' + what;
+          if (e.operator === '>=') return n === 1 ? 'any ' + what : 'at least ' + n + ' ' + what;
+          if (e.operator === '>' && n > 0) return 'more than ' + n + ' ' + what;
+        }
         // (x?.length ?? 0) > 0, x.length > 0: "any x"
         if (e.operator === '>' && e.right.type === 'NumericLiteral' && e.right.value === 0) {
           let l = bare(e.left);
           if (l.type === 'LogicalExpression' && l.operator === '??') l = bare(l.left);
-          if (MEMBER.has(l.type) && !l.computed && l.property.name === 'length') return 'any ' + words(l.object);
-          return 'any ' + words(l);
+          if (MEMBER.has(l.type) && !l.computed && l.property.name === 'length') return 'any ' + noun(words(l.object));
+          return 'any ' + noun(words(l));
         }
+        if (e.operator === 'instanceof') return words(e.left) + ' is a ' + split(src(e.right));
         return OPS[e.operator] ? words(e.left) + ' ' + OPS[e.operator] + ' ' + words(e.right) : src(e).length < 40 ? src(e) : '…';
       }
       case 'AssignmentExpression': return words(e.left) + (e.operator === '=' ? ' becomes ' : e.operator === '+=' ? ' grows by ' : e.operator === '-=' ? ' shrinks by ' : ' ' + e.operator + ' ') + words(e.right);
@@ -90,16 +131,31 @@ function sayer(text, { doc = new Map(), consts = new Map() } = {}) {
       case 'CallExpression': case 'OptionalCallExpression': {
         const c = bare(e.callee), member = MEMBER.has(c.type) && !c.computed ? c : null;
         if (member && member.property.name === 'catch') return words(member.object) + ' (a failure is ignored)';
+        // a list step with a short callback: the part of each card, the cards where it is done, any card where ...
+        const cb = e.arguments[0], step = member?.property.name;
+        if (cb && FN.has(cb.type) && cb.body.type !== 'BlockStatement' && cb.params.length === 1 && cb.params[0].type === 'Identifier' && ['map', 'flatMap', 'filter', 'find', 'some', 'every'].includes(step)) {
+          const list = words(member.object), each = one(list), p = cb.params[0].name, had = alias.get(p);
+          alias.set(p, each === 'one' ? 'it' : 'the ' + each);
+          const body = words(cb.body);
+          if (had === undefined) alias.delete(p); else alias.set(p, had);
+          if (step === 'map' || step === 'flatMap') return 'the ' + noun(body) + ' of each ' + each;
+          if (step === 'filter') return 'the ' + noun(list) + ' where ' + body;
+          if (step === 'find') return 'the first ' + each + ' where ' + body;
+          if (step === 'some') return 'any ' + each + ' where ' + body;
+          return body + ' for every ' + each;
+        }
         const callee = member ? member.property.name : c.type === 'Identifier' ? c.name : null;
         if (callee && doc.has(callee)) return doc.get(callee);
         const verb = member ? split(callee) : nameWords(c) ?? (src(c).length < 30 ? src(c) : 'a step');
         const who = member && bare(member.object).type !== 'ThisExpression' ? nameWords(bare(member.object)) : null;
         const args = e.arguments.filter((a) => !FN.has(a.type)).map(words).filter((x) => x && x.length < 40);
-        return (who && who !== 'it' ? 'the ' + who + ': ' : '') + verb + (args.length ? ' (' + args.join(', ') + ')' : '');
+        return (who && who !== 'it' ? 'the ' + noun(who) + ': ' : '') + verb + (args.length ? ' (' + args.join(', ') + ')' : '');
       }
-      case 'NewExpression': return 'a new ' + split(src(e.callee));
+      case 'NewExpression': return src(e.callee) === 'Set' && e.arguments[0] ? words(e.arguments[0]) + ', each once' : 'a new ' + split(src(e.callee));
+      case 'SpreadElement': return words(e.argument);
       case 'ObjectExpression': return '{ ' + e.properties.map((p) => (p.type === 'SpreadElement' ? 'all of ' + words(p.argument) : p.type === 'ObjectProperty' && !p.computed ? split(p.key.name ?? p.key.value) + (p.shorthand ? '' : ': ' + words(p.value)) : '…')).join(', ') + ' }';
-      case 'ArrayExpression': return e.elements.length ? 'a list of ' + e.elements.map((x) => (x ? words(x) : '')).join(', ') : 'an empty list';
+      case 'ArrayExpression': if (e.elements.length === 1 && e.elements[0]?.type === 'SpreadElement') return words(e.elements[0].argument);
+        return e.elements.length ? 'a list of ' + e.elements.map((x) => (x ? words(x) : '')).join(', ') : 'an empty list';
       case 'ArrowFunctionExpression': case 'FunctionExpression': return 'a step to run later';
       case 'MemberExpression': case 'OptionalMemberExpression': return words(e.object) + ' number ' + words(e.property);
       default: return src(e).length < 40 ? src(e) : '…';
@@ -108,20 +164,34 @@ function sayer(text, { doc = new Map(), consts = new Map() } = {}) {
   const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
   // statements: one line each, indented under the condition or loop they sit in
   const lines = (stmts, depth = 0, out = []) => {
+    // a new function: the short names of the last one mean nothing here; a block's own short names end with it
+    if (depth === 0 && !out.length) alias.clear();
+    const saved = depth > 0 ? new Map(alias) : null;
     const put = (t) => out.push({ d: depth, t });
     for (const s of stmts) {
-      const one = (b) => (b.type === 'BlockStatement' ? b.body : [b]);
+      const blockOf = (b) => (b.type === 'BlockStatement' ? b.body : [b]);
       switch (s.type) {
         case 'IfStatement': {
-          const th = one(s.consequent), r = th.length === 1 && th[0].type === 'ReturnStatement' ? th[0] : null;
+          const th = blockOf(s.consequent), r = th.length === 1 && th[0].type === 'ReturnStatement' ? th[0] : null;
+          const jump = th.length === 1 && (th[0].type === 'ContinueStatement' || th[0].type === 'BreakStatement') ? th[0].type : null;
           if (r) put('When ' + words(s.test) + ': ' + (r.argument ? 'gives back ' + words(r.argument) : 'stops here'));
+          else if (jump) put('When ' + words(s.test) + ': ' + (jump === 'ContinueStatement' ? 'skips it' : 'stops going over them'));
           else { put('When ' + words(s.test) + ':'); lines(th, depth + 1, out); }
-          if (s.alternate) { put('Otherwise:'); lines(one(s.alternate), depth + 1, out); }
+          if (s.alternate) { put('Otherwise:'); lines(blockOf(s.alternate), depth + 1, out); }
           break;
         }
         case 'ReturnStatement': put(s.argument ? 'Gives back ' + words(s.argument) : 'Stops here'); break;
         case 'ThrowStatement': { const a = bare(s.argument), msg = a?.type === 'NewExpression' && a.arguments[0] ? words(a.arguments[0]) : ''; put('Stops with an error' + (msg ? ': ' + msg : '')); break; }
-        case 'VariableDeclaration': for (const d of s.declarations) { if (!d.init) continue; const w = words(d.init), nm = d.id.type === 'Identifier' ? split(d.id.name) : 'its parts'; if (w !== nm) put('Works out ' + nm + ': ' + w); } break;
+        case 'VariableDeclaration': for (const d of s.declarations) {
+          if (!d.init) continue;
+          const w = words(d.init), init = bare(d.init);
+          // (a let may change, a plain value says nothing of what it is for: those keep their names)
+          const short = s.kind === 'const' && d.id.type === 'Identifier' && d.id.name.length <= 2 && /^(?:Optional)?(?:Call|Member)Expression$|^NewExpression$/.test(init?.type ?? '');
+          // a short name (const d = ...) is said as what it holds: "the great-circle distance", else "that value"
+          if (short) { const plain = !/[:(),{}"]/.test(w) && w.split(' ').length <= 6; alias.set(d.id.name, plain ? 'the ' + noun(w) : 'that value'); put(plain ? 'Works out the ' + noun(w) : 'Works out a value: ' + w); continue; }
+          const nm = d.id.type === 'Identifier' ? split(d.id.name) : 'its parts';
+          if (w !== nm) put('Works out ' + nm + ': ' + w);
+        } break;
         case 'ExpressionStatement': {
           const e = s.expression, waits = e.type === 'AwaitExpression' || (e.type === 'UnaryExpression' && e.operator === 'void' && e.argument.type === 'AwaitExpression');
           const inner = bare(e.type === 'UnaryExpression' ? e.argument : e);
@@ -131,16 +201,24 @@ function sayer(text, { doc = new Map(), consts = new Map() } = {}) {
           break;
         }
         case 'ForStatement': case 'ForOfStatement': case 'ForInStatement': case 'WhileStatement': case 'DoWhileStatement': {
-          const each = s.type === 'ForOfStatement' || s.type === 'ForInStatement' ? 'each ' + split(src(s.left).replace(/^(const|let|var) /, '')) + ' in ' + words(s.right) : 'each one in turn';
+          // for (const c of cards): "each card", and c inside it said as the card
+          const v = !s.left ? null : s.left.type === 'VariableDeclaration' ? s.left.declarations[0]?.id : s.left, list = s.type === 'ForOfStatement' || s.type === 'ForInStatement' ? words(s.right) : null;
+          const short = v?.type === 'Identifier' && v.name.length <= 2 && s.type === 'ForOfStatement', had = short ? alias.get(v.name) : undefined;
+          const each = !list ? 'each one in turn' : short ? 'each ' + one(list) : 'each ' + split(src(s.left).replace(/^(const|let|var) /, '')) + (one(list) === split(v?.name ?? '') ? '' : ' in ' + list);
+          if (short) alias.set(v.name, one(list) === 'one' ? 'it' : 'the ' + one(list));
           put('Goes over ' + each + ':');
-          lines(one(s.body), depth + 1, out);
+          lines(blockOf(s.body), depth + 1, out);
+          if (short) { if (had === undefined) alias.delete(v.name); else alias.set(v.name, had); }
           break;
         }
         case 'TryStatement': {
           lines(s.block.body, depth, out);
           const c = s.handler?.body.body ?? [];
           put(c.length ? 'If that fails:' : 'If that fails, it carries on (the failure is ignored)');
+          const ep = s.handler?.param, epHad = ep?.type === 'Identifier' ? alias.get(ep.name) : undefined;
+          if (ep?.type === 'Identifier') alias.set(ep.name, 'the failure');
           if (c.length) lines(c, depth + 1, out);
+          if (ep?.type === 'Identifier') { if (epHad === undefined) alias.delete(ep.name); else alias.set(ep.name, epHad); }
           break;
         }
         case 'SwitchStatement': put('Depending on ' + words(s.discriminant) + ':'); for (const k of s.cases) { put((k.test ? 'When it is ' + words(k.test) : 'Anything else') + ':'); lines(k.consequent.filter((x) => x.type !== 'BreakStatement'), depth + 2, out); } break;
@@ -150,9 +228,10 @@ function sayer(text, { doc = new Map(), consts = new Map() } = {}) {
         default: put(src(s).split('\n')[0].slice(0, 60));
       }
     }
+    if (saved) { alias.clear(); for (const [k, v] of saved) alias.set(k, v); }
     return out;
   };
-  return { words, lines };
+  return { words, lines, reset: () => alias.clear() };
 }
 
 /**
@@ -171,6 +250,7 @@ export function readFunctions(parse, path, text, words = {}) {
   const add = (key, fn, ...holders) => {
     if (!fn?.body) return;
     const d = docOf(...holders, fn);
+    say.reset();
     const steps = fn.body.type === 'BlockStatement' ? say.lines(fn.body.body) : [{ d: 0, t: 'Gives back ' + say.words(fn.body) }];
     const name = key.split('.').pop().replace(/ \((get|set)\)$/, '');
     // its name with its code: an arrow or a method leaves the name out of its own text

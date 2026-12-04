@@ -91,7 +91,7 @@ describe('the values a change moved', () => {
       ['a stop after work is no stop at the start', was, was.replace('run(route);', 'run(route);\n  if (km < 3) return;')],
       ['a stop that throws is no "does nothing"', was, was.replace('run(route);', "if (km < 3) throw new Error('x');\n  run(route);")],
       ['a stop that gives back a value, or a no', was, was.replace('run(route);', 'if (km < 3) return 5;\n  if (km > 50) return false;\n  run(route);')],
-      ['a one-letter name says nothing', was, was.replace('run(route);', 'const n = km;\n  if (n < 3) return;\n  run(route);')],
+      ['a one-letter name says nothing', was, was.replace('run(route);', 'if (q < 3) return;\n  run(route);')],
       ['the same words on both sides', "class A {\n  key = 1;\n  on(key: number) {\n    run(key);\n  }\n}\n", "class A {\n  key = 1;\n  on(key: number) {\n    if (key === this.key) return;\n    run(key);\n  }\n}\n"],
       ['a function that did not change', now, now],
     ]) assert.deepEqual(stopsOf([{ id: 'f', was: fns(a), now: fns(b) }]), [], miss);

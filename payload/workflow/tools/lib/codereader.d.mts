@@ -6,9 +6,9 @@ export const readable: (f: string) => boolean;
 export function loadParser(root: string): Promise<Parse | null>;
 /** A name in words: ownMaxLegKm -> own max leg km. */
 export const split: (s: string) => string;
-export interface Words { doc: Map<string, string>; consts: Map<string, string> }
-/** Each function's comment cut short (names defined once only) and each named setting's value. */
-export function projectWords(texts: [string, string][]): Words;
+export interface Words { doc: Map<string, string>; consts: Map<string, string>; fields?: Map<string, string> }
+/** Each function's comment cut short (names defined once only), each named setting's value, and each field's comment when it names a thing. */
+export function projectWords(texts: [string, string][], types?: [string, string][]): Words;
 export interface Said { d: number; t: string }
 export interface Fn { key: string; name: string; title: string; body: string; steps: Said[] }
 /** A file's functions, read aloud by fixed rules; null when the reader cannot read it. */
