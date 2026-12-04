@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.54.0**: **a value kept between two limits is drawn as a range.** The floor, where it grows, and the cap, read from
+  the code. After updating: nothing to do.
 - **4.53.0**: **a wait in the code is drawn as a timeline.** A time the change moved or added that a timer waits for shows as
   what starts it, the pause, and then what runs, read from the code. After updating: nothing to do.
 - **4.52.0**: **the change page draws the values a change moved.** A setting the change moved shows as two bars
