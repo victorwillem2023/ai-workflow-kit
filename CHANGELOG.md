@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.58.0**: **the change page reads the code in plainer words.** "Fewer than 3 cards", "each card", a field said by its
+  comment. After updating: nothing to do.
 - **4.57.0**: **the change page colours are easy to tell apart.** New is blue-green, gone is violet, changed stays orange; red
   only for what needs fixing. After updating: nothing to do.
 - **4.56.0**: **where a function now does nothing is drawn as a list.** The cases it now stops in, with a cross, read
