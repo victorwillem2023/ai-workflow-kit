@@ -53,6 +53,65 @@ export function findingsOf(text, paths) {
   });
 }
 
+
+// a code name in a sentence meant for the owner: a file, a function, a constant, anything in backticks
+// (a word like iPhone, macOS or Node.js is no code name: a camel name has two small letters first and a small one after the capital)
+const CODE_NAME = /\x60[^\x60]+\x60|\b[a-z][\w-]*\.(?:[mc]?[jt]sx?|rs|py|go|css|html|json|md|sql|ya?ml)\b|\b[a-z]{2,}[A-Z][a-z][A-Za-z0-9]*\b|\b[A-Z][A-Z0-9]*_[A-Z0-9_]+\b|\b[a-z]+_[a-z0-9_]+\b|\b\w+\(\)/g;
+
+/**
+ * The top of the change page, as written for it: workflow/specs/<topic>.brief.txt, by the agent that built the change, before
+ * the hand-over ("Headline: <what it does for the person>", then per thing people notice "Card: <title>", "Before: ...",
+ * "Now: ...", and "Files: a.ts, b.ts" when the card should say whether its files were planned). Without one: the spec's
+ * End state line as the headline and its "What the user sees" bullets, both written before the build. { headline, from:
+ * 'brief' | 'plan' | null (where the headline comes from), wrote: the builder wrote any of it, cards: [{ title, before, now, files }],
+ * seen: [text], names: [code names the written lines use] }.
+ */
+export function briefOf(text, spec) {
+  const cards = [];
+  let headline = null;
+  for (const l of String(text ?? '').split(/\r?\n/)) {
+    const m = /^\s*(headline|card|before|now|files)\s*:\s*(.*?)\s*$/i.exec(l);
+    const k = m?.[1].toLowerCase();
+    // an empty "Card:" still starts a card, so the lines under it never land in the one before
+    if (!m || (!m[2] && k !== 'card')) continue;
+    if (k === 'headline') headline = m[2];
+    else if (k === 'card' || !cards.length) cards.push({ title: k === 'card' ? m[2] : '', before: '', now: '', files: [] });
+    const c = cards.at(-1);
+    if (k === 'before' || k === 'now') c[k] = m[2];
+    if (k === 'files') c.files = m[2].split(',').map((f) => f.trim()).filter(Boolean);
+  }
+  const s = String(spec ?? '');
+  // a line still as the template has it ("<the best version ...>") says nothing
+  const said = (t) => (t && !t.startsWith('<') ? t : null);
+  const end = said(/^End state:\s*(.+?)\s*$/im.exec(s)?.[1]?.split(/\s+This spec:/)[0].trim());
+  const sees = /^## What the user sees\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(s)?.[1] ?? '';
+  const seen = sees.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, '').replace(/\s*Test:.*$/, '').trim()).filter((t) => said(t) && !/^none\b/i.test(t));
+  const from = headline ? 'brief' : end ? 'plan' : null;
+  const kept = cards.filter((c) => c.title || c.before || c.now);
+  const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now])].join('\n');
+  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0, cards: kept, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
+}
+
+/** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, cut to about 90 characters;
+ * '' when it opens with code. A removed file is read as it was. */
+export function openingWords(lines) {
+  const all = lines ?? [];
+  const kept = all.some(([s]) => s !== '-') ? all.filter(([s]) => s !== '-') : all;
+  const out = [];
+  for (const [, t] of kept) {
+    const l = t.trim();
+    if (!out.length && (!l || l.startsWith('#!') || /^['"]use strict['"];?$/.test(l))) continue;
+    // a # comment has a space after it: a style sheet's #id and Rust's #[...] are code
+    const m = /^(?:\/\/[/!]?|#(?=\s|$)|\/\*\*?|\*\/?|--|<!--|"""|''')\s?(.*?)(?:\*\/|-->|"""|''')?$/.exec(l);
+    if (!m) break;
+    if (m[1]) out.push(m[1]);
+    else if (out.length) break;
+  }
+  const first = out.join(' ').split(/(?<=[.;:!?])\s|\s—\s/)[0].replace(/[.:;]$/, '').trim();
+  const cut = first.lastIndexOf(' ', 88);
+  return first.length <= 90 ? first : first.slice(0, cut > 40 ? cut : 88) + '…';
+}
+
 const CSS = ':root{color-scheme:light dark;--bg:#fbfbfa;--panel:#fff;--line:#e3e2de;--text:#1f1f1d;--muted:#6b6a66;--add:#2e8b57;--chg:#c27400;--del:#d33;--aff:#8a8a8a;--addbg:#2e8b571f;--delbg:#dd333317;--pick:#2563eb}' +
   '@media (prefers-color-scheme:dark){:root{--bg:#161615;--panel:#1f1f1e;--line:#353532;--text:#ecebe8;--muted:#9c9a95;--addbg:#2e8b5733;--delbg:#dd333330;--pick:#7aa2ff}}' +
   '*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}' +
@@ -80,6 +139,70 @@ export function planPageHtml({ topic, verdict = null, intro = '', mermaid = null
   return shell('Plan: ' + topic, '', body);
 }
 
+
+const BRIEF_CSS = 'main.brief{max-width:1080px;margin:0 auto;padding:26px 24px 40px}.eyebrow{color:var(--muted);font-size:13px}main.brief h1{font-size:30px;line-height:1.2;margin:6px 0 4px}' +
+  '.from{color:var(--muted);font-size:11.5px;margin:2px 0 0}.warn{color:var(--chg);font-size:13px;margin:6px 0}main.brief h2{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}' +
+  '.box{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px 18px}.box.vWatch{border-color:var(--chg);background:#c2740014}.box .word{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.box.vWatch .word{color:var(--chg)}.box.vFits .word{color:var(--add)}' +
+  '.box .say{font-size:16px;margin:4px 0 8px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border-radius:999px;padding:2px 10px;font-size:13px;border:1px solid var(--line)}.chip.on{background:var(--chg);border-color:var(--chg);color:#fff}' +
+  '.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}.card h3{margin:0 0 10px;font-size:17px;display:flex;justify-content:space-between;gap:8px}.card h3 small{color:var(--chg);font-size:12px;font-weight:600}' +
+  '.lbl{font-size:11px;font-weight:700;letter-spacing:.05em;color:var(--muted);margin-top:8px}.lbl.now{color:var(--add)}.card p{margin:2px 0}' +
+  'table.plan{width:100%;border-collapse:collapse}table.plan td{padding:10px 6px;border-top:1px solid var(--line);vertical-align:middle}table.plan td:first-child{white-space:nowrap;padding-right:18px}table.plan td.dots{white-space:normal;width:34%}table.plan td.words{color:var(--muted)}table.plan td.words.not{color:var(--chg)}' +
+  'a.dot{display:inline-block;width:16px;height:16px;border-radius:50%;margin:2px;background:var(--pick)}a.dot.not{background:var(--chg)}a.dot.none{background:var(--aff)}a.dot.removed{background:transparent;border:2.5px solid var(--del)}.key{float:right;font-size:12.5px;color:var(--muted);text-transform:none;letter-spacing:0}.key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px}' +
+  'footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:30px;padding-top:14px;color:var(--muted)}main.brief a{color:var(--pick)}.back{font-size:13px;color:var(--pick);margin-left:12px}';
+
+/** The brief, the page's first level: what the change does for people, its verdict and reach, the Before/Now cards, and the
+ * plan against what was built; every file and the code are behind "The details" (#details, the second view). */
+function briefHtml(d) {
+  const b = d.brief ?? { headline: null, from: null, cards: [], seen: [], names: [] };
+  const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+  const name = new Map(d.parts.map((p) => [p.part, p.name]));
+  const app = d.nodes.filter((n) => n.app && n.kind !== 'affected');
+  const added = app.reduce((s, n) => s + n.added, 0);
+  const about = added < 100 ? String(added) : 'about ' + Number(added.toPrecision(2)).toLocaleString('en');
+  const at = (id, line) => '#details=' + encodeURIComponent(id) + (line ? '@' + line : '');
+  const from = (t) => '<p class="from">' + t + '</p>';
+  const WRITTEN = 'Written by the agent that built it.', STALE = 'Written by the agent that built it, before its last change: it may be out of date.';
+  let h = '<main class="brief" id="brief"><div class="eyebrow">' + esc(d.topic) + ' · ' + plural(app.length, 'file') + ' in the app, ' + about + ' new lines</div>' +
+    '<h1>' + esc(b.headline ?? 'What ' + d.topic + ' changes') + '</h1>' +
+    (b.from === 'brief' ? from(b.stale ? STALE : WRITTEN) : b.from === 'plan' ? from("The plan's end state, written before the build.") : '') +
+    (b.names.length ? '<p class="warn">The written lines use names from the code (' + esc(b.names.join(', ')) + '): this page is meant to be read without them.</p>' : '');
+  // the verdict, and how far it reached: the parts it changes, named, and the parts that use them
+  const changedParts = [...new Set(app.map((n) => n.part))];
+  const usingParts = [...new Set(d.nodes.filter((n) => n.kind === 'affected').map((n) => n.part))].filter((p) => !changedParts.includes(p));
+  const bad = d.links.filter((l) => l.bad), byId = new Map(d.nodes.map((n) => [n.id, n]));
+  const v = d.verdict;
+  h += '<div class="box v' + esc(v?.word ?? '') + '" style="margin-top:22px">' + (v ? '<div class="word">' + (v.word === 'Watch' ? 'Worth a look' : 'Fits') + '</div><div class="say">' + esc(v.text) + '</div>' : '') +
+    (changedParts.length ? '<div>It changes ' + plural(changedParts.length, 'part') + (d.appParts ? " of the app's " + d.appParts : '') + ':</div><div class="chips">' + changedParts.map((p) => '<span class="chip on">' + esc(name.get(p) ?? p) + '</span>').join('') + '</div>' : '') +
+    (usingParts.length ? '<div>' + plural(usingParts.length, 'more part') + ' use what changed:</div><div class="chips">' + usingParts.map((p) => '<span class="chip">' + esc(name.get(p) ?? p) + '</span>').join('') + '</div>' : '') +
+    (bad.length ? '<div class="lbl" style="color:var(--del)">BREAKS A RULE</div>' + bad.map((l) => '<p><a href="' + at(l.from) + '">' + esc(l.bad.why || l.bad.rule) + '</a> (' + esc(name.get(byId.get(l.from)?.part) ?? '') + ' reaches into ' + esc(name.get(byId.get(l.to)?.part) ?? '') + ')</p>').join('') : '') +
+    (d.findings.length ? '<div class="lbl">THE REVIEW FOUND</div><ol class="list">' + d.findings.map((f) => '<li>' + (f.id ? '<a href="' + at(f.id, f.line) + '">' + esc(f.text) + '</a>' : esc(f.text)) + '</li>').join('') + '</ol>' : '') + '</div>';
+  // what is different now, as written for this page; else what the plan said people would see
+  const isNot = (c) => c.files.some((f) => app.some((n) => n.unplanned && (n.path === f || n.path.endsWith('/' + f))));
+  if (b.cards.length) h += '<h2>What is different now</h2><div class="cards">' + b.cards.map((c) => '<section class="box card"><h3>' + esc(c.title) + '</h3>' + (isNot(c) ? '<div class="lbl" style="color:var(--chg);margin:-6px 0 4px">PARTLY NOT IN THE PLAN</div>' : '') +
+    (c.before ? '<div class="lbl">BEFORE</div><p>' + esc(c.before) + '</p>' : '') + (c.now ? '<div class="lbl now">NOW</div><p>' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + from(b.stale ? STALE : WRITTEN);
+  else if (b.seen.length) h += '<h2>What the plan said people would see</h2><ul class="list">' + b.seen.map((t) => '<li>' + inline(t) + '</li>').join('') + '</ul>' + from('From the plan, written before the build: the agent wrote no Before and Now for this page.');
+  // the plan against what was built: a row per part, a dot per file
+  const rows = d.parts.filter((p) => app.some((n) => n.part === p.part));
+  if (rows.length) {
+    h += '<h2>' + (d.planned ? 'The plan against what was built<span class="key"><i style="background:var(--pick)"></i>in the plan<i style="background:var(--chg)"></i>not in the plan</span>' : 'What was built, by part') + '</h2><div class="box"><table class="plan">';
+    for (const p of rows) {
+      const ns = app.filter((n) => n.part === p.part), not = ns.filter((n) => n.unplanned);
+      const short = (w) => { const t = w.split(' (')[0].replace(/…$/, ''); const at = t.lastIndexOf(' ', 58), c = t.length <= 60 ? t : t.slice(0, at > 25 ? at : 58) + '…'; return /^[A-Z][a-z]/.test(c) ? c[0].toLowerCase() + c.slice(1) : c; };
+      const words = [...new Set(not.map((n) => n.what).filter(Boolean).map(short))];
+      const say = !d.planned ? '' : !not.length ? 'all as planned' : 'not in the plan: ' + (words.length ? words.slice(0, 3).join('; ') : plural(not.length, 'file')) + (not.length > Math.min(words.length, 3) ? ' (and ' + (not.length - Math.min(words.length, 3)) + ' more)' : '');
+      h += '<tr><td>' + esc(p.name) + '</td><td class="dots">' + ns.map((n) => '<a class="dot ' + (!d.planned ? 'none' : n.unplanned ? 'not' : '') + (n.kind === 'removed' ? ' removed' : '') + '" href="' + at(n.id) + '" title="' + esc(n.path.slice(n.path.lastIndexOf('/') + 1)) + (n.kind === 'removed' ? ' (removed)' : n.kind === 'added' ? ' (new)' : '') + '"></a>').join('') + '</td><td class="words' + (not.length ? ' not' : '') + '">' + esc(say) + '</td></tr>';
+    }
+    h += '</table><p class="from">' + (d.planned ? 'One dot is one file. ' : 'The plan named no files, so nothing is compared. ') + 'Click a dot to open it. Read from the code and the plan.</p></div>';
+  }
+  // the footer: what to tidy later, and the way into every file
+  const ids = new Set(app.map((n) => n.id)), seen = new Set(), pairs = [];
+  for (const l of d.links) if (ids.has(l.from) && ids.has(l.to) && l.from !== l.to && d.links.some((x) => x.from === l.to && x.to === l.from) && !seen.has(l.to + ' ' + l.from)) { seen.add(l.from + ' ' + l.to); pairs.push(byId.get(l.from).part); }
+  const rest = d.nodes.filter((n) => !n.app && n.kind !== 'affected').length;
+  h += '<footer class="foot"><span>' + (pairs.length ? 'For a clean-up later: ' + (pairs.length === 1 ? 'one pair' : pairs.length + ' pairs') + ' of files in ' + [...new Set(pairs.map((p) => name.get(p) ?? p))].join(', ') + ' lean on each other in both directions.' : '') + '</span>' +
+    '<a href="#details">The details: every file' + (rest ? ' (' + rest + ' outside the app: tests, docs and the like)' : '') + ', and the code</a></footer></main>';
+  return h;
+}
+
 const PAGE_CSS = '.top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-top:4px}label.only{cursor:pointer;user-select:none}' +
   '.wrap{display:grid;grid-template-columns:minmax(320px,1.2fr) minmax(380px,1fr);height:calc(100vh - var(--head,120px))}@media (max-width:900px){.wrap{grid-template-columns:1fr;height:auto}}' +
   '#graph{position:relative;overflow:auto;padding:14px;border-right:1px solid var(--line)}#cols{display:flex;gap:56px;align-items:flex-start;position:relative;z-index:1;width:max-content}' +
@@ -103,21 +226,21 @@ const PAGE_CSS = '.top{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:cent
  * A file's text goes in as data and is shown as text, never as markup.
  */
 export function changePageHtml(data) {
-  const d = { ...data, nodes: data.nodes ?? [], links: data.links ?? [], findings: data.findings ?? [], parts: data.parts ?? [] };
+  const d = { ...data, nodes: (data.nodes ?? []).map((n) => (n.app && n.unplanned && n.what == null ? { ...n, what: openingWords(n.lines) } : n)), links: data.links ?? [], findings: data.findings ?? [], parts: data.parts ?? [] };
   const t = d.totals ?? { files: 0, added: 0, removed: 0 };
   const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
   const bad = d.links.filter((l) => l.bad);
   const byId = new Map(d.nodes.map((n) => [n.id, n]));
-  const head = '<header><h1>What ' + esc(d.topic) + ' changes, as built</h1><div class="top">' + verdictHtml(d.verdict) +
+  const head = '<header><h1>The details: every file ' + esc(d.topic) + ' changes<a class="back" href="#">back to the brief</a></h1><div class="top">' + verdictHtml(d.verdict) +
     '<span><b>' + plural(t.files, 'file') + '</b> · <b class="plus">+' + t.added + '</b> <b class="minus">−' + t.removed + '</b>' + (d.skipped ? ' <span class="quiet">(' + plural(d.skipped, 'binary or generated file') + ' left out)</span>' : '') + '</span>' +
     '<label class="only"><input type="checkbox" id="only"> Only what needs a look (<span id="lookn"></span>)</label></div>' +
     '<div class="legend quiet"><span><i style="background:var(--add)"></i>added</span><span><i style="background:var(--chg)"></i>changed</span><span><i style="background:var(--del)"></i>removed</span><span><i style="background:var(--aff)"></i>not changed, uses a changed file</span><span>arrow: uses</span><span style="color:var(--del)">red arrow: breaks a rule</span></div>' +
     (d.findings.length ? '<h2>The review found</h2><ol class="list">' + d.findings.map((f, i) => '<li>' + (f.id ? '<a class="jump" data-f="' + i + '">' + esc(f.text) + '</a>' : esc(f.text)) + '</li>').join('') + '</ol>' : '') +
     (bad.length ? '<h2>Breaks a rule</h2><ul class="list">' + bad.map((l) => '<li><a class="jump" data-node="' + esc(l.from) + '">' + esc(byId.get(l.from)?.path) + '</a> uses ' + esc(byId.get(l.to)?.path) + ': ' + esc(l.bad.why || l.bad.rule) + '</li>').join('') + '</ul>' : '') +
     '</header>';
-  const body = head + '<div class="wrap"><div id="graph"><svg id="wires"></svg><div id="cols"></div></div><div id="diff"><div class="empty">Click a file to see its before and after.</div></div></div>' +
+  const body = briefHtml(d) + '<div id="details" class="hide">' + head + '<div class="wrap"><div id="graph"><svg id="wires"></svg><div id="cols"></div></div><div id="diff"><div class="empty">Click a file to see its before and after.</div></div></div></div>' +
     '<script type="application/json" id="data">' + json(d) + '</script>';
-  return shell('Change: ' + d.topic, PAGE_CSS, body, '(' + client.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
+  return shell('Change: ' + d.topic, BRIEF_CSS + PAGE_CSS, body, '(' + client.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
 }
 
 /* The page's own script, run in the browser: it draws the columns and the arrows, and a file's diff only when the file is
@@ -133,7 +256,6 @@ function client(D) {
   const graph = document.getElementById('graph'), cols = document.getElementById('cols'), wires = document.getElementById('wires'), diff = document.getElementById('diff');
   const boxes = new Map();
   let mode = 'unified', picked = null, only = false;
-  document.documentElement.style.setProperty('--head', document.querySelector('header').offsetHeight + 'px');
   for (const p of D.parts) {
     const col = el('section', 'col');
     col.append(el('h3', null, p.name), el('div', 'path', p.part === '.' ? 'top folder' : p.part));
@@ -254,9 +376,24 @@ function client(D) {
   }
   for (const a of document.querySelectorAll('a.jump')) a.onclick = () => { const f = a.dataset.f != null ? D.findings[Number(a.dataset.f)] : null; if (f) pick(f.id, f.line); else pick(a.dataset.node); };
   window.addEventListener('resize', draw);
-  filter();
   // opened on the first finding, else the first file that needs a look, else the biggest change of the first part
   const order = D.parts.flatMap((p) => D.nodes.filter((n) => n.part === p.part && n.kind !== 'affected').sort((a, b) => b.added + b.removed - a.added - a.removed));
   const first = D.findings.find((f) => f.id) || order.find(looks) || order[0];
-  if (first) pick(first.id, first.line);
+  // the brief first; #details (or #details=<file id>, from a dot or a finding) shows every file, drawn only once it is seen
+  const brief = document.getElementById('brief'), details = document.getElementById('details');
+  function route() {
+    const m = /^#details(?:=(.+?)(?:@(\d+))?)?$/.exec(location.hash);
+    brief.classList.toggle('hide', !!m);
+    details.classList.toggle('hide', !m);
+    if (!m) return;
+    document.documentElement.style.setProperty('--head', details.querySelector('header').offsetHeight + 'px');
+    // to the top first: pick() then scrolls the file's marked line into view
+    window.scrollTo(0, 0);
+    filter();
+    const id = m[1] ? decodeURIComponent(m[1]) : null;
+    if (id && byId.has(id)) pick(id, m[2] ? Number(m[2]) : null);
+    else if (!picked && first) pick(first.id, first.line);
+  }
+  window.addEventListener('hashchange', route);
+  route();
 }

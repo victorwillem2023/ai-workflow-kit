@@ -173,7 +173,7 @@ export async function handover(topic) {
   if (line) console.log(line);
 }
 
-/** The change page made and opened; its verdict and where it opened in a line each. Never fails the hand-over: a project
+/** The change page made and opened; its verdict, where it opened and a missing brief in a line each. Never fails the hand-over: a project
  * without the picture tool, or a picture that fails, only says so. */
 function changePage(topic) {
   const dir = folderOf(topic), tool = join(dir, 'workflow/tools/picture.mjs');
@@ -181,7 +181,7 @@ function changePage(topic) {
   // a review's findings belong to the build it read: a build handed over again starts without them
   rmSync(join(dir, 'workflow/specs', topic + '.review.txt'), { force: true });
   const r = spawnSync(process.execPath, [tool, topic, '--built'], { cwd: dir, encoding: 'utf8', timeout: 120000, maxBuffer: 16 << 20 });
-  const said = (r.stdout ?? '').split('\n').filter((l) => /^(verdict|page):/.test(l));
+  const said = (r.stdout ?? '').split('\n').filter((l) => /^(verdict|page|brief):/.test(l));
   console.log(said.length ? said.join('\n') : 'page: the change page could not be made (npm run picture -- ' + topic + ' --built in the session folder says why)');
 }
 

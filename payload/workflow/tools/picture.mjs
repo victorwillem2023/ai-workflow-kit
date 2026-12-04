@@ -12,6 +12,7 @@
 // opened and the facts; the pages are workflow/specs/<topic>.picture.html (or .change.html).
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { buildGraph, projectAliases } from './lib/graph.mjs';
@@ -23,7 +24,7 @@ import { appPicture, changePicture, extendsOf, flowSteps, names, partName, partO
 import { codeTest } from './lib/lang.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
-import { changePageHtml, findingsOf, parsePatch, planPageHtml } from './lib/changepage.mjs';
+import { briefOf, changePageHtml, findingsOf, parsePatch, planPageHtml } from './lib/changepage.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
@@ -92,7 +93,11 @@ if (trouble !== null) {
 
 const spec = read(join(root, 'workflow/specs', topic + '.md')) ?? read(join(main, 'workflow/specs', topic + '.md'));
 let changed = [], fresh = [], links = [], wrong = [], others = [], gone = [], planned = null;
-let isNew = (f) => !existsSync(f), wasDeleted = new Set(), base = '';
+let isNew = (f) => !existsSync(f), wasDeleted = new Set(), base = '', ownTouched = [];
+const planNamed = new Set();
+// the app's own files for the brief and the verdict: what the gate reads, and other source under the roots (a Rust core, a
+// style sheet), less tests and notes
+const ownFile = (f) => inApp(f) || ((config.roots ?? ['src']).some((r) => f.startsWith(r + '/')) && !matchesAny(f, config.skipFiles ?? []) && !isTest(f) && !/(^|\/)tests?\//.test(f) && !/[._-](test|spec)s?\.[^./]+$/.test(f) && !/\.(md|txt|lock|png|jpe?g|gif|webp|ico|woff2?|ttf|bin)$/i.test(f) && !GENERATED.test(f));
 let imports = graph.imports;
 if (built) {
   base = git('merge-base', MAIN, 'HEAD');
@@ -101,6 +106,11 @@ if (built) {
   const added = new Set([...status.filter(([s]) => s === 'A').map(([, f]) => f), ...git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean)]);
   const all = [...new Set([...status.filter(([s]) => s !== 'D').map(([, f]) => f), ...added])];
   const touched = all.filter(inApp);
+  // what the plan named; a bare file name ("walk.rs") names the one changed file of that name
+  for (const f of specFiles(spec ?? '').flatMap(full)) planNamed.add(f);
+  const bare = (f) => f.slice(f.lastIndexOf('/') + 1), every = [...all, ...status.filter(([s]) => s === 'D').map(([, f]) => f)];
+  for (const n of [...planNamed]) if (!n.includes('/')) { const hit = every.filter((f) => bare(f) === n); if (hit.length === 1) planNamed.add(hit[0]); }
+  ownTouched = every.filter(ownFile);
   others = all.filter((f) => !inApp(f));
   isNew = (f) => added.has(f);
   // a file the change deletes counts as changed: a clean-up still changes its part
@@ -109,7 +119,7 @@ if (built) {
   others.push(...deleted.filter((f) => !inApp(f)));
   wasDeleted = new Set(deleted);
   // what the plan named, to draw beside what was built
-  planned = specFiles(spec ?? '').flatMap(full).filter(inApp);
+  planned = [...planNamed].filter(inApp);
   fresh = touched.filter((f) => added.has(f));
   changed = touched.filter((f) => !added.has(f));
   // the imports as they were: the changed files as on main, the new files left out; what the change adds is the difference
@@ -155,6 +165,11 @@ const hot = changed.map((f) => {
 // a broken rule says why it is there (its "why" in the config), and the parts go by the project's own names ("parts")
 const whyOf = new Map((config.boundaries ?? []).map((b) => [b.name, b.why]));
 const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wrong: wrong.map((v) => ({ ...v, why: whyOf.get(v.rule) })), seam, hot, names: partNames, others, gone, flow, planned });
+const missed = built && planNamed.size ? ownTouched.filter((f) => !inApp(f) && !planNamed.has(f)) : [];
+if (missed.length) {
+  if (pic.verdict?.word === 'Fits') pic.verdict = { word: 'Watch', text: 'It changed files the plan did not name (' + [...new Set(missed.map((f) => partName(partOf(f), partNames)))].join(', ') + ')' };
+  pic.facts = pic.facts.filter((f) => !f.startsWith('Built as planned')).concat('**Not in the plan:** ' + missed.slice(0, 5).map((f) => f.slice(f.lastIndexOf('/') + 1)).join(', ') + (missed.length > 5 ? ' and ' + (missed.length - 5) + ' more' : '') + '.');
+}
 const pageFiles = [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))];
 mkdirSync(join(main, 'workflow/specs'), { recursive: true });
 // the picture in one line first: the plan and the hand-over show it in the chat as it is
@@ -185,8 +200,8 @@ function changeData() {
   for (let i = 0; i < known.length; i += 40) Object.assign(lines, parsePatch(raw('diff', '-U100000', '--no-color', '--no-ext-diff', '--no-renames', '--src-prefix=a/', '--dst-prefix=b/', base, '--', ...known.slice(i, i + 40)), known.slice(i, i + 40)));
   for (const f of loose) if (inChange.has(f)) { const t = (read(f) ?? '').replace(/\r\n/g, '\n'); lines[f] = (t.endsWith('\n') ? t.slice(0, -1) : t).split('\n').map((l) => ['+', l]); }
   // what the plan named, as written: a file of the app it did not name needs a look
-  const named = new Set(specFiles(spec ?? '').flatMap(full));
-  const nodes = kept.map(([a, d, f], i) => ({ id: 'n' + i, path: f, part: partOf(f), kind: isNew(f) ? 'added' : wasDeleted.has(f) ? 'removed' : 'changed', added: Number(a), removed: Number(d), unplanned: named.size > 0 && inApp(f) && !named.has(f), lines: lines[f] ?? null }));
+  const named = planNamed;
+  const nodes = kept.map(([a, d, f], i) => ({ id: 'n' + i, path: f, part: partOf(f), kind: isNew(f) ? 'added' : wasDeleted.has(f) ? 'removed' : 'changed', added: Number(a), removed: Number(d), app: ownFile(f), unplanned: named.size > 0 && ownFile(f) && !named.has(f), lines: lines[f] ?? null }));
   const idOf = new Map(nodes.map((n) => [n.path, n.id]));
   const add = (f, kind = 'affected') => { if (!idOf.has(f)) { const n = { id: 'n' + nodes.length, path: f, part: partOf(f), kind, added: 0, removed: 0, lines: null }; nodes.push(n); idOf.set(f, n.id); } return idOf.get(f); };
   // the files that use a changed one, most-linked first, at most 40
@@ -206,6 +221,22 @@ function changeData() {
   // the review's list (/review step 3): not a .md file, so the gate still finds the one spec in the folder
   const review = read(join(root, 'workflow/specs', topic + '.review.txt')) ?? read(join(main, 'workflow/specs', topic + '.review.txt'));
   const findings = findingsOf(review, nodes.map((n) => n.path)).map((f) => ({ n: f.n, text: f.text, id: f.path ? idOf.get(f.path) : null, line: f.line }));
-  return changePageHtml({ topic, verdict: pic.verdict, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
+  // the page's top as the builder wrote it for the owner (lib/changepage.mjs briefOf): said when missing or full of code names
+  const briefFile = [join(root, 'workflow/specs', topic + '.brief.txt'), join(main, 'workflow/specs', topic + '.brief.txt')].find(existsSync);
+  const brief = briefOf(briefFile ? read(briefFile) : null, spec);
+  // written before the build last changed (a round of feedback may have made it untrue): the brief as first seen beside its
+  // diff (<topic>.brief.seen), and the same brief now beside another diff; main coming in leaves the session's own diff as it is
+  const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
+  if (briefFile && brief.wrote) {
+    const seenFile = briefFile.replace(/\.txt$/, '.seen'), now = { brief: hash(read(briefFile)), diff: hash(JSON.stringify(paths.map((f) => [f, lines[f]]))) };
+    let seen = null;
+    try { seen = JSON.parse(read(seenFile) ?? 'null'); } catch {}
+    brief.stale = seen?.brief === now.brief && seen.diff !== now.diff;
+    if (seen?.brief !== now.brief) writeFileSync(seenFile, JSON.stringify(now));
+  }
+  if (brief.stale) console.log('brief: written before the last change to the build: still true? (workflow/specs/' + topic + '.brief.txt)');
+  if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
+  if (brief.names.length) console.log('brief: names from the code in its lines: ' + brief.names.join(', '));
+  return changePageHtml({ topic, verdict: pic.verdict, brief, appParts: new Set(codeFiles.map(partOf)).size, planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
     skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
 }

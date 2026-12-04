@@ -61,8 +61,9 @@ over 15 km"). These parts, and nothing else:
 On "details", not before: the edge cases with what each gives (the spec's cases and the tests), and the server log as `--serve`
 printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`).
 
-Before you send it: `node workflow/scripts/session.mjs --handover <topic>` (main comes in, so a clash shows now: settle it
-and run it again; the card moves to *Waiting for your check*; the change page opens, file by file: a Watch `verdict:` goes in the message).
+Before you send it: write the change page's top in plain words,
+`workflow/specs/<topic>.brief.txt` (its form: tools README, *picture*), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: settle a clash, run it again;
+the card moves to *Waiting for your check*; a Watch `verdict:` goes in the message).
 
 ### Feedback that comes from the orchestrator
 

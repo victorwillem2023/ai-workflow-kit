@@ -144,9 +144,8 @@ On the owner's yes, move the card to *Ready* (`/spec` does this itself).
 
 ## 4. Stop while the owner tries it
 
-Hand it over as `.claude/skills/build/try-it.md` says (the link or a try command, with the owner's own numbers). First
-`node workflow/scripts/session.mjs --handover <topic>`: main comes in (a clash shows now; settle it, run it again) and the card
-moves to *Waiting for your check*. Feedback goes to whoever built it (`/build` step 6). "continue" or "ok" is not "done": ask.
+Hand it over as `.claude/skills/build/try-it.md` says (the link or a try command, with the owner's own numbers). First the brief, then
+`node workflow/scripts/session.mjs --handover <topic>`, as try-it.md says at the end of part 2. Feedback goes to whoever built it (`/build` step 6). "continue" or "ok" is not "done": ask.
 
 ## 5. Finish only when the owner says done
 
