@@ -81,6 +81,65 @@ export function sayValue(v, unit = '') {
   return part ?? (Number.isInteger(v) ? num(v) : round(v));
 }
 
+// where a regex that starts at i ends (a / where a value starts, as after ( , = or a line's start); i when it is none
+function regexEnd(text, i, before) {
+  if (text[i] !== '/' || text[i + 1] === '/' || text[i + 1] === '*' || !/(^|[(,=:[!&|?{};])\s*$/.test(before.slice(-40))) return i;
+  let j = i + 1, cls = false;
+  for (; j < text.length && text[j] !== '\n'; j++) { const d = text[j]; if (d === '\\') j++; else if (d === '[') cls = true; else if (d === ']') cls = false; else if (d === '/' && !cls) break; }
+  return text[j] === '/' ? j : i;
+}
+// the code without its comments (texts kept), so a call written in a comment is no call
+function code(text) {
+  let out = '', q = null;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { out += c; if (c === '\\') out += text[++i] ?? ''; else if (c === q) q = null; continue; }
+    if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; out += '\n'; continue; }
+    if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); i = e < 0 ? text.length : e + 1; out += ' '; continue; }
+    // a regex (a / where a value starts) is kept whole: its // or ' is no comment and no text
+    const r = regexEnd(text, i, out);
+    if (r > i) { out += text.slice(i, r + 1); i = r; continue; }
+    if (c === '"' || c === "'" || c === '\x60') q = c;
+    out += c;
+  }
+  return out;
+}
+// each call to callee: what it is assigned to (t = setTimeout(...)) and its arguments at the top level, as text
+function calls(text, callee) {
+  const out = [];
+  for (const m of text.matchAll(new RegExp('(?:([\\w.$]+)(?:\\s*:\\s*[\\w.$<>|\\s]+?)?\\s*=\\s*)?(?:\\b(?:window|globalThis|self)\\.)?\\b' + callee + '\\s*\\(', 'g'))) {
+    let depth = 0, q = null, from = m.index + m[0].length;
+    const args = [];
+    for (let i = from - 1; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
+      const r = regexEnd(text, i, text.slice(Math.max(0, i - 40), i));
+      if (r > i) { i = r; continue; }
+      if (c === '"' || c === "'" || c === '\x60') q = c;
+      else if (c === '(' || c === '[' || c === '{') depth++;
+      else if (c === ')' || c === ']' || c === '}') { if (--depth === 0) { args.push(text.slice(from, i)); break; } }
+      else if (c === ',' && depth === 1) { args.push(text.slice(from, i)); from = i + 1; }
+    }
+    out.push({ to: m[1] ?? null, args });
+  }
+  return out;
+}
+/** The shape a value takes in the code, by fixed patterns: 'wait' for a time (_MS, _S) that is the delay of a setTimeout
+ * (its second argument), with again: true when that timer is cleared in the same file (a wait that starts over at each
+ * change); else null. Comments are not read. */
+export function shapeOf(name, unit, texts) {
+  if (unit !== 'ms' && unit !== 's') return null;
+  const word = new RegExp('(^|[^\\w$])' + name + '(?![\\w$])');
+  for (const t of texts.map(code)) {
+    for (const c of calls(t, 'setTimeout')) {
+      if (!word.test(c.args[1] ?? '')) continue;
+      const again = !!c.to && calls(t, 'clearTimeout').some((x) => x.args[0]?.trim() === c.to);
+      return { kind: 'wait', again };
+    }
+  }
+  return null;
+}
+
 /** The values a change moved or added: files [{ id, path, was, now }] (texts; was null for a new file, now null for a gone one).
  * [{ id, name, was, now, unit, doc }] (was undefined: new; a value that stayed is left out). */
 export function valuePairs(files) {
@@ -94,6 +153,10 @@ export function valuePairs(files) {
       out.push({ id: f.id, name, was: a ? a.value : undefined, now: b.value, unit: unitOf(name), doc: b.doc || a?.doc || '' });
     }
   }
+  // a value's shape is read where it is used: any file of the change
+  // its own file, and the others that use the name without a setting of that name of their own
+  const own = (p) => files.filter((f) => f.now != null && (f.id === p.id || !settingsOf(f.now).has(p.name))).map((f) => f.now);
+  for (const p of out) { const s = typeof p.now === 'number' ? shapeOf(p.name, p.unit, own(p)) : null; if (s) p.shape = s; }
   return out;
 }
 

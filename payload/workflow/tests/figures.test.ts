@@ -2,7 +2,8 @@
 // before and after, its unit from its name, its title from the comment over it; and a near miss that must read nothing.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { figureTitle, numbersNotRead, sayValue, settingsOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
+import { figureTitle, numbersNotRead, sayValue, settingsOf, shapeOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
 
 describe('the values a change moved', () => {
   it('reads a setting before and after, with its unit and the comment over it', () => {
@@ -28,6 +29,25 @@ describe('the values a change moved', () => {
     assert.equal(settingsOf('const x = f(); /* a */\nexport const LIMIT = 5;\n').get('LIMIT')?.doc, '', 'code that ends in a comment is no comment');
     assert.equal(unitOf('ZOOM_MIN'), '', 'ZOOM_MIN is a minimum, not minutes');
     assert.equal(settingsOf('// How long the start must stay the same\n// before its map loads, in ms.\nexport const WAIT_MS = 600;\n').get('WAIT_MS')?.doc, 'How long the start must stay the same before its map loads', 'a sentence wrapped over two lines is kept whole');
+  });
+  it('draws a time handed to a timer as a wait, and nothing for a time used otherwise', () => {
+    const now = "const WAIT_MS = 600;\nlet t;\nexport function onType(s: string) {\n  clearTimeout(t);\n  t = setTimeout(() => { load(s.replace(')', '')); }, WAIT_MS);\n}\n";
+    const [p] = valuePairs([{ id: 'n1', path: 'a.ts', was: now.replace('600', '1500'), now }]);
+    assert.deepEqual(p.shape, { kind: 'wait', again: true }, 'a wait that each change starts over');
+    assert.match(figureHtml({ ...p, title: 'Map loads after' }), /class="tl".*<b class="v">0\.6 s<\/b>.*each change.*wait, was 1\.5 s.*then it runs/);
+    assert.deepEqual(shapeOf('WAIT_MS', 'ms', ['setTimeout(go, 1000);\nconst x = WAIT_MS * 2;']), null, 'a time not handed to the timer is no wait');
+    assert.deepEqual(shapeOf('WAIT_MS', 'ms', ['setTimeout(go, WAIT_MS_MAX);']), null, 'a longer name is another setting');
+    assert.deepEqual(shapeOf('WAIT', '', ['setTimeout(go, WAIT);']), null, 'no unit of time, no wait');
+    assert.deepEqual(shapeOf('WAIT_S', 's', ['setTimeout(go, WAIT_S * 1000);']), { kind: 'wait', again: false });
+    assert.deepEqual(shapeOf('SAVE_MS', 'ms', ['setTimeout(save, SAVE_MS);\nclearTimeout(poll);']), { kind: 'wait', again: false }, 'another timer cleared is not this one');
+    assert.equal(shapeOf('RETRY_MS', 'ms', ["setTimeout(() => show('retry in ' + RETRY_MS), 0);"]), null, 'read in the callback, not the delay');
+    assert.deepEqual(shapeOf('WAIT_MS', 'ms', ["setTimeout(() => { // don't block\n go(); }, 100);\nt = setTimeout(go, WAIT_MS);"]), { kind: 'wait', again: false }, 'an apostrophe in a comment does not hide a later call');
+    assert.deepEqual(shapeOf('WAIT_MS', 'ms', ["const u = s.replace(/https?:\\/\\//, ''); t = window.setTimeout(\n  go,\n  WAIT_MS,\n  id,\n);\nclearTimeout(t);"]), { kind: 'wait', again: true }, 'a regex, window., a trailing comma and a third argument');
+    assert.equal(shapeOf('WAIT_MS', 'ms', ['setTimeout(go, 100, WAIT_MS);']), null, 'an argument for the callback is not the delay');
+    assert.deepEqual(shapeOf('WAIT_MS', 'ms', ["const t: number = window.setTimeout(() => go(s.replace(/\\)/g, '')), WAIT_MS);\nclearTimeout(t);"]), { kind: 'wait', again: true }, 'a typed timer, a bracket in a regex');
+    const two = valuePairs([{ id: 'a', path: 'a.ts', was: null, now: 'export const WAIT_MS = 600;\nfetchWithin(WAIT_MS);' }, { id: 'b', path: 'b.ts', was: null, now: 'const WAIT_MS = 5;\nsetTimeout(go, WAIT_MS);' }]);
+    assert.deepEqual(two.map((p) => [p.id, p.shape?.kind ?? null]), [['a', null], ['b', 'wait']], "another file's own setting of that name is not this one");
+    assert.equal(shapeOf('WAIT_MS', 'ms', ['// setTimeout(load, WAIT_MS); // old\nconst n = WAIT_MS;']), null, 'a call in a comment is no call');
   });
   it('says the numbers a card states that no moved value holds', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1500;', now: 'const WAIT_MS = 600;' }]);
