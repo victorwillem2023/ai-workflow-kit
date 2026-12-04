@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.49.0**: **the change page explains each step in plain sentences, and the code checks them.** The agent that built the
+  change writes, beside the Before/Now cards, a picture of a rule that moved (which case goes where), the way a request goes,
+  and for each changed file a page: a title, what it is for, its steps as sentences, and a closer look at each change. A
+  dot or a step opens that page (one page can cover several files doing one job; a file with none is said at the hand-over). Whether a sentence is new, changed or as before comes from the code steps it names, and a
+  changed step no sentence names is shown in the code's own words. A part with no name of its own takes its folder's notes
+  title. After updating: run the install line the update prints (it adds `@babel/parser`, the code reader); without it
+  the page works, with the sentences unmarked.
 - **4.48.0**: **the change page leads with a brief.** At the hand-over the page opens on a headline saying what the change
   does for people, the verdict and the parts it reached, one Before/Now card per thing people notice, and the plan beside
   what was built (a dot per file, planned or not). Files and code are behind "The details". The builder writes the brief in
