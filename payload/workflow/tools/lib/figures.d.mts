@@ -7,10 +7,10 @@ export function settingsOf(text: string | null | undefined): Map<string, { value
 export function unitOf(name: string): string;
 /** A value as the owner reads it (600 ms: 0.6 s, 10000 m: 10 km, 1/3: one third). */
 export function sayValue(v: Value | null | undefined, unit?: string): string;
-export interface Shape { kind: 'wait'; again: boolean }
+export type Shape = { kind: 'wait'; again: boolean } | { kind: 'batch'; of: string };
 export interface Pair { id: string; name: string; was: Value | undefined; now: Value; unit: string; doc: string; shape?: Shape }
-/** The shape a value takes where the code uses it ('wait': a time handed to setTimeout), or null. */
-export function shapeOf(name: string, unit: string, texts: string[]): Shape | null;
+/** The shape a value takes where the code uses it ('wait': a time handed to setTimeout; 'batch': a count a list is cut by), or null. */
+export function shapeOf(name: string, unit: string, texts: string[], value?: Value): Shape | null;
 export interface Range { id: string; fn: string; doc: string; min: number; max: number; input: string; k: number; unit: string; inUnit: string; names: string[]; was?: { min: number; max: number; k: number } }
 /** The ranges a change made or moved (Math.min(MAX, Math.max(MIN, x * SHARE))); lookup reads a setting from another file. */
 export function rangesOf<F extends { id: string; was: string | null; now: string | null }>(files: F[], lookup?: (name: string, file: F, side: 'was' | 'now') => Value | undefined): Range[];

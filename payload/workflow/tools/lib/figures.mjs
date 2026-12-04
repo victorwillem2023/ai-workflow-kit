@@ -132,8 +132,26 @@ function calls(text, callee) {
 }
 /** The shape a value takes in the code, by fixed patterns: 'wait' for a time (_MS, _S) that is the delay of a setTimeout
  * (its second argument), with again: true when that timer is cleared in the same file (a wait that starts over at each
- * change); else null. Comments are not read. */
-export function shapeOf(name, unit, texts) {
+ * change); 'batch' for a count with no unit that cuts a list in pieces (list.slice(i, i + NAME) with i += NAME, list.splice(0, NAME)),
+ * with what the list holds in words; else null. Comments are not read. */
+export function shapeOf(name, unit, texts, value) {
+  if (unit === '' && Number.isInteger(value) && value >= 2) {
+    const cut = new RegExp('([A-Za-z_$][\\w$]*)\\s*\\.\\s*(?:slice\\(\\s*([\\w$]+)\\s*,\\s*\\2\\s*\\+\\s*' + name + '\\s*\\)|splice\\(\\s*0\\s*,\\s*' + name + '\\s*\\))', 'g');
+    const re = (s) => s.replace(/\$/g, '\\$');
+    // a name that says one text (text, line, json, url ...) is cut in characters, no list
+    const oneText = /(?:^|[a-z_])(?:text|str|string|line|json|html|name|key|word|path|url|body|src|source|content)$/i;
+    for (const t of texts.map(code)) {
+      const plain = t.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|\x60(?:\\.|[^\x60\\])*\x60/g, '""');
+      for (const m of plain.matchAll(cut)) {
+        if (oneText.test(m[1])) continue;
+        // a slice moves on by the whole piece (i += NAME) in its own loop (from the loop's head to just after the slice); one
+        // that moves by 1 is a sliding window, no batch
+        const head = Math.max(...[...plain.slice(0, m.index).matchAll(/\b(?:for|while)\s*\(/g)].map((x) => x.index), 0), loop = plain.slice(head, m.index + m[0].length + 200);
+        if (!m[2] || new RegExp('(^|[^\\w$])' + re(m[2]) + '\\s*(?:\\+=\\s*|=\\s*' + re(m[2]) + '\\s*\\+\\s*)' + name + '(?![\\w$])').test(loop)) return { kind: 'batch', of: split(m[1]) };
+      }
+    }
+    return null;
+  }
   if (unit !== 'ms' && unit !== 's') return null;
   const word = new RegExp('(^|[^\\w$])' + name + '(?![\\w$])');
   for (const t of texts.map(code)) {
@@ -252,7 +270,7 @@ export function valuePairs(files) {
   // a value's shape is read where it is used: any file of the change
   // its own file, and the others that use the name without a setting of that name of their own
   const own = (p) => files.filter((f) => f.now != null && (f.id === p.id || !settingsOf(f.now).has(p.name))).map((f) => f.now);
-  for (const p of out) { const s = typeof p.now === 'number' ? shapeOf(p.name, p.unit, own(p)) : null; if (s) p.shape = s; }
+  for (const p of out) { const s = typeof p.now === 'number' ? shapeOf(p.name, p.unit, own(p), p.now) : null; if (s) p.shape = s; }
   return out;
 }
 
