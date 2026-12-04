@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.49.1**: **the board page has the change page's look.** The page "what now?" opens leads with a sentence ("Two
+  sessions can start now, side by side."), then the command and what goes together in one box, then the four columns as
+  rounded cards; it fits narrow windows and phones. After updating: nothing to do.
 - **4.49.0**: **the change page explains each step in plain sentences, and the code checks them.** The agent that built the
   change writes, beside the Before/Now cards, a picture of a rule that moved (which case goes where), the way a request goes,
   and for each changed file a page: a title, what it is for, its steps as sentences, and a closer look at each change. A
