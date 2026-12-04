@@ -24,17 +24,8 @@ export function valueOf(raw) {
 // a comment's first plain words: no card numbers, cut at the first sentence, short
 const firstWords = (c) => { const t = c.replace(/\s*\((?:cards?) #[^)]*\)/g, '').split(/[:;.]\s| — | \(|, (?:so|as|which|or) /)[0].replace(/[.:;]$/, '').replace(/,\s*(?:in\s+)?(?:ms|s|m|km|px|days|min)$/, '').trim(); return t && t.length <= 70 ? t : ''; };
 
-/** The file's top-level settings: Map NAME -> { value, raw, doc }. Only a name in capitals at the start of a line (not inside
- * a function), with a value valueOf reads; doc: the first words of the comment right above it. */
-export function settingsOf(text) {
-  const out = new Map();
-  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
-  lines.forEach((l, i) => {
-    // the value ends at ; or a comment, never inside a text ('https://...' is one value)
-    const m = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::\s*[\w<>|' ]+)?\s*=\s*('[^'\n]*'|"[^"\n]*"|(?:[^;/'"]|\/(?![/*]))+?)\s*;?\s*(?:\/\/.*|\/\*.*)?$/.exec(l);
-    if (!m) return;
-    const value = valueOf(m[2]);
-    if (value === undefined) return;
+/** The first words of the comment right above line i (its last sentence of // lines, or a /** block), or ''. */
+function commentAbove(lines, i) {
     // the comment right above: its last sentence of // lines (a file's opening words over it are not its), or a /** */ block
     // that ends on the line before
     const above = [];
@@ -55,7 +46,21 @@ export function settingsOf(text) {
       }
       break;
     }
-    out.set(m[1], { value, raw: m[2].trim(), doc: firstWords(above.filter(Boolean).join(' ')) });
+  return firstWords(above.filter(Boolean).join(' '));
+}
+
+/** The file's top-level settings: Map NAME -> { value, raw, doc }. Only a name in capitals at the start of a line (not inside
+ * a function), with a value valueOf reads; doc: the first words of the comment right above it. */
+export function settingsOf(text) {
+  const out = new Map();
+  const lines = String(text ?? '').replace(/\r\n/g, '\n').split('\n');
+  lines.forEach((l, i) => {
+    // the value ends at ; or a comment, never inside a text ('https://...' is one value)
+    const m = /^(?:export\s+)?const\s+([A-Z][A-Z0-9_]*)\s*(?::\s*[\w<>|' ]+)?\s*=\s*('[^'\n]*'|"[^"\n]*"|(?:[^;/'"]|\/(?![/*]))+?)\s*;?\s*(?:\/\/.*|\/\*.*)?$/.exec(l);
+    if (!m) return;
+    const value = valueOf(m[2]);
+    if (value === undefined) return;
+    out.set(m[1], { value, raw: m[2].trim(), doc: commentAbove(lines, i) });
   });
   return out;
 }
@@ -95,7 +100,8 @@ function code(text) {
     const c = text[i];
     if (q) { out += c; if (c === '\\') out += text[++i] ?? ''; else if (c === q) q = null; continue; }
     if (c === '/' && text[i + 1] === '/') { while (i < text.length && text[i] !== '\n') i++; out += '\n'; continue; }
-    if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2); i = e < 0 ? text.length : e + 1; out += ' '; continue; }
+    // a block comment keeps its line breaks, so a line counted in the code is the same line in the file
+    if (c === '/' && text[i + 1] === '*') { const e = text.indexOf('*/', i + 2), end = e < 0 ? text.length : e + 2; out += ' ' + text.slice(i, end).replace(/[^\n]/g, ''); i = end - 1; continue; }
     // a regex (a / where a value starts) is kept whole: its // or ' is no comment and no text
     const r = regexEnd(text, i, out);
     if (r > i) { out += text.slice(i, r + 1); i = r; continue; }
@@ -108,7 +114,7 @@ function code(text) {
 function calls(text, callee) {
   const out = [];
   for (const m of text.matchAll(new RegExp('(?:([\\w.$]+)(?:\\s*:\\s*[\\w.$<>|\\s]+?)?\\s*=\\s*)?(?:\\b(?:window|globalThis|self)\\.)?\\b' + callee + '\\s*\\(', 'g'))) {
-    let depth = 0, q = null, from = m.index + m[0].length;
+    let depth = 0, q = null, from = m.index + m[0].length, end = text.length;
     const args = [];
     for (let i = from - 1; i < text.length; i++) {
       const c = text[i];
@@ -117,10 +123,10 @@ function calls(text, callee) {
       if (r > i) { i = r; continue; }
       if (c === '"' || c === "'" || c === '\x60') q = c;
       else if (c === '(' || c === '[' || c === '{') depth++;
-      else if (c === ')' || c === ']' || c === '}') { if (--depth === 0) { args.push(text.slice(from, i)); break; } }
+      else if (c === ')' || c === ']' || c === '}') { if (--depth === 0) { args.push(text.slice(from, i)); end = i; break; } }
       else if (c === ',' && depth === 1) { args.push(text.slice(from, i)); from = i + 1; }
     }
-    out.push({ to: m[1] ?? null, args });
+    out.push({ to: m[1] ?? null, args, at: m.index, end });
   }
   return out;
 }
@@ -138,6 +144,96 @@ export function shapeOf(name, unit, texts) {
     }
   }
   return null;
+}
+
+/** A code name in words: warmRadiusM -> warm radius m, WARM_MAX -> warm max. */
+export const split = (s) => String(s).replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+// a name's unit when it is the input of a range: km, riseM (m), waitMs (ms), or none
+const inputUnit = (n) => (/^km$|Km$/.test(n) ? 'km' : /^m$|M$/.test(n) ? 'm' : /Ms$/.test(n) ? 'ms' : '');
+// "km * 1000 * SHARE", "riseM / GRADIENT", "(km ?? DEFAULT) * 1000 * SHARE": the input and what it is multiplied by
+function product(expr, value) {
+  const terms = expr.trim().replace(/^\((.*)\)$/s, '$1').split(/\s*([*/])\s*/);
+  let input = null, k = 1;
+  const names = [];
+  for (let i = 0; i < terms.length; i += 2) {
+    const t = terms[i].trim(), div = terms[i - 1] === '/';
+    const inp = /^\(?\s*([a-z][\w]*)(?:\s*\?\?\s*[\w.]+)?\s*\)?$/.exec(t);
+    let v;
+    if (inp) { if (input || div) return null; input = inp[1]; continue; }
+    if (/^\d[\d_.]*$/.test(t)) v = Number(t.replace(/_/g, ''));
+    else if (/^[A-Z][A-Z0-9_]*$/.test(t)) { v = value(t); names.push(t); }
+    if (typeof v !== 'number' || !v) return null;
+    k = div ? k / v : k * v;
+  }
+  return input ? { input, k, names } : null;
+}
+const HEADS = [/function\s*\*?\s*(\w+)\s*(?:<[^>]*>)?\([^)]*\)\s*(?::[^{]+)?$/, /(?:const|let|var)\s+(\w+)\s*(?::[^=]+)?=\s*(?:async\s*)?(?:function\s*\w*\s*)?\([^)]*\)\s*(?::[^{=]+)?(?:=>\s*)?$/, /(?:^|[\s;{}])(?!(?:if|for|while|switch|catch|return|function)\b)(\w+)\s*\([^)]*\)\s*(?::[^{]+)?$/];
+function enclosing(code, lines, at) {
+  // braces in texts are no braces: the texts blanked, the same length
+  const src = code.replace(/'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g, (s) => s.replace(/[^\n]/g, ' '));
+  const found = (name, i) => ({ fn: name, doc: commentAbove(lines, src.slice(0, i).split('\n').length - 1) });
+  let depth = 0;
+  for (let i = at - 1; i >= 0; i--) {
+    const ch = src[i];
+    if (ch === '}') depth++;
+    else if (ch === '{') {
+      if (depth > 0) { depth--; continue; }
+      const head = src.slice(Math.max(0, i - 300), i).replace(/\s+$/, ''), cut = Math.max(head.lastIndexOf(';'), head.lastIndexOf('}'), head.lastIndexOf('{')) + 1, h = head.slice(cut);
+      for (const re of HEADS) { const m = re.exec(h); if (m) return found(m[1], i - head.length + cut + m.index + (m[0].length - m[0].trimStart().length)); }
+    }
+  }
+  // an arrow whose body is the call: const name = (km) => Math.min(...)
+  const before = src.slice(0, at), from = Math.max(before.lastIndexOf(';'), before.lastIndexOf('}'), before.lastIndexOf('{')) + 1;
+  const m = /(?:const|let|var)\s+(\w+)\s*(?::[^=]+)?=\s*(?:async\s*)?\([^)]*\)\s*(?::[^=]+)?=>\s*$/.exec(before.slice(from));
+  return m ? found(m[1], from + m.index) : { fn: '', doc: '' };
+}
+// each range in a text: Math.min(MAX, Math.max(MIN, x * SHARE)) or Math.max(MIN, Math.min(MAX, ...)), with the function it is in
+function rangesIn(text, value) {
+  const src = code(String(text)), lines = String(text).replace(/\r\n/g, '\n').split('\n'), out = [];
+  for (const [outer, inner] of [['Math.min', 'Math.max'], ['Math.max', 'Math.min']]) {
+    for (const c of calls(src, outer.replace('.', '\\.'))) {
+      if (c.args.length !== 2) continue;
+      const [a, b] = c.args.map((s) => s.trim()), lim = /^[A-Z][A-Z0-9_]*$/.test(a) ? a : /^[A-Z][A-Z0-9_]*$/.test(b) ? b : null;
+      const rest = lim === a ? b : a;
+      if (!lim || !rest.startsWith(inner + '(')) continue;
+      // the inner call is the whole argument: Math.max(MIN, x) + EXTRA is no range
+      const [ic] = calls(rest, inner.replace('.', '\\.'));
+      if (!ic || ic.args.length !== 2 || ic.at !== 0 || rest.slice(ic.end + 1).trim()) continue;
+      const [p, q] = ic.args.map((s) => s.trim()), lim2 = /^[A-Z][A-Z0-9_]*$|^\d[\d_.]*$/.test(p) ? p : /^[A-Z][A-Z0-9_]*$|^\d[\d_.]*$/.test(q) ? q : null;
+      const pr = lim2 && product(lim2 === p ? q : p, value);
+      const num = (n) => (/^\d/.test(n) ? Number(n.replace(/_/g, '')) : value(n));
+      const [maxN, minN] = outer === 'Math.min' ? [lim, lim2] : [lim2, lim];
+      const max = num(maxN), min = num(minN);
+      if (!pr || typeof max !== 'number' || typeof min !== 'number' || !(max > min) || !(pr.k > 0)) continue;
+      // the function it is in: the nearest unclosed { before it whose head is a function (a block of an if is passed
+      // through), else an arrow the call is the body of; its comment is the one over its head
+      const { fn, doc } = enclosing(src, lines, c.at);
+      out.push({ fn: fn ?? '', doc, min, max, minName: minN, maxName: maxN, input: pr.input, k: pr.k, unit: unitOf(/^\d/.test(maxN) ? minN : maxN), inUnit: inputUnit(pr.input), names: [minN, maxN, ...pr.names].filter((n) => /^[A-Z]/.test(n)) });
+    }
+  }
+  return out;
+}
+/** The ranges a change made or moved: a value kept between a floor and a cap that grows with an input (Math.min(MAX,
+ * Math.max(MIN, x * SHARE))), in a file of the change; a setting another file holds is read through lookup(name, file,
+ * 'was' | 'now'). files: [{ id, path, was, now }]. [{ id, fn, doc, min, max, input, k, unit, inUnit, names, was: { min, max, k } | undefined }] */
+export function rangesOf(files, lookup = () => undefined) {
+  const out = [];
+  for (const f of files) {
+    if (f.now == null) continue;
+    const own = settingsOf(f.now), old = f.was == null ? new Map() : settingsOf(f.was);
+    const nowV = (n) => (own.has(n) ? own.get(n).value : lookup(n, f, 'now')), wasV = (n) => (old.has(n) ? old.get(n).value : lookup(n, f, 'was'));
+    const before = f.was == null ? [] : rangesIn(f.was, wasV);
+    // the old range of the same function and input, in the same order (a function may clamp twice)
+    const seen = new Map();
+    for (const r of rangesIn(f.now, nowV)) {
+      const key = r.fn + ' ' + r.input, n = seen.get(key) ?? 0;
+      seen.set(key, n + 1);
+      const b = before.filter((x) => x.fn + ' ' + x.input === key)[n];
+      if (b && b.min === r.min && b.max === r.max && b.k === r.k) continue;
+      out.push({ id: f.id, fn: r.fn, doc: r.doc, min: r.min, max: r.max, input: r.input, k: r.k, unit: r.unit, inUnit: r.inUnit, names: r.names, was: b ? { min: b.min, max: b.max, k: b.k } : undefined });
+    }
+  }
+  return out;
 }
 
 /** The values a change moved or added: files [{ id, path, was, now }] (texts; was null for a new file, now null for a gone one).

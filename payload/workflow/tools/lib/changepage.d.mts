@@ -15,10 +15,10 @@ export interface ChangeData {
   steps?: Record<string, Step>; path?: { title: string; id: string | null; changed: boolean; added: boolean; removed: boolean }[] | null; way?: { title: string; id: string | null; changed: boolean }[] | null; totals?: { files: number; added: number; removed: number }; skipped?: number;
   parts?: { part: string; name: string }[]; nodes?: ChangeNode[]; links?: { from: string; to: string; bad: { rule: string; why?: string } | null }[];
   findings?: { n: number; text: string; id: string | null; line: number | null }[];
-  figures?: (import('./figures.mjs').Pair & { title: string; by?: 'brief' | 'code' })[];
+  figures?: ((import('./figures.mjs').Pair | (import('./figures.mjs').Range & { kind: 'range'; name: string; inputWords: string })) & { title: string; by?: 'brief' | 'code' })[];
 }
 /** A value the change moved, drawn as a figure: bars, a new value, or the old one struck. */
-export function figureHtml(f: import('./figures.mjs').Pair & { title: string }): string;
+export function figureHtml(f: import('./figures.mjs').Pair & { title: string; kind?: 'range'; inputWords?: string; min?: number; max?: number; k?: number; inUnit?: string; was?: unknown }): string;
 export function changePageHtml(data: ChangeData): string;
 export interface Named { title: string; id: string | null }
 export interface Step {

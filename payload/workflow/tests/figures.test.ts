@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
-import { figureTitle, numbersNotRead, sayValue, settingsOf, shapeOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { figureTitle, numbersNotRead, rangesOf, sayValue, settingsOf, shapeOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
 
 describe('the values a change moved', () => {
   it('reads a setting before and after, with its unit and the comment over it', () => {
@@ -48,6 +48,22 @@ describe('the values a change moved', () => {
     const two = valuePairs([{ id: 'a', path: 'a.ts', was: null, now: 'export const WAIT_MS = 600;\nfetchWithin(WAIT_MS);' }, { id: 'b', path: 'b.ts', was: null, now: 'const WAIT_MS = 5;\nsetTimeout(go, WAIT_MS);' }]);
     assert.deepEqual(two.map((p) => [p.id, p.shape?.kind ?? null]), [['a', null], ['b', 'wait']], "another file's own setting of that name is not this one");
     assert.equal(shapeOf('WAIT_MS', 'ms', ['// setTimeout(load, WAIT_MS); // old\nconst n = WAIT_MS;']), null, 'a call in a comment is no call');
+  });
+  it('draws a floor, a slope and a cap as a range, the floor read from another file', () => {
+    const now = "import { STRIP_M } from './reach';\n/** How far round the start the map loads, m: at least the strip. */\nexport const WARM_MAX_M = 10_000;\nconst SHARE = 1 / 3;\n/** How far round a typed start the map loads, m: at least the strip. */\nexport function warmRadiusM(km?: number): number {\n  return Math.min(WARM_MAX_M, Math.max(STRIP_M, (km ?? 5) * 1000 * SHARE));\n}\n";
+    const [r] = rangesOf([{ id: 'n1', was: null, now }], (n) => (n === 'STRIP_M' ? 3000 : undefined));
+    assert.deepEqual([r.fn, r.doc, r.min, r.max, r.input, Math.round(r.min / r.k), Math.round(r.max / r.k), r.inUnit, r.names.sort()], ['warmRadiusM', 'How far round a typed start the map loads', 3000, 10000, 'km', 9, 30, 'km', ['SHARE', 'STRIP_M', 'WARM_MAX_M']]);
+    assert.match(figureHtml({ ...r, kind: 'range', name: r.fn, title: 'How far', inputWords: 'km', now: 0, was: undefined, unit: 'm' } as never), /<svg class="range".*>3 km<.*>10 km<.*>9 km<.*>30 km</);
+    assert.deepEqual(rangesOf([{ id: 'n1', was: now, now }], () => 3000), [], 'a range that stayed is not drawn');
+    assert.equal(rangesOf([{ id: 'n1', was: now, now: now.replace('10_000', '12_000') }], () => 3000)[0].was?.max, 10000, 'a range that moved says what it was');
+    const two = "const MIN = 1;\nconst MAX = 90;\nexport function first(x: number) { return x; }\n/**\n * The first range.\n * Long.\n */\nexport function one(km: number) {\n  const base = (km ?? 5) * 1000;\n  return Math.min(MAX, Math.max(MIN, km * 2));\n}\n/** The second. */\nexport const two = (km: number) => Math.min(MAX, Math.max(MIN, km * 3));\n";
+    assert.deepEqual(rangesOf([{ id: 'n1', was: null, now: two }]).map((x) => [x.fn, x.doc, x.k]), [['one', 'The first range', 2], ['two', 'The second', 3]], 'each range in its own function, past a long comment and a local value');
+    const nested = "const MIN = 1;\nconst MAX = 90;\nexport function first(x: number) { return x; }\n/** The radius. */\nexport function warmRadiusM(km: number) {\n  const half = (v: number) => v / 2;\n  if (km) {\n    return Math.min(MAX, Math.max(MIN, km * 2));\n  }\n  return Math.min(MAX, Math.max(MIN, km * 3));\n}\nclass A {\n  /** A method. */\n  radius(km: number) {\n    return Math.min(MAX, Math.max(MIN, km * 4));\n  }\n}\n";
+    assert.deepEqual(rangesOf([{ id: 'n1', was: null, now: nested }]).map((x) => [x.fn, x.doc, x.k]), [['warmRadiusM', 'The radius', 2], ['warmRadiusM', 'The radius', 3], ['radius', 'A method', 4]], 'past an if and a local arrow; a method');
+    assert.deepEqual(rangesOf([{ id: 'n1', was: nested, now: nested.replace('km * 3', 'km * 5') }]).map((x) => [x.k, x.was?.k]), [[5, 3]], 'the second clamp of a function is compared with its own old one');
+    assert.equal(rangesOf([{ id: 'n1', was: null, now: "const MIN = 1;\nconst MAX = 9;\nfunction warmRadiusM(km: number) { log('}'); return Math.min(MAX, Math.max(MIN, km * 2)); }\n" }])[0].fn, 'warmRadiusM', 'a brace in a text is no brace');
+    for (const miss of ['const f = (x: number) => Math.min(MAX, Math.max(MIN, x * 2) + 5);', 'const f = (x: number) => Math.min(MAX, Math.max(MIN, x) * 2);', 'const f = (w: number, s: number) => Math.max(MIN, Math.min(MAX, w / s));', 'const f = (x: number) => Math.min(LOW, Math.max(HIGH, x * 2));', 'const f = (x: number) => Math.min(UNKNOWN, Math.max(1, x));', 'const f = (x: number) => Math.min(MAX, Math.max(MIN, f(x)));'])
+      assert.deepEqual(rangesOf([{ id: 'n1', was: null, now: 'const MIN = 1;\nconst MAX = 9;\nconst LOW = 1;\nconst HIGH = 9;\n' + miss }]), [], 'no range: ' + miss);
   });
   it('says the numbers a card states that no moved value holds', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1500;', now: 'const WAIT_MS = 600;' }]);

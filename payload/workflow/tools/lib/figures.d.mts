@@ -11,6 +11,11 @@ export interface Shape { kind: 'wait'; again: boolean }
 export interface Pair { id: string; name: string; was: Value | undefined; now: Value; unit: string; doc: string; shape?: Shape }
 /** The shape a value takes where the code uses it ('wait': a time handed to setTimeout), or null. */
 export function shapeOf(name: string, unit: string, texts: string[]): Shape | null;
+export interface Range { id: string; fn: string; doc: string; min: number; max: number; input: string; k: number; unit: string; inUnit: string; names: string[]; was?: { min: number; max: number; k: number } }
+/** The ranges a change made or moved (Math.min(MAX, Math.max(MIN, x * SHARE))); lookup reads a setting from another file. */
+export function rangesOf<F extends { id: string; was: string | null; now: string | null }>(files: F[], lookup?: (name: string, file: F, side: 'was' | 'now') => Value | undefined): Range[];
+/** A code name in words. */
+export function split(s: string): string;
 /** The values a change moved or added, file by file (was undefined: new). */
 export function valuePairs(files: { id: string; path: string; was: string | null; now: string | null }[]): Pair[];
 /** A figure's title: the builder's Name: words, else the comment over it, else its name in words. */

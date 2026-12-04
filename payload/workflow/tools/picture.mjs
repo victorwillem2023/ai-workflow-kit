@@ -18,7 +18,7 @@ import './lib/nowindow.mjs'; // no console window per child process on Windows (
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { buildGraph, projectAliases } from './lib/graph.mjs';
 import { findViolations } from './lib/boundaries.mjs';
 import { doorRules } from './lib/seams.mjs';
@@ -31,7 +31,7 @@ import { MAIN } from './lib/branch.mjs';
 import { fileNamed, stepWords } from './lib/briefsteps.mjs';
 import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
 import { loadParser, projectWords, readable } from './lib/codereader.mjs';
-import { figureTitle, numbersNotRead, sayValue, valuePairs } from './lib/figures.mjs';
+import { figureTitle, numbersNotRead, rangesOf, sayValue, settingsOf, split, valuePairs } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
@@ -306,15 +306,38 @@ function changeData() {
     if (other.length) console.log('  outside the order (Outside: <name> | <words>): ' + other.map((f) => f.key + ' ' + f.st).join(', '));
   }
   // the values the change moved, read from the code: the page's figures; the builder may name one (Name:), never give its numbers
-  const pairs = valuePairs(nodes.filter((x) => x.app && x.kind !== 'affected' && isCode(x.path)).map((x) => ({ id: x.id, path: x.path, was: x.kind === 'added' ? null : raw('show', base + ':' + x.path), now: x.kind === 'removed' ? null : read(x.path) })));
+  const texts = nodes.filter((x) => x.app && x.kind !== 'affected' && isCode(x.path)).map((x) => ({ id: x.id, path: x.path, was: x.kind === 'added' ? null : raw('show', base + ':' + x.path), now: x.kind === 'removed' ? null : read(x.path) }));
+  const pairs = valuePairs(texts);
+  // a setting a range takes from another file: the file it imports it from (as it was, or as it is), else the one file
+  // of the project that holds that name
+  let every = null;
+  const sideOf = (path, side) => { const t = texts.find((x) => x.path === path); return t ? t[side] : read(path); };
+  const lookup = (n, f, side) => {
+    const m = new RegExp('import\\s*(?:type\\s*)?\\{[^}]*\\b' + n + '\\b[^}]*\\}\\s*from\\s*[\'"](\\.[^\'"]+)[\'"]').exec(f[side] ?? '');
+    if (m) { const at = join(dirname(f.path), m[1]).replace(/\\/g, '/'); const file = [at, ...['.ts', '.tsx', '.js', '.mjs', '/index.ts', '/index.js'].map((e) => at.replace(/\.js$/, '') + e)].find((x) => texts.some((t) => t.path === x) || (existsSync(x) && statSync(x).isFile())); return file ? settingsOf(sideOf(file, side) ?? '').get(n)?.value : undefined; }
+    // a file of the change that holds the name, as it was or as it is; else the project's one file that holds it
+    const inChange = texts.map((t) => settingsOf(t[side] ?? '').get(n)).filter(Boolean);
+    if (inChange.length === 1) return inChange[0].value;
+    if (!every) { every = new Map(); for (const p of codeFiles) for (const [k, v] of settingsOf(read(p) ?? '')) every.set(k, every.has(k) && every.get(k) !== v.value ? null : v.value); }
+    return every.get(n) ?? undefined;
+  };
+  const ranges = rangesOf(texts, lookup);
   for (const x of brief.named) if (!x.t) console.log('brief: Name: ' + x.code + ' needs a code name, then | and a few words');
   const namedBy = new Map(brief.named.filter((x) => x.t).map((x) => [x.code, x.t]));
-  for (const x of brief.named.filter((y) => y.t)) if (!pairs.some((p) => p.name === x.code)) console.log('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
-  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, pairs)) console.log('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
-  const figures = pairs.map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }));
-  // moved values first, then new ones; the first page shows six
-  figures.sort((a, b) => Number(a.was === undefined) - Number(b.was === undefined));
-  if (args.includes('--figures')) for (const f of figures) console.log('figures: ' + f.name + ' (' + nodes.find((x) => x.id === f.id).path + '): ' + (f.was === undefined ? 'new, ' : sayValue(f.was, f.unit) + ' → ') + sayValue(f.now, f.unit) + ' · ' + f.title);
+  // a new setting a range draws is in that figure, not a tile of its own (one that moved keeps its tile)
+  // (a pair of its own file, or of a file whose setting it imports by that name)
+  const usedBy = (p) => ranges.some((r) => r.names.includes(p.name) && (r.id === p.id || new RegExp('import\\s*(?:type\\s*)?\\{[^}]*\\b' + p.name + '\\b').test(texts.find((t) => t.id === r.id)?.now ?? '')));
+  const inRange = new Set(pairs.filter((p) => p.was === undefined && usedBy(p)).map((p) => p.name));
+  for (const x of brief.named.filter((y) => y.t && inRange.has(y.code))) console.log('brief: Name: ' + x.code + ' is drawn inside the range ' + ranges.find((r) => r.names.includes(x.code)).fn + ': name that one');
+  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code)) console.log('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
+  // a card may say a range's floor and cap, now and before, and where it bends
+  const rangeVals = ranges.flatMap((r) => [r, ...(r.was ? [{ ...r, ...r.was }] : [])].flatMap((x) => [{ name: r.fn, now: x.min, unit: r.unit }, { name: r.fn, now: x.max, unit: r.unit }, { name: r.fn, now: x.min / x.k, unit: r.inUnit }, { name: r.fn, now: x.max / x.k, unit: r.inUnit }]));
+  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals])) console.log('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
+  const figures = [...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
+    ...pairs.filter((p) => !inRange.has(p.name)).map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }))];
+  // shapes first, then moved values, then new ones; the first page shows six
+  figures.sort((a, b) => Number(!a.kind && !a.shape) - Number(!b.kind && !b.shape) || Number(a.was === undefined) - Number(b.was === undefined));
+  if (args.includes('--figures')) for (const f of figures) console.log('figures: ' + f.name + ' (' + nodes.find((x) => x.id === f.id).path + '): ' + (f.kind === 'range' ? 'a range, ' + sayValue(f.min, f.unit) + ' up to ' + sayValue(f.max, f.unit) : (f.was === undefined ? 'new, ' : sayValue(f.was, f.unit) + ' → ') + sayValue(f.now, f.unit)) + ' · ' + f.title);
   // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
   const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
   const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);
