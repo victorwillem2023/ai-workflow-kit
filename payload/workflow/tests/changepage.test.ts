@@ -9,7 +9,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch } from '../../workflow/tools/lib/changepage.mjs';
+import { briefOf, changePageHtml, findingWords, findingsOf, openingWords, parsePatch } from '../../workflow/tools/lib/changepage.mjs';
 import { git as sgit, makeRepo, ran, roots, run } from './session-repo';
 
 const made: string[] = [];
@@ -129,11 +129,13 @@ describe('the change page', () => {
     const d = dataOf(html);
     assert.equal(d.brief.headline, 'The receipt shows the basket\'s total.');
     assert.match(html, /<h1>The receipt shows the basket's total\.<\/h1>/);
-    assert.match(html, /PARTLY NOT IN THE PLAN/, 'a card whose file the plan did not name says so');
+    assert.match(html, /<h3>The total <b>· not planned<\/b><\/h3>/, 'a card whose file the plan did not name says so');
     const deal = d.nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts');
     assert.deepEqual([deal.app, deal.unplanned], [true, true]);
-    assert.match(html, /not in the plan: the total/, 'an unplanned file is said by the card that names it');
-    assert.match(html, /2 of its 3 files were not in the plan, all in prices\. <a href="#plan">See which/, 'the verdict says how many files the plan missed, and leads to them');
+    assert.match(html, /<a class="item" href="#step=n\d+"><span class="pill not">Not planned<\/span><span>The total<\/span>/, 'an unplanned file is a line to look at, said by the card that names it, and opens its step');
+    assert.match(html, /<b>Prices<\/b>(?:<a class="fd [^"]*"[^>]*><\/a>)+<br><small class="not">2 not planned<\/small>/, 'the parts strip says how many files the plan missed, and where');
+    assert.doesNotMatch(html, /<table class="plan"|Worth a look/, 'no plan table and no verdict box on the first page');
+    assert.match(html, /<span class="pill fault">Fault<\/span><span>The total is off\.<\/span>/, 'a finding on the first page is a plain sentence, without its file and line');
     assert.match(html, /<div id="details" class="hide">/, 'every file and the code are one click away, not first');
     assert.match(html, /href="#step=n\d+"/, 'a dot opens its step');
     assert.match(html, /href="#details=n\d+@2"/, 'a finding on the brief opens its own line');
@@ -173,7 +175,7 @@ describe('the change page', () => {
     put(dir, 'workflow/specs/tidy.md', 'End state: x.\n## Files that change\n- `src/core/total.ts`: the total\n');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: deal.ts\nTitle: Three for the price of two\nnew: The deal is taken off\n');
     picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /not in the plan: three for the price of two/);
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /Not planned<\/span><span>Three for the price of two<\/span>/);
     // one Step for two files doing one job: one page, the second file's dot opens the first's; a file with no Step is said
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n\nStep: total.ts, old.ts, src/core/total.ts\nTitle: The total, and the old one gone\n1: Add up the basket\n');
     const r3 = picture(dir, { WORKFLOW_NO_OPEN: '1' });
@@ -199,6 +201,8 @@ describe('the change page', () => {
     assert.deepEqual(briefOf('Headline: Works on your iPhone and macOS, with Node.js', null).names, [], 'product words are no code names');
     assert.equal(briefOf('Card: Totals\nNow: 54\n', 'End state: they agree.').wrote, true, 'cards with no headline are still written');
     assert.equal(openingWords([['+', '// ' + 'x'.repeat(120)]]).length, 89, 'a long word is cut too');
+    assert.deepEqual(findingWords('A ride cached as a walk is still shown (src/data/cache.ts:8). (missing) It keeps the old key.'), { text: 'A ride cached as a walk is still shown.', pill: 'Fault' });
+    assert.deepEqual(findingWords('the test buys without a voucher (tests/basket.test.ts). (tests)'), { text: 'The test buys without a voucher.', pill: 'No test' }, 'a finding tagged (tests) is a missing test');
   });
   it('reads a diff and the review\'s findings, and a big change is drawn only as it is clicked', () => {
     const patch = 'diff --git a/src/a b.ts b/src/a b.ts\nindex 1..2 100644\n--- a/src/a b.ts\n+++ b/src/a b.ts\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n\\ No newline at end of file\ndiff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n';

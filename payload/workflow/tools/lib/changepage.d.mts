@@ -3,11 +3,15 @@ export type Line = [' ' | '+' | '-', string];
 export function parsePatch(text: string, paths: string[]): Record<string, Line[] | null>;
 export interface Finding { n: number; text: string; path: string | null; line: number | null }
 export function findingsOf(text: string | null | undefined, paths: string[]): Finding[];
+/** A finding for the owner: its first sentence without file, line or tag, and its pill ('No test' for a (tests) tag, else 'Fault'). */
+export function findingWords(text: string | null | undefined): { text: string; pill: 'Fault' | 'No test' };
+/** What needs the owner's look on the first page, one line each. */
+export function looksOf(d: ChangeData & { nodes: ChangeNode[]; links: NonNullable<ChangeData['links']>; findings: NonNullable<ChangeData['findings']>; parts: NonNullable<ChangeData['parts']> }): { pill: string; cls: string; text: string; href: string; id: string | null }[];
 export interface Verdict { word: 'Fits' | 'Watch'; text: string }
 export function planPageHtml(input: { topic: string; verdict?: Verdict | null; intro?: string; mermaid?: string | null; inside?: { title: string; mermaid: string } | null; facts?: string[]; files?: { path: string; fresh?: boolean; gone?: boolean }[] }): string;
 export interface ChangeNode { id: string; path: string; part: string; kind: 'added' | 'changed' | 'removed' | 'affected'; added: number; removed: number; app?: boolean; unplanned?: boolean; what?: string; lines: Line[] | null }
 export interface ChangeData {
-  topic: string; verdict?: Verdict | null; brief?: Brief; appParts?: number; planned?: boolean; reader?: boolean;
+  topic: string; verdict?: Verdict | null; brief?: Brief; appParts?: number; appPartNames?: { part: string; name: string }[]; planned?: boolean; reader?: boolean;
   steps?: Record<string, Step>; path?: { title: string; id: string | null; changed: boolean; added: boolean; removed: boolean }[] | null; way?: { title: string; id: string | null; changed: boolean }[] | null; totals?: { files: number; added: number; removed: number }; skipped?: number;
   parts?: { part: string; name: string }[]; nodes?: ChangeNode[]; links?: { from: string; to: string; bad: { rule: string; why?: string } | null }[];
   findings?: { n: number; text: string; id: string | null; line: number | null }[];
