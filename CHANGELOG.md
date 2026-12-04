@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.52.0**: **the change page draws the values a change moved.** A setting the change moved shows as two bars
+  (before, now), a new one as one big value, each read from the code and marked so, on the first page and on its step.
+  The brief may title one (`Name: <code name> | <words>`; `--figures` lists them) but never give its numbers: a card's
+  number no moved value holds is said at the hand-over. After updating: nothing to do.
 - **4.51.0**: **the change page is calmer.** It opens on the headline, the Before/Now cards as short tiles, the way a
   request goes as a line of dots, the app's parts with a dot per file, and one line per thing to look at (a file the plan
   did not name, a review finding in plain words, a broken rule); the verdict box and the plan table are gone. A step page
