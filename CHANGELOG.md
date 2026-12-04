@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.51.0**: **the change page is calmer.** It opens on the headline, the Before/Now cards as short tiles, the way a
+  request goes as a line of dots, the app's parts with a dot per file, and one line per thing to look at (a file the plan
+  did not name, a review finding in plain words, a broken rule); the verdict box and the plan table are gone. A step page
+  shows unchanged steps as one grey line and changed ones as Before → Now; Files and code opens on what needs a look. The
+  brief's `Rule:` and `Strip:` are read but not drawn for now. After updating: nothing to do.
 - **4.50.0**: **the change page says how far a change reached past its plan.** The "Worth a look" box says how many
   files the plan did not name and where ("3 of its 10 files were not in the plan, all in our own router"), with a link to
   the plan table, which names them by the job the brief gives them. After updating: nothing to do.
