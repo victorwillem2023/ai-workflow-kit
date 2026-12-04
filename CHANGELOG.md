@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.50.0**: **the change page says how far a change reached past its plan.** The "Worth a look" box says how many
+  files the plan did not name and where ("3 of its 10 files were not in the plan, all in our own router"), with a link to
+  the plan table, which names them by the job the brief gives them. After updating: nothing to do.
 - **4.49.1**: **the board page has the change page's look.** The page "what now?" opens leads with a sentence ("Two
   sessions can start now, side by side."), then the command and what goes together in one box, then the four columns as
   rounded cards; it fits narrow windows and phones. After updating: nothing to do.
