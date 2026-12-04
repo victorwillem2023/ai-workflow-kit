@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.57.0**: **the change page colours are easy to tell apart.** New is blue-green, gone is violet, changed stays orange; red
+  only for what needs fixing. After updating: nothing to do.
 - **4.56.0**: **where a function now does nothing is drawn as a list.** The cases it now stops in, with a cross, read
   from the code; a long time reads in hours or days. After updating: nothing to do.
 - **4.55.0**: **a list handled a few at a time is drawn as batches.** Squares for one piece and the next, read from the
