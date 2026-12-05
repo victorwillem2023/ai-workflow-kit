@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.77.1**: **a server route the project knows takes exact addresses passes the app-starts check, with why.** A route under
+  a folder the page also has still fails, but one whose handler hands every other address back can be named in
+  `workflow/config/gate.json`: `"starts": { "exact": { "src/server/app.ts": { "/map/": "<why>" } } }`. The failure line shows the
+  entry to write. After updating: nothing to do, unless the check flags a route that is exact: add it there with a sentence of why.
 - **4.77.0**: **the gate stops wasting time.** A file the kit's scripts write (`workflow/tools/unused-baseline.json` and the
   other baselines, `workflow/names.json`) runs no tests, where it ran the whole suite. `npm test` runs only your
   own tests (`npm run test:kit` the kit's; the gate's whole suite runs both when the kit changed). `testsNaming` takes a list of tests
