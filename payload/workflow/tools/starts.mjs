@@ -8,7 +8,9 @@
 // folder of addresses (/map/*) where the page has a folder of its own files (src/web/map/) fails (lib/starts.mjs).
 // A `checks` entry of the gate when the server, the screens or the build change, and always at gate:ship ("ship": true).
 // Settings, all optional: "starts": { "path": "/", "see": "<words, or css:<selector>, the main screen shows>",
-//   "dev": "<command>", "built": "<command>", "pages": ["src/web/", "public/"] } (built: "performance.speed.serve", else npm start; {port} in one is its port).
+//   "dev": "<command>", "built": "<command>", "pages": ["src/web/", "public/"],
+//   "exact": { "<server file>": { "/map/": "<why its handler hands every other address back>" } } }
+//   (built: "performance.speed.serve", else npm start; {port} in one is its port).
 //   node workflow/tools/starts.mjs [--url <address>] [--no-build]   (--url: only the app running there)
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
@@ -52,7 +54,7 @@ export function routeOverlaps(config) {
   const roots = (config.starts?.pages ?? PAGE_ROOTS).filter((r) => existsSync(r));
   const folders = roots.flatMap((r) => foldersUnder(r));
   const claims = codeUnder(config.security?.server ?? 'src/server/').flatMap((file) => prefixClaims(readFileSync(file, 'utf8')).map((c) => ({ ...c, file })));
-  return overlapLines(claims, folders, roots);
+  return overlapLines(claims, folders, roots, config.starts?.exact);
 }
 
 /** The ways to start the app: [{ name, command, build }], and a note for each that cannot be started. */

@@ -122,7 +122,7 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
 - **starts** (a `checks` entry when the server, screens or build change, and at every gate:ship): `npm run starts` opens the first
   page on the dev server and the built app (`npm start`), and fails on a file that errors or never loads, a console error or an
   empty main screen (`starts.see`). From pilot on, the critical walks (`"critical": true`) run on both. A route claiming a whole
-  folder that `src/web` also has fails first. In every phase.
+  folder that `src/web` also has fails first; one whose handler hands every other address back goes in `starts.exact` with why. In every phase.
 - **image** (when there is a `Dockerfile`): every base pinned to a version (no bare name, no `:latest`); the image that runs
   has a `USER` that is not root (or a `:nonroot` base) and copies only what runs, never `COPY . .` or a whole earlier stage;
   no `ARG`/`ENV` named like a secret (they stay in the image's history: `RUN --mount=type=secret` instead); no `ADD` from a URL;

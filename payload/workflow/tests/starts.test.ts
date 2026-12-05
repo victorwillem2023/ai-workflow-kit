@@ -29,6 +29,41 @@ describe('a server route that takes a folder of the page', () => {
     assert.match(lines[0], /exact addresses/);
     assert.deepEqual(overlapLines(claims, ['public/map'], ['src/web/', 'public/']).length, 1, 'a folder under public/ too');
   });
+  // a real server's lines (a route planner: map files under /map/ beside the page's src/web/map/, help pages beside src/web/help/)
+  // whose handlers hand every other address back, which the text cannot show: a sentinel returned, a test kept in a variable
+  const REAL = {
+    'src/server/app.ts': "      } else if (p.startsWith('/map/') && (await mapApi(req, res, url, resolve(o.mapDir ?? 'data/brouter/segments'))) !== NOT_MINE) {",
+    'src/server/map-api.ts': [
+      "  if (p !== '/map/squares.json' && !(p.startsWith('/map/') && p.endsWith('.rd5'))) return NOT_MINE;",
+      '  const m = /^\\/map\\/([^/]+)\\/([^/]+)\\.rd5$/.exec(p);',
+    ].join('\n'),
+    'src/server/static-files.ts': "export const isHelpPage = (p: string) => p === '/help' || /^\\/help\\/[a-z0-9-]{1,40}$/.test(p);",
+  };
+  const realClaims = () => Object.entries(REAL).flatMap(([file, code]) => prefixClaims(code).map((c) => ({ ...c, file })));
+  const PAGE: [string[], string[]] = [['src/web/map', 'src/web/help'], ['src/web/']];
+  it('lets through the routes the settings name, each with a sentence of why', () => {
+    assert.equal(overlapLines(realClaims(), ...PAGE).length, 4, 'the text alone flags all four');
+    const exact = {
+      'src/server/app.ts': { '/map/': 'mapApi answers squares.json and .rd5 files only, and NOT_MINE sends every other address on' },
+      './src/server/map-api.ts': { map: 'only squares.json and .rd5 map files; every other address returns NOT_MINE' },
+      'src/server/static-files.ts': { '/help/': 'help pages are names without a dot, so no file of the page matches' },
+    };
+    assert.deepEqual(overlapLines(realClaims(), ...PAGE, exact), [], 'a key with ./ or without slashes matches too');
+  });
+  it('still flags a catch-all, and a route named without a reason', () => {
+    const catchAll = prefixClaims("if (p.startsWith('/map/')) return tiles(req, res);").map((c) => ({ ...c, file: 'src/server/tiles.ts' }));
+    const exact = { 'src/server/app.ts': { '/map/': 'mapApi answers squares.json and .rd5 files only, and NOT_MINE sends every other address on' } };
+    const lines = overlapLines([...realClaims().slice(0, 1), ...catchAll], ...PAGE, exact);
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /^src\/server\/tiles\.ts:1: the server claims every address under \/map\//, 'another file\'s /map/ route is not let through');
+    assert.match(lines[0], /"exact": \{ "src\/server\/tiles\.ts": \{ "\/map\/": "<why>" \} \}/, 'and it says the entry to write');
+    for (const why of ['ok', { why: '' }, ['mapApi answers only map files']]) {
+      const out = overlapLines(realClaims().slice(0, 1), ...PAGE, { 'src/server/app.ts': { '/map/': why } } as never);
+      assert.match(out[0], /without a reason/, `${JSON.stringify(why)} is not a sentence`);
+    }
+    const flat = overlapLines(realClaims().slice(0, 1), ...PAGE, { 'src/server/app.ts': 'mapApi answers squares.json and .rd5 only' } as never);
+    assert.match(flat[0], /without its routes: write \{ "\/map\/": "<why>" \}/, 'a reason straight under the file says how to write it');
+  });
 });
 
 describe('the main screen and the phases', () => {

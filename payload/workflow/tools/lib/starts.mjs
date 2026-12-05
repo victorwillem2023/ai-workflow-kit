@@ -29,15 +29,35 @@ export function prefixClaims(text) {
   return out;
 }
 
+const MIN_WHY = 8; // a reason, not a word: "ok" says nothing
+const plain = (file) => file.replace(/\\/g, '/').replace(/^(?:\.\/)+/, '');
+
+/**
+ * The reason "starts.exact" gives for a claim ({ "src/server/app.ts": { "/map/": "<why>" } }), or null. The text cannot tell
+ * which addresses a handler hands back (a test kept in a variable, a sentinel it returns), so the project says it, with why.
+ */
+function exactWhy(exact, c) {
+  const routes = Object.entries(exact ?? {}).find(([file]) => plain(file) === plain(c.file))?.[1];
+  if (routes !== undefined && (routes === null || typeof routes !== 'object' || Array.isArray(routes))) return { shape: true };
+  const entry = Object.entries(routes ?? {}).find(([prefix]) => prefix.replace(/^\/+|\/+$/g, '') === c.prefix);
+  return entry ? entry[1] : null;
+}
+
 /**
  * The claims that land on a folder of page files: `claims` [{ file, prefix, line }], `folders` the page folders as paths from
- * the project ('src/web/map'), `roots` the folders the page is served from ('src/web/'). One plain line each.
+ * the project ('src/web/map'), `roots` the folders the page is served from ('src/web/'). One plain line each. `exact`
+ * ("starts.exact") names routes known to take exact addresses only: let through with a sentence of why, else a line of its own.
  */
-export function overlapLines(claims, folders, roots) {
+export function overlapLines(claims, folders, roots, exact = {}) {
   const lines = [];
   for (const c of claims) {
     const hit = roots.map((r) => `${r.replace(/\/?$/, '/')}${c.prefix}`).find((d) => folders.includes(d));
-    if (hit) lines.push(`${c.file}:${c.line}: the server claims every address under /${c.prefix}/, and ${hit}/ holds the page's own files there, so a request for one of them reaches the route instead (how a page works on the dev server and breaks in the built app). Give the route exact addresses (the server's own under /api/), or move the folder`);
+    if (!hit) continue;
+    const why = exactWhy(exact, c);
+    if (typeof why === 'string' && why.trim().length >= MIN_WHY) continue;
+    if (why?.shape) lines.push(`${c.file}:${c.line}: "starts.exact" names ${c.file} without its routes: write { "/${c.prefix}/": "<why>" } under it`);
+    else if (why !== null) lines.push(`${c.file}:${c.line}: "starts.exact" lets the route under /${c.prefix}/ through without a reason: say in a sentence why it takes exact addresses only`);
+    else lines.push(`${c.file}:${c.line}: the server claims every address under /${c.prefix}/, and ${hit}/ holds the page's own files there, so a request for one of them reaches the route instead (how a page works on the dev server and breaks in the built app). Give the route exact addresses (the server's own under /api/), or move the folder; a route whose handler hands every other address back goes in workflow/config/gate.json as "starts": { "exact": { "${c.file}": { "/${c.prefix}/": "<why>" } } }`);
   }
   return lines;
 }
