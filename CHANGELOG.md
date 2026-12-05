@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.79.0**: **less fixed text on every turn.** Every skill's description is one line (about 150 characters, 2.8 KB for the
+  skills a prototype loads, from 7.3 KB), and CLAUDE.md's kit parts no longer repeat what a skill says (the /work and /build
+  steps, the model choice). `/estimate` waits for the pilot phase: in a prototype the owner types it and its description stays
+  out of every chat; the kit's update brings it in once the phase moves on (`npm run phase` says so), and `--with estimate`
+  keeps it in every chat. A prototype's fixed text a turn: 18.9 KB, from 24.0 KB. After updating: nothing to do (a kit part of
+  CLAUDE.md you changed stays yours, and the update names it).
 - **4.78.0**: **a chat's cost is seen and kept down.** Each ship record keeps its tokens' parts (cached re-reads, fresh
   input, written to the cache, output) and its turns; `npm run shipped` says a label's typical tokens as the new ones (new input
   and output, the cached re-reads left out; records from before say their total). The step back stays quiet on a part once the
