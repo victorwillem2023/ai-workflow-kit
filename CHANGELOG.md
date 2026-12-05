@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.86.0**: **the gate says when a change drifts from the style.** A `checks` entry, *style drift*, runs when a stylesheet or
+  page under `src` changes: of the lines the change adds since the branch left main, it names each colour, font size, corner
+  radius and gap outside the tokens file and `docs/STYLE.md`, with file and line, and the token when one already holds that
+  value. It advises in a prototype and a pilot and fails in production; without the ui module it passes. `npm run look --
+  --drift` runs it by hand. After updating: nothing to do, unless the project lists its own `checks`: then add the entry from
+  the kit's defaults.
 - **4.85.1**: **a layer rule's reach skips a package loaded only later.** With `"reach": true`, a package or Node module a
   file loads only with `import()` is not a `forbidUse` or `forbidNode` failure, for any file the rule walks, as a project file
   loaded later is not followed; one also imported now still counts, and without reach every own import counts as before. Nothing
