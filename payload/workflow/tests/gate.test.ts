@@ -2,7 +2,7 @@
 // which files grew too big. The pure parts are tested here with in-memory files; no git, no disk.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { importsOf, resolveImport, buildGraph, affectedTests } from '../../workflow/tools/lib/graph.mjs';
+import { importsOf, resolveImport, buildGraph, affectedTests, keepsTypeBraces } from '../../workflow/tools/lib/graph.mjs';
 import { globToRegExp, matchesAny } from '../../workflow/tools/lib/glob.mjs';
 import { findViolations, newViolations, violationLine } from '../../workflow/tools/lib/boundaries.mjs';
 import { allowanceUsed, byKind, isPlumbing, limitOf, namedTextFiles, plumbingIn, measureOf, oversize, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from '../../workflow/tools/lib/size.mjs';
@@ -147,6 +147,38 @@ describe('layer boundaries', () => {
     assert.deepEqual(findViolations(g, [{ ...rule, reach: false }]), [], 'one step deep sees nothing');
     assert.deepEqual(findViolations(g, [{ ...rule, allow: ['src/screens/plan.ts'] }]), [], 'an allowed front door: what is behind it is its own');
     assert.deepEqual(findViolations(g, [{ name: 'map later', from: 'src/phone/start.ts', forbid: ['src/phone/map.ts'], reach: true }]), []);
+  });
+  it('with reach, an import only for types is not followed, as the browser never loads it; one for a value still is', () => {
+    const g = buildGraph(files({
+      'src/phone/start.ts': "import type { Plan } from '../shared/plan';\nimport { type Route, type Stop } from '../shared/route';\nexport type { Pin } from '../shared/pin';\nimport { fit } from '../shared/fit';\nimport type { Kind } from '../screens/kind';",
+      'src/shared/plan.ts': "import '../screens/plan';",
+      'src/screens/plan.ts': "import 'maplibre-gl';",
+      'src/screens/kind.ts': "import 'maplibre-gl';",
+      'src/shared/route.ts': "import '../screens/plan';",
+      'src/shared/pin.ts': "import '../screens/plan';",
+      'src/shared/fit.ts': "import type { LngLat } from 'maplibre-gl';\nexport type Box = number[]\nimport { zoom } from '../screens/zoom'",
+      'src/screens/zoom.ts': 'export const zoom = 1;',
+    }));
+    const rule = { name: 'phone stays apart', from: 'src/phone/start.ts', forbid: ['src/screens/**'], forbidUse: ['maplibre-gl'], reach: true };
+    // the file's own type import still counts, as without reach; what is behind it is not loaded
+    assert.deepEqual(findViolations(g, [rule]).map(violationLine), ['phone stays apart: src/phone/start.ts -> src/shared/fit.ts -> src/screens/zoom.ts', 'phone stays apart: src/phone/start.ts imports src/screens/kind.ts']);
+    assert.deepEqual(findViolations(g, [{ ...rule, reach: false }]).map(violationLine), ['phone stays apart: src/phone/start.ts imports src/screens/kind.ts']);
+    // with verbatimModuleSyntax, `import { type Route }` stays `import {}`: route.ts is loaded
+    // (also when a package's base sets it: create-vue's tsconfig extends @vue/tsconfig)
+    const tsconfigs: Record<string, string> = { 'tsconfig.json': '{ "extends": "@vue/tsconfig/tsconfig.dom.json" }', 'node_modules/@vue/tsconfig/tsconfig.dom.json': '{ "compilerOptions": { "verbatimModuleSyntax": true } }' };
+    assert.equal(keepsTypeBraces(undefined, (f) => (f === 'tsconfig.json' ? '{}' : null)), false);
+    for (const o of ['"erasableSyntaxOnly": true', '"importsNotUsedAsValues": "preserve"']) assert.equal(keepsTypeBraces(undefined, (f) => (f === 'tsconfig.json' ? `{ "compilerOptions": { ${o} } }` : null)), true, `${o}: Node keeps it`);
+    const app: Record<string, string> = { 'web/tsconfig.json': '{ "extends": "@vue/tsconfig/tsconfig.dom.json" }', 'web/node_modules/@vue/tsconfig/tsconfig.dom.json': '{ "compilerOptions": { "verbatimModuleSyntax": true } }' };
+    assert.equal(keepsTypeBraces([{ root: 'web' }], (f) => app[f] ?? null), true, "an app's own node_modules");
+    const kept = buildGraph(g.files, [], { keepBraces: keepsTypeBraces(undefined, (f) => tsconfigs[f] ?? null) });
+    assert.ok(findViolations(kept, [rule]).map(violationLine).includes('phone stays apart: src/phone/start.ts -> src/shared/route.ts -> src/screens/plan.ts'));
+    // loaded too: a default import named `type`, a value named `type` renamed, a comment in the braces, a Node module under its other spelling
+    const g2 = buildGraph(files({
+      'src/phone/start.ts': "import type, { fit } from '../screens/fit';\nimport { type as kind } from '../screens/kinds';\nimport {\n  pan, // export type Box later\n} from '../screens/pan';\nimport type { Server } from 'http';\nimport { createServer } from 'node:http';",
+      'src/screens/fit.ts': '', 'src/screens/kinds.ts': '', 'src/screens/pan.ts': '',
+    }));
+    assert.deepEqual(findViolations(g2, [{ ...rule, forbidNode: true }]).map(violationLine).sort(), ['node:http', 'src/screens/fit.ts', 'src/screens/kinds.ts', 'src/screens/pan.ts'].map((t) => `phone stays apart: src/phone/start.ts imports ${t}`));
+    assert.deepEqual(findViolations(g2, [{ name: 'no http', from: 'src/phone/start.ts', forbidUse: ['http'], reach: true }]).map((v) => v.target), ['http']);
   });
 });
 

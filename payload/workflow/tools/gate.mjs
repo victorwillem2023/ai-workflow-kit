@@ -25,7 +25,7 @@ import { gateOnlySettings, KIT_TESTS, testPlan } from './lib/testplan.mjs'; impo
 import { errorRuleFindings, notRead } from './lib/errorrules.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
-import { buildGraph, affectedTests, projectAliases } from './lib/graph.mjs';
+import { buildGraph, affectedTests, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
 import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
 import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
 import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
@@ -120,7 +120,7 @@ for (const f of listFiles()) {
   else others.push(f);
 }
 const readIf = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
-const graph = buildGraph(files, others, { aliases: projectAliases(config.apps, readIf) }); // @/ imports followed too
+const graph = buildGraph(files, others, { aliases: projectAliases(config.apps, readIf), keepBraces: keepsTypeBraces(config.apps, readIf) }); // @/ imports followed too
 const isTest = (f) => globToRegExp(config.tests).test(f);
 
 const baselineFile = config.baseline;

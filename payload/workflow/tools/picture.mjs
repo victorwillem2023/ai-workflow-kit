@@ -19,7 +19,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
-import { buildGraph, projectAliases } from './lib/graph.mjs';
+import { buildGraph, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
 import { findViolations } from './lib/boundaries.mjs';
 import { doorRules } from './lib/seams.mjs';
 import { resolvePath, specFiles, specSection } from './lib/claims.mjs';
@@ -71,8 +71,8 @@ const isCode = codeTest(config);
 const app = (f) => isCode(f) && !isTest(f) && !f.startsWith('workflow/') && !/(^|\/)tests?\//.test(f);
 const tracked = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => f && existsSync(f));
 const codeFiles = tracked.filter((f) => (config.roots ?? ['src']).some((r) => f.startsWith(r + '/')) && !matchesAny(f, config.skipFiles ?? []) && app(f));
-const aliases = projectAliases(config.apps, read);
-const graph = buildGraph(new Map(codeFiles.map((f) => [f, readFileSync(f, 'utf8')])), tracked.filter((f) => !isCode(f)), { aliases });
+const aliases = projectAliases(config.apps, read), keepBraces = keepsTypeBraces(config.apps, read);
+const graph = buildGraph(new Map(codeFiles.map((f) => [f, readFileSync(f, 'utf8')])), tracked.filter((f) => !isCode(f)), { aliases, keepBraces });
 // a file of the app's own: code the gate reads, or another file (styles, a page, data) in a part that holds some
 const codeParts = new Set(codeFiles.map(partOf));
 // a key of the names file that is a part (its folder, as partOf gives it: "src/web", "lib"), named like any other part; a
@@ -152,7 +152,7 @@ if (built) {
   fresh = touched.filter((f) => added.has(f));
   changed = touched.filter((f) => !added.has(f));
   // the imports as they were: the changed files as on main, the new files left out; what the change adds is the difference
-  const was = buildGraph(new Map(changed.filter(isCode).map((f) => [f, git('show', base + ':' + f)])), [...graph.known], { aliases });
+  const was = buildGraph(new Map(changed.filter(isCode).map((f) => [f, git('show', base + ':' + f)])), [...graph.known], { aliases, keepBraces });
   imports = new Map([...graph.imports].filter(([f]) => !added.has(f)).map(([f, tos]) => [f, changed.includes(f) ? was.imports.get(f) ?? [] : tos]));
   for (const f of touched) for (const to of graph.imports.get(f) ?? []) if (!(imports.get(f) ?? []).includes(to)) links.push({ from: f, to });
   const baseline = (() => { try { return JSON.parse(read(config.baseline ?? 'workflow/tools/baseline.json') ?? '{}').boundaries ?? []; } catch { return []; } })();

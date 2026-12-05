@@ -95,11 +95,35 @@ export function importsOf(text) {
   return [...found];
 }
 
+/**
+ * Whether an import or export statement is gone when the code runs: `import type`, `export type ... from`, and (unless `keepBraces`)
+ * braces where every name is a type (`import { type A, type B } from`), which some settings keep as `import {} from` (keepsTypeBraces).
+ * Not `import type from './x'` nor `import type, { a } from` (a default import named `type`), nor `import {}`.
+ */
+function typeOnly(match, keepBraces = false) {
+  // the match may start at an earlier statement (`export type A = B` with no semicolon before `import { c } from './c'`): its last keyword
+  const code = match.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' '); // (a comment in the braces is not a statement)
+  const statement = code.slice([...code.matchAll(/\b(?:import|export)\b/g)].pop()?.index ?? 0);
+  if (/^(?:import|export)\s+type\b(?!\s+from\b|\s*,)/.test(statement)) return true;
+  const names = keepBraces ? null : /^(?:import|export)\s*\{([^}]*)\}\s*from\b/.exec(statement)?.[1].split(',').map((n) => n.trim()).filter(Boolean);
+  return !!names?.length && names.every((n) => /^type\s+(?!as\b)\S/.test(n)); // (`type as kind` is a value named `type`)
+}
+
+/** What a file imports only for its types (every import of it is type-only): a layer rule with `reach` does not follow it. */
+export function typeImportsOf(text, { keepBraces = false } = {}) {
+  const types = new Set(), now = new Set();
+  for (const re of [FROM, SIDE, DYNAMIC, REQUIRE]) {
+    re.lastIndex = 0;
+    for (let m; (m = re.exec(text)); ) (re === FROM && typeOnly(m[0], keepBraces) ? types : now).add(m[1] ?? m[2]);
+  }
+  return [...types].filter((s) => !now.has(s));
+}
+
 /** What a file loads only later (`import('./x')`, never a static import too): a layer rule with `reach` does not follow it. */
-export function lazyImportsOf(text) {
+export function lazyImportsOf(text, { keepBraces = false } = {}) {
   const now = new Set();
   // (an `import type` is gone when the code runs: the typed lazy load `import type { View } from './map'` stays lazy)
-  for (const re of [FROM, SIDE, REQUIRE]) { re.lastIndex = 0; for (let m; (m = re.exec(text)); ) if (!/^(?:import|export)\s+type\b/.test(m[0])) now.add(m[1]); }
+  for (const re of [FROM, SIDE, REQUIRE]) { re.lastIndex = 0; for (let m; (m = re.exec(text)); ) if (!(re === FROM && typeOnly(m[0], keepBraces))) now.add(m[1]); }
   DYNAMIC.lastIndex = 0;
   return [...new Set([...text.matchAll(DYNAMIC)].map((m) => m[1] ?? m[2]))].filter((s) => !now.has(s));
 }
@@ -137,12 +161,16 @@ export function aliasesFrom(tsconfigText, dir = '') {
   return out;
 }
 
+// the tsconfig settings that keep an import whose names are all types (keepsTypeBraces)
+const KEEPS = ['verbatimModuleSyntax', 'preserveValueImports', 'importsNotUsedAsValues', 'erasableSyntaxOnly'];
+
 /**
  * The compiler options a tsconfig file ends up with, `extends` followed (a relative base, or several; a package's base such as
- * @tsconfig/node holds no aliases and is left out). As TypeScript does it: the file's own options win, and `paths` and `baseUrl`
- * stay relative to the file that sets them, so each comes back with that file's folder ({ paths, pathsDir, baseUrl }).
+ * @tsconfig/node holds no aliases and is left out, unless `packages`: then only for the KEEPS settings). As TypeScript does it:
+ * the file's own options win, and `paths` and `baseUrl` stay relative to the file that sets them, so each comes back with that
+ * file's folder ({ paths, pathsDir, baseUrl }).
  */
-function effectiveOptions(file, read, seen = new Set()) {
+function effectiveOptions(file, read, seen = new Set(), packages = false) {
   if (seen.has(file)) return {};
   seen.add(file);
   const cfg = parseJsonc(String(read(file) ?? ''));
@@ -150,14 +178,30 @@ function effectiveOptions(file, read, seen = new Set()) {
   const dir = posix.dirname(file) === '.' ? '' : posix.dirname(file);
   let out = {};
   for (const ext of [].concat(cfg.extends ?? [])) {
-    if (typeof ext !== 'string' || !/^\.\.?\//.test(ext)) continue;
+    if (typeof ext !== 'string') continue;
+    // a package's base (`@vue/tsconfig/tsconfig.dom.json`) only for `packages`: what keepsTypeBraces asks, never aliases
+    if (!/^\.\.?\//.test(ext)) { if (packages) out = { ...out, ...packageBase(ext, dir, read, seen) }; continue; }
     const base = posix.normalize(posix.join(dir, ext));
-    out = { ...out, ...effectiveOptions(/\.json$/.test(base) ? base : `${base}.json`, read, seen) };
+    out = { ...out, ...effectiveOptions(/\.json$/.test(base) ? base : `${base}.json`, read, seen, packages) };
   }
   const own = cfg.compilerOptions ?? {};
   if (own.paths) out = { ...out, paths: own.paths, pathsDir: dir };
   if (own.baseUrl) out = { ...out, baseUrl: posix.normalize(posix.join(dir, own.baseUrl)).replace(/^\.$/, '') };
+  for (const k of KEEPS) if (own[k] != null) out = { ...out, [k]: own[k] };
   return out;
+}
+
+/**
+ * A package's tsconfig base (`pkg/base.json`, `pkg/base`, or `pkg` for its tsconfig.json), looked for as TypeScript does: in the
+ * node_modules beside the tsconfig, then in each folder above it. Its two flags only.
+ */
+function packageBase(ext, dir, read, seen) {
+  const names = /\.json$/.test(ext) ? [ext] : [`${ext}.json`, `${ext}/tsconfig.json`]; // (never the bare folder: reading it throws)
+  const dirs = [];
+  for (let d = dir; ; d = posix.dirname(d) === '.' ? '' : posix.dirname(d)) { dirs.push(d ? `${d}/` : ''); if (!d) break; }
+  const file = dirs.flatMap((d) => names.map((n) => `${d}node_modules/${n}`)).find((f) => { try { return read(f) != null; } catch { return false; } });
+  const o = file ? effectiveOptions(file, read, seen, true) : {};
+  return Object.fromEntries(KEEPS.filter((k) => o[k] != null).map((k) => [k, o[k]]));
 }
 
 /** The aliases one tsconfig file gives, `extends` followed; applied to the files under `scope`. */
@@ -177,6 +221,11 @@ export function aliasesOfFile(file, read, scope = '') {
  * `references` (Vite's tsconfig.app.json), and a tsconfig.app.json or tsconfig.base.json beside it. `read(path)` is the text or null.
  */
 export function projectAliases(apps, read) {
+  return projectTsconfigs(apps, read).flatMap(({ file, scope }) => aliasesOfFile(file, read, scope));
+}
+
+/** The project's tsconfig files, as projectAliases reads them: [{ file, scope }]. */
+function projectTsconfigs(apps, read) {
   const dirs = ['', ...(Array.isArray(apps) ? apps.map((a) => a.root).filter(Boolean) : [])];
   return dirs.flatMap((d) => {
     const at = d ? `${d.replace(/\/$/, '')}/` : '';
@@ -184,7 +233,19 @@ export function projectAliases(apps, read) {
     const refs = (main.references ?? []).map((r) => (typeof r?.path === 'string' ? posix.normalize(`${at}${r.path}`) : null)).filter(Boolean)
       .map((p) => (/\.json$/.test(p) ? p : `${p}/tsconfig.json`));
     const files = [...new Set([`${at}tsconfig.json`, ...refs, `${at}tsconfig.app.json`, `${at}tsconfig.base.json`])].filter((f) => read(f) != null);
-    return files.flatMap((f) => aliasesOfFile(f, read, d));
+    return files.map((file) => ({ file, scope: d }));
+  });
+}
+
+/**
+ * Whether a tsconfig of the project keeps `import { type A } from './x'` as `import {} from './x'`: then the file is loaded all the
+ * same. `verbatimModuleSyntax` (Vite's starters), the older `preserveValueImports` and `importsNotUsedAsValues`, and
+ * `erasableSyntaxOnly` (code Node runs itself, which only blanks the types out). Any one of them is enough.
+ */
+export function keepsTypeBraces(apps, read) {
+  return projectTsconfigs(apps, read).some(({ file }) => {
+    const o = effectiveOptions(file, read, new Set(), true);
+    return o.verbatimModuleSyntax === true || o.preserveValueImports === true || o.erasableSyntaxOnly === true || ['preserve', 'error'].includes(o.importsNotUsedAsValues);
   });
 }
 
@@ -227,14 +288,17 @@ export function resolveImport(from, spec, known, aliases = []) {
 }
 
 // files: Map<path, text> of code files; others: paths of non-code files that exist (css, json, html);
-// aliases: what aliasesFrom read from the project's tsconfig files (`@/server/db` is then followed like `../server/db`).
-export function buildGraph(files, others = [], { aliases = [] } = {}) {
+// aliases: what aliasesFrom read from the project's tsconfig files (`@/server/db` is then followed like `../server/db`);
+// keepBraces: what keepsTypeBraces says (`import { type A } from './x'` still loads x).
+export function buildGraph(files, others = [], { aliases = [], keepBraces = false } = {}) {
   const known = new Set([...files.keys(), ...others]);
   const imports = new Map(); // file -> resolved project files it imports
   const nodeImports = new Map(); // file -> node: modules it imports
   const importedBy = new Map();
   const uses = new Map(); // file -> what it names from outside the project, as written (`express`, `std::fs`)
   const lazy = new Map(); // file -> the project files it only loads later (import())
+  const types = new Map(); // file -> the project files it imports only for their types (`import type`), gone when the code runs
+  const typeUses = new Map(); // file -> what it names from outside only for types (as written, and `node:` for a Node module)
   const link = (file, to) => { if (!importedBy.has(to)) importedBy.set(to, new Set()); importedBy.get(to).add(file); };
   for (const [file, text] of files) {
     const resolved = [];
@@ -255,23 +319,33 @@ export function buildGraph(files, others = [], { aliases = [] } = {}) {
       continue;
     }
     const outside = [];
-    const later = new Set(lazyImportsOf(text));
-    const lazyTo = new Set(), nowTo = new Set();
+    const later = new Set(lazyImportsOf(text, { keepBraces })), forTypes = new Set(typeImportsOf(text, { keepBraces }));
+    const lazyTo = new Set(), nowTo = new Set(), typeTo = new Set(), valueTo = new Set(), typeOut = new Set(), valueNode = new Set();
     for (const spec of importsOf(text)) {
-      if (isNodeModule(spec)) { nodes.push(spec.startsWith('node:') ? spec : 'node:' + spec); outside.push(spec); continue; }
+      if (isNodeModule(spec)) {
+        const node = spec.startsWith('node:') ? spec : 'node:' + spec;
+        nodes.push(node); outside.push(spec);
+        if (forTypes.has(spec)) typeOut.add(spec).add(node); else valueNode.add(node).add(node.slice(5)); // both spellings
+        continue;
+      }
       const to = resolveImport(file, spec, known, aliases);
-      if (!to) { if (!spec.startsWith('.')) outside.push(spec); continue; }
+      if (!to) { if (!spec.startsWith('.')) { outside.push(spec); if (forTypes.has(spec)) typeOut.add(spec); } continue; }
       resolved.push(to);
       if (later.has(spec)) lazyTo.add(to); else nowTo.add(to);
+      if (forTypes.has(spec)) typeTo.add(to); else valueTo.add(to);
       link(file, to);
     }
     for (const to of nowTo) lazyTo.delete(to); // also imported now, under another spelling
+    for (const to of valueTo) typeTo.delete(to);
+    for (const node of valueNode) typeOut.delete(node); // `import type ... from 'http'` and a value from 'node:http': loaded, either way it is spelled
     if (lazyTo.size) lazy.set(file, lazyTo);
+    if (typeTo.size) types.set(file, typeTo);
+    if (typeOut.size) typeUses.set(file, typeOut);
     uses.set(file, outside);
     imports.set(file, resolved);
     nodeImports.set(file, nodes);
   }
-  return { files, known, imports, nodeImports, importedBy, uses, lazy };
+  return { files, known, imports, nodeImports, importedBy, uses, lazy, types, typeUses };
 }
 
 // Tests reached from the changed files through any chain of imports.

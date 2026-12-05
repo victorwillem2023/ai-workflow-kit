@@ -8,9 +8,16 @@ export interface Graph {
   uses: Map<string, string[]>;
   /** the project files each file only loads later (`import()`) */
   lazy?: Map<string, Set<string>>;
+  /** the project files each file imports only for their types (`import type`) */
+  types?: Map<string, Set<string>>;
+  /** what each file names from outside only for types, as written (and `node:x` for a Node module) */
+  typeUses?: Map<string, Set<string>>;
 }
 export function importsOf(text: string): string[];
-export function lazyImportsOf(text: string): string[];
+export function lazyImportsOf(text: string, opts?: { keepBraces?: boolean }): string[];
+export function typeImportsOf(text: string, opts?: { keepBraces?: boolean }): string[];
+/** Whether a tsconfig keeps `import { type A } from './x'` as a load (`verbatimModuleSyntax`). */
+export function keepsTypeBraces(apps: { root?: string }[] | undefined, read: (path: string) => string | null): boolean;
 export function isNodeModule(spec: string): boolean;
 export interface Alias { dir: string; pattern: string; targets: string[] }
 export function aliasesFrom(tsconfigText: string, dir?: string): Alias[];
@@ -24,7 +31,7 @@ export function rustUses(text: string): string[];
 export function resolveRust(from: string, text: string, known: Set<string>): string[];
 export function resolvePython(from: string, text: string, known: Set<string>): { files: string[]; uses: string[] };
 export function resolveGo(from: string, text: string, known: Set<string>): { files: string[]; uses: string[] };
-export function buildGraph(files: Map<string, string>, others?: string[], opts?: { aliases?: Alias[] }): Graph;
+export function buildGraph(files: Map<string, string>, others?: string[], opts?: { aliases?: Alias[]; keepBraces?: boolean }): Graph;
 export function affectedTests(
   graph: Graph,
   changed: string[],
