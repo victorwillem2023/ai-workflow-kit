@@ -39,7 +39,7 @@ import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { folderCycles, groupKey, importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
-import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, missingTests, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
+import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, missingTests, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { criticalToWalk } from './lib/starts.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
@@ -368,7 +368,18 @@ const plan = testPlan({ whole: wholeSuite, unknown: reach.all, reached: reach.te
 
 /** The specs in workflow/specs/ as [name, text] pairs (none when the folder is not there). */
 const specFiles = () => (existsSync('workflow/specs') ? readdirSync('workflow/specs').filter((f) => f.endsWith('.md')).map((f) => [f, readFileSync(`workflow/specs/${f}`, 'utf8')]) : []);
-const specAdvice = [];
+const specAdvice = []; // and a passing check's own "advice:" lines (starts: a slow critical walk)
+/**
+ * Each walk in tests/smoke/ and whether it is walked: 'walked'; in a prototype, where only the starts check walks them (the
+ * critical ones, five at most: lib/starts.mjs), 'later' for a critical one past the five and 'off' for any other.
+ */
+function smokeWalks() {
+  const all = (existsSync('tests/smoke') ? readdirSync('tests/smoke').filter((f) => f.endsWith('.json')).sort() : []).map((f) => f.slice(0, -5));
+  if (levels.phase !== 'prototype') return new Map(all.map((n) => [n, 'walked'])); // from pilot on every walk is in the hand-over
+  const critical = all.filter((n) => { try { return JSON.parse(readText(`tests/smoke/${n}.json`) ?? '').critical === true; } catch { return false; } });
+  const walked = criticalToWalk(critical, levels.phase).run;
+  return new Map(all.map((n) => [n, walked.includes(n) ? 'walked' : critical.includes(n) ? 'later' : 'off']));
+}
 // --only <files>: one builder of several, its own files' type errors and the tests reaching them (lib/only.mjs)
 const ownFiles = onlyFiles(args);
 if (ownFiles) {
@@ -598,7 +609,7 @@ const steps = [
     const elsewhere = () => git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => !files.has(f) && !/\.(?:md|json)$/.test(f) && !f.startsWith('workflow/') && /(?:^|\/)(?:tests?|e2e|specs?)\/|\.(?:test|spec)\.\w+$|_test\.\w+$|(?:^|\/)test_\w+\.py$/.test(f))
       .map(readText).filter((t) => t != null);
     const built = flag('--ship') ? missingTests(own.length ? own : specs.length === 1 && branch && branch !== MAIN ? specs : [], { testTexts: [...files.values(), ...elsewhere()],
-      walks: new Set(existsSync('tests/smoke') ? readdirSync('tests/smoke').filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : []) }) : [];
+      walks: smokeWalks() }) : [];
     const fails = [...end.fails, ...phone.fails, ...ext.fails, ...items.fails, ...built];
     specAdvice.push(...end.advice, ...phone.advice, ...ext.advice, ...items.advice);
     return fails.length ? { ok: false, out: fails.join('\n') } : { ok: true, note: specs.some(([, t]) => isApproved(t)) ? 'the end state is named' : 'no approved spec here' };
@@ -641,7 +652,9 @@ const steps = [
     if (!due) return { ok: true, note: why };
     // `setup` (installing a browser, say) runs on GitHub only; on your own computer it is installed once by hand
     if (check.setup && process.env.CI) { const s = run(check.setup); if (!s.ok) return s; }
-    return run(check.command);
+    const r = run(check.command);
+    if (r.ok) specAdvice.push(...r.out.split(/\r?\n/).filter((l) => l.startsWith('advice: ')));
+    return r;
   }]),
   config.quality?.command && ['quality', () => {
     const q = config.quality;

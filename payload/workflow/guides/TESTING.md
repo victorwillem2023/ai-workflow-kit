@@ -19,7 +19,7 @@ real mistake and for nothing else. Three questions decide whether one is worth w
 | **Data tests** | queries, constraints and migrations do what they say | a real database of the same kind as production (below) | one per query that has a rule in it, one per constraint that matters | tens of milliseconds |
 | **Route tests** | a request gets the right answer: status, shape, who is refused | the app started in the test, called in memory, fakes behind it | per route: one good call, each refusal | tens of milliseconds |
 | **Screen tests** | what a DOM can check (a label, an announced error, the keyboard) and a choice a screen makes itself | the component with made-up data, in a DOM made for tests | few: what a screen shows is a walk's or the owner's | tens of milliseconds |
-| **Browser tests** | the few paths the product cannot live without work end to end | a real browser against a running app | a handful: sign in, the main thing the app does, paying | seconds each |
+| **Browser tests** | the paths the product cannot live without | `tests/smoke/` walks marked critical, the app on recorded answers, never the network | three to five, walked by the gate in every phase, under a minute per server | seconds each |
 
 The shape is wide at the top of the table and narrow at the bottom. A rule is tested where it lives, once. A higher level
 checks that the parts are joined, never the same rule again: a route test for an order checks that a bad total is refused,

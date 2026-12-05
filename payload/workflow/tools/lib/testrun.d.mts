@@ -7,4 +7,5 @@ export function runTests(ctx: {
   isTest: (file: string) => boolean; run: (cmd: string, cwd?: string, env?: Record<string, string>) => { ok: boolean; out: string };
   readIf: (file: string) => string | null; paths: Paths; fresh: boolean;
 }): { r: { ok: boolean; out?: string; note?: string }; seconds: number };
+export function keepFlaky(paths: Paths, flaky: { file: string; key: string; failure: string }[], passedNow: string[], failedNow: Record<string, string>): void;
 export function withLock<T>(lock: string, fn: () => T): T;

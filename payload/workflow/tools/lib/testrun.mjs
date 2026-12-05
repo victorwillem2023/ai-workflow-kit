@@ -33,7 +33,7 @@ export function flakyNow(paths) {
  * The list after a run (passes counted, failures reset the count), and each listed test's card text written next to it with
  * its newest failure. Never throws: the lines say it all the same.
  */
-function keepFlaky(paths, flaky, passedNow, failedNow) {
+export function keepFlaky(paths, flaky, passedNow, failedNow) {
   withLock(`${paths.flaky}.lock`, () => {
     const list = readJson(paths.flaky) ?? {};
     if (!flaky.length && !Object.keys(list).length) return; // nothing listed, nothing new: no file to write

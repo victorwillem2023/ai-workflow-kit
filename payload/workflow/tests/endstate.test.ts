@@ -77,6 +77,10 @@ describe('each item of a spec names the test that fails without it', () => {
     assert.deepEqual(missingTests([['a.md', spec]], { testTexts: testTexts.slice(0, 1), walks: new Set(['plan-a-loop']) }), [
       'workflow/specs/a.md:11: Test: "refuses a past week" is in no test file: write it, or put the name of the test that checks it',
       'workflow/specs/a.md:12: Test: walk trips names no walk: tests/smoke/trips.json is not there']);
+    const walked = (trips: 'walked' | 'later' | 'off') => missingTests([['a.md', spec]], { testTexts, walks: new Map([['plan-a-loop', 'walked'], ['trips', trips]]) }).join('\n');
+    assert.equal(walked('walked'), '');
+    assert.match(walked('off'), /^workflow\/specs\/a\.md:12: Test: walk trips is not walked in a prototype: mark it "critical": true/, 'a walk nothing runs checks nothing');
+    assert.match(walked('later'), /walk trips is critical, but past the five a prototype walks: take the mark off one/);
   });
 
 });

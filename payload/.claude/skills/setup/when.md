@@ -1,8 +1,7 @@
 # /setup: what to write for the parts a project has
 
 Read by `/setup` step 3, one section at a time: *Versions*, *Tools*, *Sensitive and access* and *The deploy* for every
-project; the others only for a part the project has. The files every project gets (the config, CLAUDE.md, the folder notes,
-the code notes, the guide and architecture, setup and conventions) are in the skill itself.
+project; the others only for a part the project has. The files every project gets are in the skill itself.
 
 ## When the ui module is installed
 
@@ -10,6 +9,7 @@ the code notes, the guide and architecture, setup and conventions) are in the sk
 - Offer `/ui look` before the first screen (it finds the Look and the tokens with the owner), unless the owner already has a brand: then put
   its colours in the tokens file (`ui.tokens`, `src/web/styles.css` by default; set it where the project keeps them) and in
   `docs/STYLE.md`.
+- Ask once which three to five things must always work: each a walk, `tests/smoke/<name>.json`, `"critical": true`.
 
 ## When the ui module is **not** installed
 

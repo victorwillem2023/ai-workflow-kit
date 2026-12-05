@@ -3,26 +3,32 @@
 // `npm start`), and its first page opened in a headless Chrome or Edge (the ui module's workflow/scripts/browser.mjs). It fails
 // when a file the page loads comes back with an error or not at all, when the console shows an error, or when the main screen
 // does not show. Both, because the two serve the page differently: a page can work on one and break on the other.
-// From pilot on the critical walks run on both as well (tests/smoke/<name>.json with "critical": true, the few paths a person
-// cannot do without); in a prototype only the start is checked. First, without a browser: a server route that claims a whole
-// folder of addresses (/map/*) where the page has a folder of its own files (src/web/map/) fails (lib/starts.mjs).
+// The critical walks run on both as well, in every phase (tests/smoke/<name>.json with "critical": true, the few paths a person
+// cannot do without; five at most in a prototype): one fails the check, one whose page reaches another computer too (the
+// server's own calls are the project's to answer from recorded answers: the browser sees only the page's), one that fails and
+// then passes with the same code goes on the flaky list, and over 60 s together the slowest is named (advice). First,
+// without a browser: a server route that claims a whole folder of addresses (/map/*) where the page has a folder of its own
+// files (src/web/map/) fails (lib/starts.mjs).
 // A `checks` entry of the gate when the server, the screens or the build change, and always at gate:ship ("ship": true).
 // Settings, all optional: "starts": { "path": "/", "see": "<words, or css:<selector>, the main screen shows>",
 //   "dev": "<command>", "built": "<command>", "pages": ["src/web/", "public/"],
-//   "exact": { "<server file>": { "/map/": "<why its handler hands every other address back>" } } }
+//   "exact": { "<server file>": { "/map/": "<why its handler hands every other address back>" } },
+//   "outside": ["<a host the page cannot do without in a critical walk: a map's tiles, a font>"] }
 //   (built: "performance.speed.serve", else npm start; {port} in one is its port).
 //   node workflow/tools/starts.mjs [--url <address>] [--no-build]   (--url: only the app running there)
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { buildApp } from './lib/buildapp.mjs';
 import { FILE, readLevels } from './lib/levels.mjs';
 import { watchPage } from './lib/pagewatch.mjs';
 import { startApp } from './lib/startapp.mjs';
-import { criticalOn, mainScreenShown, overlapLines, prefixClaims } from './lib/starts.mjs';
+import { criticalToWalk, mainScreenShown, overlapLines, prefixClaims, walkAdvice, walkKey } from './lib/starts.mjs';
+import { afterRun, readRecord } from './lib/testcache.mjs';
+import { keepFlaky, recordPaths } from './lib/testrun.mjs';
 import { hasWeb, surfacesOf, widthsOf } from './lib/surfaces.mjs';
 import { readConfig } from './lib/config.mjs';
 
@@ -104,15 +110,50 @@ async function openFirst(openBrowser, base, { path, see, width, label }) {
   } finally { watch?.stop(); await b.close(); }
 }
 
-/** One walk in a fresh browser, its page watched too: '' or why it failed. */
-async function walkWatched(openBrowser, wm, base, w) {
+/** One walk in a fresh browser, its page watched too (no request to another computer): '' or why it failed. */
+async function walkWatched(openBrowser, wm, base, w, allow) {
   const b = await openBrowser({ width: w.width });
   let watch;
   try {
-    watch = await watchPage(b);
+    watch = await watchPage(b, { local: base, allow });
     const why = await wm.walk(b, base, w).catch((e) => `stopped: ${e.message}`);
     return why || watch.problems()[0] || '';
   } finally { watch?.stop(); await b.close(); }
+}
+
+const gitOk = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 }).trim(); } catch { return null; } };
+
+// what the app leans on that git does not show: its settings and the installed packages
+const UNSEEN = ['.env', 'node_modules/.package-lock.json'];
+
+/**
+ * The key of this code for each walk (lib/starts.mjs walkKey): the commit, the change, the new files' and the unseen ones'
+ * sizes and times.
+ */
+function walkKeys(names) {
+  const fresh = [...(gitOk('ls-files', '--others', '--exclude-standard') ?? '').split('\n').filter(Boolean), ...UNSEEN]
+    .map((f) => { try { const st = statSync(f); return `${f} ${st.size} ${st.mtimeMs}`; } catch { return f; } }).join('\n');
+  const code = `${gitOk('diff', 'HEAD') ?? ''}\0${fresh}`;
+  const head = gitOk('rev-parse', 'HEAD') ?? '';
+  return Object.fromEntries(names.map((n) => [n, walkKey(head, code, readFileSync(n, 'utf8'))]));
+}
+
+/** Keeps how each walk did (git's folder), so one that failed and then passes with the same code goes on the flaky list. */
+function keepWalks(results) {
+  const paths = recordPaths(gitOk);
+  const file = join(dirname(paths.passed), 'workflow-walks.json');
+  const names = Object.keys(results);
+  if (!names.length) return;
+  try {
+    const keys = walkKeys(names);
+    const failed = names.filter((n) => results[n]);
+    // a block per walk as the test runner writes one, its reason on the next line (the flaky: line shows it)
+    const out = failed.map((n) => `FAIL ${n}\n${results[n]}`).join('\n');
+    const { record, flaky, passedNow, failedNow } = afterRun(readRecord(existsSync(file) ? readFileSync(file, 'utf8') : null), names, keys, failed, !failed.length, out);
+    writeFileSync(file, JSON.stringify(record));
+    if (flaky.length || passedNow.length || failed.length) keepFlaky(paths, flaky, passedNow, failedNow);
+    for (const f of flaky) console.log(`starts: ${f.file} failed before with this same code and passed now: it is flaky (on the flaky list)`);
+  } catch { /* not kept: the walks said it all the same */ }
 }
 
 async function main(args) {
@@ -130,7 +171,11 @@ async function main(args) {
   const wm = await import(pathToFileURL(resolve('workflow/scripts/walk.mjs')).href);
   const s = config.starts ?? {};
   const page = { path: s.path ?? '/', see: s.see, width: widthsOf(names)[0] ?? 1280 };
-  const walks = criticalOn(levels.phase) ? criticalWalks(wm) : [];
+  const marked = criticalWalks(wm);
+  const pick = criticalToWalk(marked.map(([n]) => n), levels.phase);
+  const walks = marked.filter(([n]) => pick.run.includes(n));
+  const took = []; // [[server, [[walk, ms]]]]
+  const results = {}; // tests/smoke/<walk>.json: '' or why it failed
   const at = args.indexOf('--url');
   const { servers, notes } = at >= 0 ? { servers: [{ name: args[at + 1], label: 'app', url: args[at + 1] }], notes: [] } : serversOf(config, flag('--no-build'));
   const started = Date.now();
@@ -143,10 +188,22 @@ async function main(args) {
     try {
       const found = await openFirst(openBrowser, app.base, { ...page, label: server.label });
       if (found.length) say(found.join('\n  '));
-      for (const [name, w] of walks) { const why = await walkWatched(openBrowser, wm, app.base, w); if (why) say(`the critical walk ${name}: ${why}`); }
+      const times = [];
+      for (const [name, w] of walks) {
+        const t = Date.now();
+        const why = await walkWatched(openBrowser, wm, app.base, w, Array.isArray(s.outside) ? s.outside : []);
+        times.push([name, Date.now() - t]);
+        const at = `${wm.DIR}/${name}.json`;
+        results[at] = results[at] || why;
+        if (why) say(`the critical walk ${name}: ${why}`);
+      }
+      took.push([server.name, times]);
     } finally { app.stop(); }
   }
   for (const n of notes) console.log(`starts: ${n}`);
+  if (at < 0) keepWalks(results); // (an app elsewhere is not this code: a fix there would read as flaky here)
+  // advice lines: the gate prints them at its end (a passing check's "advice:" lines)
+  for (const l of walkAdvice(pick.later, took)) console.log(l);
   if (!bad && servers.length) {
     const on = servers.map((x) => x.name).join(' and ');
     console.log(`starts: the app opens on ${on}${walks.length === 1 ? ', and its critical walk passes' : walks.length ? `, and its ${walks.length} critical walks pass` : ''} (${Math.round((Date.now() - started) / 1000)} s)`);

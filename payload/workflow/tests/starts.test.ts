@@ -2,8 +2,8 @@
 // seen, and what in the browser's events counts as a broken page (lib/pagewatch.mjs). The browser itself is not started here.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { pageProblem } from '../../workflow/tools/lib/pagewatch.mjs';
-import { criticalOn, mainScreenShown, overlapLines, prefixClaims } from '../../workflow/tools/lib/starts.mjs';
+import { outsideHost, pageProblem } from '../../workflow/tools/lib/pagewatch.mjs';
+import { criticalToWalk, mainScreenShown, overlapLines, prefixClaims, walkAdvice, walkKey } from '../../workflow/tools/lib/starts.mjs';
 
 describe('a server route that takes a folder of the page', () => {
   it('reads the folders a route claims every address under, in the shapes servers write them', () => {
@@ -72,8 +72,31 @@ describe('the main screen and the phases', () => {
     assert.match(mainScreenShown('Your routes'), /includes\("your routes"\)/);
     assert.match(mainScreenShown(), /innerText\.trim\(\)/);
   });
-  it('walks the critical paths from pilot on, never in a prototype', () => {
-    assert.deepEqual(['prototype', 'pilot', 'production'].map(criticalOn), [false, true, true]);
+  it('walks the critical paths in every phase, five at most in a prototype', () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+    assert.deepEqual(criticalToWalk(names, 'prototype'), { run: names.slice(0, 5), later: ['f', 'g'] });
+    assert.deepEqual(criticalToWalk(names, 'pilot'), { run: names, later: [] });
+    assert.deepEqual(criticalToWalk(['a'], 'prototype'), { run: ['a'], later: [] });
+  });
+  it('names the slowest walk when the walks take over a minute together, and those left for pilot', () => {
+    assert.deepEqual(walkAdvice([], [['the dev server', [['plan', 20_000], ['deck', 30_000]]]]), [], 'under a minute');
+    const [slow] = walkAdvice([], [['the dev server', [['plan', 20_000], ['deck', 30_000]]], ['the built app', [['plan', 25_000], ['deck', 41_000]]]]);
+    assert.match(slow, /^advice: the critical walks took 66 s on the built app, over 60 s: deck is the slowest \(41 s\)/);
+    assert.match(walkAdvice(['f', 'g'], [])[0], /^advice: 7 walks are marked "critical": true; a prototype walks five and leaves f, g until pilot/);
+  });
+  it('the same code gives the same key, so a walk that fails and then passes with it is flaky', () => {
+    assert.equal(walkKey('abc', 'diff', '{}'), walkKey('abc', 'diff', '{}'));
+    assert.notEqual(walkKey('abc', 'diff', '{}'), walkKey('abc', 'other diff', '{}'));
+    assert.notEqual(walkKey('abc', 'diff', '{}'), walkKey('abc', 'diff', '{ "critical": true }'), 'the walk itself changed');
+  });
+});
+
+describe('a critical walk never reaches the network', () => {
+  it('names the host of a request to another computer, never this one', () => {
+    assert.equal(outsideHost('https://brouter.de/brouter?lonlats=1,2'), 'brouter.de');
+    assert.equal(outsideHost('wss://tiles.example.org/live'), 'tiles.example.org');
+    for (const own of ['http://127.0.0.1:5173/src/main.ts', 'http://localhost:8787/api/plan', 'ws://localhost:5173/', 'http://[::1]:3000/', 'http://app.localhost/', 'data:image/png;base64,AA', 'blob:http://localhost/1'])
+      assert.equal(outsideHost(own), null, own);
   });
 });
 

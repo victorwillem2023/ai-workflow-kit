@@ -46,16 +46,35 @@ export function pageProblem(method, p, urls = new Map()) {
   return null;
 }
 
+// this computer: the app under test, its dev server, its own websocket
+const LOOPBACK = /^(?:localhost|127(?:\.\d+){3}|\[::1\]|0\.0\.0\.0)$/i;
+
+/** The outside host an address reaches (another computer), or null: this computer, or a data:, blob: or file: address. */
+export function outsideHost(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  if (!/^(?:https?|wss?):$/.test(u.protocol)) return null;
+  return LOOPBACK.test(u.hostname) || u.hostname.endsWith('.localhost') ? null : u.hostname;
+}
+
 const EVENTS = ['Network.responseReceived', 'Network.loadingFailed', 'Runtime.consoleAPICalled', 'Runtime.exceptionThrown', 'Log.entryAdded'];
 
 /**
  * Listens to the browser `b` from now on (before the page is opened, so its first files are seen too): { problems() (each said
- * once, in order), stop() }.
+ * once, in order), stop() }. `local`: the app's address; a request the page makes to another computer is a problem too (a
+ * critical walk never reaches the network), but for the hosts `allow` names ("starts.outside").
  */
-export async function watchPage(b) {
+export async function watchPage(b, { local = '', allow = [] } = {}) {
   const urls = new Map();
   const seen = [];
-  const offs = [b.on('Network.requestWillBeSent', (p) => urls.set(p.requestId, p.request?.url))];
+  const own = local && outsideHost(local); // the app itself on another computer (--url, a staging site)
+  const offs = [b.on('Network.requestWillBeSent', (p) => {
+    urls.set(p.requestId, p.request?.url);
+    const host = local && outsideHost(p.request?.url);
+    if (host === own || allow.includes(host)) return;
+    const x = host && `the page reached ${host}, outside this computer: a critical walk never reaches the network, so the app answers it from recorded answers (workflow/guides/TESTING.md); a host the page cannot do without (a map's tiles, a font) goes in "starts.outside" in workflow/config/gate.json`;
+    if (x && !seen.includes(x)) seen.push(x);
+  })];
   for (const m of EVENTS) offs.push(b.on(m, (p) => { const x = pageProblem(m, p, urls); if (x && !seen.includes(x)) seen.push(x); }));
   await b.send('Network.enable');
   await b.send('Log.enable');

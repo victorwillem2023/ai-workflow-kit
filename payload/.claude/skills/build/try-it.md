@@ -15,10 +15,9 @@ it is the try command alone.
   that first, and never hand over a link that does not open. For a check on the owner's phone add `--lan` (it prints the
   address on the Wi-Fi), and for a check that needs their real data add `--copy-data` (it runs on a copy; the real data is
   never opened). Never edit the session's `.env` for either: both end by themselves when the server is stopped.
-  **Walk it first, from pilot on** (the ui module; `node workflow/scripts/walk.mjs --on` says "off" in a prototype: then skip
-  this). Write `tests/smoke/<topic>.json`: three to eight steps from the spec's "What the user sees", in the owner's words
-  (`{ "type": "Goal distance", "text": "10" }`, `{ "click": "Make plan" }`, `{ "see": "14 weeks" }`; the form is at the top of
-  `workflow/scripts/walk.mjs`). Then `cd <session folder> && node workflow/scripts/walk.mjs <topic>`: one line when it passes,
+  **Walk it first** (the ui module; in a prototype only a critical path, `"critical": true`, else skip this). Write
+  `tests/smoke/<topic>.json`: three to eight steps from the spec's "What the user sees", in the owner's words (`{ "type": "Goal distance",
+  "text": "10" }`, `{ "click": "Make plan" }`, `{ "see": "14 weeks" }`; the form is at the top of `workflow/scripts/walk.mjs`). Then `cd <session folder> && node workflow/scripts/walk.mjs <topic>`: one line when it passes,
   the failed step when not. Fix a failed step before the hand-over; never read the page yourself to check it. The walk is
   committed with the feature, and *Try this* below gives the steps it passed. A screen that swipes, scrolls or animates is
   also measured first (`smooth.mjs`, the ui module; `workflow/guides/SCREENS.md`, *Feel*): a STUTTERS line is fixed before the hand-over.

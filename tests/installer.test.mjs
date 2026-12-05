@@ -237,8 +237,8 @@ describe('migrations', () => {
     assert.deepEqual(due('2.8.5', 'before').map((s) => s.version), ['2.9.0', '2.9.3', '4.33.0', '4.49.0']);
     assert.deepEqual(due('2.9.1', 'before').map((s) => s.version), ['2.9.3', '4.33.0', '4.49.0'], 'a project at 2.9.1 still gets the correction');
     assert.deepEqual(due('2.9.3', 'before').map((s) => s.version), ['4.33.0', '4.49.0'], 'a project at 2.9.3 has its docs where they belong');
-    assert.deepEqual(due(null, 'config').map((s) => s.version), ['2.9.7', '3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0', '4.82.0']);
-    assert.deepEqual(due('3.2.1', 'config').map((s) => s.version), ['3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0', '4.82.0'], 'a project at 3.2.1 gets the knip.json and notes fix');
+    assert.deepEqual(due(null, 'config').map((s) => s.version), ['2.9.7', '3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0', '4.82.0', '4.87.0']);
+    assert.deepEqual(due('3.2.1', 'config').map((s) => s.version), ['3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0', '4.82.0', '4.87.0'], 'a project at 3.2.1 gets the knip.json and notes fix');
     const versions = STEPS.map((s) => s.version);
     assert.deepEqual(versions, [...versions].sort((a, b) => (older(a, b) ? -1 : older(b, a) ? 1 : 0)), 'STEPS are oldest first');
     for (const s of STEPS) assert.ok(['before', 'claude', 'config'].includes(s.phase) && s.what && typeof s.run === 'function', `${s.version} has a phase, a what and a run`);
@@ -371,6 +371,24 @@ describe("the kit's own tests leave the whole suite (4.82.0)", () => {
     assert.deepEqual(step.run({ target: d }).said, [], "the project's own stays");
     writeFileSync(join(d, 'workflow/config/rules.json'), '{ "size": { "include": ["src/**/*.ts", "src/web/*.css"] }, "ratchets": [{ "name": "a", "include": ["src/**"] }] }\n');
     assert.match(step.run({ target: d }).said.join(''), /src\/web\/\*\.css now counts stylesheets and pages too.*--update-baseline/, 'a glob that names .css counts them now');
+    rmSync(d, { recursive: true, force: true });
+  });
+});
+
+describe('critical walks in every phase (4.87.0)', () => {
+  it('asks for the critical paths where there are screens and no critical walk; says what changed where there are', async () => {
+    const { default: step } = await import('../migrations/4.87.0-critical-walks.mjs');
+    const d = folder({ 'workflow/config.json': '{}' });
+    assert.deepEqual(step.run({ target: d }).said, [], 'no screens: nothing to ask');
+    mkdirSync(join(d, 'workflow/scripts'), { recursive: true });
+    writeFileSync(join(d, 'workflow/scripts/walk.mjs'), '');
+    mkdirSync(join(d, 'tests/smoke'), { recursive: true });
+    writeFileSync(join(d, 'tests/smoke/plan.json'), '{ "steps": [ { "see": "Plan" } ] }');
+    assert.match(step.run({ target: d }).said.join(''), /Which three to five things must always work\?/);
+    writeFileSync(join(d, 'tests/smoke/plan.json'), '{ "critical": true, "steps": [ { "see": "Plan" } ] }');
+    const said = step.run({ target: d }).said.join('');
+    assert.doesNotMatch(said, /Which three/, 'a critical walk is there already');
+    assert.match(said, /fail when the page reaches another computer.*"starts\.outside"/);
     rmSync(d, { recursive: true, force: true });
   });
 });

@@ -12,16 +12,20 @@
 // one). Any step may have a "name" in the owner's words ("swipe to the next card"): the speed check times each step on a slow and
 // a fast phone network until the "see" or "gone" after it is true (a swipe from the moment the finger lifts), so a timed step
 // says what shows when it is done (workflow/tools/speed.mjs, `performance.speed.walks`). "open" names the first one.
-// "critical": true marks a path a person cannot do without: from pilot on the gate walks it on the dev server and the built app
-// (workflow/tools/starts.mjs). A file the page loads that fails, or an error in the console, fails a walk too (lib/pagewatch.mjs).
+// "critical": true marks a path a person cannot do without: the gate walks it in every phase on the dev server and the built app
+// (workflow/tools/starts.mjs). A critical walk never reaches the network: a request the page makes to another computer fails it,
+// naming the host ("starts.outside" lists the few it cannot do without); the server's own calls are the project's to answer
+// from recorded answers (only the page's requests are seen here). A file the page loads that fails, or an error in the console, fails a walk too (lib/pagewatch.mjs).
 // "type" and "click" name what a person sees: a field by its label, placeholder or name, a button or link by its text; "css:<selector>"
 // when there is no such word. "see" and "gone" wait up to 5 seconds ("within": ms). An error the page throws fails the walk too.
-// Off in a prototype (workflow/levels.json): screens still change every day there; from pilot on a walk is part of the hand-over
-// (.claude/skills/build/try-it.md). --force runs one anyway. Exit code 1 when a step fails.
+// In a prototype (workflow/levels.json) only the critical walks run: screens still change every day there; from pilot on every walk
+// is part of the hand-over (.claude/skills/build/try-it.md). --force runs another anyway. Exit code 1 when a step fails.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { readConfig } from '../tools/lib/config.mjs';
+import { criticalToWalk } from '../tools/lib/starts.mjs';
 import { watchPage } from '../tools/lib/pagewatch.mjs';
 
 export const DIR = 'tests/smoke';
@@ -45,7 +49,10 @@ export function readWalk(text, name = 'walk') {
 /** A step in the owner's words, for the one line a failure prints. */
 export const sayStep = (s) => s.name ?? (s.type ? `type "${s.text}" into "${s.type}"` : `${KINDS.find((k) => s[k])} "${s[KINDS.find((k) => s[k])]}"`);
 
-/** Whether walks are on: not in a prototype. `levels` is the text of workflow/levels.json (none: a project without phases, on). */
+/**
+ * Whether every walk is on: not in a prototype, where only the critical ones run. `levels` is the text of workflow/levels.json
+ * (none: a project without phases, on).
+ */
 export function walksOn(levels) {
   if (!levels) return true;
   try { return (JSON.parse(levels).phase ?? 'prototype') !== 'prototype'; } catch { return true; }
@@ -153,24 +160,30 @@ export async function walk(b, base, w) {
 async function main(argv) {
   const flag = (f) => argv.includes(f);
   const on = walksOn(existsSync('workflow/levels.json') ? readFileSync('workflow/levels.json', 'utf8') : null);
-  if (flag('--on')) { console.log(on ? 'walks: on' : 'walks: off in a prototype (workflow/levels.json); from pilot on they are part of the hand-over'); return 0; }
-  if (!on && !flag('--force')) { console.log('walks: off in a prototype (workflow/levels.json), nothing run. --force runs them anyway.'); return 0; }
+  const LATER = 'only the critical ones in a prototype (workflow/levels.json); from pilot on every walk is part of the hand-over';
+  if (flag('--on')) { console.log(on ? 'walks: on' : `walks: ${LATER}`); return 0; }
   const at = argv.indexOf('--url');
   const names = argv.filter((a, i) => !a.startsWith('--') && (at < 0 || i !== at + 1));
-  const all = names.length ? names : existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort() : [];
-  if (!all.length) { console.log(`walks: none in ${DIR}/ yet.`); return 0; }
+  const listed = names.length ? names : existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort() : [];
+  // a prototype walks the critical ones the gate walks (five at most, in file order: lib/starts.mjs)
+  const critical = (f) => { try { return JSON.parse(readFileSync(join(DIR, f), 'utf8')).critical === true; } catch { return false; } };
+  const marked = existsSync(DIR) ? readdirSync(DIR).filter((f) => f.endsWith('.json')).sort().filter(critical).map((f) => f.slice(0, -5)) : [];
+  const walked = criticalToWalk(marked, 'prototype').run;
+  const all = on || flag('--force') ? listed : listed.filter((n) => walked.includes(n));
+  if (!all.length) { console.log(listed.length ? `walks: ${LATER} (five at most); none of these is one, nothing run. --force runs them anyway.` : `walks: none in ${DIR}/ yet.`); return 0; }
   const port = existsSync('.env') ? /^PORT=(\d+)\s*$/m.exec(readFileSync('.env', 'utf8'))?.[1] : undefined;
   const base = at >= 0 ? argv[at + 1] : port ? `http://127.0.0.1:${port}` : null;
   if (!base) throw new Error('No address to walk: this folder\'s .env names no PORT. Give one: --url http://127.0.0.1:<port>');
   try { await fetch(base, { signal: AbortSignal.timeout(3000) }); } catch { throw new Error(`${base} does not answer. Start the session's dev server first: node workflow/scripts/session.mjs --serve <topic>`); }
   const walks = all.map((n) => { if (!existsSync(join(DIR, `${n}.json`))) throw new Error(`There is no ${DIR}/${n}.json.`); return [n, readWalk(readFileSync(join(DIR, `${n}.json`), 'utf8'), n)]; });
   const { openBrowser } = await import('./browser.mjs');
+  const outside = (() => { try { const o = readConfig().starts?.outside; return Array.isArray(o) ? o : []; } catch { return []; } })();
   let failed = 0;
   for (const [name, w] of walks) {
     const b = await openBrowser({ width: w.width });
     let watch;
     try {
-      watch = await watchPage(b);
+      watch = await watchPage(b, { local: w.critical === true ? base : '', allow: outside });
       const why = (await walk(b, base, w).catch((e) => `stopped: ${e.message}`)) || watch.problems()[0];
       if (!why) continue;
       failed++;

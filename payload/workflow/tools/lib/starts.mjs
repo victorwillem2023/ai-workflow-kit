@@ -1,6 +1,7 @@
 // The rules of "the app starts" check (starts.mjs), pure: which addresses the server claims as a whole folder and which of them
 // are also a folder of the page's own files (the route then gets the page's files in the built app, while the dev server still
-// serves them: "works on my machine"), and how the check sees that the main screen is up.
+// serves them: "works on my machine"), how the check sees that the main screen is up, and which critical walks run.
+import { createHash } from 'node:crypto';
 const COMMENT = /^\s*(?:\/\/|\*|\/\*|#)/;
 const SEG = String.raw`[\w.~-]+`;
 // '/map/*', '/map/:rest', '/map/{*any}', '/map/[...slug]': everything under /map/ (a root catch-all like '*' is the page fallback)
@@ -73,5 +74,37 @@ export function mainScreenShown(see) {
     return [...b.querySelectorAll('canvas, svg, img, video')].some((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; }); })()`;
 }
 
-/** Whether the critical walks run too: from pilot on (a prototype's screens change every day; only the start is checked there). */
-export const criticalOn = (phase) => phase !== 'prototype';
+/** How many critical walks a prototype walks: the three to five paths a person cannot do without, not every screen. */
+export const PROTOTYPE_WALKS = 5;
+/** The seconds the critical walks get together, on each way the app runs: over it, the gate names the slowest (advice). */
+export const WALK_SECONDS = 60;
+
+/**
+ * Which critical walks run, in every phase (names sorted): { run, later }. A prototype walks the first five; the rest wait for
+ * pilot, said in an advice line, since screens there change every day and the walks must stay quick.
+ */
+export function criticalToWalk(names, phase) {
+  const cap = phase === 'prototype' ? PROTOTYPE_WALKS : Infinity;
+  return { run: names.slice(0, cap), later: names.slice(cap) };
+}
+
+/** The advice lines for the walks: those left for pilot, and a run over the time (`took`: [[server, [[walk, ms]]]]). */
+export function walkAdvice(later, took) {
+  const out = [];
+  if (later.length) out.push(`advice: ${PROTOTYPE_WALKS + later.length} walks are marked "critical": true; a prototype walks five and leaves ${later.join(', ')} until pilot: keep the three to five paths a person cannot do without (tests/smoke/)`);
+  for (const [server, times] of took) {
+    const ms = times.reduce((n, [, t]) => n + t, 0);
+    if (ms <= WALK_SECONDS * 1000) continue;
+    const [name, t] = [...times].sort((a, b) => b[1] - a[1])[0];
+    out.push(`advice: the critical walks took ${Math.round(ms / 1000)} s on ${server}, over ${WALK_SECONDS} s: ${name} is the slowest (${Math.round(t / 1000)} s); give it fewer steps or a quicker answer`);
+  }
+  return out;
+}
+
+/**
+ * The key of "the same code" for a walk: the commit, the uncommitted change and the walk's own text. A walk that failed and
+ * then passes under the same key is flaky, like a test (lib/testcache.mjs).
+ */
+export function walkKey(head, diff, walkText) {
+  return createHash('sha1').update(`${head}\0${diff}\0${walkText}`).digest('hex').slice(0, 16);
+}

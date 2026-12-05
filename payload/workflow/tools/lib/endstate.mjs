@@ -109,7 +109,8 @@ export function itemTestProblems(specs) {
 
 /**
  * The tests a finished spec names that are not there (what /ship checks): a "Test: <name>" no test file's text holds, a
- * "Test: walk <name>" with no tests/smoke/<name>.json. `testTexts`: the test files' text; `walks`: the walk names there.
+ * "Test: walk <name>" with no tests/smoke/<name>.json, or one nothing walks. `testTexts`: the test files' text; `walks`: the walk
+ * names there (a Map to 'walked', or in a prototype 'later' or 'off': gate.mjs smokeWalks).
  */
 export function missingTests(specs, { testTexts, walks }) {
   // letters and digits only, so it('the user\'s plan') and def test_the_users_plan are found as the same name
@@ -125,7 +126,13 @@ export function missingTests(specs, { testTexts, walks }) {
       const end = q === "'" ? raw.slice(1).search(/'(?![a-z])/i) + 1 : q ? raw.indexOf(q, 1) : -1;
       const said = (q ? raw.slice(1, end > 0 ? end : undefined) : raw.replace(/\.+$/, '')).trim();
       const walk = /^walk\s+["'`]?([\w.-]+?)(?:\.json)?["'`]?(?:[\s.,;]|$)/i.exec(said)?.[1];
-      if (walk) { if (!walks.has(walk)) out.push(`workflow/specs/${name}:${b.line}: Test: walk ${walk} names no walk: tests/smoke/${walk}.json is not there`); continue; }
+      if (walk) {
+        if (!walks.has(walk)) out.push(`workflow/specs/${name}:${b.line}: Test: walk ${walk} names no walk: tests/smoke/${walk}.json is not there`);
+        // a prototype walks only the critical ones, five at most: another is checked by nobody
+        else if (walks.get?.(walk) === 'off') out.push(`workflow/specs/${name}:${b.line}: Test: walk ${walk} is not walked in a prototype: mark it "critical": true (a path a person cannot do without), or write Test: owner tries it`);
+        else if (walks.get?.(walk) === 'later') out.push(`workflow/specs/${name}:${b.line}: Test: walk ${walk} is critical, but past the five a prototype walks: take the mark off one that matters less, or write Test: owner tries it`);
+        continue;
+      }
       if ((!q && /\bowner\b|\bby hand\b/i.test(said)) || /^walk\b/i.test(said)) continue;
       if (!all.some((t) => t.includes(plain(said)))) out.push(`workflow/specs/${name}:${b.line}: Test: "${said.slice(0, 70)}" is in no test file: write it, or put the name of the test that checks it`);
     }
