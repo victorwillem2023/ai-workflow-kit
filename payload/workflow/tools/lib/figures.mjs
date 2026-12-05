@@ -342,6 +342,66 @@ export function picksOf(files) {
   return out;
 }
 
+// words still in code: a bracket, a colon, a joined name
+const CODE_WORDS = /[()[\]{}:]|[a-z][A-Z]/;
+// a condition's " or " parts, outside brackets: "trip or is one of (a or b)" is two
+function orParts(t) {
+  const out = [];
+  let depth = 0, from = 0;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '(') depth++; else if (t[i] === ')') depth--;
+    else if (depth === 0 && t.startsWith(' or ', i)) { out.push(t.slice(from, i)); from = i + 4; i += 3; }
+  }
+  return [...out, t.slice(from)];
+}
+// a yes-or-no function's cases: each "When A or B: gives back no" line split into its cases, and what it gives back
+// otherwise ("Gives back yes" last); null for any other function
+function casesOf(fn) {
+  const steps = fn?.steps ?? [], last = steps.at(-1);
+  const end = last?.d === 0 && /^Gives back (yes|no)$/.exec(last.t);
+  if (!end) return null;
+  const out = { yes: [], no: [], otherwise: end[1], loop: '' };
+  // a step it does on the way, or an if with more than a return in it, makes it more than a yes or a no: not read; a loop
+  // whose lines only answer is kept as it is (loop), not drawn
+  const out0 = { loop: '' };
+  for (const [i, s] of steps.slice(0, -1).entries()) {
+    if (s.d > 0) { if (!/^When .+: gives back (yes|no)$/.test(s.t) || !/^Goes over /.test(steps.slice(0, i + 1).findLast((x) => x.d === 0)?.t ?? '')) return null; out0.loop += s.t + '\n'; continue; }
+    if (/^Goes over /.test(s.t)) { out0.loop += s.t + '\n'; continue; }
+    const m = /^When (.+): gives back (yes|no)$/.exec(s.t);
+    if (!m) return null;
+    // a condition with an "and" in it is one case, not split
+    // an "and" is one case; so is "no a or b", which may be "neither a nor b" ("no is ok (x) or b" is two: the no is the call's)
+    const parts = m && orParts(m[1]);
+    if (m) out[m[2]].push(...(/ and /.test(m[1]) || (/^no /.test(m[1]) && parts.length > 1 && !parts[0].includes('(')) ? [m[1]] : parts));
+  }
+  out.loop = out0.loop;
+  // a loop line giving the otherwise answer can overrule: not read
+  if (out.loop.includes('gives back ' + out.otherwise)) return null;
+  return out.yes.length || out.no.length ? out : null;
+}
+/** Who a yes-or-no function now takes: the cases a change added to or took out of its "no" (or "yes") lines, with the ones it
+ * kept: [{ id, key, title, otherwise, sides: { yes: [{ t, st }], no: [{ t, st }] } }], st 'same', 'new' (added to that side)
+ * or 'moved' (taken out of the other side, so it now falls to this one). files as stopsOf. */
+export function takesOf(files) {
+  const out = [];
+  for (const f of files) for (const fn of f.now ?? []) {
+    const old = (f.was ?? []).find((x) => x.key === fn.key);
+    const now = casesOf(fn), was = casesOf(old);
+    // a line giving the otherwise answer early can overrule the cases: not drawn
+    if (!now || !was || now.otherwise !== was.otherwise || now.loop !== was.loop || now[now.otherwise].length || was[was.otherwise].length) continue;
+    const other = now.otherwise, ruled = other === 'yes' ? 'no' : 'yes';
+    const kept = now[ruled].map((t) => ({ t, st: was[ruled].includes(t) ? 'same' : 'new' }));
+    // a case taken out falls to the other answer; where another came in too it may have been edited: struck where it was
+    const edited = kept.some((c) => c.st === 'new');
+    const out1 = was[ruled].filter((t) => !now[ruled].includes(t));
+    const gone = edited ? [] : out1.map((t) => ({ t, st: 'moved' }));
+    if (edited) kept.push(...out1.map((t) => ({ t, st: 'gone' })));
+    if (!out1.length && !edited) continue;
+    out.push({ id: f.id, key: fn.key, title: fn.title, otherwise: other, sides: { [ruled]: kept, [other]: gone } });
+  }
+  return out;
+}
+
 /** The values a change moved or added: files [{ id, path, was, now }] (texts; was null for a new file, now null for a gone one).
  * [{ id, name, was, now, unit, doc }] (was undefined: new; a value that stayed is left out). */
 export function valuePairs(files) {
@@ -393,8 +453,26 @@ export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null
   // a side the reader cannot read (null though the file was there) would make every old stop look new: that file is left out
   const read2 = fnsOf ? texts.map((t) => ({ id: t.id, was: fnsOf(t.path, t.was), now: fnsOf(t.path, t.now), t })) : [];
   // (one whose new side cannot be read still gives its old functions, so a stop that moved out of it is no new one)
+  const takes = fnsOf ? takesOf(read2.filter((x) => x.t.was && x.was).map(({ id, was, now }) => ({ id, was, now }))) : [];
+  // a case says the builder's words where it calls a function a Name: line names (Name: isBike | bike rides: "no is allowed
+  // (activity)" with Name: isAllowed | ... ); a case still in code words asks for one, by the function it calls
+  const named2 = brief.named.filter((x) => x.t);
+  // the words of the call a case makes, after any "and", "no" or "the x:" in front: "trip and is bike (activity)" -> "is bike"
+  const callWords = (t) => /(?:^|: | and )(?:no |the )?([a-z0-9][a-z0-9 ]*?) \((?![\d.]+\))/i.exec(t.split(/ and (?=[^()]*(?:\(|$))/).at(-1).replace(/^/, ''))?.[1].trim() ?? null;
+  const callOf = (t) => callWords(t)?.replace(/ ([a-z0-9])/gi, (x, ch) => ch.toUpperCase()) ?? null;
+  for (const s of takes) {
+    s.cases = [];
+    for (const c of Object.values(s.sides).flat()) {
+      // every Name: line a part of the case calls rewords that part; a case still in code words after them asks for words
+      const hit = (x) => c.t === x.code || c.t === split(x.code) || callWords(c.t)?.toLowerCase() === split(x.code).toLowerCase() || new RegExp('(?:^| )' + split(x.code).toLowerCase().replace(/[.*+?^$()[\]{}|\\]/g, (ch) => '\\' + ch) + '(?: \\(|$)').test(c.t.toLowerCase());
+      for (const n of named2) if (hit(n)) { s.cases.push(n.code); c.t = c.t === n.code ? n.t : c.t.replace(new RegExp(split(n.code).replace(/[.*+?^$()[\]{}|\\]/g, '\\$&') + '(?: \\([^)]*\\))?', 'i'), n.t); c.by = 'brief'; }
+      if (c.by && CODE_WORDS.test(c.t)) delete c.by;
+    }
+    const raw = Object.values(s.sides).flat().filter((c) => !c.by && CODE_WORDS.test(c.t));
+    for (const c of raw) notes.push('brief: who ' + s.key + ' takes: the case "' + c.t + '" needs words: Name: ' + (callOf(c.t) ?? '<the code name in it>') + ' | <a few words>');
+  }
   const picks = fnsOf ? picksOf(read2.filter((x) => x.t.was == null || x.was).map(({ id, was, now }) => ({ id, was, now }))) : [];
-  const stops = fnsOf ? stopsOf(read2.filter((x) => x.t.was == null || x.was).map(({ id, was, now }) => ({ id, was, now }))) : [];
+  const stops = fnsOf ? stopsOf(read2.filter((x) => x.t.was == null || x.was).map(({ id, was, now }) => ({ id, was, now }))).filter((s) => !takes.some((t) => t.id === s.id && t.key === s.key)) : [];
   for (const x of brief.named) if (!x.t) notes.push('brief: Name: ' + x.code + ' needs a code name, then | and a few words');
   const namedBy = new Map(brief.named.filter((x) => x.t).map((x) => [x.code, x.t]));
   // a new setting a range draws is in that figure, not a tile of its own (one that moved keeps its tile)
@@ -402,18 +480,20 @@ export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null
   const usedBy = (p) => ranges.some((r) => r.names.includes(p.name) && (r.id === p.id || new RegExp('import\\s*(?:type\\s*)?\\{[^}]*\\b' + p.name + '\\b').test(texts.find((t) => t.id === r.id)?.now ?? '')));
   const inRange = new Set(pairs.filter((p) => p.was === undefined && usedBy(p)).map((p) => p.name));
   for (const x of brief.named.filter((y) => y.t && inRange.has(y.code))) notes.push('brief: Name: ' + x.code + ' is drawn inside the range ' + ranges.find((r) => r.names.includes(x.code)).fn + ': name that one');
-  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code) && !stops.some((s) => s.key === x.code) && !picks.some((s) => s.key === x.code)) notes.push('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
+  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code) && !stops.some((s) => s.key === x.code) && !picks.some((s) => s.key === x.code) && !takes.some((s) => s.key === x.code || s.cases.includes(x.code))) notes.push('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
   // a card may say a range's floor and cap, now and before, and where it bends
   const rangeVals = ranges.flatMap((r) => [r, ...(r.was ? [{ ...r, ...r.was }] : [])].flatMap((x) => [{ name: r.fn, now: x.min, unit: r.unit }, { name: r.fn, now: x.max, unit: r.unit }, { name: r.fn, now: x.min / x.k, unit: r.inUnit }, { name: r.fn, now: x.max / x.k, unit: r.inUnit }]));
   // and the numbers a 'does nothing when' figure says
   const stopVals = stops.flatMap((s) => s.stops.flatMap((x) => (x.t.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => ({ name: s.key, now: Number(n), unit: '' }))));
   const pickVals = picks.flatMap((s) => s.options.flatMap((o) => ((o.v + ' ' + o.when).match(/\d+(?:\.\d+)?/g) ?? []).map((n) => ({ name: s.key, now: Number(n), unit: '' }))));
-  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals, ...stopVals, ...pickVals])) notes.push('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
+  const takeVals = takes.flatMap((s) => Object.values(s.sides).flat().flatMap((c) => (c.t.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => ({ name: s.key, now: Number(n), unit: '' }))));
+  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals, ...stopVals, ...pickVals, ...takeVals])) notes.push('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
   // at most two, the shortest first: a clean-up that moves many functions would fill the page
   // (a function the brief names is always drawn)
+  const took = takes.filter((s) => Object.values(s.sides).flat().every((c) => c.by || !CODE_WORDS.test(c.t))).sort((a, b) => Number(namedBy.has(b.key) || b.cases.length > 0) - Number(namedBy.has(a.key) || a.cases.length > 0)).filter((s, i) => i < 2 || namedBy.has(s.key) || s.cases.length > 0).map((s) => ({ ...s, kind: 'takes', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' }));
   const picked = picks.sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key))).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'picks', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' }));
   // (a function drawn as a pick is not drawn again for its stops; one past the two picks drawn keeps its stops)
-  const figures = [...picked, ...stops.filter((s) => !picked.some((p) => p.id === s.id && p.key === s.key)).sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
+  const figures = [...took, ...picked, ...stops.filter((s) => !picked.some((p) => p.id === s.id && p.key === s.key)).sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
     ...pairs.filter((p) => !inRange.has(p.name)).map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }))];
   // shapes first, then moved values, then new ones; the first page shows six
   figures.sort((a, b) => Number(!a.kind && !a.shape) - Number(!b.kind && !b.shape) || Number(a.was === undefined) - Number(b.was === undefined));

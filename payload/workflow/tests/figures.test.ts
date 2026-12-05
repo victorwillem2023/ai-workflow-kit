@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
-import { figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, stopsOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { figuresOf, figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, stopsOf, takesOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
 import { loadParser, readFunctions } from '../../workflow/tools/lib/codereader.mjs';
 
 const parse = await loadParser(process.cwd());
@@ -115,6 +115,33 @@ describe('the values a change moved', () => {
     assert.deepEqual(picksOf([{ id: 'f', was: fns(now), now: fns(now.replace('routeKind', 'siteKind')) }]), [], 'only renamed');
     assert.equal(picksOf([{ id: 'f', was: null, now: fns("export function own(maker: string, route: O) {\n  if (maker === 'mtb') return 'bike';\n  return 'foot';\n}\n") }]).length, 1, 'the near misses fail for their own reason');
     assert.equal(picksOf([{ id: 'f', was: null, now: fns("export function kind(site: string) {\n  const ride = site === 'cycling';\n  if (ride) return 'bicycle';\n  return 'hiking';\n}\n") }]).length, 1, 'a value it picks by');
+  });
+  it('draws who a yes-or-no function now takes, a case named by the builder', { skip: !parse && 'no code reader in this project' }, () => {
+    const fns = (t: string | null) => (t == null ? null : readFunctions(parse!, 'takes.ts', t));
+    const was = "/** Whether our router takes the request. */\nexport function ownTakes(req: Ask): boolean {\n  if (isBike(req.activity) || req.trip || (req.avoid?.length ?? 0) > 0) return false;\n  if (req.waypoints.length < 2) return false;\n  for (const leg of req.legs) {\n    if (leg.km > 50) return false;\n  }\n  return true;\n}\n";
+    const now = was.replace('isBike(req.activity) || ', '');
+    const [t] = takesOf([{ id: 'f', was: fns(was), now: fns(now) }]);
+    assert.deepEqual([t.otherwise, t.sides], ['yes', { no: [{ t: 'trip', st: 'same' }, { t: 'any avoid', st: 'same' }, { t: 'fewer than 2 waypoints', st: 'same' }], yes: [{ t: 'is bike (activity)', st: 'moved' }] }]);
+    const texts = [{ id: 'f', path: 'takes.ts', was, now }], fnsOf = (p: string, x: string | null) => fns(x);
+    const bare = figuresOf({ texts, brief: { named: [], cards: [] }, fnsOf });
+    assert.deepEqual([bare.figures.filter((f) => f.kind === 'takes').length, bare.notes], [0, ['brief: who ownTakes takes: the case "is bike (activity)" needs words: Name: isBike | <a few words>']], 'a case in code words is not drawn, and asks for words');
+    const named = figuresOf({ texts, brief: { named: [{ code: 'isBike', t: 'Bike rides' }], cards: [] }, fnsOf });
+    assert.deepEqual([named.notes, (named.figures.find((f) => f.kind === 'takes') as unknown as { sides: { yes: unknown[] } }).sides.yes], [[], [{ t: 'Bike rides', st: 'moved', by: 'brief' }]]);
+    assert.match(figureHtml(named.figures.find((f) => f.kind === 'takes') as never), /class="takes"><div class="side"><small>No when<\/small>.*<span class="chip same">trip<\/span>.*→.*Yes, otherwise.*<span class="chip moved">Bike rides <em>moved here<\/em>/);
+    assert.deepEqual(takesOf([{ id: 'f', was: fns(now), now: fns(now.replace('> 0) return false', '> 1) return false')) }]).map((x) => x.sides.no?.map((c) => c.st)), [['same', 'new', 'same', 'gone']], 'a case changed is new, the old one struck');
+    assert.deepEqual(takesOf([{ id: 'f', was: fns(now), now: fns(now.replace('length < 2', 'length < 3')) }]).map((x) => [x.sides.no?.map((c) => c.t + ' ' + c.st), x.sides.yes]), [[['trip same', 'any avoid same', 'fewer than 3 waypoints new', 'fewer than 2 waypoints gone'], []]], 'an edited case is not moved');
+    const not = "/** Whether it takes it. */\nexport function takes(req: Ask): boolean {\n  if (!isAllowed(req.activity) || isOneOf(req.a || req.b)) return false;\n  return true;\n}\n";
+    const [w] = takesOf([{ id: 'f', was: fns(not), now: fns(not.replace('return false;', 'return false;\n  if (req.trip) return false;')) }]);
+    assert.deepEqual(w.sides.no?.map((c) => c.t), ['no is allowed (activity)', 'is one of (a or b)', 'trip'], 'an or inside brackets is one case');
+    const nf = figuresOf({ texts: [{ id: 'f', path: 'takes.ts', was: not, now: not.replace('return false;', 'return false;\n  if (req.trip) return false;') }], brief: { named: [{ code: 'isAllowed', t: 'a sport it knows' }], cards: [] }, fnsOf });
+    assert.deepEqual(nf.notes, ['brief: who takes takes: the case "is one of (a or b)" needs words: Name: isOneOf | <a few words>'], 'a case that stayed asks for words too; a named call keeps its no');
+    assert.deepEqual(takesOf([{ id: 'f', was: fns(not), now: fns(not.replace('return false;', 'return false;\n  if (!(req.trip || req.loop)) return false;')) }])[0].sides.no?.map((c) => c.t).at(-1), 'no trip or loop', 'a no before an or stays one case');
+    const cap = figuresOf({ texts: [{ id: 'f', path: 'takes.ts', was: not, now: not.replace('return false;', 'return false;\n  if (req.km > MAX_KM) return false;') }], brief: { named: [{ code: 'isAllowed', t: 'a sport it knows' }, { code: 'isOneOf', t: 'one of two' }, { code: 'MAX_KM', t: 'too long' }], cards: [] }, fnsOf });
+    assert.deepEqual(cap.notes, [], 'a setting in a case is named too');
+    const part = figuresOf({ texts: [{ id: 'f', path: 'takes.ts', was: not, now: not.replace('return false;', 'return false;\n  if (isOne(req.a) && isBike(req.activity)) return false;') }], brief: { named: [{ code: 'isAllowed', t: 'a sport it knows' }, { code: 'isOneOf', t: 'one of two' }, { code: 'isBike', t: 'Bike rides' }], cards: [] }, fnsOf });
+    assert.deepEqual([part.figures.filter((f) => f.kind === 'takes').length, part.notes.length], [0, 1], 'a case named only in part is not drawn, and asks');
+    for (const [miss, a, b] of [['a yes first can overrule', "export function t(req: Ask): boolean {\n  if (req.vip) return true;\n  if (req.trip) return false;\n  return true;\n}\n", "export function t(req: Ask): boolean {\n  if (req.vip) return true;\n  if (req.trip || req.night) return false;\n  return true;\n}\n"], ['an if that does more', now, now.replace('if (req.trip || ', 'if (req.trip) {\n    log(req);\n    return false;\n  }\n  if (')], ['a loop changed', now, now.replace('leg.km > 50', 'leg.km > 60')], ['the same cases', now, now.replace('return true;', '// all checked\n  return true;')], ['no yes-or-no at the end', now.replace('return true;', 'return go(req);'), now.replace('return true;', 'return go(req);').replace('req.trip || ', '')], ['a new function', null, now]] as const)
+      assert.deepEqual(takesOf([{ id: 'f', was: fns(a), now: fns(b) }]), [], miss);
   });
   it('says the numbers a card states that no moved value holds', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1500;', now: 'const WAIT_MS = 600;' }]);

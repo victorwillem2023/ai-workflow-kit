@@ -22,6 +22,9 @@ export function stopsOf(files: { id: string; was: import('./codereader.mjs').Fn[
 export interface Picks { id: string; key: string; title: string; options: { v: string; when: string; fresh: boolean }[] }
 /** Where a new or changed function picks one of two or three outcomes, from the code reader. */
 export function picksOf(files: { id: string; was: import('./codereader.mjs').Fn[] | null; now: import('./codereader.mjs').Fn[] | null }[]): Picks[];
+export interface Takes { id: string; key: string; title: string; otherwise: 'yes' | 'no'; sides: { yes?: { t: string; st: 'same' | 'new' | 'moved' | 'gone'; by?: 'brief' }[]; no?: { t: string; st: 'same' | 'new' | 'moved' | 'gone'; by?: 'brief' }[] }; cases?: string[] }
+/** Who a yes-or-no function now takes: the cases a change added to or took out of its answers. */
+export function takesOf(files: { id: string; was: import('./codereader.mjs').Fn[] | null; now: import('./codereader.mjs').Fn[] | null }[]): Takes[];
 /** Every figure of a change as the change page draws it, and the notes for the builder about the brief. */
 export function figuresOf(input: { texts: { id: string; path: string; was: string | null; now: string | null }[]; brief: { named: { code: string; t: string }[]; cards: { title: string; before: string; now: string }[] }; lookup?: (name: string, file: { id: string; path: string; was: string | null; now: string | null }, side: 'was' | 'now') => Value | undefined; fnsOf?: ((path: string, text: string | null) => import('./codereader.mjs').Fn[] | null) | null }): { figures: (Record<string, unknown> & { id: string; name: string; title: string; by: 'brief' | 'code' })[]; notes: string[] };
 /** The values a change moved or added, file by file (was undefined: new). */

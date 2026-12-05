@@ -172,6 +172,7 @@ const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,m
   'main.brief h2.look{color:var(--chgT)}.looks{border:1px solid var(--chg);border-radius:12px;background:var(--panel);overflow:hidden}.looks a.item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text);text-decoration:none}.looks a.item+a.item{border-top:1px solid var(--line)}.looks .go{margin-left:auto;color:var(--muted)}' +
   '.pill{flex:none;display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--chgbg);color:var(--chgT)}.pill.fault{background:var(--badbg);color:var(--badT)}.pill.test{background:var(--line);color:var(--text)}.pill.rule{background:var(--badbg);color:var(--badT)}.pill.new{background:var(--addbg);color:var(--addT)}' +
   '.tile.wide{grid-column:span 2}@media (max-width:560px){.tile.wide{grid-column:auto}}.tl{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;row-gap:2px;margin:10px 0 4px}.tl .v{text-align:center;color:var(--text);font-size:18px}.tl .ticks{display:flex;gap:9px;border-bottom:1px solid var(--line);padding-bottom:2px}.tl .ticks i{width:2px;height:14px;background:var(--text)}.tl .pause{height:2px;background:var(--chgT);align-self:end;margin-bottom:2px}.tl .run{height:9px;border-radius:5px;background:var(--add)}.tlw{display:grid;grid-template-columns:1fr 1.2fr 1fr;font-size:12px;color:var(--muted)}.tlw span:nth-child(2){text-align:center}.tlw span:last-child{text-align:right}' +
+  '.takes{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch;margin-top:8px}.takes .side{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.takes .side small{color:var(--muted);display:block;margin-bottom:6px}.takes .arrow{align-self:center;color:var(--muted)}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px}.chip.new,.chip.moved{border:1.5px solid var(--add);font-weight:600}.chip.gone{text-decoration:line-through;color:var(--muted)}.chip.gone em{text-decoration:none;color:var(--muted)}.chip em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--addT)}' +
   '.picks{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.pick{flex:1 1 120px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.pick b{font-size:15px;overflow-wrap:anywhere}.pick small{color:var(--muted)}.pick.fresh{border:1.5px solid var(--add)}.pick em{font-style:normal;font-size:11.5px;color:var(--addT);font-weight:600}' +
   'ul.stops{list-style:none;margin:0;padding:0}ul.stops li{padding:3px 0;color:var(--muted)}ul.stops li.fresh{color:var(--text);font-weight:600}ul.stops i{font-style:normal;color:var(--muted);margin-right:8px}ul.stops small{color:var(--addT);font-weight:400;margin-left:6px}' +
   '.batch{display:flex;flex-wrap:wrap;gap:3px;align-items:center;max-width:440px;margin-top:8px}.batch i{width:11px;height:11px;border-radius:2px;background:var(--add)}.batch i.o{background:none;border:1px solid var(--line);box-sizing:border-box}.batch b{color:var(--muted);font-weight:400;margin:0 3px}' +
@@ -241,7 +242,13 @@ export function looksOf(d) {
 export function figureHtml(f) {
   const num = typeof f.now === 'number' && (f.was === undefined || typeof f.was === 'number');
   let body;
-  if (f.kind === 'picks') {
+  if (f.kind === 'takes') {
+    // who it takes: its two answers side by side, each with its cases; a case added or moved marked, one taken out struck
+    const side = (k) => '<div class="side"><small>' + (k === f.otherwise ? (k === 'yes' ? 'Yes, otherwise' : 'No, otherwise') : (k === 'yes' ? 'Yes when' : 'No when')) + '</small><div class="chips">' +
+      (f.sides[k] ?? []).map((c) => '<span class="chip ' + c.st + '">' + esc(c.t) + (c.st === 'new' ? ' <em>new</em>' : c.st === 'moved' ? ' <em>moved here</em>' : c.st === 'gone' ? ' <em>taken out</em>' : '') + '</span>').join('') + '</div></div>';
+    const ruled = f.otherwise === 'yes' ? 'no' : 'yes';
+    body = '<div class="takes">' + side(ruled) + '<div class="arrow">→</div>' + side(f.otherwise) + '</div>';
+  } else if (f.kind === 'picks') {
     // which one it picks: a box per outcome, side by side, when each is picked under it; a new one marked
     // (all new: the whole choice is new, no mark on each)
     const mark = (o) => o.fresh && !f.options.every((x) => x.fresh);
@@ -272,7 +279,7 @@ export function figureHtml(f) {
     const top = Math.max(Math.abs(f.was), Math.abs(f.now)) || 1, w = (v) => Math.max(2, Math.round((Math.abs(v) / top) * 100));
     body = '<div class="bars">' + [['before', f.was, ''], ['now', f.now, ' now']].map(([l, v, c]) => '<div class="bar' + c + '"><small>' + l + '</small><span class="track"><i style="width:' + w(v) + '%"></i></span><b>' + esc(sayValue(v, f.unit)) + '</b></div>').join('') + '</div>';
   } else body = '<p class="was"><s>' + esc(sayValue(f.was, f.unit)) + '</s></p><div class="down">↓</div><p class="now">' + esc(sayValue(f.now, f.unit)) + '</p>';
-  return '<section class="tile fig' + (f.shape || f.kind === 'range' || f.kind === 'picks' ? ' wide' : '') + '"><h3>' + esc(f.title) + '</h3>' + body + '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + '</p></section>';
+  return '<section class="tile fig' + (f.shape || f.kind === 'range' || f.kind === 'picks' || f.kind === 'takes' ? ' wide' : '') + '"><h3>' + esc(f.title) + '</h3>' + body + '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + '</p></section>';
 }
 
 /** The brief, the page's first level, in this order and nothing else: the headline, what is different, where a request goes, how
