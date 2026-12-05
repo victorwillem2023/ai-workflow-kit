@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.84.0**: **/ui draws from the project's Look.** A new project's `docs/STYLE.md` starts with a *Look* section and ends with
+  *Taste lines*. `/ui` stage 1 reads `drawing.md`: everything the card touches stays on the board, a six-line plan in the
+  header, variants that differ in idea, full content, the pictures checked for the machine look, and on the pick the Look filled
+  in and a taste line added. After updating: nothing to do; a project without a Look gets one on its next board's pick.
 - **4.83.0**: **`npm run look -- --count` says which colours, font sizes, radii and gaps the code uses outside the style.** The
   ui module reads the stylesheets and style attributes under `src/` against the tokens file (`ui.tokens`) and the sizes
   `docs/STYLE.md` names, and lists the values most used outside them and the files with the most, worst first. It only reads.
