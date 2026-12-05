@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.76.0**: **what you read says a file, folder or setting by its name, not its path.** Plans, hand-overs and the skills'
+  answers use the names in `workflow/names.json` (`npm run names -- --say <paths>` gives each); `npm run health` and
+  `npm run anatomy` print a named path by its name first; the change page and the plan's picture open a touched part by its
+  folders, each changed file by its name. After updating: nothing to do (a file with no name yet keeps its path until named).
 - **4.75.0**: **the settings live in one file per kind, holding only what you changed.** `workflow/config.json` becomes
   `workflow/config/`: project, code, rules, gate, security, board and sessions, each saying what it answers. The kit's
   defaults ship with the kit and reach you at each update; a file holds only your own settings, and `null` turns a default
