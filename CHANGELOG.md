@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.60.0**: **who a yes-or-no function takes is drawn.** Its two answers side by side with their cases, the one the change
+  moved marked. A case in code words takes a `Name:` line (`Name: isBike | Bike rides`). After updating: nothing to do.
 - **4.59.0**: **which one a function picks is drawn as boxes.** Each outcome side by side with when it is picked, the new one
   marked. After updating: nothing to do.
 - **4.58.0**: **the change page reads the code in plainer words.** "Fewer than 3 cards", "each card", a field said by its
