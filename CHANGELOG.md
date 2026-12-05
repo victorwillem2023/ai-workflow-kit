@@ -2,6 +2,16 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.80.0**: **less to keep up to date.** The docs check now catches a path written short (`core/geo.ts`, starting with a
+  folder of the repo) that no file ends with any more, and a path under any of the project's own `roots`. A row of *Rules and
+  where each lives* is the rule in a sentence, its home and its test: who uses it is `npm run map -- --uses`, never written by
+  hand. The new *rules* check fails a cell past 200 characters (`docs.ruleCellMax`) unless `baseline.json` holds that row at
+  least as long (a ratchet: rows from before may only shrink; a row is known by its rule's opening), and with
+  `docs.ruleTests` every row names its test file (any language) or `no test: <why>`. A new card type, `refactor`, for code
+  moved or reshaped (the cards /anatomy makes); `npm run shipped` says the share of ships that move or reshape code, counting a
+  `workflow` card in the code health area from before. After updating: fix the short paths the docs check names, then
+  `node workflow/tools/gate.mjs --update-baseline` to start the rules ratchet with today's long rows (`--allow-growth "<why>"`
+  for a path you keep), and `npm run board -- --init` to make the `refactor` label if your config keeps the kit's types.
 - **4.79.0**: **less fixed text on every turn.** Every skill's description is one line (about 150 characters, 2.8 KB for the
   skills a prototype loads, from 7.3 KB), and CLAUDE.md's kit parts no longer repeat what a skill says (the /work and /build
   steps, the model choice). `/estimate` waits for the pilot phase: in a prototype the owner types it and its description stays
