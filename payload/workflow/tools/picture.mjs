@@ -29,7 +29,7 @@ import { codeTest } from './lib/lang.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
 import { fileNamed, stepWords } from './lib/briefsteps.mjs';
-import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
+import { briefOf, changePageHtml, findingsOf, looksOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
 import { loadParser, projectWords, readable, readFunctions } from './lib/codereader.mjs';
 import { CODE_VALUE, figureSentence, figuresOf, sayValue, settingsOf, sizeOf } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
@@ -48,6 +48,8 @@ const args = process.argv.slice(2);
 const topic = args.find((a) => !a.startsWith('--') && !['--files', '--trouble'].includes(args[args.indexOf(a) - 1]));
 const trouble = args.includes('--trouble') ? args[args.indexOf('--trouble') + 1] : null;
 const built = args.includes('--built');
+// the session's card is a bug or small (its labels), and how many lines the change page has to look at: set by changeData
+let cardSmall = false, pageLooks = 0;
 // the code reader for the change page's steps (lib/codereader.mjs): the project's own, or none
 const parser = built ? await loadParser(process.cwd()) : null;
 if (trouble === null && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --trouble "<json>"'); process.exit(1); }
@@ -205,7 +207,9 @@ if (pic.line) console.log('line: ' + pic.line);
 const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && resolve(root) !== main ? root : null;
 const html = join(main, 'workflow/specs', topic + (built ? '.change.html' : '.picture.html'));
 const pageOf = built ? changeData() : pic.mermaid ? planPageHtml(planData()) : null;
-if (pageOf) { writeFileSync(html, pageOf); console.log(args.includes('--no-open') ? 'page: ' + html : showPage(html, { session })); }
+// a bug or a small card whose page has nothing to look at: the hand-over makes the page but does not open it (the line says where)
+const quiet = built && args.includes('--handover') && cardSmall && pageLooks === 0 && pic.verdict?.word !== 'Watch';
+if (pageOf) { writeFileSync(html, pageOf); console.log(quiet ? 'page: not opened: a small change with nothing to look at (open it: ' + html + ')' : args.includes('--no-open') ? 'page: ' + html : showPage(html, { session })); }
 else { rmSync(html, { force: true }); console.log('page: none, ' + (built ? 'nothing changed against ' + MAIN + ' yet' : 'no part of the app changes')); }
 for (const f of pic.facts) console.log('  ' + f);
 
@@ -295,12 +299,18 @@ function changeData() {
   const brief = briefOf(briefFile ? read(briefFile) : null, spec);
   // no Headline: of the builder's: the title of the card the session was started with (session.mjs keeps it as branch.<topic>.card),
   // before the plan's End state; the board unreachable or no card: as before
-  if (brief.from !== 'brief') {
-    const card = /\d+/.exec(git('config', '--get', 'branch.' + topic + '.card'))?.[0];
+  // and the card's labels: a bug or a small card with nothing to look at opens no page at the hand-over (below)
+  {
+    // (a session of several cards (--card 12,14) is never small: one of them may be large)
+    const cards = git('config', '--get', 'branch.' + topic + '.card').match(/\d+/g) ?? [], card = cards[0];
     // the board's repo as gh wants it, owner/repo (the config keeps them apart, as lib/access.mjs reads them)
     const repo = config.board?.owner && config.board?.repo && !String(config.board.repo).includes('/') ? config.board.owner + '/' + config.board.repo : config.board?.repo ?? config.repo;
-    const r = card ? ghRun(['issue', 'view', card, ...(repo ? ['--repo', repo] : []), '--json', 'title', '-q', '.title'], undefined, { timeout: 10000 }) : null;
-    const t = r?.status === 0 ? r.stdout.trim() : '';
+    const r = card ? ghRun(['issue', 'view', card, ...(repo ? ['--repo', repo] : []), '--json', 'title,labels'], undefined, { timeout: 10000 }) : null;
+    let got = null;
+    try { got = r?.status === 0 ? JSON.parse(r.stdout) : null; } catch {}
+    const labels = (got?.labels ?? []).map((l) => String(l?.name ?? l).toLowerCase());
+    cardSmall = cards.length === 1 && (labels.includes('bug') || labels.some((l) => /^effort:\s*small$/.test(l)));
+    const t = brief.from !== 'brief' ? String(got?.title ?? '').trim() : '';
     if (t) { brief.headline = t; brief.from = 'card'; brief.names = [...new Set([...brief.names, ...(t.match(/\b[a-z]+[A-Z]\w*\b|\b[A-Za-z0-9]+_\w+\b/g) ?? [])])]; }
   }
   // written before the build last changed (a round of feedback may have made it untrue): the brief as first seen beside its
@@ -452,7 +462,9 @@ function changeData() {
     }
   }
   for (const [k, now] of need) console.log('names: ' + k + ' needs a name (at most four words) in ' + NAMES_FILE + ': the page says "' + now + '"');
-  return changePageHtml({ topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, // no way through the imports (code it cannot follow, as Rust): the parts' line the plan's picture draws
+  const data = { topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, // no way through the imports (code it cannot follow, as Rust): the parts' line the plan's picture draws
     way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : lineStops(pic.line).map((s) => ({ title: s.title, id: null, changed: s.st === 'changed' })), appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
-    size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
+    size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings };
+  pageLooks = looksOf(data).length;
+  return changePageHtml(data);
 }

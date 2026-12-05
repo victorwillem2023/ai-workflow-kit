@@ -180,7 +180,7 @@ function changePage(topic) {
   if (!existsSync(tool)) return;
   // a review's findings belong to the build it read: a build handed over again starts without them
   rmSync(join(dir, 'workflow/specs', topic + '.review.txt'), { force: true });
-  const r = spawnSync(process.execPath, [tool, topic, '--built'], { cwd: dir, encoding: 'utf8', timeout: 120000, maxBuffer: 16 << 20 });
+  const r = spawnSync(process.execPath, [tool, topic, '--built', '--handover'], { cwd: dir, encoding: 'utf8', timeout: 120000, maxBuffer: 16 << 20 });
   const said = (r.stdout ?? '').split('\n').filter((l) => /^(verdict|page|brief|names):/.test(l));
   console.log(said.length ? said.join('\n') : 'page: the change page could not be made (npm run picture -- ' + topic + ' --built in the session folder says why)');
 }

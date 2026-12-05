@@ -249,13 +249,29 @@ describe('the change page', () => {
   it('leads with the card\'s title when no headline was written, and says when nothing names the change', () => {
     const dir = project();
     const log = join(dir, 'gh.log');
-    const gh = stub(dir, 'gh', "process.stdout.write('Bike rides are planned by our own router\\n');");
+    const gh = stub(dir, 'gh', "process.stdout.write(JSON.stringify({ title: 'Bike rides are planned by our own router', labels: [{ name: 'effort: small' }] }));");
     git(dir, 'config', 'branch.tidy.card', '856');
     const r = picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log });
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const html = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
     assert.match(html, /<h1>Bike rides are planned by our own router<\/h1><p class="from"><span class="pill plan">The card<\/span>/);
     assert.deepEqual(calls(log)[0].slice(0, 3), ['issue', 'view', '856']);
+    // a bug with something to look at (a broken rule) opens its page at the hand-over; with nothing, it is made and not opened
+    const loud = picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover');
+    assert.doesNotMatch(loud.stdout, /not opened/, 'a broken rule (a Watch verdict) opens the page; a review finding below tests the lines to look at alone');
+    put(dir, 'src/core/total.ts', 'export const total = (xs: number[]) => xs.reduce((a, b) => a + b, 1);\n');
+    put(dir, 'workflow/specs/tidy.md', 'End state: x.\n## Files that change\n- \x60src/core/total.ts\x60\n- \x60src/core/deal.ts\x60\n- \x60src/core/old.ts\x60\n');
+    const quiet = picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover');
+    assert.match(quiet.stdout, /^page: not opened: a small change with nothing to look at \(open it: .*tidy\.change\.html\)$/m, quiet.stdout);
+    assert.ok(existsSync(join(dir, 'workflow/specs/tidy.change.html')), 'the page is made all the same');
+    put(dir, 'workflow/specs/tidy.review.txt', '1. Nothing pins the total in a test. (tests)\n');
+    assert.doesNotMatch(picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover').stdout, /not opened/, 'a review finding is a line to look at: the page opens');
+    rmSync(join(dir, 'workflow/specs/tidy.review.txt'));
+    git(dir, 'config', 'branch.tidy.card', '856,857');
+    assert.doesNotMatch(picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover').stdout, /not opened/, 'a session of two cards is never small');
+    git(dir, 'config', 'branch.tidy.card', '856');
+    assert.doesNotMatch(picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }).stdout, /not opened/, 'asked for by hand, it opens');
+    rmSync(join(dir, 'workflow/specs/tidy.md'));
     git(dir, 'config', '--unset', 'branch.tidy.card');
     picture(dir, { WORKFLOW_NO_OPEN: '1' });
     assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<h1>What tidy changes<\/h1><p class="from"><span class="pill plan">No card or plan names this change<\/span>/);
