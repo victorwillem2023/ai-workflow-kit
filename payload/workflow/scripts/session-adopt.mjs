@@ -14,6 +14,7 @@
 // seen in its sidebar and on the phone) and its state follows the card (in progress, in review). Orca that cannot be reached is one
 // warning line, never a stop: the folder is then made next to the main one, as without an orchestrator. ORCA: not yet tried in a real project.
 // WORKFLOW_ORCA (tests): a node script that stands in for the orca command.
+import { spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, lstatSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { git, gitQuiet, main, sessionCfg, worktrees, sameDir, FIRST_PORT, SESSION_ENV, usedPorts, free, warmTypecheck, bringSpec, cardOf, moveAndSay, stopServer } from './session-core.mjs';
@@ -187,6 +188,15 @@ export function orcaCreate(topic, from) {
   gitQuiet(fresh.dir, 'branch', '--unset-upstream');
   return fresh.dir;
 }
+
+/** Git Bash on Windows turns a word that starts with / into a path in its own folder before node sees it ("/work 864" arrives as
+ *  "C:/Program Files/Git/work 864"); this gives back what was typed. root: that folder, as `cygpath -m /` names it. */
+export function asTyped(text, root) {
+  if (!text || !/^[A-Za-z]:\//.test(text)) return text;
+  const r = (root ?? gitBashRoot())?.trim().replace(/\\/g, '/').replace(/\/?$/, '/');
+  return r && text.slice(0, r.length).toLowerCase() === r.toLowerCase() ? `/${text.slice(r.length)}` : text;
+}
+const gitBashRoot = () => (process.platform === 'win32' && process.env.MSYSTEM ? spawnSync('cygpath', ['-m', '/'], { encoding: 'utf8' }).stdout : undefined);
 
 /** The agent in a terminal of its own in the session's folder (the Claude CLI with `prompt`, as typed); else the line to type by hand. */
 export function startAgent(dir, topic, prompt) {

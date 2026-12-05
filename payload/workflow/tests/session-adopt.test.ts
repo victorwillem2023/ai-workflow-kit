@@ -8,7 +8,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { ENV, PORTS, commitIn, ghCalls, git, makeRepo, ran, roots, run, type Repo } from './session-repo';
-import { withOrchestrator } from '../scripts/session-adopt.mjs';
+import { asTyped, withOrchestrator } from '../scripts/session-adopt.mjs';
 import { planOf } from '../scripts/schedule.mjs';
 
 /** The session script run from inside a folder, as an orchestrator's setup script runs it. */
@@ -238,5 +238,17 @@ describe('sessions in folders an orchestrator makes', () => {
     assert.match(withOrchestrator('{\n  "session": {\n    "prefix": "app"\n  }\n}', 'orca') ?? '', /"session": \{\n    "orchestrator": "orca",\n    "prefix": "app"/);
     assert.equal(withOrchestrator('{ "session": { "orchestrator": "orca" } }', 'orca'), null);
     assert.equal(withOrchestrator('{}', 'orca'), null);
+  });
+
+  it('a prompt Git Bash made into a path in its own folder is given back as typed', () => {
+    const root = 'C:/Program Files/Git/';
+    assert.equal(asTyped('C:/Program Files/Git/work 864 862', root), '/work 864 862');
+    assert.equal(asTyped('c:/program files/git/build hill-repeats', 'C:\\Program Files\\Git'), '/build hill-repeats');
+    assert.equal(asTyped('/work 864', root), '/work 864');
+    assert.equal(asTyped('C:/Users/me/notes.md', root), 'C:/Users/me/notes.md');
+    // without a root given: Git Bash's own, wherever Git is installed; outside Git Bash nothing changes
+    const own = process.platform === 'win32' && process.env.MSYSTEM ? execFileSync('cygpath', ['-m', '/'], { encoding: 'utf8' }).trim().replace(/\/?$/, '/') : '';
+    if (own) assert.equal(asTyped(`${own}work 864`), '/work 864');
+    else assert.equal(asTyped('C:/Program Files/Git/work'), 'C:/Program Files/Git/work');
   });
 });
