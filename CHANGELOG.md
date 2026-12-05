@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.73.0**: **what you read runs as sentences, not a form.** Plans, hand-overs and the change page read like a colleague
+  explaining it: whole sentences joined by "because" and "so", no "Now:" or "Why:" labels, no arrows
+  (`workflow/guides/WORDS.md`, *How a report reads*); names in `workflow/names.json` are said like nouns. After updating:
+  nothing to do; a name that reads like a caption ("Map loaded round start") can be reworded.
 - **4.72.0**: **the app is checked to open, on the dev server and the built app.** `npm run starts` opens the first page both
   ways and fails on a file that does not load, a console error or an empty screen; in the gate when the server or screens
   change and at every gate:ship. From pilot on, walks marked `"critical": true` run there too. A server route that claims a
