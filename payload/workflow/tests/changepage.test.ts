@@ -246,6 +246,25 @@ describe('the change page', () => {
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: total.ts, deal.ts\n1: Add up the basket\n');
     assert.match(picture(dir, { WORKFLOW_NO_OPEN: '1' }).stdout, /deal\.ts has changed steps of its own/);
   });
+  it('names a file and a part from workflow/names.json, and says which names the first page lacks', () => {
+    const dir = project();
+    put(dir, 'lib/x.ts', 'export const x = 1;\n');
+    put(dir, 'workflow/names.json', JSON.stringify({ 'src/core/total.ts': 'The basket total', 'src/web': 'The shop pages', lib: 'Small helpers', 'src/data/store.ts': 'a name far too long here', 'src/web/view.ts': ' ' }).replace(/^/, String.fromCharCode(0xfeff)));
+    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const d = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const id = (p: string) => d.nodes.find((n: { path: string }) => n.path === p).id;
+    assert.equal(d.steps[id('src/core/total.ts')].title, 'The basket total', 'a file goes by its name');
+    assert.equal(d.appPartNames.find((p: { part: string }) => p.part === 'src/web').name, 'The shop pages', 'a part goes by its name');
+    assert.equal(d.parts.find((p: { part: string }) => p.part === 'lib')?.name, 'Small helpers', 'a one-folder part goes by its name too');
+    assert.match(r.stdout, /^names: "src\/data\/store\.ts": "a name far too long here" has 6 words, at most 4$/m, 'a name too long is said');
+    assert.match(d.steps[id('src/core/deal.ts')].title, /^Prices, file \d$/, 'a file with no name and no opening words: its part and a number');
+    assert.doesNotMatch(r.stdout, /^names: src\/core\/total\.ts /m, 'a named file is not asked for');
+    assert.doesNotMatch(r.stdout, /is not JSON/, 'a byte-order mark first is read past');
+    assert.match(r.stdout, /^names: "src\/web\/view\.ts": " " is empty$/m, 'an empty name is said, and not used');
+    const bare = picture(project(), { WORKFLOW_NO_OPEN: '1' });
+    assert.doesNotMatch(bare.stdout, /^names: .*names\.json is not/m, 'no names file is no problem');
+  });
   it('reads a brief and a file\'s opening words by fixed rules', () => {
     const lim = briefOf('Headline: Maps load early.\nCard: How long a route takes to plan now\nBefore: slow\nNow: fast\nWhy: cache.ts | the map is kept so a second ask is quick\nWhy: lone.ts\nPath: You ask > It plans\nStep: a.ts\n1: Reads the map and the bike profile and the turns that are forbidden here | Before, it read only the map\n', null);
     assert.deepEqual([lim.cards[0].title, lim.whys, lim.sections.steps[0].rows[0].t], ['How long a route takes to plan now', [{ file: 'cache.ts', t: 'the map is kept so a second ask is quick' }], 'Reads the map and the bike profile and the turns that are forbidden here'], 'a title over six words, a step over ten: kept whole (never cut); a Why: with no line is not read');

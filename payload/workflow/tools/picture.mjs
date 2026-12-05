@@ -37,6 +37,7 @@ import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
 import { GENERATED } from './lib/shipped.mjs';
+import { NAMES_FILE, asName, nameProblem, readNames } from './lib/names.mjs';
 // core.quotePath off: a name with an accent comes back as written, not quoted
 const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
 const root = git('rev-parse', '--show-toplevel') || process.cwd();
@@ -54,6 +55,8 @@ const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 // a part's name and what it does: "parts" in the config, a name alone or { name, does }
 const partNames = {}, partDoes = {};
 for (const [k, v] of Object.entries(config.parts ?? {})) { if (typeof v === 'string') partNames[k] = v; else if (v && typeof v === 'object') { if (v.name) partNames[k] = String(v.name); if (v.does) partDoes[k] = String(v.does); } }
+// the project's names (lib/names.mjs): a part by its folder, a file by its path, a setting or a function by its code name
+const { names: ownNames, problems: nameProblems } = readNames(read(NAMES_FILE));
 
 // a part with no name of its own or plain one: what its folder's CLAUDE.md says it is ("# src/router: our own router, in Rust")
 const titled = (part) => { const t = /^#\s+[^:\n]+:\s+([^\n]+)/.exec(read(join(part, 'CLAUDE.md')) ?? '')?.[1]?.split(/[,;(—]/)[0].trim(); return t && !/notes|where things are|^rules/i.test(t) && t.length < 40 ? t[0].toUpperCase() + t.slice(1) : null; };
@@ -68,6 +71,12 @@ const aliases = projectAliases(config.apps, read);
 const graph = buildGraph(new Map(codeFiles.map((f) => [f, readFileSync(f, 'utf8')])), tracked.filter((f) => !isCode(f)), { aliases });
 // a file of the app's own: code the gate reads, or another file (styles, a page, data) in a part that holds some
 const codeParts = new Set(codeFiles.map(partOf));
+// a key of the names file that is a part (its folder, as partOf gives it: "src/web", "lib"), named like any other part; a
+// key that is neither a part nor a path is a code name (a setting, a function)
+const allParts = new Set(tracked.map(partOf)), all0 = (k) => tracked.includes(k);
+const partKey = (k) => allParts.has(k.replace(/\/$/, '')) || k.endsWith('/');
+for (const [k, v] of ownNames) if (partKey(k)) partNames[k.replace(/\/$/, '')] = v;
+const codeNames = [...ownNames].filter(([k]) => !partKey(k) && !k.includes('/') && !all0(k));
 for (const p of new Set(tracked.filter((f) => (config.roots ?? ['src']).some((r) => f.startsWith(r + '/'))).map(partOf))) if (!partNames[p] && partName(p) === p.split('/').pop()) { const t = titled(p); if (t) partNames[p] = t; }
 const inApp = (f) => (isCode(f) ? (config.roots ?? ['src']).some((r) => f.startsWith(r + '/')) && !matchesAny(f, config.skipFiles ?? []) && app(f) : codeParts.has(partOf(f)) && !isTest(f) && !/(^|\/)tests?\//.test(f));
 
@@ -93,7 +102,7 @@ if (trouble !== null) {
   if (!parts.length) { rmSync(file, { force: true }); console.log('page: none, no shipped record says which part of the code that is'); process.exit(0); }
   const pic = appPicture({ files: codeFiles, imports: graph.imports, names: partNames, does: partDoes, keep: parts.map((p) => p.part) });
   // each file by its opening words, and every part of the app, to show the rest quiet
-  const titles = Object.fromEntries(parts.flatMap((p) => p.files.map((f) => { const x = read(f.file); return [f.file, x ? openingWords(x.split('\n').map((l) => ['+', l])) : null]; })).filter(([, w]) => w));
+  const titles = Object.fromEntries(parts.flatMap((p) => p.files.map((f) => { const x = read(f.file); return [f.file, ownNames.get(f.file) || (x ? openingWords(x.split('\n').map((l) => ['+', l])) : null)]; })).filter(([, w]) => w));
   const html = troublePageHtml({ card: t.card ?? null, why: t.why ?? [], mermaid: troubleMermaid(pic.mermaid, pic.ids, parts.map((p) => p.part), partNames), parts, names: partNames, titles, all: [...new Set(codeFiles.map(partOf))] });
   // the same page opened in the last 10 minutes (the card read twice, by /work and then /spec): not opened again
   if (read(file) === html && Date.now() - statSync(file).mtimeMs < 10 * 60e3) { console.log('page: ' + file + ' (open already)'); process.exit(0); }
@@ -226,7 +235,7 @@ function planData() {
     return w && !/^(changes?|changed|new|edited|deleted|removed|updated|added)\.?$/i.test(w) ? [w, first].find((x) => x && x.split(/\s+/).length <= 8) ?? null : null;
   };
   const opening = (f) => { const t = read(f); return t ? openingWords(t.split('\n').map((l) => ['+', l])) : null; };
-  const titleOf = (f) => specWords(f) || opening(f) || f.slice(f.lastIndexOf('/') + 1);
+  const titleOf = (f) => ownNames.get(f) || specWords(f) || opening(f) || f.slice(f.lastIndexOf('/') + 1);
   const files = pageFiles.map((f) => ({ path: f.path, title: titleOf(f.path), st: st(f), app: ownFile(f.path) }));
   const touched = [...new Set(files.filter((f) => f.app).map((f) => partOf(f.path)))];
   const parts = touched.map((p) => ({ name: partName(p, partNames), files: files.filter((f) => f.app && partOf(f.path) === p).map((f) => ({ title: cap1(f.title), st: f.st })) }));
@@ -296,6 +305,7 @@ function changeData() {
   if (brief.stale) console.log('brief: written before the last change to the build: still true? (workflow/specs/' + topic + '.brief.txt)');
   if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
   if (brief.names.length) console.log('brief: names from the code in its lines: ' + brief.names.join(', '));
+  for (const x of brief.named.filter((y) => y.t && !ownNames.has(y.code))) console.log('brief: Name: ' + x.code + ': names go in ' + NAMES_FILE + ' now, as "' + x.code + '": "' + x.t + '"');
   for (const l of brief.long) console.log('brief: too long, shorten it and hand over again: ' + l);
   // each changed file as a step: read aloud against before, where its code went, what leans on it; the way a request goes
   const reading = nodes.filter((n) => n.kind !== 'affected' && n.app && readable(n.path));
@@ -316,15 +326,20 @@ function changeData() {
     for (const f of fs) {
       if (written.has(f) || sameAs.has(f)) console.log('brief: Step: ' + f + ' is in an earlier Step too: only this one is shown');
       if (f === fs[0]) { written.set(f, w); sameAs.delete(f); } else { sameAs.set(f, fs[0]); written.delete(f); }
-      if (w.title) titles.set(f, w.title);
+      if (w.title) { titles.set(f, w.title); if (!ownNames.has(f)) console.log('brief: Title: ' + w.title + ': names go in ' + NAMES_FILE + ' now, as "' + f + '": "<at most four words>"'); }
     }
   }
   // every changed file of the app opens a page in words: one with none is said, so the builder writes it
   const unwritten = ownPaths.filter((f) => !written.has(f) && !sameAs.has(f));
   if (brief.wrote && unwritten.length) console.log('brief: no Step: for ' + unwritten.join(', ') + ' (its dot opens no page in words)');
-  // no opening sentence that fits: the part's name and a number ("Screens, file 3"), plain about the gap rather than a cut sentence
-  const nth = new Map();
-  const titleOf = (f) => { if (!titles.has(f)) titles.set(f, openingWords((read(f) ?? raw('show', base + ':' + f)).split('\n').slice(0, 60).map((l) => ['+', l])) || (() => { const p = partName(partOf(f), partNames); nth.set(p, (nth.get(p) ?? 0) + 1); return p + ', file ' + nth.get(p); })()); return titles.get(f); };
+  // a file by its name in the names file; else its opening words when they make a name (four words at most); else the part's
+  // name and a number ("Screens, file 3"), plain about the gap rather than a long sentence
+  const nth = new Map(), unnamed = new Set();
+  const titleOf = (f) => {
+    if (ownNames.has(f)) return ownNames.get(f);
+    if (!titles.has(f)) titles.set(f, asName(openingWords((read(f) ?? raw('show', base + ':' + f)).split('\n').slice(0, 60).map((l) => ['+', l]))) || (() => { const p = partName(partOf(f), partNames); nth.set(p, (nth.get(p) ?? 0) + 1); unnamed.add(f); return p + ', file ' + nth.get(p); })());
+    return titles.get(f);
+  };
   const screen = (f) => partName(partOf(f), partNames) === 'Screens' || /^(web|ui|client|frontend|pages|components|screens|views)$/.test(partOf(f).split('/').pop());
   // a link to a step only for a file this change changed: a file only linked to it has no step
   const stepIds = new Set(nodes.filter((x) => x.kind !== 'affected' && x.app).map((x) => x.id));
@@ -344,7 +359,7 @@ function changeData() {
   // what an unplanned file is for, in the brief's words: its Step's title (a Step over several files names their one job), else
   // the card that names it; the plan table groups the files by it
   const cardOf = (f) => brief.cards.find((c) => c.files.some((x) => fileNamed(x, ownPaths) === f))?.title;
-  for (const n of nodes) if (n.app && n.unplanned) { const t = written.get(sameAs.get(n.path) ?? n.path)?.title || cardOf(n.path); if (t) n.what = t; }
+  for (const n of nodes) if (n.app && n.unplanned && !ownNames.has(n.path)) { const t = written.get(sameAs.get(n.path) ?? n.path)?.title || cardOf(n.path); if (t) n.what = t; }
   // why a file the plan did not name is here: the builder's one line, on its step page
   const notPlanned = nodes.filter((n) => n.app && n.unplanned && n.kind !== 'affected');
   // (a Why: that names no such file may name a figure, below)
@@ -376,7 +391,7 @@ function changeData() {
   };
   // where a function now does nothing, read aloud by the code reader (none without one, or for a file it does not read)
   const fnsOf = parser ? (path, t) => (t == null || !readable(path) ? null : readFunctions(parser, path, t, words ?? {}) ?? null) : null;
-  const { figures, notes } = figuresOf({ texts, brief, lookup, fnsOf });
+  const { figures, notes } = figuresOf({ texts, brief: { ...brief, named: [...brief.named, ...codeNames.map(([code, t]) => ({ code, t, kept: true }))] }, lookup, fnsOf });
   for (const n of notes) console.log(n);
   // why a figure changed, behind a click on it: the builder's Why: line that names its function or value (Why: ownTakes | ...);
   // only the first six are drawn (lib/changepage.mjs), so a Why: for a later one is said
@@ -392,6 +407,15 @@ function changeData() {
   // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
   const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
   const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);
+  // the names the first page needs and the project has not given (lib/names.mjs): said, for the builder to add before handing over
+  for (const p of nameProblems) console.log('names: ' + p);
+  const need = new Map();
+  const fileNeeds = (f) => { if (!ownNames.has(f) && (unnamed.has(f) || nameProblem(titleOf(f)))) need.set(f, titleOf(f)); };
+  if (!path && way) for (const s of way) fileNeeds(s.path);
+  for (const n of notPlanned) if (!n.what) fileNeeds(n.path);
+  for (const p of new Set(codeFiles.map(partOf))) if (!ownNames.has(p) && !ownNames.has(p + '/') && partName(p, partNames) === p.split('/').pop()) need.set(p, partName(p, partNames));
+  for (const f of figures.slice(0, 6)) if (f.by === 'code' && f.name && !ownNames.has(f.name)) need.set(f.name, f.title);
+  for (const [k, now] of need) console.log('names: ' + k + ' needs a name (at most four words) in ' + NAMES_FILE + ': the page says "' + now + '"');
   return changePageHtml({ topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, // no way through the imports (code it cannot follow, as Rust): the parts' line the plan's picture draws
     way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : lineStops(pic.line).map((s) => ({ title: s.title, id: null, changed: s.st === 'changed' })), appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
     size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });

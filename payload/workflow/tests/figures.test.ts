@@ -124,7 +124,7 @@ describe('the values a change moved', () => {
     assert.deepEqual([t.otherwise, t.sides], ['yes', { no: [{ t: 'trip', st: 'same' }, { t: 'any avoid', st: 'same' }, { t: 'fewer than 2 waypoints', st: 'same' }], yes: [{ t: 'is bike (activity)', st: 'moved' }] }]);
     const texts = [{ id: 'f', path: 'takes.ts', was, now }], fnsOf = (p: string, x: string | null) => fns(x);
     const bare = figuresOf({ texts, brief: { named: [], cards: [] }, fnsOf });
-    assert.deepEqual([bare.figures.filter((f) => f.kind === 'takes').length, bare.notes], [0, ['brief: who ownTakes takes: the case "is bike (activity)" needs words: Name: isBike | <a few words>']], 'a case in code words is not drawn, and asks for words');
+    assert.deepEqual([bare.figures.filter((f) => f.kind === 'takes').length, bare.notes], [0, ['names: who ownTakes takes: the case "is bike (activity)" needs a name in workflow/names.json: "isBike": "<at most four words>"']], 'a case in code words is not drawn, and asks for words');
     const named = figuresOf({ texts, brief: { named: [{ code: 'isBike', t: 'Bike rides' }], cards: [] }, fnsOf });
     assert.deepEqual([named.notes, (named.figures.find((f) => f.kind === 'takes') as unknown as { sides: { yes: unknown[] } }).sides.yes], [[], [{ t: 'Bike rides', st: 'moved', by: 'brief' }]]);
     assert.match(figureHtml(named.figures.find((f) => f.kind === 'takes') as never), /class="takes"><div class="side"><small>No when<\/small>.*<span class="chip same">trip<\/span>.*→.*Yes, otherwise.*<span class="chip moved">Bike rides <em>moved here<\/em>/);
@@ -134,7 +134,7 @@ describe('the values a change moved', () => {
     const [w] = takesOf([{ id: 'f', was: fns(not), now: fns(not.replace('return false;', 'return false;\n  if (req.trip) return false;')) }]);
     assert.deepEqual(w.sides.no?.map((c) => c.t), ['no is allowed (activity)', 'is one of (a or b)', 'trip'], 'an or inside brackets is one case');
     const nf = figuresOf({ texts: [{ id: 'f', path: 'takes.ts', was: not, now: not.replace('return false;', 'return false;\n  if (req.trip) return false;') }], brief: { named: [{ code: 'isAllowed', t: 'a sport it knows' }], cards: [] }, fnsOf });
-    assert.deepEqual(nf.notes, ['brief: who takes takes: the case "is one of (a or b)" needs words: Name: isOneOf | <a few words>'], 'a case that stayed asks for words too; a named call keeps its no');
+    assert.deepEqual(nf.notes, ['names: who takes takes: the case "is one of (a or b)" needs a name in workflow/names.json: "isOneOf": "<at most four words>"'], 'a case that stayed asks for words too; a named call keeps its no');
     assert.deepEqual(takesOf([{ id: 'f', was: fns(not), now: fns(not.replace('return false;', 'return false;\n  if (!(req.trip || req.loop)) return false;')) }])[0].sides.no?.map((c) => c.t).at(-1), 'no trip or loop', 'a no before an or stays one case');
     const cap = figuresOf({ texts: [{ id: 'f', path: 'takes.ts', was: not, now: not.replace('return false;', 'return false;\n  if (req.km > MAX_KM) return false;') }], brief: { named: [{ code: 'isAllowed', t: 'a sport it knows' }, { code: 'isOneOf', t: 'one of two' }, { code: 'MAX_KM', t: 'too long' }], cards: [] }, fnsOf });
     assert.deepEqual(cap.notes, [], 'a setting in a case is named too');
