@@ -2,6 +2,14 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.77.0**: **the gate stops wasting time.** A file the kit's scripts write (`workflow/tools/unused-baseline.json` and the
+  other baselines, `workflow/names.json`) runs no tests, where it ran the whole suite. `npm test` runs only your
+  own tests (`npm run test:kit` the kit's; the gate's whole suite runs both when the kit changed). `testsNaming` takes a list of tests
+  for code the import graph cannot read (`{ "src/router/**": ["tests/router-leg.test.ts"] }` for Rust), so a change there
+  runs those instead of everything. The audit check also runs when `package.json` or the lock changes. Each ship record keeps how
+  long its gate:ship took (`gate`: seconds, the tests' seconds, files, whole suite or not). After updating: nothing to do (a
+  test script or ignore list of your own is left as it is and the report says so); map your Rust or other unread code in
+  `testsNaming` (workflow/config/code.json).
 - **4.76.0**: **what you read says a file, folder or setting by its name, not its path.** Plans, hand-overs and the skills'
   answers use the names in `workflow/names.json` (`npm run names -- --say <paths>` gives each); `npm run health` and
   `npm run anatomy` print a named path by its name first; the change page and the plan's picture open a touched part by its
