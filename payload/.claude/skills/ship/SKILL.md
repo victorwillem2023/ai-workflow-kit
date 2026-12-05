@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Finish a {{PROJECT}} feature after the owner says it is done: the gate, docs check against the spec, one fresh review (with security when flagged) when the phase asks for it, one commit, session finish. Never run before the owner says done.
+description: Finish a feature once the owner says it is done: the gate, the docs against the spec, a review when the phase asks, one commit. Never before.
 model: sonnet
 ---
 

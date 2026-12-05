@@ -187,6 +187,23 @@ describe('"(not installed)" marks', () => {
     assert.doesNotMatch(updated.stdout, /kept, because the project changed them/);
     rmSync(d, { recursive: true, force: true });
   });
+  it('a skill that waits for a later phase is typed-only in a prototype, and --with keeps it in every chat', () => {
+    const d = folder();
+    spawnSync('git', ['init', '-q'], { cwd: d });
+    const skill = () => readFileSync(join(d, '.claude/skills/estimate/SKILL.md'), 'utf8');
+    const installed = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--repo', 'o/x', '--modules', 'none'], { encoding: 'utf8' });
+    assert.equal(installed.status, 0, installed.stderr);
+    assert.match(skill(), /^disable-model-invocation: true$/m, 'a new project is a prototype');
+    assert.match(installed.stdout, /typed by you until a later phase.*\/estimate/);
+    const check = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--check'], { encoding: 'utf8' });
+    assert.equal(check.status, 0, `${check.stdout}${check.stderr}`);
+    assert.doesNotMatch(check.stdout, /estimate\/SKILL\.md/, '--check compares it with the stopped text');
+    const awake = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--update', '--with', 'estimate'], { encoding: 'utf8' });
+    assert.equal(awake.status, 0, awake.stderr);
+    assert.doesNotMatch(skill(), /disable-model-invocation/, '--with keeps it in every chat');
+    assert.match(readFileSync(join(d, 'workflow/record'), 'utf8'), /^awake=estimate$/m);
+    rmSync(d, { recursive: true, force: true });
+  });
   it('a script for a tool the kit dropped goes at the update while it is the kit\'s own line; one the project changed stays', () => {
     const d = folder();
     spawnSync('git', ['init', '-q'], { cwd: d });

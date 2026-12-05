@@ -1,6 +1,6 @@
 ---
 name: docs
-description: Make a small, clear edit to {{PROJECT}}'s hand-written docs (README.md, the guide in docs/guide/, the other docs/*.md, the CLAUDE.md notes): "/docs mention the new export button in the README", "fix the typos in GUIDE"; or "/docs catch-up", one pass that brings the user guide and the app map up to every feature shipped since the last one; or "/docs names", a plain name for every part and file of the app (workflow/names.json). Never touches code; no commit.
+description: A small edit to the hand-written docs ("/docs <what>"), one "/docs catch-up" pass after shipped features, or "/docs names". Never touches code.
 model: sonnet
 ---
 

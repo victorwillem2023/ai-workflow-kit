@@ -1,6 +1,6 @@
 ---
 name: sweep
-description: Go over every open card on the {{PROJECT}} board and clean it up ("/sweep", "/sweep UI", "go over all the tickets", "clean up the whole board"), one theme at a time, a page of 25 cards per round: which to close (done already, out of date, nobody would miss it), which are the same, which to split, and the area, value and effort each one lacks. Proposes each page for a yes and does only what was approved. /tidy is the quick weekly version; this is the full pass. Run from the main folder.
+description: Go over every open card on the board ("/sweep", "/sweep UI", "clean up the whole board"), a page at a time: close, merge, split, label, on a yes.
 model: sonnet
 ---
 

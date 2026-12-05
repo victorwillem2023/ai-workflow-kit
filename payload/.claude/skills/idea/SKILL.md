@@ -1,6 +1,6 @@
 ---
 name: idea
-description: Add an idea, bug or workflow wish to the {{PROJECT}} board as a Backlog card ("/idea a button to export a PDF", or in plain words: "add this idea: ...", "add this issue", "add this bug", "put this on the board"). Looks for the same card first, picks the labels, asks at most one question.
+description: Put an idea, bug or wish on the board as a Backlog card ("/idea <text>", "add this bug", "put this on the board"), after looking for the same card.
 model: haiku
 ---
 

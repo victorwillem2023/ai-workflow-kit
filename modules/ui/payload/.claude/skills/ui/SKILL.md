@@ -1,6 +1,6 @@
 ---
 name: ui
-description: Work on one {{PROJECT}} ui card (a screen, a part, or a tweak to one): stage 1 draws an HTML board with variants A, B, C and its pictures, and stops for the owner's pick; stage 2 builds the pick in src/web in a new chat, in numbered feedback rounds with before and after pictures. Only for a card with the ui label. Run from the main folder.
+description: Work one ui card: a board with variants A, B, C for the owner's pick, then the pick built in src/web in numbered feedback rounds.
 ---
 
 # /ui <card number>

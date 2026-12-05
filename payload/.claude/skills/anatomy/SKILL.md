@@ -1,6 +1,6 @@
 ---
 name: anatomy
-description: Look at how one part of {{PROJECT}}'s code is built, and plan its clean-up ("/anatomy", "/anatomy to-a-top", "/anatomy to-a-top short" for a step back's ten lines, "the code feels taped together", "where does this repeat itself?"): a script lists the flows worst first (a kind spread over shared steps, rules written twice, look-alike functions, fixes); you read one flow, write its jobs in order and where each lives now, mark two homes, flags in shared steps and jobs with no home, write the end state, and propose the clean-up as cards in order for a yes. Never changes code. One flow per round. Run from the main folder.
+description: How a part of the code is built, its clean-up planned as cards ("/anatomy", "/anatomy <part> short", "the code feels taped together"). Read-only.
 model: opus
 ---
 

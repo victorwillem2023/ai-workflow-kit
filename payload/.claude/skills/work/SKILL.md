@@ -1,6 +1,6 @@
 ---
 name: work
-description: Work on one {{PROJECT}} board card from start to finish ("work on card 42 today"), or a batch of bugs in one go ("/work bugs"): reads the card, picks the route from its type label (ui goes to /ui; feature, bug, workflow here), plans and stops for a yes, builds in a session folder, stops while the owner tries it, and ships only when the owner says done. Run from the main folder.
+description: Work one board card from start to finish ("/work 42", "work on card 42", "/work bugs"): a plan for a yes, the build, the owner tries it, ship on done.
 model: opus
 ---
 

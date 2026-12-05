@@ -12,10 +12,7 @@ The owner wants to understand and steer the project, not just receive features. 
   The stage commands (`/setup`, `/launch`, `/market`, `/advise`, `/arch`, `/secops`) are typed by the owner: suggest one, never run it.
 - **The stack is decided**: `docs/STACK.md` says what the app is built with and why. A new library or service is the owner's
   decision first: propose it in the plan with the reason, and add its line there in the same commit.
-- **Plan before code** for anything bigger than a small fix: what the user will see change, which files, which test proves it,
-  which docs; wait for the owner. `/work <n>` is the one entry; the owner typing `/build <topic>` **in a new chat** is the yes, and
-  `/ship <topic>` finishes it only when the owner says done (`workflow/tools/README.md`, read by the section).
-- **Model choice**: each skill's `model:` line; a script before a model, never asking one what a tool can check (`workflow/guides/TOKENS.md`).
+- **Plan before code** for anything bigger than a small fix, and wait for the owner (`/work <n>`; the skills hold the steps).
 - **Anchor with Tests**: No behaviour change in `src/core` without a test whose name says what the app now does. Write the test first.
 - **Docs in the same commit**: the guide part and `README.md` when a feature changes (or in one `/docs catch-up` pass, when the phase line under
   *Code structure* says they wait); `docs/ARCHITECTURE.md` when the layers or flow change; `docs/code/<folder>.md` when a part moves. A doc with a `<!-- covers: ... -->` line fails the gate when its
@@ -23,9 +20,8 @@ The owner wants to understand and steer the project, not just receive features. 
 - **The backlog is the GitHub board**: one card at a time (`npm run board -- --show <n>`), never the whole list; "blocked,
   waiting for X" is `npm run board -- --block <n> "<reason>"`. The owner works towards one goal at a time
   (`npm run board -- --focus`); when they stop for now, leave one line for the next session: `npm run board -- --stopped "<line>"`.
-- **One change at a time**: no "while I was there" edits. What you notice is sorted (`.claude/skills/build/try-it.md`, *Open
-  points are sorted*): only new work becomes a card, put in the goal when its finish line needs it, else a "maybe
-  later" note (no goal: backlog), then said ("say 'drop #n' to change one"). Small steps are about one commit, never a reason for the smaller design.
+- **One change at a time**: no "while I was there" edits; what you notice is sorted as `/build` says. Small steps are about one
+  commit, never a reason for the smaller design.
 - **The best design, not the quickest patch**, for app code, infra and docs alike: every plan names the end state first (clean,
   easy to change, the version that scales). No special case beside a rule that could take it, no second way of doing one job:
   extend the rule's home, and split or refactor first when that is what it takes (`/spec` step 2).

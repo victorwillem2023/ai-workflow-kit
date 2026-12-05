@@ -1,6 +1,6 @@
 ---
 name: secops
-description: Act on {{PROJECT}}'s weekly security report ("/secops", "what did the security scan find?", "fix the security findings"): reads the latest report, says in plain words what needs the owner, proposes a fix for each finding, and on the owner's yes makes it a card or a small fix. Never fixes without a yes; never commits by itself.
+description: Act on the weekly security report ("/secops", "what did the security scan find?"): a fix proposed per finding, made on the owner's yes.
 model: sonnet
 disable-model-invocation: true
 ---

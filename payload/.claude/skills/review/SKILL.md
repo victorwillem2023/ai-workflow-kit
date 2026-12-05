@@ -1,6 +1,6 @@
 ---
 name: review
-description: Review a finished {{PROJECT}} build with fresh eyes before it ships ("/review <topic>"): reads only the spec and the diff, and says in plain words what does not match. Changes no code, never fixes or commits.
+description: Review a finished build with fresh eyes before it ships ("/review <topic>"): the spec against the diff, in plain words. Changes no code.
 model: opus
 ---
 

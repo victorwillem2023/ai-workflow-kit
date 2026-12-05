@@ -130,6 +130,11 @@ export function printReport(r) {
   const collided = update ? [] : done.kept.filter((f) => !['package.json', 'CLAUDE.md', 'README.md', '.gitignore'].includes(f.replace(/\\/g, '/')));
   if (r.kitPartsAdded.length) console.log(`  CLAUDE.md is yours and stays so; the kit's rules its commands rely on were added at its end, between <!-- kit: --> markers (an update keeps those current): ${r.kitPartsAdded.join('; ')}`);
   if (collided.length) console.log(`  yours, at a place the kit also writes (kept as they are; where the kit's rules name one, compare it with the kit's in ${r.kit}):\n${collided.map((f) => `    ${f.replace(/\\/g, '/')}`).join('\n')}`);
+  // a skill that waits for a later phase (lib/laterskills.mjs): typed by the owner until then; one the project changed stays as it is
+  const waiting = done.waiting.filter((s) => !done.yours.includes(`.claude/skills/${s}/SKILL.md`));
+  const kept = done.waiting.filter((s) => done.yours.includes(`.claude/skills/${s}/SKILL.md`));
+  if (waiting.length) console.log(`  typed by you until a later phase, so their descriptions stay out of every chat (${r.phaseNow} now): ${waiting.map((s) => `/${s}`).join(', ')} (the kit's update brings them in once the phase moves on; --with <skill> keeps one in every chat)`);
+  if (kept.length) console.log(`  yours, so left in every chat although they wait for a later phase: ${kept.map((s) => `/${s}`).join(', ')}`);
   if (done.skipped.length) console.log(`  skipped, as the project asked (skip= in workflow/record, --skip adds more): ${done.skipped.length} file${done.skipped.length === 1 ? '' : 's'}`);
   // a kit file the project's ignore rules hide is never committed (a rule like *UCT.md hid docs/PRODUCT.md): written now or there before
   const hidden = (spawnSync('git', ['check-ignore', '--stdin'], { cwd: target, input: [...done.added, ...done.replaced, ...done.kept].map((f) => f.replace(/\\/g, '/')).join('\n'), encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean);

@@ -14,6 +14,7 @@ import { PAYMENT, fitPhase, missingFor, phaseLines } from './lib/phase.mjs';
 import { isProductionEnv } from './lib/production.mjs';
 import { hasWeb, surfacesOf } from './lib/surfaces.mjs';
 import { configFrom } from './lib/config.mjs';
+import { dueIn } from './lib/laterskills.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 const root = git('rev-parse', '--show-toplevel');
@@ -60,6 +61,10 @@ const { facts, has } = gather();
 const { facts: trueFacts, fit } = fitPhase(facts);
 const up = PHASES[Math.min(PHASES.indexOf(phase) + 1, PHASES.length - 1)];
 const list = (target) => missingFor(target, has).map((m) => `  - ${m.what}`).join('\n');
+
+// a skill that waited for this phase: the kit's update brings it into every chat (lib/laterskills.mjs); said here, not by --next
+const due = args.includes('--next') ? [] : dueIn('.', phase);
+if (due.length) console.log(`In the ${phase} phase ${due.map((s) => `/${s}`).join(', ')} can offer itself in every chat: the kit's update (install.mjs --update) brings it in.`);
 
 if (args.includes('--next')) {
   // remembered per computer in git's own folder, shared by the session folders; never committed

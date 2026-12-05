@@ -42,6 +42,8 @@ import { hookProblem } from './payload/workflow/tools/lib/hookcheck.mjs';
 import { STAGE_FOLDERS, mergeKitBlocks, rewriteChangedRules, keepNamedStageDocs, nameHelpersInCodeDocs, pruneStageCopies, stageSetup, unmarkEnteredStages, unmarkInstalled } from './install-docs.mjs';
 import { CONFIG_DIR, LEGACY, hasConfigFolder, nullPaths, readConfig, splitLegacy, without as withoutPaths } from './payload/workflow/tools/lib/config.mjs';
 import { formatJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
+import { waits, withStop } from './payload/workflow/tools/lib/laterskills.mjs';
+import { readLevels } from './payload/workflow/tools/lib/levels.mjs';
 
 const kit = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -57,7 +59,10 @@ if (choices.error) {
     + 'The name, the repo, the prefix and the language are found when not given (package.json or the manifest, the git remote, the folder); without a GitHub remote, give --repo.');
   process.exit(1);
 }
-const { target, mark, force, update, take, skip, lang, LANGS, lean, withs, modules, parts, library, profile, gateOnly, team, without } = choices;
+const { target, mark, force, update, take, skip, lang, LANGS, lean, withs, modules, parts, library, profile, gateOnly, team, without, awake } = choices;
+// the project's phase (a new one: the starter's), for the skills that wait for a later one (lib/laterskills.mjs)
+const phaseNow = (() => { for (const at of [join(target, 'workflow', 'levels.json'), join(kit, 'starter', 'workflow', 'levels.json')]) { try { return readLevels(readFileSync(at, 'utf8')).phase; } catch { /* the next place */ } } return 'production'; })();
+const sleeping = (key) => { const s = /^\.claude\/skills\/([\w-]+)\/SKILL\.md$/.exec(key)?.[1]; return s && waits(s, phaseNow) && !awake.includes(s) ? s : null; };
 const skippedPart = (key) => Object.entries(PARTS).some(([p, paths]) => !parts.includes(p) && paths.some((x) => key === x || key.startsWith(x)));
 // In a lean project the installed text never points at what is not there: a command of a part left out gets "(not installed)"
 // after it, and a guide left out loses its backticks (so the docs check does not take it for a file that should exist) and says
@@ -122,7 +127,7 @@ function* walk(dir) {
 
 // --check: which machinery files differ from this kit (line endings aside)? Nothing is written (install-config.mjs)
 if (args.includes('--check')) {
-  const lines = machineryDiffs({ kit, target, modules, fill: (t, src) => (/\.md$/.test(src) ? markAbsent(fill(t)) : fill(t)), text: TEXT, walk, chosenOut: (rel) => inList(skip, rel) || skippedPart(rel) || skippedStage(rel) });
+  const lines = machineryDiffs({ kit, target, modules, fill: (t, src) => (/\.md$/.test(src) ? (sleeping(relative(kit, src).replace(/\\/g, '/').replace(/^(?:modules\/[\w-]+\/)?payload\//, '')) ? withStop(markAbsent(fill(t))) : markAbsent(fill(t))) : fill(t)), text: TEXT, walk, chosenOut: (rel) => inList(skip, rel) || skippedPart(rel) || skippedStage(rel) });
   console.log(lines.length ? `${lines.join('\n')}\n${lines.length} machinery files differ from the kit (--force takes the kit's; a change worth keeping goes into the kit first)` : "the machinery is the kit's");
   process.exit(lines.length ? 1 : 0);
 }
@@ -141,7 +146,7 @@ const markFile = join(target, 'workflow/record');
 const before = existsSync(markFile) ? (/version=(\S+)/.exec(readFileSync(markFile, 'utf8'))?.[1] ?? 'unknown') : null;
 // the app map's request group as it was, to say after the update when it came out different (install-report.mjs)
 const requestsBefore = existsSync(join(target, 'docs', 'flow', 'requests.js')) ? readFileSync(join(target, 'docs', 'flow', 'requests.js'), 'utf8') : null;
-const done = { added: [], kept: [], replaced: [], yours: [], removed: [], orphans: [], staged: [], stageKept: [], stageNamed: [], helpers: [], skipped: [], pairedKept: [] };
+const done = { added: [], kept: [], replaced: [], yours: [], removed: [], orphans: [], staged: [], stageKept: [], stageNamed: [], helpers: [], skipped: [], pairedKept: [], waiting: [] };
 // what a stage not reached yet would have written: an update takes away the untouched copies an older kit wrote there
 const stageSkipped = new Map();
 const shipped = new Set(); // every machinery file this run of the kit ships, to find the ones an older kit wrote and this one dropped
@@ -204,8 +209,10 @@ function copyTree(from, overwrite) {
     // a Windows script is written with CRLF, as .gitattributes checks it out, so git has nothing to convert or warn about
     const filled = TEXT.test(src) ? fill(raw.toString('utf8')) : raw;
     const marked = /\.md$/.test(src) ? markAbsent(filled) : filled;
-    const next = /\.cmd$/.test(src) ? marked.replace(/\r?\n/g, '\r\n') : marked;
     const key = rel.replace(/\\/g, '/');
+    // a skill that waits for a later phase: typed by the owner until then, its description out of every chat (lib/laterskills.mjs)
+    const sleeps = sleeping(key);
+    const next = /\.cmd$/.test(src) ? marked.replace(/\r?\n/g, '\r\n') : sleeps ? withStop(marked) : marked;
     const machinery = overwriteOnly(from);
     // a part left out: its machinery is not shipped, and its starter pages (docs/market/MARKET.md, docs/company/ROADMAP.md) are not made
     if (skippedPart(key) || (gateOnly && !inMinimal(key))) continue;
@@ -213,6 +220,7 @@ function copyTree(from, overwrite) {
     if (inList(skip, key)) { if (machinery) shipped.add(key); done.skipped.push(key); continue; }
     // a stage the project has not reached: not written (and not an orphan either: it comes back when the stage is entered)
     if (skippedStage(key)) { stageSkipped.set(key, { next, machinery }); if (machinery) shipped.add(key); continue; }
+    if (sleeps) done.waiting.push(sleeps);
     if (machinery) shipped.add(key);
     if (exists && machinery && update && !overwrite) {
       // --update: the same already, or untouched since the kit wrote it (then the kit's new one is taken), or the project's own
@@ -356,9 +364,9 @@ if (turnedOff.length && existsSync(join(target, LEGACY))) {
 }
 const configSplit = existsSync(join(target, LEGACY)) ? splitLegacy(target, { replace: true }) : [];
 const configMoved = hadConfigFolder ? [] : configSplit;
-writeFileSync(markFile, `# which ai-workflow-kit this project came from and what it chose (install.mjs writes it; running it again goes by it). The sha lines: each machinery file as the kit wrote it.\n${recordLines({ version: kitVersion, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections: [...sectionsDone], profile, without, library }).join('\n')}\n${[...stamp].filter(([f]) => existsSync(join(target, f))).sort().map(([f, h]) => `sha ${h} ${f}`).join('\n')}\n`);
+writeFileSync(markFile, `# which ai-workflow-kit this project came from and what it chose (install.mjs writes it; running it again goes by it). The sha lines: each machinery file as the kit wrote it.\n${recordLines({ version: kitVersion, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections: [...sectionsDone], profile, without, library, awake }).join('\n')}\n${[...stamp].filter(([f]) => existsSync(join(target, f))).sort().map(([f, h]) => `sha ${h} ${f}`).join('\n')}\n`);
 // the report: what was done, what is the project's, and what to do next (install-steps.mjs)
-printReport({ kit, target, before, kitVersion, force, update, done, lang, langs: LANGS, profile, modules, lean, gateOnly, parts, without,
+printReport({ kit, target, before, kitVersion, force, update, done, lang, langs: LANGS, profile, modules, lean, gateOnly, parts, without, phaseNow,
   kitPartsAdded, harnessLine, addedSettings, claudeAdded, lfHint, rulesRewritten, written, stages, unmarked, requestsBefore, layout,
   migrated, framework, nodeTypes, happyDom, aiLibs, configMoved });
 // last and loud: the stop points must start (a hook script that cannot load lets every commit and push through: lib/hookcheck.mjs)

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
 import { LIBRARY, libraryTaken } from './payload/workflow/tools/lib/library.mjs';
 import { readConfig } from './payload/workflow/tools/lib/config.mjs';
+import { LATER } from './payload/workflow/tools/lib/laterskills.mjs';
 
 /**
  * Each module says what the installer needs to know about it in modules/<name>/module.json (in a full install by default or only
@@ -163,19 +164,21 @@ export function readChoices(args, kit) {
   const library = libraryTaken([recorded(mark, 'library'), ...withs.filter((w) => w in LIBRARY)].filter(Boolean).join(','), (f) => existsSync(join(target, f)))
     .filter((n) => !without.includes(n));
   const parts = [...new Set([...(lean ? withs.filter((w) => w in CORE_PARTS) : Object.keys(CORE_PARTS)), ...library])].filter((p) => !without.includes(p));
+  // a skill that waits for a later phase but was asked for now (--with estimate): in every chat from now on (lib/laterskills.mjs)
+  const awake = [...new Set([...list(recorded(mark, 'awake')), ...list(opt('--with')).filter((w) => w in LATER)])].filter((w) => !list(opt('--without')).includes(w));
   return { target, mark, installed, force, update, check, take: pathList(opt('--take')), skip, lang, LANGS, project, repo, prefix, lean, withs, modules, parts, library, from, kitPathFlag: opt('--kit-path'),
-    profile, gateOnly: Boolean(P.gateOnly), team: Boolean(P.team), without, profileChanged: Boolean(was && was !== profile) };
+    profile, gateOnly: Boolean(P.gateOnly), team: Boolean(P.team), without, awake, profileChanged: Boolean(was && was !== profile) };
 }
 
 /**
  * The record's lines, the same on every computer and every kit commit (the kit's place on this computer is in git config,
  * workflow.kit, never in the committed file): the version and its tag, where the kit lives, and every choice.
  */
-export function recordLines({ version, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections, profile = null, without = [], library = [] }) {
+export function recordLines({ version, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections, profile = null, without = [], library = [], awake = [] }) {
   return [
     `version=${version}`, `ref=v${version}`, ...(kitRepo ? [`kitRepo=${kitRepo}`] : []),
     `lang=${lang}`, `project=${project}`, `repo=${repo}`, `prefix=${prefix}`, ...(profile ? [`profile=${profile}`] : []),
-    ...(without.length ? [`without=${without.join(',')}`] : []),
+    ...(without.length ? [`without=${without.join(',')}`] : []), ...(awake.length ? [`awake=${awake.join(',')}`] : []),
     `modules=${modules.join(',')}`, `stages=${stages.join(',')}`, ...(skip.length ? [`skip=${skip.join(',')}`] : []),
     ...(lean ? ['lean=1', `parts=${parts.filter((x) => !(x in LIBRARY)).join(',')}`] : []), ...(library.length ? [`library=${library.join(',')}`] : []), `sections=${sections.join(',')}`,
   ];

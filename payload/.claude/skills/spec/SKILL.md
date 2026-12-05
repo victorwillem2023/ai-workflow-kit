@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Write the spec for a new {{PROJECT}} feature (what the user sees, files, tests, docs, security) in workflow/specs/<topic>.md and wait for the owner's approval. Use before any feature bigger than a small fix.
+description: Write a feature's spec (what the user sees, files, tests, docs, security) in workflow/specs/<topic>.md and wait for the owner's yes.
 model: opus
 ---
 

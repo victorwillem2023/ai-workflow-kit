@@ -1,6 +1,6 @@
 ---
 name: shape
-description: Ask whether a {{PROJECT}} idea is worth building before any plan ("/shape 14", "/shape a coach for runners"): the problem, what people do today, the first ten users, the smallest useful version, how we will know it worked and when to stop; writes the answers on the card and proposes its value label and whether it belongs in the first version. For a new product, /setup runs it first.
+description: Ask whether an idea is worth building before any plan ("/shape 14", "/shape <idea>"): the problem, the first users, the smallest version, the sign.
 model: opus
 ---
 

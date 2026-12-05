@@ -1,6 +1,6 @@
 ---
 name: find
-description: Answer a question about where something is or how it works in the {{PROJECT}} code ("/find where are dates parsed", "how does the importer pick a format?") with file paths and line numbers. Read-only.
+description: Where something is or how it works in the code ("/find where are dates parsed", "how does X work?"), with file paths and line numbers. Read-only.
 model: haiku
 ---
 

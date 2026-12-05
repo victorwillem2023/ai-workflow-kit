@@ -1,6 +1,6 @@
 ---
 name: build
-description: Build a {{PROJECT}} spec without the owner changing folders (typing /build is the owner's approval of the spec): sets up the session folder, copies the spec, and builds it there (in this chat for a small or medium card, by a subagent for a large one). Run from the main folder, in a new chat, after /spec.
+description: Build an approved spec in its session folder: the owner typing /build <topic> in a new chat is the yes. Run from the main folder, after /spec.
 model: sonnet
 ---
 

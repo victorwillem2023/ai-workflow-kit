@@ -1,6 +1,6 @@
 ---
 name: debug
-description: Find out why something in {{PROJECT}} goes wrong, from what the owner saw ("/debug saving my goal says something went wrong", "/debug reference 4f2a9c1e", "the plan shows 13 km easy days, why?"): the reference or the request, the log lines that belong to it, the cause found in the code, a failing test that shows it, and then the fix through the usual route. Never guesses a fix before the cause is shown.
+description: Find why something goes wrong from what the owner saw ("/debug <what happened>", a reference): the cause in the code and a failing test, then the fix.
 model: sonnet
 ---
 

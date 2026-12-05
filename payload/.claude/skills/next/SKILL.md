@@ -1,6 +1,6 @@
 ---
 name: next
-description: The front door of {{PROJECT}}'s workflow, safe to type at any moment ("/next", "what now?", "what should I work on?", "which command for ...?", "which cards go together?", "what can I run side by side?"): what waits from outside (a security alert, an update that needs you), where the project is (a look back due, a roadmap to fill, the next stage), the cards to start, best first, by a script; it ends with the next steps as one question in plain words, and says how to start the one picked in a new chat. Changes nothing.
+description: What to do now, safe at any moment ("/next", "what now?", "which cards go together?"): what waits, where things are, the cards to start. Changes nothing.
 model: haiku
 ---
 

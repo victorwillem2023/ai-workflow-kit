@@ -1,6 +1,6 @@
 ---
 name: estimate
-description: Say what a change to {{PROJECT}} would really take before deciding on it ("/estimate 23", "/estimate add live tracking for coaches"): the work (cards, size, what it touches), the running cost a month now and at 10 times the users, the one-off costs, and everything else it brings (security, privacy, data, monitoring, support, docs, lock-in), with cheaper options. From the real numbers in docs/company/COSTS.md and the providers' price pages, never from memory. Read-only. Run from the main folder.
+description: What a change would really take before deciding ("/estimate 23", "/estimate <idea>"): the work, the costs now and at 10 times the users. Read-only.
 model: opus
 ---
 

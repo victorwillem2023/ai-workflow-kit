@@ -1,6 +1,6 @@
 ---
 name: check
-description: Run the {{PROJECT}} checks and explain what failed in plain words, without changing anything ("/check", "/check all", "why does the gate fail?"). Read-only; never fixes, never commits.
+description: Run the checks and say in plain words what failed ("/check", "/check all", "why does the gate fail?"). Read-only: never fixes, never commits.
 model: haiku
 ---
 

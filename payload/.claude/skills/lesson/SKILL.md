@@ -1,6 +1,6 @@
 ---
 name: lesson
-description: Turn a correction from the owner into something that lasts in {{PROJECT}} ("/lesson never rename a public function without listing its users", or "remember this"). Makes a check when it can be checked, else one line in the right file.
+description: Make the owner's correction last ("/lesson <rule>", "remember this"): a check when it can be checked, else one line in the right file.
 model: haiku
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: spike
-description: Try an unproven {{PROJECT}} idea cheaply before building it ("/spike 14", "/spike can we read Garmin files"): a throwaway prototype in a session folder with a time limit and no spec, tests or gate, ending in a decision note (build it as a card, or drop it). The code is never merged. Run from the main folder.
+description: Try an unproven idea cheaply before building it ("/spike 14", "/spike <question>"): a throwaway prototype with a time limit, then build or drop.
 model: sonnet
 ---
 

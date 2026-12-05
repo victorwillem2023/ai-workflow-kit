@@ -1,6 +1,6 @@
 ---
 name: tidy
-description: Keep the {{PROJECT}} board from piling up and make the focus clear ("/tidy", "what should I focus on", "the board is a mess"): reads the board's triage (too much in progress, cards waiting for the owner, stalled or long-blocked work, the inbox, cards without a value, duplicates, an old backlog), proposes one batch of tidy-ups for a yes, does the approved ones, and ends with the focus block: the cards of one theme the coming days are about ("/tidy focus" does only that). Run from the main folder.
+description: Keep the board from piling up and the focus clear ("/tidy", "what should I focus on", "the board is a mess"): one batch of tidy-ups for a yes.
 model: sonnet
 ---
 
