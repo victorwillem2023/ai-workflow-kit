@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.74.0**: **every file, folder and much-used setting gets a plain name, kept as you work.** `npm run names` lists each
+  part, folder and file of the app with no name in `workflow/names.json`, with its opening comment as a hint, and the settings
+  and functions five files or more use; `/docs names` has an agent name them all. The file is kept nested like the folders,
+  the settings and functions last; each hand-over asks for the names of the new files and folders it makes. After updating:
+  run `/docs names` once; the next `npm run names` nests your names file (a flat one is still read).
 - **4.73.0**: **what you read runs as sentences, not a form.** Plans, hand-overs and the change page read like a colleague
   explaining it: whole sentences joined by "because" and "so", no "Now:" or "Why:" labels, no arrows
   (`workflow/guides/WORDS.md`, *How a report reads*); names in `workflow/names.json` are said like nouns. After updating:
