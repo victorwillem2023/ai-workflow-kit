@@ -201,6 +201,12 @@ for (const f of pic.facts) console.log('  ' + f);
 
 /** The plan's page in the change page's look (lib/changepage.mjs planPageHtml): each file by the words the spec gives it (or its
  * opening comment, or its name), the parts with a dot per file, the way a request goes, and what to look at. */
+// the picture's line ("Screens → [The app's rules: own router] → Saved data") as stops: a part in brackets is one the change
+// touches, its steps after the colon (six words)
+function lineStops(line) {
+  return String(line ?? '').split(' → ').filter(Boolean).map((s) => { const m = /^\[(.+?)(?::\s*(.+))?\]$/.exec(s); const sub = m?.[2]?.split(/\s+/); return m ? { title: m[1], sub: sub ? sub.slice(0, 6).join(' ') + (sub.length > 6 ? '…' : '') : '', st: 'changed' } : { title: s, sub: '', st: 'same' }; });
+}
+
 function planData() {
   const cap1 = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
   const st = (f) => (f.gone ? 'removed' : f.fresh ? 'new' : 'changed');
@@ -224,7 +230,7 @@ function planData() {
   const parts = touched.map((p) => ({ name: partName(p, partNames), files: files.filter((f) => f.app && partOf(f.path) === p).map((f) => ({ title: cap1(f.title), st: f.st })) }));
   const untouched = [...new Set(codeFiles.map(partOf))].filter((p) => !touched.includes(p)).map((p) => partName(p, partNames));
   // the way a request goes, from the picture's line: a part in brackets is one it changes, its steps after the colon
-  const line = (pic.line ?? '').split(' → ').filter(Boolean).map((s) => { const m = /^\[(.+?)(?::\s*(.+))?\]$/.exec(s); const sub = m?.[2]?.split(/\s+/); return m ? { title: m[1], sub: sub ? sub.slice(0, 6).join(' ') + (sub.length > 6 ? '…' : '') : '', st: 'changed' } : { title: s, sub: '', st: 'same' }; });
+  const line = lineStops(pic.line);
   // what to look at: a broken rule, a file that is costly to change, two parts that need each other
   const looks = [
     ...wrong.map((v) => ({ pill: 'Breaks a rule', cls: 'rule', text: cap1(whyOf.get(v.rule) || 'a link from ' + partName(partOf(v.file), partNames) + ' to ' + partName(partOf(v.target), partNames)) })),
@@ -337,7 +343,9 @@ function changeData() {
   for (const n of nodes) if (n.app && n.unplanned) { const t = written.get(sameAs.get(n.path) ?? n.path)?.title || cardOf(n.path); if (t) n.what = t; }
   // why a file the plan did not name is here: the builder's one line, on its step page
   const notPlanned = nodes.filter((n) => n.app && n.unplanned && n.kind !== 'affected');
-  for (const w of brief.whys) { const f = fileNamed(w.file, notPlanned.map((n) => n.path)); const n = notPlanned.find((x) => x.path === f); if (n) n.why = w.t; else console.log('brief: Why: ' + w.file + ' names no file the plan left out'); }
+  // (a Why: that names no such file may name a figure, below)
+  const whyUsed = new Set();
+  for (const w of brief.whys) { const f = fileNamed(w.file, notPlanned.map((n) => n.path)); const n = notPlanned.find((x) => x.path === f); if (n) { n.why = w.t; whyUsed.add(w); } }
   if (brief.wrote) for (const n of notPlanned) if (!n.why) { const short = n.path.slice(n.path.lastIndexOf('/') + 1); console.log('brief: ' + n.path + ' was not planned: say why, Why: ' + (fileNamed(short, notPlanned.map((x) => x.path)) === n.path ? short : n.path) + ' | <one line>'); }
   // for the writer: each changed file's steps as the code reads them, numbered as a Step's rows name them
   if (args.includes('--steps')) for (const n of reading) {
@@ -366,6 +374,12 @@ function changeData() {
   const fnsOf = parser ? (path, t) => (t == null || !readable(path) ? null : readFunctions(parser, path, t, words ?? {}) ?? null) : null;
   const { figures, notes } = figuresOf({ texts, brief: { ...brief, cards: brief.cards.map((c) => ({ ...c, ...c.full })) }, lookup, fnsOf });
   for (const n of notes) console.log(n);
+  // why a figure changed, behind a click on it: the builder's Why: line that names its function or value (Why: ownTakes | ...);
+  // only the first six are drawn (lib/changepage.mjs), so a Why: for a later one is said
+  const low = (s) => String(s ?? '').toLowerCase(), figWhy = (f) => brief.whys.find((x) => [f.name, f.key].some((k) => k && low(x.file) === low(k)));
+  figures.forEach((f, i) => { const w = figWhy(f); if (!w) return; whyUsed.add(w); if (i < 6) f.why = w.t; else console.log('brief: Why: ' + w.file + ' names a figure past the first six, which the page does not draw'); });
+  for (const w of brief.whys) if (!whyUsed.has(w)) console.log('brief: Why: ' + w.file + ' names no figure, and no file the plan left out');
+  if (brief.wrote && figures.length && !figures.some((f) => f.why) && !figures.slice(0, 6).some(figWhy)) console.log('brief: a figure can say why it changed, behind a click: Why: ' + figures[0].name + ' | <one line>');
   // how big it really is: every file of the change by kind, the binary and generated ones too
   const size = sizeOf(rows.map(([a, d, f]) => ({ path: f, added: Number(a) || 0, removed: Number(d) || 0, binary: a === '-' })), { isApp: ownFile, isTest, isCode, isMade: (f) => GENERATED.test(f) });
   if (args.includes('--figures') && size) console.log('size (no Name: needed, its title is its count): ' + size.title + ' · ' + size.groups.map((g) => g.label + ' ' + g.files).join(', '));
@@ -373,6 +387,7 @@ function changeData() {
   // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
   const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
   const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);
-  return changePageHtml({ topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : null, appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
+  return changePageHtml({ topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, // no way through the imports (code it cannot follow, as Rust): the parts' line the plan's picture draws
+    way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : lineStops(pic.line).map((s) => ({ title: s.title, id: null, changed: s.st === 'changed' })), appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
     size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
 }

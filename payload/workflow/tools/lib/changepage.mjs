@@ -184,7 +184,8 @@ export const BRIEF_CSS = 'main.brief{max-width:1080px;margin:0 auto;padding:26px
   'footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:30px;padding-top:14px;color:var(--muted)}main.brief a{color:var(--pick)}.back{font-size:13px;color:var(--pick);margin-left:12px}';
 
 // the change page's own blocks: the tiles, the line a request goes, the parts strip, what to look at; a step's rows and its chain
-export const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px}' +
+export const CHANGE_CSS = 'details.whyf{margin:8px 0 0;font-size:13px}details.whyf summary{cursor:pointer;color:var(--pick)}details.whyf p{margin:4px 0 0}' +
+  '.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px}' +
   '.tile h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600}.tile h3 b{color:var(--chgT);font-weight:600}.tile .was{color:var(--muted);margin:0;font-size:13.5px}.tile .down{color:var(--muted);margin:4px 0}.tile .now{margin:0;font-size:15.5px;font-weight:650}' +
   '.lineBox{overflow-x:auto}ol.line{display:flex;list-style:none;margin:0;padding:4px 0 2px}ol.line li{flex:1 1 0;min-width:110px;text-align:center;position:relative;padding:0 6px}' +
   'ol.line li+li::before{content:"";position:absolute;top:9px;right:50%;width:100%;height:2px;background:var(--line);z-index:0}ol.line a,ol.line span.s{color:var(--text);text-decoration:none;display:block;position:relative;z-index:1}ol.line b{font-size:13.5px;font-weight:600}' +
@@ -234,7 +235,7 @@ function stopsOf(d) {
   const byId = new Map(d.nodes.map((n) => [n.id, n]));
   if (d.path?.length) return { by: 'brief', stops: d.path.map((s) => ({ title: s.title, id: s.id, st: s.id ? (s.added ? 'new' : s.removed ? 'removed' : 'changed') : 'same' })) };
   if (!d.way || d.way.length < 2) return null;
-  return { by: 'code', stops: d.way.map((s) => ({ title: s.title, id: s.id, st: s.changed ? stOf(byId.get(s.id)) : 'same' })) };
+  return { by: 'code', stops: d.way.map((s) => ({ title: s.title, id: s.id, st: s.changed ? (s.id ? stOf(byId.get(s.id)) : 'changed') : 'same' })) };
 }
 
 /** What needs the owner's look, one line each: a file the plan did not name, a review finding, a broken rule, code that moved
@@ -245,7 +246,9 @@ export function looksOf(d) {
   const out = [];
   const notIn = app.filter((n) => n.unplanned);
   // a few files one line each; many, one line per part
-  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: titleOf(d, n), href: '#step=' + encodeURIComponent(n.id), id: n.id });
+  // (its title to its first comma, ten words at most: the step page says it all)
+  const brief1 = (t) => { const w = String(t).split(/[,;(]/)[0].trim().split(/\s+/); return w.slice(0, 10).join(' ') + (w.length > 10 || /[,;(]/.test(t) ? '…' : ''); };
+  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: brief1(titleOf(d, n)), href: '#step=' + encodeURIComponent(n.id), id: n.id });
   else for (const [p, ns] of notIn.reduce((m, n) => m.set(n.part, [...(m.get(n.part) ?? []), n]), new Map())) out.push({ pill: 'Not planned', cls: 'not', text: ns.length + ' files in ' + (name.get(p) ?? p), href: '#details=' + encodeURIComponent(ns[0].id), id: null });
   for (const f of d.findings) { const w = findingWords(f.text); out.push({ pill: w.pill, cls: w.pill === 'Fault' ? 'fault' : 'test', text: w.text, href: f.id ? '#details=' + encodeURIComponent(f.id) + (f.line ? '@' + f.line : '') : '#details', id: f.id ?? null }); }
   for (const l of d.links.filter((x) => x.bad)) out.push({ pill: 'Breaks a rule', cls: 'rule', text: cap(l.bad.why || l.bad.rule), href: '#details=' + encodeURIComponent(l.from), id: l.from });
@@ -307,7 +310,10 @@ export function figureHtml(f) {
     const top = Math.max(Math.abs(f.was), Math.abs(f.now)) || 1, w = (v) => Math.max(2, Math.round((Math.abs(v) / top) * 100));
     body = '<div class="bars">' + [['before', f.was, ''], ['now', f.now, ' now']].map(([l, v, c]) => '<div class="bar' + c + '"><small>' + l + '</small><span class="track"><i style="width:' + w(v) + '%"></i></span><b>' + esc(sayValue(v, f.unit)) + '</b></div>').join('') + '</div>';
   } else body = '<p class="was"><s>' + esc(sayValue(f.was, f.unit)) + '</s></p><div class="down">↓</div><p class="now">' + esc(sayValue(f.now, f.unit)) + '</p>';
-  return '<section class="tile fig' + (f.shape || ['range', 'picks', 'takes', 'size'].includes(f.kind) ? ' wide' : '') + '"><h3>' + esc(f.title) + '</h3>' + body + '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + '</p></section>';
+  return '<section class="tile fig' + (f.shape || ['range', 'picks', 'takes', 'size'].includes(f.kind) ? ' wide' : '') + '"><h3>' + esc(f.title) + '</h3>' + body +
+    // why it changed: the builder's words, behind a click
+    (f.why ? '<details class="whyf"><summary>Why it changed</summary><p>' + esc(f.why) + '</p></details>' : '') +
+    '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + (f.why ? " · why: the builder's" : '') + '</p></section>';
 }
 
 /** The brief, the page's first level, in this order and nothing else: the headline, what is different, where a request goes, how
@@ -330,7 +336,7 @@ function briefHtml(d) {
   // at most six figures, then how big it really is
   const figs = [...(d.figures ?? []).slice(0, 6), ...(d.size ? [d.size] : [])];
   if (figs.length || b.cards.length) h += '<h2>What is different</h2><div class="tiles">' + figs.map(figureHtml).join('') + b.cards.map((c) => '<section class="tile"><h3>' + esc(c.title) + (isNot(c) ? ' <b>· not planned</b>' : '') + '</h3>' +
-    (c.before ? '<p class="was">' + esc(c.before) + '</p><div class="down">↓</div>' : '') + (c.now ? '<p class="now">' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + (b.cards.length ? from((b.stale ? STALE : "The builder's words") + (figs.length ? ': the tiles without a tick' : '')) : '');
+    (c.before ? '<p class="was">' + esc(c.before) + '</p><div class="down">↓</div>' : '') + (c.now ? '<p class="now">' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + (b.cards.length ? from((b.stale ? STALE.replace(/\.$/, '') : "The builder's words") + (figs.length ? ': the tiles without a tick' : '')) : '');
   // where it goes: a line with a dot per stop, orange changed, green new, grey as before
   const way = stopsOf(d);
   if (way) h += '<h2>Where it goes</h2><div class="box lineBox"><ol class="line">' + way.stops.map((s) => '<li>' + (s.id ? '<a href="#step=' + encodeURIComponent(s.id) + '">' : '<span class="s">') +

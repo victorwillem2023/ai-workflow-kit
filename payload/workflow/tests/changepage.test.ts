@@ -154,7 +154,7 @@ describe('the change page', () => {
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nWhy: nope.ts | nothing\nCard: The total\nNow: It says 54, the receipt for the basket says 81.\nPath: You pay > The deal = deal.ts\nStep: deal.ts\nWhy: deal.ts|the deal sets the price\n');
     const why = picture(dir, { WORKFLOW_NO_OPEN: '1' });
     assert.equal(dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8')).nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts').why, 'the deal sets the price');
-    assert.match(why.stdout, /^brief: Why: nope\.ts names no file the plan left out$/m);
+    assert.match(why.stdout, /^brief: Why: nope\.ts names no figure, and no file the plan left out$/m);
     assert.doesNotMatch(why.stdout, /deal\.ts was not planned/, 'a Why: beside its Step, with no spaces round the bar, is read');
     assert.match(why.stdout, /^brief: Card "The total": 81 is in no value the change moved/m, 'a number past the cut is still checked');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
@@ -170,6 +170,13 @@ describe('the change page', () => {
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nName: GONE_MS | Nothing\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
     const fig = picture(dir, { WORKFLOW_NO_OPEN: '1' }, '--figures');
     assert.match(fig.stdout, /^figures: PAID_ITEMS \(src\/core\/deal\.ts\): new, 2 · You pay for$/m);
+    assert.match(fig.stdout, /^brief: a figure can say why it changed, behind a click: Why: PAID_ITEMS \| <one line>$/m, 'a figure with no why asks for one');
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nWhy: paid_items | the third one is free\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
+    const withWhy = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<details class="whyf"><summary>Why it changed<\/summary><p>the third one is free<\/p><\/details><p class="read">✓ read from the code · title: the builder's · why: the builder's<\/p>/, 'the figure\'s why behind a click, marked as the builder\'s');
+    assert.doesNotMatch(withWhy.stdout, /names no figure|a figure can say why/);
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nName: GONE_MS | Nothing\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
+    picture(dir, { WORKFLOW_NO_OPEN: '1' }, '--figures');
     assert.match(fig.stdout, /^brief: Name: GONE_MS names no value the change moved/m);
     assert.match(fig.stdout, /^brief: Card "The total": 81 is in no value the change moved/m);
     assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<section class="tile fig"><h3>You pay for<\/h3><div class="big">2<\/div>/);
@@ -255,6 +262,9 @@ describe('the change page', () => {
     const html = changePageHtml({ topic: 'big', nodes, parts: [{ part: 'src/core', name: 'Rules' }], totals: { files: 100, added: 3000, removed: 0 } });
     assert.doesNotMatch(html.replace(/<script[\s\S]*?<\/script>/g, ''), /line 0/, 'no line of a diff is on the page before a file is clicked');
     assert.equal(dataOf(html).nodes.length, 100);
+    // no way through the imports (Rust, say): the parts' line, a part the change touches marked changed
+    const parts2 = changePageHtml({ topic: 'rs', nodes: nodes.slice(0, 1), parts: [{ part: 'src/core', name: 'Rules' }], way: [{ title: 'Screens', id: null, changed: false }, { title: 'Our router', id: null, changed: true }] });
+    assert.match(parts2, /<h2>Where it goes<\/h2><div class="box lineBox"><ol class="line"><li><span class="s"><i class="dot same"><\/i><b>Screens<\/b><\/span><\/li><li><span class="s"><i class="dot changed"><\/i><b>Our router<\/b>/);
   });
 });
 
