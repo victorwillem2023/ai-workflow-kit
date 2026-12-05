@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.87.0**: **the paths a person cannot do without are walked in every phase.** The walks marked `"critical": true` in
+  `tests/smoke/` run in a prototype too, five at most (the rest wait for pilot, said in an advice line), on the app-starts
+  check: one that fails stops the gate in every phase. A request the page makes to another computer fails the walk, naming
+  the host (`starts.outside` lists the few it cannot do without, a map's tiles or a font). A walk that fails and then passes
+  with the same code goes on the flaky list; over a minute on a server, the gate names the slowest. At `/ship` in a prototype
+  a spec's `Test: walk <name>` must name a walk the gate really walks. After updating: a project with screens and no critical
+  walk is asked once which three to five things must always work; one with critical walks runs `npm run starts` once.
 - **4.86.0**: **the gate says when a change drifts from the style.** A `checks` entry, *style drift*, runs when a stylesheet or
   page under `src` changes: of the lines the change adds since the branch left main, it names each colour, font size, corner
   radius and gap outside the tokens file and `docs/STYLE.md`, with file and line, and the token when one already holds that
