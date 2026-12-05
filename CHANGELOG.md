@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.82.1**: **a layer rule's reach skips imports only for types.** With `"reach": true`, an `import type`, an
+  `export type ... from` and braces whose names are all `type` are not followed (nothing behind them is loaded), and a name from
+  outside that a reached file imports only for types is not a `forbidUse` failure; the file's own imports all still count. Braces
+  of types are followed when a tsconfig keeps them as a load (`verbatimModuleSyntax`, `erasableSyntaxOnly` and the like).
+  Nothing to do after updating: a chain that only went through types leaves the gate's output by itself.
 - **4.82.0**: **the gate guards the shape the tests used to guard.** A layer rule with `"reach": true` holds through other
   files too, and its failure names the chain (`phone/start.ts -> shared/x.ts -> screens/plan.ts`); a lazy `import()` is not
   followed, and an allowed front door's own imports are its own. Advice on the tests a change adds: one that reads a source file
