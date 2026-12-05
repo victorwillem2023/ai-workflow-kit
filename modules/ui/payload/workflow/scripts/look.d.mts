@@ -1,0 +1,17 @@
+export const KINDS: ('colour' | 'size' | 'radius' | 'gap')[];
+type Kind = 'colour' | 'size' | 'radius' | 'gap';
+export function normColour(c: string): string;
+export function lengths(value: string): number[];
+export function kindOf(prop: string): Kind | null;
+export function declarations(css: string): { prop: string; value: string; line: number }[];
+export function cssOfHtml(html: string): string;
+export type Tokens = Record<Kind, Map<string | number, string>>;
+export type StyleNumbers = { size: number[]; radius: number[]; gap: number[] };
+export function tokensOf(css: string): Tokens;
+export function styleNumbers(md: string): StyleNumbers;
+type Value = { value: string; uses: number; files: Set<string>; sameAs: string | null };
+type FileCount = { file: string; total: number; colour: number; size: number; radius: number; gap: number; first: number };
+export type LookResult = { kinds: Record<Kind, { token: number; scale: number; off: number; values: Map<string, Value> }>; files: FileCount[] };
+export function countLook(files: { path: string; css: string }[], opts: { tokens: Tokens; style: StyleNumbers; tokensPath: string }): LookResult;
+export function lookLines(result: LookResult, opts: { tokens: Tokens; style: StyleNumbers; scanned: number; folder: string; top?: number }): string;
+export const projectPath: (p: string) => string;

@@ -1,0 +1,65 @@
+// The style count (workflow/scripts/look.mjs): what the style allows, what the code uses, and the plain lines it prints.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { countLook, cssOfHtml, declarations, lookLines, styleNumbers, tokensOf } from '../../workflow/scripts/look.mjs';
+
+const TOKENS = `:root { --ink: #10261F; --paper: #fff; --r-s: 8px; --r-m: 14px; --s1: 4px; --s2: 8px; --s3: 1rem; }
+:root[data-theme='dark'] { --ink: #e4ebe7; }
+body { color: var(--ink); padding: var(--s2); }`;
+const STYLE = `# UI style\n\n## Type (3 sizes)\n\n| Name | Size | Voice |\n|---|---|---|\n| title | 20 | condensed |\n| body | 16 | normal |\n| caption | 12 | normal |\n\n## Shape\n\n- Radius: **8** (buttons), **14** (cards), **pill**.\n- Spacing: **4, 8, 16, 24**.\n`;
+
+describe('what the style allows', () => {
+  it('the tokens file gives its colours in both themes, and the radii and gaps its named variables hold', () => {
+    const t = tokensOf(TOKENS);
+    assert.deepEqual([...t.colour.keys()], ['#10261f', '#ffffff', '#e4ebe7'], 'short and upper-case hex are one colour');
+    assert.deepEqual([...t.radius.keys()], [8, 14]);
+    assert.deepEqual([...t.gap.keys()], [4, 8, 16], '1rem is 16 px');
+  });
+  it('STYLE.md gives the Size column of its Type table and the numbers on its Radius and Spacing lines', () => {
+    assert.deepEqual(styleNumbers(STYLE), { size: [12, 16, 20], radius: [8, 14], gap: [4, 8, 16, 24] });
+  });
+});
+
+describe('what the code uses', () => {
+  it('reads rem, brackets and "and" in STYLE.md, and leaves out the words in brackets after a radius', () => {
+    const md = '## Type\n\n| Name | Size |\n|---|---|\n| body | 1rem |\n| small | 0.875rem |\n\n- Radius: **8** (buttons, cards 12), 0.75rem\n- Spacing: multiples of 4 (4, 8, 16, 24), 1.5 and 3\n';
+    assert.deepEqual(styleNumbers(md), { size: [14, 16], radius: [8, 12], gap: [1.5, 3, 4, 8, 16, 24] });
+  });
+  it('a colour that is a token inside rgb(), and a url(#id), are not colours written out', () => {
+    const tokens = tokensOf(TOKENS), style = styleNumbers(STYLE);
+    const r = countLook([{ path: 'a.css', css: '.a { color: rgb(var(--ink) / 50%); fill: url(#fade); background: rgba(16, 38, 31, .5); }' }], { tokens, style, tokensPath: 'x' });
+    assert.deepEqual([...r.kinds.colour.values.keys()], ['rgba(16,38,31,.5)']);
+  });
+  it('reads declarations, not selectors, with their line', () => {
+    const d = declarations('a:hover {\n  color: red;\n  /* margin: 3px */\n  margin: 3px 0;\n}');
+    assert.deepEqual(d.map((x) => [x.prop, x.line]), [['color', 2], ['margin', 4]]);
+  });
+  it('reads an html page\'s style blocks and style attributes on their own lines', () => {
+    const css = cssOfHtml('<p>\n<b style="padding: 5px">x</b>\n<style>\n.a { gap: 7px }\n</style>');
+    assert.deepEqual(declarations(css).map((x) => [x.prop, x.line]), [['padding', 2], ['gap', 4]]);
+  });
+  it('counts what is off the style, says when a colour is a token written out, and ranks the files', () => {
+    const tokens = tokensOf(TOKENS), style = styleNumbers(STYLE);
+    const result = countLook([
+      { path: 'src/web/styles.css', css: TOKENS },
+      { path: 'src/web/a.css', css: '.a { color: #10261f; font-size: 13px; border-radius: 999px; padding: 6px 8px; margin: 0; }' },
+      { path: 'src/web/b.css', css: '.b { background: rgba(0, 0, 0, .3); font: 600 12px/1.4 var(--font); gap: var(--s2); border-radius: 3px; }' },
+      { path: 'src/web/c.css', css: '.c { color: var(--ink); }' },
+    ], { tokens, style, tokensPath: 'src/web/styles.css' });
+    assert.equal(result.kinds.colour.off, 2);
+    assert.equal(result.kinds.colour.values.get('#10261f')?.sameAs, '--ink');
+    assert.deepEqual([result.kinds.size.off, result.kinds.size.scale], [1, 1], '13 px is off; 12 px in the font shorthand is on the scale, 1.4 is a line height');
+    assert.deepEqual([result.kinds.radius.off, result.kinds.radius.scale], [1, 1], 'a pill is always allowed');
+    assert.deepEqual([result.kinds.gap.off, result.kinds.gap.scale], [1, 1], '6 px is off, 8 px on, 0 is nothing');
+    assert.deepEqual(result.files.map((f) => [f.file, f.total]), [['src/web/a.css', 3], ['src/web/b.css', 2]]);
+    const text = lookLines(result, { tokens, style, scanned: 4, folder: 'src' });
+    assert.match(text, /Font sizes: the style says 3 \(12, 16, 20\); the code also uses 1 other, 1 time\./);
+    assert.match(text, /1 of them are a token's value written out: use the token/);
+    assert.match(text, /src\/web\/a\.css: 3 \(1 colour, 1 size, 1 gap\)/);
+  });
+  it('says so when everything keeps to the style', () => {
+    const tokens = tokensOf(TOKENS), style = styleNumbers(STYLE);
+    const result = countLook([{ path: 'src/web/c.css', css: '.c { color: var(--ink); padding: 8px; }' }], { tokens, style, tokensPath: 'x' });
+    assert.match(lookLines(result, { tokens, style, scanned: 1, folder: 'src' }), /Every stylesheet keeps to the style\./);
+  });
+});
