@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.85.1**: **a layer rule's reach skips a package loaded only later.** With `"reach": true`, a package or Node module a
+  file loads only with `import()` is not a `forbidUse` or `forbidNode` failure, for any file the rule walks, as a project file
+  loaded later is not followed; one also imported now still counts, and without reach every own import counts as before. Nothing
+  to do after updating: such a line leaves the gate's output by itself.
 - **4.85.0**: **`/ui look`: a new project finds its Look with the owner in rounds.** At most five rounds, one board and one
   question each: three looks from the subject's own world on the same first screen; nudges (calmer or louder, warmer or
   cooler, rounder or sharper, more air or denser, or your own words); a proof on a list, a form, an empty state and an error,
