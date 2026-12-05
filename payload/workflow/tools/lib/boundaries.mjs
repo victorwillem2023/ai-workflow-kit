@@ -2,7 +2,8 @@
 // (a list of violation keys); only a violation not in the baseline fails the gate.
 // `reach: true`: not even through other files. The imports are followed file by file (what a file loads only later, `import()`,
 // is not, nor what it imports only for types, `import type`: neither is loaded with it; the file's own imports all count, as without
-// reach), and a violation names the chain that gets there.
+// reach, but a package loaded only later is not counted for any file, as a project file loaded later is not followed), and a
+// violation names the chain that gets there.
 import { matchesAny } from './glob.mjs';
 
 /** The files `from` reaches through its imports, lazy loads and type-only imports left out: file -> the chain from `from` to it (shortest first). */
@@ -41,11 +42,12 @@ export function findViolations(graph, rules) {
         if (to !== file && (!rule.reach || ownTypes.has(to) || matchesAny(to, rule.allow ?? []))) continue;
         // `forbidUse`: things from outside the project a folder may not name (`std::fs`, `express`), and what is under them
         // (with reach, a name another file only imports for its types is not loaded: `import type { Map } from 'maplibre-gl'`)
-        const typesOnly = (use) => rule.reach && to !== file && graph.typeUses?.get(to)?.has(use);
+        // (and with reach, a name loaded only later, `import('maplibre-gl')`, is no more loaded at start than a project file loaded later)
+        const notNow = (use) => rule.reach && ((to !== file && graph.typeUses?.get(to)?.has(use)) || graph.lazyUses?.get(to)?.has(use));
         for (const use of rule.forbidUse ? graph.uses?.get(to) ?? [] : []) {
-          if (!said.has(use) && !typesOnly(use) && rule.forbidUse.some((p) => use === p || use.startsWith(p + '::') || use.startsWith(p + '/'))) { said.add(use); add(use, [...chain, use]); }
+          if (!said.has(use) && !notNow(use) && rule.forbidUse.some((p) => use === p || use.startsWith(p + '::') || use.startsWith(p + '/'))) { said.add(use); add(use, [...chain, use]); }
         }
-        for (const mod of rule.forbidNode ? graph.nodeImports.get(to) ?? [] : []) if (!said.has(mod) && !typesOnly(mod)) { said.add(mod); add(mod, [...chain, mod]); }
+        for (const mod of rule.forbidNode ? graph.nodeImports.get(to) ?? [] : []) if (!said.has(mod) && !notNow(mod)) { said.add(mod); add(mod, [...chain, mod]); }
       }
     }
   }

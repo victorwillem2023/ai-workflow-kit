@@ -148,6 +148,18 @@ describe('layer boundaries', () => {
     assert.deepEqual(findViolations(g, [{ ...rule, allow: ['src/screens/plan.ts'] }]), [], 'an allowed front door: what is behind it is its own');
     assert.deepEqual(findViolations(g, [{ name: 'map later', from: 'src/phone/start.ts', forbid: ['src/phone/map.ts'], reach: true }]), []);
   });
+  it('with reach, a package or Node module loaded only later is not counted, for any file; one loaded now still is', () => {
+    const g = buildGraph(files({
+      'src/phone/start.ts': "import '../shared/card';\nimport '../shared/disk';\nimport '../shared/both';\nconst gl = () => import('maplibre-gl');",
+      'src/shared/card.ts': "import type { Map } from 'maplibre-gl';\nexport const load = () => import('maplibre-gl');",
+      'src/shared/disk.ts': "export const read = () => import('node:fs');",
+      'src/shared/both.ts': "import { readFileSync } from 'fs';\nexport const later = () => import('node:fs');",
+    }));
+    const rule = { name: 'phone stays apart', from: 'src/phone/start.ts', forbidUse: ['maplibre-gl'], forbidNode: true, reach: true };
+    assert.deepEqual(findViolations(g, [rule]).map(violationLine), ['phone stays apart: src/phone/start.ts -> src/shared/both.ts -> node:fs'], 'fs is loaded now by both.ts');
+    // without reach the file's own imports all count, a later one too, as before
+    assert.deepEqual(findViolations(g, [{ ...rule, reach: false }]).map(violationLine), ['phone stays apart: src/phone/start.ts imports maplibre-gl']);
+  });
   it('with reach, an import only for types is not followed, as the browser never loads it; one for a value still is', () => {
     const g = buildGraph(files({
       'src/phone/start.ts': "import type { Plan } from '../shared/plan';\nimport { type Route, type Stop } from '../shared/route';\nexport type { Pin } from '../shared/pin';\nimport { fit } from '../shared/fit';\nimport type { Kind } from '../screens/kind';",

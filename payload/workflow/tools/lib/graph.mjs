@@ -299,6 +299,7 @@ export function buildGraph(files, others = [], { aliases = [], keepBraces = fals
   const lazy = new Map(); // file -> the project files it only loads later (import())
   const types = new Map(); // file -> the project files it imports only for their types (`import type`), gone when the code runs
   const typeUses = new Map(); // file -> what it names from outside only for types (as written, and `node:` for a Node module)
+  const lazyUses = new Map(); // file -> what it loads from outside only later (`import('maplibre-gl')`; as written, and `node:` for a Node module)
   const link = (file, to) => { if (!importedBy.has(to)) importedBy.set(to, new Set()); importedBy.get(to).add(file); };
   for (const [file, text] of files) {
     const resolved = [];
@@ -321,15 +322,17 @@ export function buildGraph(files, others = [], { aliases = [], keepBraces = fals
     const outside = [];
     const later = new Set(lazyImportsOf(text, { keepBraces })), forTypes = new Set(typeImportsOf(text, { keepBraces }));
     const lazyTo = new Set(), nowTo = new Set(), typeTo = new Set(), valueTo = new Set(), typeOut = new Set(), valueNode = new Set();
+    const lazyOut = new Set(), nowNode = new Set();
     for (const spec of importsOf(text)) {
       if (isNodeModule(spec)) {
         const node = spec.startsWith('node:') ? spec : 'node:' + spec;
         nodes.push(node); outside.push(spec);
         if (forTypes.has(spec)) typeOut.add(spec).add(node); else valueNode.add(node).add(node.slice(5)); // both spellings
+        if (later.has(spec)) lazyOut.add(spec).add(node); else if (!forTypes.has(spec)) nowNode.add(node).add(node.slice(5));
         continue;
       }
       const to = resolveImport(file, spec, known, aliases);
-      if (!to) { if (!spec.startsWith('.')) { outside.push(spec); if (forTypes.has(spec)) typeOut.add(spec); } continue; }
+      if (!to) { if (!spec.startsWith('.')) { outside.push(spec); if (forTypes.has(spec)) typeOut.add(spec); if (later.has(spec)) lazyOut.add(spec); } continue; }
       resolved.push(to);
       if (later.has(spec)) lazyTo.add(to); else nowTo.add(to);
       if (forTypes.has(spec)) typeTo.add(to); else valueTo.add(to);
@@ -341,11 +344,13 @@ export function buildGraph(files, others = [], { aliases = [], keepBraces = fals
     if (lazyTo.size) lazy.set(file, lazyTo);
     if (typeTo.size) types.set(file, typeTo);
     if (typeOut.size) typeUses.set(file, typeOut);
+    for (const node of nowNode) lazyOut.delete(node); // a Node module also loaded now, under its other spelling
+    if (lazyOut.size) lazyUses.set(file, lazyOut);
     uses.set(file, outside);
     imports.set(file, resolved);
     nodeImports.set(file, nodes);
   }
-  return { files, known, imports, nodeImports, importedBy, uses, lazy, types, typeUses };
+  return { files, known, imports, nodeImports, importedBy, uses, lazy, types, typeUses, lazyUses };
 }
 
 // Tests reached from the changed files through any chain of imports.

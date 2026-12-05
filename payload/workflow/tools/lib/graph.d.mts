@@ -12,6 +12,8 @@ export interface Graph {
   types?: Map<string, Set<string>>;
   /** what each file names from outside only for types, as written (and `node:x` for a Node module) */
   typeUses?: Map<string, Set<string>>;
+  /** what each file loads from outside only later (`import('maplibre-gl')`), as written (and `node:x` for a Node module) */
+  lazyUses?: Map<string, Set<string>>;
 }
 export function importsOf(text: string): string[];
 export function lazyImportsOf(text: string, opts?: { keepBraces?: boolean }): string[];
