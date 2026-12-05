@@ -70,8 +70,8 @@ const CODE_NAME = /\x60[^\x60]+\x60|\b[a-z][\w-]*\.(?:[mc]?[jt]sx?|rs|py|go|css|
  * names: [code names the written lines use] }.
  */
 export function briefOf(text, spec) {
-  const cards = [], named = [], whys = [];
-  let headline = null;
+  const cards = [], named = [], whys = [], tries = [];
+  let headline = null, open = null;
   // the sections (a rule, a strip, the path, the steps: lib/briefsteps.mjs) come after the cards, and are theirs
   const all = String(text ?? ''), at = sectionsAt(all), sections = briefSections(all);
   for (const l of (at < 0 ? all : all.slice(0, at)).split(/\r?\n/)) {
@@ -95,6 +95,14 @@ export function briefOf(text, spec) {
   const kept = cards.filter((c) => c.title || c.before || c.now);
   // why a file the plan did not name is in the change: its file, then one line; anywhere, beside its Step too
   for (const l of all.split(/\r?\n/)) { const w = /^\s*why\s*:\s*(.*?)\s*\|\s*(.*?)\s*$/i.exec(l); if (w && w[1] && w[2]) whys.push({ file: w[1], t: w[2] }); }
+  // how the owner tries it, anywhere too: where to open it, then a step each, what to do | what should appear (the first bar)
+  for (const l of all.split(/\r?\n/)) {
+    const m = /^\s*(open|try)\s*:\s*(.*?)\s*$/i.exec(l);
+    if (!m?.[2]) continue;
+    if (m[1].toLowerCase() === 'open') { open = m[2]; continue; }
+    const bar = m[2].indexOf('|');
+    tries.push(bar < 0 ? { do: m[2], see: '' } : { do: m[2].slice(0, bar).trim(), see: m[2].slice(bar + 1).trim() });
+  }
   // the word limits (a card's title and values six words each, a step's sentence and its before ten): longer is said at the
   // hand-over and shown cut
   const long = [], words = (t) => (t.match(/\S+/g) ?? []).length;
@@ -103,11 +111,13 @@ export function briefOf(text, spec) {
   // (a value cut keeps its whole text in full, for the check of its numbers)
   for (const c of kept) { const full = { before: c.before, now: c.now }; c.title = cut(c.title, 6, 'Card:'); c.before = cut(c.before, 6, 'Before:'); c.now = cut(c.now, 6, 'Now:'); if (c.before !== full.before || c.now !== full.now) c.full = full; }
   for (const st of sections.steps) for (const r of st.rows) { r.t = cut(r.t, 10, 'a step'); r.before = cut(r.before, 10, "a step's before"); }
+  for (const t of tries) { t.do = cut(t.do, 14, 'Try:'); t.see = cut(t.see, 10, "Try:'s what should appear"); }
+  if (tries.length > 3) long.push('Try: ' + tries.length + ' lines, at most 3: the page shows the first three');
   const cardWords = kept.reduce((n, c) => n + words(c.title) + words(c.before) + words(c.now), 0);
   if (cardWords > 60) long.push('the cards have ' + cardWords + ' words, at most 60: say less, or leave it to the figures');
-  const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now]), ...named.map((x) => x.t).filter(Boolean), sectionWords(sections)].join('\n');
+  const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now]), ...named.map((x) => x.t).filter(Boolean), ...tries.flatMap((t) => [t.do, t.see]), sectionWords(sections)].join('\n');
   const any = sections.rules.length + sections.strips.length + sections.steps.length + (sections.path ? 1 : 0);
-  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0 || named.length > 0 || whys.length > 0, cards: kept, named, whys, long, sections, names: [...new Set(written.match(CODE_NAME) ?? [])] };
+  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0 || named.length > 0 || whys.length > 0 || tries.length > 0 || !!open, cards: kept, named, whys, tries: tries.slice(0, 3), open, long, sections, names: [...new Set(written.match(CODE_NAME) ?? [])] };
 }
 
 /** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, cut to about 90 characters;
@@ -184,7 +194,8 @@ export const BRIEF_CSS = 'main.brief{max-width:1080px;margin:0 auto;padding:26px
   'footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:30px;padding-top:14px;color:var(--muted)}main.brief a{color:var(--pick)}.back{font-size:13px;color:var(--pick);margin-left:12px}';
 
 // the change page's own blocks: the tiles, the line a request goes, the parts strip, what to look at; a step's rows and its chain
-export const CHANGE_CSS = 'details.whyf{margin:8px 0 0;font-size:13px}details.whyf summary{cursor:pointer;color:var(--pick)}details.whyf p{margin:4px 0 0}' +
+export const CHANGE_CSS = '.box.tryit{border-color:var(--pick)}.box.tryit .open{margin:0 0 8px}.box.tryit .open b{margin-right:6px}ol.try{margin:0;padding-left:22px}ol.try li{margin:6px 0}ol.try li span{margin-right:8px}ol.try li b{font-weight:600}ol.try li b::before{content:"→ ";color:var(--muted);font-weight:400}ol.try li.own{color:var(--muted)}' +
+  'details.whyf{margin:8px 0 0;font-size:13px}details.whyf summary{cursor:pointer;color:var(--pick)}details.whyf p{margin:4px 0 0}' +
   '.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px}' +
   '.tile h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600}.tile h3 b{color:var(--chgT);font-weight:600}.tile .was{color:var(--muted);margin:0;font-size:13.5px}.tile .down{color:var(--muted);margin:4px 0}.tile .now{margin:0;font-size:15.5px;font-weight:650}' +
   '.lineBox{overflow-x:auto}ol.line{display:flex;list-style:none;margin:0;padding:4px 0 2px}ol.line li{flex:1 1 0;min-width:110px;text-align:center;position:relative;padding:0 6px}' +
@@ -316,7 +327,18 @@ export function figureHtml(f) {
     '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + (f.why ? " · why: the builder's" : '') + '</p></section>';
 }
 
-/** The brief, the page's first level, in this order and nothing else: the headline, what is different, where a request goes, how
+/** Try it, before saying done: where to open it, the builder's Try: steps with what should appear (three at most; the hand-over
+ * message gives the same), and the owner's own values last; none written: said. */
+function tryHtml(b) {
+  const steps = b.tries ?? [];
+  const open = b.open ? (/^https?:\/\//i.test(b.open) ? '<a href="' + esc(b.open) + '" target="_blank" rel="noopener">' + esc(b.open) + '</a>' : '<code>' + esc(b.open) + '</code>') : '';
+  let h = '<h2>Try it</h2><div class="box tryit">' + (open ? '<p class="open"><b>Open</b> ' + open + '</p>' : '');
+  if (!steps.length) return h + '<p class="quiet">No steps to try were written. Ask for two or three before you say done.</p></div>';
+  return h + '<ol class="try">' + steps.map((s) => '<li><span>' + esc(cap(s.do)) + '</span>' + (s.see ? ' <b>' + esc(cap(s.see)) + '</b>' : '') + '</li>').join('') +
+    '<li class="own"><span>With your own values</span> <b>Does it do what you expect?</b></li></ol><p class="from">the builder\'s words</p></div>';
+}
+
+/** The brief, the page's first level, in this order and nothing else: the headline, how to try it, what is different, where a request goes, how
  * much of the app, what to look at, and the way to every file and the code (#details). Every figure is drawn from the code;
  * what the builder wrote is marked as theirs. */
 function briefHtml(d) {
@@ -331,6 +353,7 @@ function briefHtml(d) {
     (!b.wrote ? '<p class="from">' + (b.from === 'plan' ? '<span class="pill plan">From the plan</span> ' : '') + 'No brief was written. This is read from the code.</p>' :
       from(b.from === 'brief' ? (b.stale ? STALE : "the builder's words") : b.from === 'plan' ? 'From the plan, written before the build' : '')) +
     (b.names.length ? '<p class="warn">The written lines use names from the code (' + esc(b.names.join(', ')) + '): this page is meant to be read without them.</p>' : '');
+  h += tryHtml(b);
   // what is different: the figures, then the builder's cards as tiles, Before small over Now (no sentences from the plan)
   const isNot = (c) => c.files.some((f) => app.some((n) => n.unplanned && (n.path === f || n.path.endsWith('/' + f))));
   // at most six figures, then how big it really is

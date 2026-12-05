@@ -89,6 +89,20 @@ describe('the change page', () => {
     assert.doesNotMatch(html, /title="[^"]*(?:Not this|both read it)/i, 'only the file\'s own line under Files that change, and never a line naming two');
     assert.match(html, /<li><i class="fd changed"><\/i>View\.ts <small>src\/web\/view\.ts<\/small><\/li>/, 'the files folded, the plain title first');
   });
+  it('says how to try it first: the builder\'s Try: lines, three at most, the owner\'s own values last; none written, said', () => {
+    const dir = project();
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n');
+    const none = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.match(none.stdout, /^brief: nothing to try on the page: Try: <what to type or click> \| <what should appear>, two or three$/m);
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<h2>Try it<\/h2><div class="box tryit"><p class="quiet">No steps to try were written\. Ask for two or three before you say done\.<\/p><\/div>/);
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\nStep: total.ts\nOpen: http://127.0.0.1:5174/basket\nTry: three items | "54" shows\nTry: an empty basket | 0 | not 3\nTry: two | 2\nTry: four | 4\n');
+    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.doesNotMatch(r.stdout, /nothing to try/);
+    const html = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
+    assert.match(html, /<p class="open"><b>Open<\/b> <a href="http:\/\/127\.0\.0\.1:5174\/basket"/);
+    assert.match(html, /<ol class="try"><li><span>Three items<\/span> <b>&quot;54&quot; shows<\/b><\/li><li><span>An empty basket<\/span> <b>0 | not 3<\/b><\/li><li><span>Two<\/span> <b>2<\/b><\/li><li class="own"><span>With your own values<\/span>/, 'read after a Step: too; three steps at most, the owner\'s own values last');
+    assert.match(r.stdout, /^brief: too long, shown cut: Try: 4 lines, at most 3/m, 'a fourth step is said');
+  });
   it('makes no page when nothing changed against main, and says so in one line', () => {
     const dir = project();
     git(dir, 'checkout', '-q', '--', '.'); git(dir, 'clean', '-qfd', 'src'); git(dir, 'reset', '-q', '--hard');

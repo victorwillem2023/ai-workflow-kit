@@ -379,6 +379,7 @@ function changeData() {
   const low = (s) => String(s ?? '').toLowerCase(), figWhy = (f) => brief.whys.find((x) => [f.name, f.key].some((k) => k && low(x.file) === low(k)));
   figures.forEach((f, i) => { const w = figWhy(f); if (!w) return; whyUsed.add(w); if (i < 6) f.why = w.t; else console.log('brief: Why: ' + w.file + ' names a figure past the first six, which the page does not draw'); });
   for (const w of brief.whys) if (!whyUsed.has(w)) console.log('brief: Why: ' + w.file + ' names no figure, and no file the plan left out');
+  if (brief.wrote && !brief.tries.length) console.log('brief: nothing to try on the page: Try: <what to type or click> | <what should appear>, two or three');
   if (brief.wrote && figures.length && !figures.some((f) => f.why) && !figures.slice(0, 6).some(figWhy)) console.log('brief: a figure can say why it changed, behind a click: Why: ' + figures[0].name + ' | <one line>');
   // how big it really is: every file of the change by kind, the binary and generated ones too
   const size = sizeOf(rows.map(([a, d, f]) => ({ path: f, added: Number(a) || 0, removed: Number(d) || 0, binary: a === '-' })), { isApp: ownFile, isTest, isCode, isMade: (f) => GENERATED.test(f) });

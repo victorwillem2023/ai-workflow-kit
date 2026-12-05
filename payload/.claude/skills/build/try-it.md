@@ -62,7 +62,7 @@ On "details" only: the edge cases with what each gives (the spec's cases and the
 printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`).
 
 Before sending: write the change page in plain words, `workflow/specs/<topic>.brief.txt` (form: tools README,
-*picture*; a `Step:` per changed app file, a `Why:` per file the plan did not name; six words a card value, ten a step), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
+*picture*; a `Step:` per changed app file, a `Why:` per file the plan did not name; `Open:` and `Try:` repeat *Open* and *Try this* (not its last step: the page adds it); six words a card value, ten a step), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
 clash, rerun; the card goes to *Waiting for your check*; a Watch `verdict:` goes in the message).
 
 ### Feedback that comes from the orchestrator
