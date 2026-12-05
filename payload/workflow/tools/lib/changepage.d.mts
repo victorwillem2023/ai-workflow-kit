@@ -8,7 +8,7 @@ export function findingWords(text: string | null | undefined): { text: string; p
 /** What needs the owner's look on the first page, one line each. */
 export function looksOf(d: ChangeData & { nodes: ChangeNode[]; links: NonNullable<ChangeData['links']>; findings: NonNullable<ChangeData['findings']>; parts: NonNullable<ChangeData['parts']> }): { pill: string; cls: string; text: string; href: string; id: string | null }[];
 export interface Verdict { word: 'Fits' | 'Watch'; text: string }
-export function planPageHtml(input: { topic: string; verdict?: Verdict | null; intro?: string; mermaid?: string | null; inside?: { title: string; mermaid: string } | null; facts?: string[]; files?: { path: string; fresh?: boolean; gone?: boolean }[] }): string;
+export function planPageHtml(input: { topic: string; headline?: string | null; verdict?: Verdict | null; line?: { title: string; sub: string; st: 'changed' | 'same' }[]; parts?: { name: string; files: { title: string; st: 'changed' | 'new' | 'removed' }[] }[]; untouched?: string[]; looks?: { pill: string; cls?: string; text: string }[]; mermaid?: string | null; inside?: { title: string; mermaid: string } | null; files?: { title: string; path: string; st: 'changed' | 'new' | 'removed' }[] }): string;
 export interface ChangeNode { id: string; path: string; part: string; kind: 'added' | 'changed' | 'removed' | 'affected'; added: number; removed: number; app?: boolean; unplanned?: boolean; what?: string; why?: string; lines: Line[] | null }
 export interface ChangeData {
   topic: string; verdict?: Verdict | null; brief?: Brief; appParts?: number; appPartNames?: { part: string; name: string }[]; planned?: boolean; reader?: boolean;

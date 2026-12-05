@@ -1,9 +1,10 @@
 // The pages the owner sees without asking, one standalone HTML file each (lib/showpage.mjs opens it): everything inline, no
 // network. The change page (npm run picture -- <topic> --built, and every hand-over): the session's real diff as a
-// graph of files grouped by the app's parts, added green, changed orange, removed red, and the files that use a changed one grey;
+// graph of files grouped by the app's parts, added green, changed orange, removed violet, and the files that use a changed one grey;
 // the imports as arrows, a link a project rule forbids red with the rule's reason; a click on a file shows its before and after
 // (unified or side by side, only the changed stretches open); the review's findings pinned to their files. The plan page
-// (npm run picture -- <topic>): the plan's picture as drawn by lib/diagram.mjs, with its verdict and facts. Pure: data in, HTML out.
+// (npm run picture -- <topic>): in the same look, the plan's End state, its verdict, the way a request goes, the parts with a
+// dot per file and what to look at; the diagram (lib/diagram.mjs) and the files folded. Pure: data in, HTML out.
 import { briefSections, sectionsAt, sectionWords } from './briefsteps.mjs';
 import { diagramSvg } from './diagram.mjs';
 import { sayValue } from './figures.mjs';
@@ -148,15 +149,26 @@ export const shell = (title, css, body, script = '') => '<!doctype html><html la
   '<title>' + esc(title) + '</title><style>' + CSS + css + '</style></head><body>' + body + (script ? '<script>' + script + '</script>' : '') + '</body></html>\n';
 const verdictHtml = (v) => (v ? '<span><span class="verdict ' + esc(v.word) + '">' + esc(v.word) + '</span>' + esc(v.text) + '</span>' : '');
 
-/** The plan's picture as a page: { topic, verdict, intro, mermaid, inside: { title, mermaid }, facts, files: [{ path, fresh, gone }] }. */
-export function planPageHtml({ topic, verdict = null, intro = '', mermaid = null, inside = null, facts = [], files = [] }) {
+/** The plan's picture as a page, in the change page's look: the plan's End state as the headline, the verdict, the way a
+ * request goes, the app's parts with a dot per planned file, what to look at; the diagram and the files folded under it.
+ * { topic, headline, verdict, line: [{ title, sub, st }], parts: [{ name, files: [{ title, st }] }], untouched: [name],
+ * looks: [{ pill, cls, text }], mermaid, inside: { title, mermaid }, files: [{ title, path, st }] } */
+export function planPageHtml({ topic, headline = null, verdict = null, line = [], parts = [], untouched = [], looks = [], mermaid = null, inside = null, files = [] }) {
   const svg = (m) => diagramSvg(m) ?? '<pre>' + esc(m) + '</pre>';
-  const body = '<header><h1>What ' + esc(topic) + ' changes, as planned</h1>' + verdictHtml(verdict) + '</header>' +
-    '<main class="plan"><p class="quiet">' + esc(intro) + '</p>' + (mermaid ? '<figure>' + svg(mermaid) + '</figure>' : '') +
-    (inside ? '<h2>' + esc(inside.title) + '</h2><figure>' + svg(inside.mermaid) + '</figure>' : '') +
-    '<ul class="list">' + facts.map((f) => '<li>' + inline(f) + '</li>').join('') + '</ul>' +
-    (files.length ? '<h2>The files (' + files.length + ')</h2><ul class="list">' + files.map((f) => '<li><code>' + esc(f.path) + '</code> ' + (f.fresh ? '(new)' : f.gone ? '(deleted)' : '(changes)') + '</li>').join('') + '</ul>' : '') + '</main>';
-  return shell('Plan: ' + topic, '', body);
+  let h = '<main class="brief"><div class="eyebrow">' + esc(topic) + ' · the plan</div><h1>' + esc(headline ? cap(headline) : 'What ' + topic + ' changes') + '</h1>' +
+    '<p class="from">From the plan, before anything is built</p>' +
+    (verdict ? '<p class="say"><span class="pill ' + (verdict.word === 'Fits' ? 'new' : '') + '">' + esc(verdict.word) + '</span> ' + esc(cap(verdict.text)) + '</p>' : '');
+  if (line.length > 1) h += '<h2>Where it goes</h2><div class="box lineBox"><ol class="line">' + line.map((s) => '<li><span class="s"><i class="dot ' + s.st + '"></i><b>' + esc(cap(s.title)) + '</b>' + (s.sub ? '<br><small class="quiet">' + esc(s.sub) + '</small>' : '') + '</span></li>').join('') + '</ol></div>';
+  if (parts.length) {
+    const room = Math.max(1, 7 - parts.length), named = untouched.length <= room ? untouched : untouched.slice(0, room - 1), rest = untouched.length - named.length;
+    h += '<h2>How much of the app<span class="legend2"><i style="background:var(--chg)"></i>a changed file<i style="background:var(--add)"></i>a new file</span></h2><div class="parts">' +
+      parts.map((p) => '<div class="part on"><b>' + esc(p.name) + '</b>' + p.files.map((f) => '<a class="fd ' + f.st + '" title="' + esc(f.title) + '"></a>').join('') + '</div>').join('') +
+      named.map((n) => '<div class="part"><b>' + esc(n) + '</b><small>untouched</small></div>').join('') + (rest ? '<div class="part"><b>' + rest + ' more parts</b><small>untouched</small></div>' : '') + '</div>';
+  }
+  if (looks.length) h += '<h2 class="look">' + looks.length + ' to look at</h2><div class="looks">' + looks.map((l) => '<a class="item"><span class="pill ' + (l.cls ?? '') + '">' + esc(l.pill) + '</span><span>' + esc(l.text) + '</span></a>').join('') + '</div>';
+  if (mermaid) h += '<details class="more"><summary>The parts and the links between them</summary><figure>' + svg(mermaid) + '</figure>' + (inside ? '<h3>' + esc(inside.title) + '</h3><figure>' + svg(inside.mermaid) + '</figure>' : '') + '<p class="from">An arrow: that part needs the one it points to. Orange: changes. Green: new. Red: breaks one of the project\'s rules.</p></details>';
+  if (files.length) h += '<details class="more"><summary>The files (' + files.length + ')</summary><ul class="files">' + files.map((f) => '<li><i class="fd ' + f.st + '"></i>' + esc(cap(f.title)) + ' <small>' + esc(f.path) + '</small></li>').join('') + '</ul></details>';
+  return shell('Plan: ' + topic, BRIEF_CSS + CHANGE_CSS + 'details.more{margin-top:26px}details.more summary{cursor:pointer;color:var(--pick)}details.more figure{overflow-x:auto}ul.files{list-style:none;padding:0}ul.files li{padding:4px 0}ul.files small{color:var(--muted);margin-left:6px}i.fd{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:var(--chg)}i.fd.new{background:var(--add)}i.fd.removed{background:transparent;border:2px solid var(--del)}p.say .pill{margin-right:4px}', h + '</main>');
 }
 
 

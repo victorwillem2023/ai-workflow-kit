@@ -22,7 +22,7 @@ import { dirname, join, resolve } from 'node:path';
 import { buildGraph, projectAliases } from './lib/graph.mjs';
 import { findViolations } from './lib/boundaries.mjs';
 import { doorRules } from './lib/seams.mjs';
-import { resolvePath, specFiles } from './lib/claims.mjs';
+import { resolvePath, specFiles, specSection } from './lib/claims.mjs';
 import { extendsLineOf } from './lib/extends.mjs';
 import { appPicture, changePicture, extendsOf, flowSteps, names, partName, partOf, stepOf } from './lib/picture.mjs';
 import { codeTest } from './lib/lang.mjs';
@@ -192,12 +192,47 @@ if (pic.line) console.log('line: ' + pic.line);
 // its page, opened where the owner looks: in a session with Orca its own browser tab, else the browser (lib/showpage.mjs)
 const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && resolve(root) !== main ? root : null;
 const html = join(main, 'workflow/specs', topic + (built ? '.change.html' : '.picture.html'));
-const pageOf = built ? changeData() : pic.mermaid ? planPageHtml({ topic, verdict: pic.verdict, mermaid: pic.mermaid, inside: pic.inside, facts: pic.facts, files: pageFiles,
-  intro: "Made from the plan, before anything is built. An arrow: that part needs the one it points to. Orange: changes. Green: new. Red: breaks one of the project's rules." }) : null;
+const pageOf = built ? changeData() : pic.mermaid ? planPageHtml(planData()) : null;
 if (pageOf) { writeFileSync(html, pageOf); console.log(args.includes('--no-open') ? 'page: ' + html : showPage(html, { session })); }
 else { rmSync(html, { force: true }); console.log('page: none, ' + (built ? 'nothing changed against ' + MAIN + ' yet' : 'no part of the app changes')); }
 for (const f of pic.facts) console.log('  ' + f);
 
+/** The plan's page in the change page's look (lib/changepage.mjs planPageHtml): each file by the words the spec gives it (or its
+ * opening comment, or its name), the parts with a dot per file, the way a request goes, and what to look at. */
+function planData() {
+  const cap1 = (t) => (t ? t[0].toUpperCase() + t.slice(1) : t);
+  const st = (f) => (f.gone ? 'removed' : f.fresh ? 'new' : 'changed');
+  // the spec's own words for a file: "- \`src/a.ts\`: what it does" (its first eight words)
+  // the spec's own words for a file, from its line under "Files that change" ("- \x60src/a.ts\x60: what it does"), its first eight
+  // words; a line naming two files says neither alone
+  // (the same section the files are read from, lib/claims.mjs; a note with no headings is its own section)
+  const section = specSection(spec, 'Files that change', Infinity) || (/^##\s/m.test(spec ?? '') ? '' : spec ?? '');
+  const specWords = (f) => {
+    // a line names it by its path, or any end of it (\x60core/total.ts\x60, \x60total.ts\x60)
+    const names = (x) => (x.match(/\x60([^\x60]+)\x60/g) ?? []).some((t) => { t = t.slice(1, -1); return f === t || f.endsWith('/' + t); });
+    const l = section.split(/\r?\n/).find((x) => /^\s*[-*]\s/.test(x) && names(x));
+    if (!l || (l.match(/\x60[^\x60]+\x60/g) ?? []).length > 1) return null;
+    const w = /\x60[^\x60]+\x60\s*[:—–-]\s*(.+)$/.exec(l)?.[1]?.trim();
+    return w && !/^(changes?|changed|new|edited|deleted|removed|updated|added)\.?$/i.test(w) ? w.split(/\s+/).slice(0, 8).join(' ') + (w.split(/\s+/).length > 8 ? '…' : '') : null;
+  };
+  const opening = (f) => { const t = read(f); return t ? openingWords(t.split('\n').map((l) => ['+', l])) : null; };
+  const titleOf = (f) => specWords(f) || opening(f) || f.slice(f.lastIndexOf('/') + 1);
+  const files = pageFiles.map((f) => ({ path: f.path, title: titleOf(f.path), st: st(f), app: ownFile(f.path) }));
+  const touched = [...new Set(files.filter((f) => f.app).map((f) => partOf(f.path)))];
+  const parts = touched.map((p) => ({ name: partName(p, partNames), files: files.filter((f) => f.app && partOf(f.path) === p).map((f) => ({ title: cap1(f.title), st: f.st })) }));
+  const untouched = [...new Set(codeFiles.map(partOf))].filter((p) => !touched.includes(p)).map((p) => partName(p, partNames));
+  // the way a request goes, from the picture's line: a part in brackets is one it changes, its steps after the colon
+  const line = (pic.line ?? '').split(' → ').filter(Boolean).map((s) => { const m = /^\[(.+?)(?::\s*(.+))?\]$/.exec(s); const sub = m?.[2]?.split(/\s+/); return m ? { title: m[1], sub: sub ? sub.slice(0, 6).join(' ') + (sub.length > 6 ? '…' : '') : '', st: 'changed' } : { title: s, sub: '', st: 'same' }; });
+  // what to look at: a broken rule, a file that is costly to change, two parts that need each other
+  const looks = [
+    ...wrong.map((v) => ({ pill: 'Breaks a rule', cls: 'rule', text: cap1(whyOf.get(v.rule) || 'a link from ' + partName(partOf(v.file), partNames) + ' to ' + partName(partOf(v.target), partNames)) })),
+    ...hot.map((x) => ({ pill: x.changes ? 'Often changed' : 'Near its size limit', cls: 'not', text: cap1(titleOf(x.file)) + ': ' + (x.changes ? x.changes + ' times in 3 months' : x.lines + ' lines of ' + x.max) })),
+    ...pic.facts.filter((f) => / need each other/.test(f)).map((f) => ({ pill: 'Tied together', cls: 'not', text: f.replace(/\*\*/g, '').replace(/\s*\(.*$/, '').replace(/\.$/, '') })),
+    // a new kind of thing, a new part, the last code of one gone: said once each
+    ...pic.facts.filter((f) => /^(It adds |It starts something|It changes what all|A new part|It removes the last code)/.test(f)).map((f) => ({ pill: 'Also', cls: 'test', text: f.replace(/\*\*/g, '').replace(/\.$/, '') })),
+  ];
+  return { topic, headline: briefOf(null, spec).headline, verdict: pic.verdict, line, parts, untouched, looks, mermaid: pic.mermaid, inside: pic.inside, files };
+}
 /** The change page's data, from the real diff against main (lib/changepage.mjs), as HTML; null when nothing changed. */
 function changeData() {
   const raw = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 }); } catch { return ''; } };

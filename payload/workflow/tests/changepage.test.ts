@@ -77,6 +77,18 @@ describe('the change page', () => {
     assert.ok(d.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').lines.some((l: string[]) => l[0] === '+' && l[1].includes(HOSTILE)));
     assert.doesNotMatch(html, /<(?:link|img)[^>]+(?:src|href)="https?:/, 'nothing is loaded from the internet');
   });
+  it('draws the plan in the same look: its End state, the parts with a dot per file by the spec\'s words, the diagram and files folded', () => {
+    const dir = project();
+    put(dir, 'workflow/specs/plan.md', 'End state: the basket and the receipt agree. This spec: is it\n## Beside\n- \x60src/core/total.ts\x60: not this\n## Files That Change (3)\n- \x60core/total.ts\x60: the basket total, counted once\n- \x60src/web/basket.ts\x60 and \x60src/data/store.ts\x60: both read it\n- \x60src/core/fresh.ts\x60: changes\n- \x60src/web/view.ts\x60\n');
+    const r = spawnSync(process.execPath, ['workflow/tools/picture.mjs', 'plan'], { cwd: dir, env: { ...ENV, WORKFLOW_NO_OPEN: '1' }, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const html = readFileSync(join(dir, 'workflow/specs/plan.picture.html'), 'utf8');
+    assert.match(html, /<h1>The basket and the receipt agree\.<\/h1><p class="from">From the plan, before anything is built<\/p>/);
+    assert.match(html, /<div class="part on"><b>Prices<\/b><a class="fd changed" title="The basket total, counted once"><\/a><a class="fd new" title="Fresh\.ts"><\/a><\/div>/, 'a file by the spec\'s words; "changes" says nothing, so its name');
+    assert.match(html, /<details class="more"><summary>The parts and the links between them<\/summary>/, 'the diagram folded');
+    assert.doesNotMatch(html, /title="[^"]*(?:Not this|both read it)/i, 'only the file\'s own line under Files that change, and never a line naming two');
+    assert.match(html, /<li><i class="fd changed"><\/i>View\.ts <small>src\/web\/view\.ts<\/small><\/li>/, 'the files folded, the plain title first');
+  });
   it('makes no page when nothing changed against main, and says so in one line', () => {
     const dir = project();
     git(dir, 'checkout', '-q', '--', '.'); git(dir, 'clean', '-qfd', 'src'); git(dir, 'reset', '-q', '--hard');

@@ -81,11 +81,12 @@ export function codeLike(text) {
 if (!chrome) found.push('words and fit: not checked, no Chrome found (CHROME=<path>)');
 else for (const page of pages) {
   const html = readFileSync(page, 'utf8'), data = JSON.parse(/<script[^>]*\bid="data"[^>]*>([\s\S]*?)<\/script>/.exec(html)?.[1] ?? 'null');
-  if (!data) { found.push(page + ': no change page data in it'); continue; }
+  // a page without the change page's data (the plan's picture, the board, the trouble map): its one view; a change page needs it
+  if (!data && /\.change\.html$/.test(page)) { found.push(page + ': no change page data in it'); continue; }
   const copy = join(tmp, 'probe.html');
   writeFileSync(copy, html.replace(/<\/body>/i, PROBE + '</body>'));
-  const steps = (data.nodes ?? []).filter((n) => n.app && n.kind !== 'affected').map((n) => n.id);
-  const name = page.replace(/^.*[\\/]/, '').replace(/\.change\.html$/, '');
+  const steps = (data?.nodes ?? []).filter((n) => n.app && n.kind !== 'affected').map((n) => n.id);
+  const name = page.replace(/^.*[\\/]/, '').replace(/\.(change|picture)?\.?html$/, '');
   for (const view of ['', ...steps.map((id) => 'step=' + encodeURIComponent(id))]) {
     const url = pathToFileURL(copy).href + (view ? '#' + view : ''), where = name + (view ? ' #' + decodeURIComponent(view) : ' first page');
     const run = (extra) => execFileSync(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--window-size=1280,900', '--virtual-time-budget=3000', ...extra, url], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64e6 });
