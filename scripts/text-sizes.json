@@ -10,7 +10,7 @@
     "modules/production/starter/src/server/CLAUDE.md": 971,
     "modules/ui/payload/.claude/skills/ui/drawing.md": 2337,
     "modules/ui/payload/.claude/skills/ui/look.md": 2897,
-    "modules/ui/payload/.claude/skills/ui/SKILL.md": 11626,
+    "modules/ui/payload/.claude/skills/ui/SKILL.md": 11971,
     "modules/ui/starter/src/web/CLAUDE.md": 3800,
     "payload/.claude/skills/advise/SKILL.md": 5201,
     "payload/.claude/skills/anatomy/example.md": 2608,
@@ -63,7 +63,7 @@
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORDS.md": 4383,
     "payload/workflow/guides/WORKFLOW.md": 15345,
-    "payload/workflow/tools/README.md": 83251,
+    "payload/workflow/tools/README.md": 85282,
     "starter/CLAUDE.md": 16081,
     "starter/src/core/CLAUDE.md": 625
   },
@@ -72,7 +72,7 @@
     "modules/production/starter/src/server/CLAUDE.md": "4.72.0: the route rule: exact addresses, never a folder the page has; a whole-folder route broke a built app while dev worked",
     "modules/ui/payload/.claude/skills/ui/drawing.md": "4.84.0: the Look: how a /ui board is drawn (coverage first, the plan, variants by idea, full content, the machine look, the Look written on the pick, taste lines); read only at stage 1 step 2",
     "modules/ui/payload/.claude/skills/ui/look.md": "4.85.0: /ui look: find a new project's Look with the owner in rounds (three looks, nudges, proof, lock-in); read only by /ui look",
-    "modules/ui/payload/.claude/skills/ui/SKILL.md": "4.10.0: with Orca the link opens in the session's browser tab, and a clicked element or diff notes are a feedback round",
+    "modules/ui/payload/.claude/skills/ui/SKILL.md": "4.85.1: the style drift line in the build step: what to do when the gate names a value outside the style",
     "payload/.claude/skills/anatomy/example.md": "4.14.0: the worked example, read on a project's first round only",
     "payload/.claude/skills/anatomy/SKILL.md": "4.29.0: The round's chat was the whole table and plan, too much to decide from: a short shape with an example; the detail stays on the page",
     "payload/.claude/skills/build/SKILL.md": "4.17.1: a refused start (another session holds the files), the builder reads --beside first, and open points are sorted instead of all becoming cards",
@@ -99,7 +99,7 @@
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
     "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
-    "payload/workflow/tools/README.md": "4.74.0: npm run names: one row for the scan that names every file, folder and widely used setting",
+    "payload/workflow/tools/README.md": "4.85.1: the style drift check's entry, beside the other checks",
     "starter/CLAUDE.md": "4.73.0: One rule that what the owner reads runs as sentences, pointing to WORDS.md"
   }
 }

@@ -3,8 +3,11 @@
 // (the tokens file, `ui.tokens`, and the sizes docs/STYLE.md names), and the files that use values outside it, worst first.
 // It only reads; it changes nothing. The Look work (/ui look) and the drift check build on it.
 // Usage: node workflow/scripts/look.mjs --count [--in src] [--top 10] [--json]
+//        node workflow/scripts/look.mjs --drift [--base <commit>]   only the values this change adds: exit 1 when one is outside the style
+//        (the gate's `style drift` check; workflow/levels.json says whether that fails the gate or only advises)
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
 export const KINDS = ['colour', 'size', 'radius', 'gap'];
@@ -45,7 +48,7 @@ export function declarations(css) {
     const before = text.slice(0, m.index + m[1].length);
     // a selector such as a:hover { is not a declaration: it is followed by {
     if (/^\s*\{/.test(text.slice(m.index + m[0].length))) continue;
-    out.push({ prop: m[2].toLowerCase(), value: m[3].trim(), line: before.split('\n').length });
+    out.push({ prop: m[2].toLowerCase(), value: m[3].trim(), line: before.split('\n').length, end: text.slice(0, m.index + m[0].length).trimEnd().split('\n').length });
   }
   return out;
 }
@@ -169,6 +172,52 @@ export function lookLines(result, { tokens, style, scanned, folder, top = 10 }) 
   return out.join('\n');
 }
 
+/**
+ * The lines a diff adds, by file: [{ file, line, text }]. `diff` is `git diff -U0` output; only stylesheets and pages count.
+ */
+export function addedLines(diff) {
+  const out = [];
+  let file = null, line = 0;
+  for (const l of diff.split('\n')) {
+    if (l.startsWith('+++ ')) { file = l.slice(4).replace(/^b\//, ''); continue; }
+    const h = l.match(/^@@ -\S+ \+(\d+)/);
+    if (h) { line = Number(h[1]); continue; }
+    if (!file || !/\.(css|html?)$/i.test(file)) continue;
+    if (l.startsWith('+')) { out.push({ file, line, text: l.slice(1) }); line++; }
+  }
+  return out;
+}
+
+/**
+ * The values outside the style that a change adds: [{ file, line, kind, value, sameAs }]. `files`: [{ file, text, added }], each
+ * file's whole new text and the set of line numbers the change added. A declaration counts when it touches an added line; it is
+ * read in its whole file, so a comment, a script or a page's text is never taken for style, and a value on its own line still counts.
+ */
+export function driftOf(files, { tokens, style, tokensPath }) {
+  const out = [];
+  for (const { file, text, added } of files) {
+    const css = /\.html?$/i.test(file) ? cssOfHtml(text) : text;
+    for (const d of declarations(css)) {
+      let touched = false;
+      for (let l = d.line; l <= d.end && !touched; l++) touched = added.has(l);
+      if (!touched) continue;
+      const r = countLook([{ path: file, css: `x{${d.prop}:${d.value};}` }], { tokens, style, tokensPath });
+      for (const kind of KINDS) for (const v of r.kinds[kind].values.values()) out.push({ file, line: d.line, kind, value: v.value, sameAs: v.sameAs });
+    }
+  }
+  return out;
+}
+
+const NAME = { colour: 'colour', size: 'font size', radius: 'corner radius', gap: 'gap' };
+/** The drift as plain lines. */
+export function driftLines(found) {
+  if (!found.length) return 'style drift: the change keeps to the style';
+  return [`style drift: the change adds ${plural(found.length, 'value')} outside the style (tokens file and docs/STYLE.md):`,
+    ...found.map((f) => `  ${f.file}:${f.line}  ${NAME[f.kind]} ${f.value}${f.kind === 'colour' ? '' : ' px'}${f.sameAs ? `: that is ${f.sameAs}, use var(${f.sameAs})` : ': use a token, or add it to the style first'}`)].join('\n');
+}
+
+const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', maxBuffer: 64 << 20, stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+
 /** A path as the project names it: relative to the project, with forward slashes ("./src/x/" and "src\\x" are "src/x"). */
 export const projectPath = (p) => relative('.', resolve(p)).replace(/\\/g, '/');
 
@@ -187,10 +236,34 @@ function walk(dir, skip, out = []) {
 async function main() {
   const argv = process.argv.slice(2);
   const value = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
-  if (!argv.includes('--count')) { console.log('Usage: node workflow/scripts/look.mjs --count [--in src] [--top 10] [--json]'); return; }
+  const drift = argv.includes('--drift');
+  if (!argv.includes('--count') && !drift) { console.log('Usage: node workflow/scripts/look.mjs --count [--in src] [--top 10] [--json] | --drift [--base <commit>]'); return; }
   let ui = {};
   try { ui = (await import('../tools/lib/config.mjs')).readConfig('.').ui ?? {}; } catch { /* no settings: the defaults below */ }
   const tokensPath = projectPath(ui.tokens ?? 'src/web/styles.css');
+  if (drift) {
+    if (!existsSync(tokensPath)) { console.log(`style drift: no tokens file (${tokensPath}) yet, so nothing to hold the change to`); return; }
+    if (git('rev-parse', '--verify', '-q', 'HEAD') == null) { console.log('style drift: no commits yet, so nothing to compare the change with'); return; }
+    const picked = value('--base') ?? ['origin/main', 'main', 'origin/HEAD', 'master'].map((b) => git('merge-base', 'HEAD', b)).find(Boolean);
+    const base = picked ?? 'HEAD';
+    if (!picked) console.log('style drift: no main branch to compare with, so only the changes not yet committed are read');
+    const folder = (value('--in') ?? 'src').replace(/\\/g, '/').replace(/\/$/, '');
+    const skip = projectPath(ui.variants ?? 'src/variants');
+    // --relative: paths from this folder, as the settings name them; the rest keeps the user's git settings out of the output
+    const diff = git('diff', '--relative', '--no-color', '--no-ext-diff', '--src-prefix=a/', '--dst-prefix=b/', '-U0', '--no-renames', '--diff-filter=d', base, '--', folder);
+    if (diff == null) { console.log(`style drift: git could not compare with ${base}; is that a commit?`); process.exitCode = 1; return; }
+    const lines = new Map();
+    for (const a of addedLines(diff)) { if (!lines.has(a.file)) lines.set(a.file, new Set()); lines.get(a.file).add(a.line); }
+    for (const f of (git('ls-files', '--others', '--exclude-standard', '--', folder) ?? '').split('\n')) {
+      if (/\.(css|html?)$/i.test(f)) lines.set(f, new Set(readFileSync(f, 'utf8').split('\n').map((_, i) => i + 1)));
+    }
+    const files = [...lines].filter(([f]) => !f.startsWith(`${skip}/`) && existsSync(f)).map(([file, added]) => ({ file, text: readFileSync(file, 'utf8'), added }));
+    const style = existsSync('docs/STYLE.md') ? styleNumbers(readFileSync('docs/STYLE.md', 'utf8')) : { size: [], radius: [], gap: [] };
+    const found = driftOf(files, { tokens: tokensOf(readFileSync(tokensPath, 'utf8')), style, tokensPath });
+    console.log(driftLines(found));
+    if (found.length) process.exitCode = 1;
+    return;
+  }
   if (!existsSync(tokensPath)) throw new Error(`the tokens file ${tokensPath} is not there (ui.tokens in workflow/config/code.json says where it is).`);
   const folder = (value('--in') ?? 'src').replace(/\\/g, '/').replace(/\/$/, '');
   const skip = new Set([projectPath(ui.variants ?? 'src/variants')]);

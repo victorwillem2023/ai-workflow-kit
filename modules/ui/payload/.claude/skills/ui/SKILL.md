@@ -115,7 +115,8 @@ stage 1. It is a brief, not the design: redraw it on the project's tokens and pa
    ```
    Then build the pick in `src/web` from the tokens, with its four states, its data through the app's one fetch helper, its
    form messages, and the keyboard rules of `workflow/guides/SCREENS.md` (read the sections the screen needs). Run
-   `npm run gate` until it passes.
+   `npm run gate` until it passes. A *style drift* line names a value the change adds outside the style: use the token it
+   names, or ask the owner before adding a new one to the tokens and `docs/STYLE.md`.
 
    The server runs through `node workflow/scripts/session.mjs --serve <topic>` (in the main folder; it waits until the link
    answers). Never tell the owner to start or rebuild anything.

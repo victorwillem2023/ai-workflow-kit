@@ -1,7 +1,7 @@
 // The style count (workflow/scripts/look.mjs): what the style allows, what the code uses, and the plain lines it prints.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { countLook, cssOfHtml, declarations, lookLines, styleNumbers, tokensOf } from '../../workflow/scripts/look.mjs';
+import { addedLines, countLook, cssOfHtml, declarations, driftLines, driftOf, lookLines, styleNumbers, tokensOf } from '../../workflow/scripts/look.mjs';
 
 const TOKENS = `:root { --ink: #10261F; --paper: #fff; --r-s: 8px; --r-m: 14px; --s1: 4px; --s2: 8px; --s3: 1rem; }
 :root[data-theme='dark'] { --ink: #e4ebe7; }
@@ -61,5 +61,36 @@ describe('what the code uses', () => {
     const tokens = tokensOf(TOKENS), style = styleNumbers(STYLE);
     const result = countLook([{ path: 'src/web/c.css', css: '.c { color: var(--ink); padding: 8px; }' }], { tokens, style, tokensPath: 'x' });
     assert.match(lookLines(result, { tokens, style, scanned: 1, folder: 'src' }), /Every stylesheet keeps to the style\./);
+  });
+});
+
+describe('style drift: what a change adds', () => {
+  const DIFF = ['diff --git a/src/web/a.css b/src/web/a.css', '--- a/src/web/a.css', '+++ b/src/web/a.css', '@@ -3,0 +4,3 @@',
+    '+  color: #10261f;', '+  padding: 6px;', '+  font-size: 16px;', '@@ -9 +11 @@', '-  margin: 2px;', '+  margin: 8px;',
+    '+++ b/src/web/p.html', '@@ -1 +1,3 @@', '+<b style="border-radius: 3px">x</b>', '+.a { gap: 7px }', '+<p>Spacing: 5px apart</p>',
+    '+++ b/src/x.ts', '@@ -1 +1 @@', '+const a = "color: red";'].join('\n');
+  it('reads the added lines of stylesheets and pages, with their line in the new file', () => {
+    assert.deepEqual(addedLines(DIFF).map((a) => `${a.file}:${a.line}`), ['src/web/a.css:4', 'src/web/a.css:5', 'src/web/a.css:6', 'src/web/a.css:11', 'src/web/p.html:1', 'src/web/p.html:2', 'src/web/p.html:3']);
+  });
+  it('names each value outside the style, and the token a written-out value already is', () => {
+    const css = ['.a {', '  /* was:', '  color: #123456; */', '  color: #10261f;', '  padding:', '    6px;', '  font-size: 16px;', '  margin: 3px;', '}'].join('\n');
+    const html = ['<b style="border-radius: 3px">x</b>', '<style>', '.a { gap: 7px }', '</style>', '<script>', 'const t = { color: "#abcdef" };', '</script>', 'see: #123'].join('\n');
+    const tokens = '  --brand: #ff0000;\n';
+    const found = driftOf([
+      { file: 'src/web/a.css', text: css, added: new Set([2, 3, 4, 6, 7]) },
+      { file: 'src/web/p.html', text: html, added: new Set([1, 3, 6, 8]) },
+      { file: 'src/web/tokens.css', text: tokens, added: new Set([1]) },
+    ], { tokens: tokensOf(TOKENS), style: styleNumbers(STYLE), tokensPath: 'src/web/tokens.css' });
+    assert.deepEqual(found.map((f) => [f.file, f.line, f.kind, f.value, f.sameAs]), [
+      ['src/web/a.css', 4, 'colour', '#10261f', '--ink'], ['src/web/a.css', 5, 'gap', '6', null],
+      ['src/web/p.html', 1, 'radius', '3', null], ['src/web/p.html', 3, 'gap', '7', null],
+    ], 'a comment, a script, a page\'s text, a line not added and the tokens themselves are not drift; 16 px is in the style');
+    const text = driftLines(found);
+    assert.match(text, /adds 4 values outside the style/);
+    assert.match(text, /src\/web\/a\.css:4 {2}colour #10261f: that is --ink, use var\(--ink\)/);
+    assert.match(text, /src\/web\/a\.css:5 {2}gap 6 px: use a token, or add it to the style first/);
+  });
+  it('says so when the change keeps to the style', () => {
+    assert.equal(driftLines([]), 'style drift: the change keeps to the style');
   });
 });

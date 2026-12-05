@@ -15,6 +15,10 @@ describe('the levels', () => {
     const at = (phase: string) => readLevels(`{ "phase": "${phase}" }`, ['page weight', 'speed']);
     assert.deepEqual(['prototype', 'pilot', 'production'].map((ph) => [levelOf(at(ph), 'page weight'), levelOf(at(ph), 'speed')]), [['advise', 'advise'], ['fail', 'fail'], ['fail', 'fail']]);
   });
+  it('a change that drifts from the style advises while prototyping and in a pilot, and fails in production', () => {
+    const at = (phase: string) => readLevels(`{ "phase": "${phase}" }`, ['style drift']);
+    assert.deepEqual(['prototype', 'pilot', 'production'].map((ph) => levelOf(at(ph), 'style drift')), ['advise', 'advise', 'fail']);
+  });
   it('the prototype preset loosens the structure checks to advise, and says so', () => {
     const p = readLevels('{ "preset": "prototype" }');
     assert.equal(levelOf(p, 'untested'), 'advise');

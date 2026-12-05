@@ -31,7 +31,7 @@ export const QUALITY = ['layers', 'size', 'functions', 'ratchets', 'seams', 'sha
 
 // (not `layers`, `seams`, `shapes`, `width` or `contracts`: how the code is tangled is cheapest to stop early, so those fail in every phase)
 const PROTOTYPE_ADVISE = ['size', 'functions', 'ratchets', 'nesting', 'circles', 'untested', 'budget', 'naming', 'copies', 'covers',
-  'docs', 'errors', 'spikes', 'quality', 'map', 'harness', 'waits', 'unused', 'page weight', 'speed'];
+  'docs', 'errors', 'spikes', 'quality', 'map', 'harness', 'waits', 'unused', 'page weight', 'speed', 'style drift'];
 
 // what a pilot holds to again: real people meet its errors, its docs and its untested code, a flaky test hides a real failure,
 // and a page that got heavier or slower is felt on their phones (a prototype is only told)

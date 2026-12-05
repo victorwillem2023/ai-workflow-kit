@@ -3,7 +3,7 @@ type Kind = 'colour' | 'size' | 'radius' | 'gap';
 export function normColour(c: string): string;
 export function lengths(value: string): number[];
 export function kindOf(prop: string): Kind | null;
-export function declarations(css: string): { prop: string; value: string; line: number }[];
+export function declarations(css: string): { prop: string; value: string; line: number; end: number }[];
 export function cssOfHtml(html: string): string;
 export type Tokens = Record<Kind, Map<string | number, string>>;
 export type StyleNumbers = { size: number[]; radius: number[]; gap: number[] };
@@ -15,3 +15,6 @@ export type LookResult = { kinds: Record<Kind, { token: number; scale: number; o
 export function countLook(files: { path: string; css: string }[], opts: { tokens: Tokens; style: StyleNumbers; tokensPath: string }): LookResult;
 export function lookLines(result: LookResult, opts: { tokens: Tokens; style: StyleNumbers; scanned: number; folder: string; top?: number }): string;
 export const projectPath: (p: string) => string;
+export function addedLines(diff: string): { file: string; line: number; text: string }[];
+export function driftOf(files: { file: string; text: string; added: Set<number> }[], opts: { tokens: Tokens; style: StyleNumbers; tokensPath: string }): { file: string; line: number; kind: Kind; value: string; sameAs: string | null }[];
+export function driftLines(found: { file: string; line: number; kind: Kind; value: string; sameAs: string | null }[]): string;
