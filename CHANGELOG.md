@@ -2,6 +2,16 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.82.0**: **the gate guards the shape the tests used to guard.** A layer rule with `"reach": true` holds through other
+  files too, and its failure names the chain (`phone/start.ts -> shared/x.ts -> screens/plan.ts`); a lazy `import()` is not
+  followed, and an allowed front door's own imports are its own. Advice on the tests a change adds: one that reads a source file
+  as text (make it a gate rule), a new file of three tests or fewer beside a file for the same source folder (it names the file
+  to join), and in a prototype an assert on a whole sentence of more than four words. Size and ratchet rules read `.css` and
+  `.html` when their `include` names the ending. `gate:ship` fails when a test the session's spec names is in no test file,
+  or a `Test: walk <name>` has no `tests/smoke/<name>.json`. The whole suite (`commands.testAll`) is `npm test`: the kit's
+  own tests run by `npm run test:kit` after yours, only when the kit's files changed (an update). `--finish` no longer stops on
+  a file taken out with `git rm`. After updating: if the update says a glob of yours now counts stylesheets, run
+  `node workflow/tools/gate.mjs --update-baseline --allow-growth "stylesheets counted since kit 4.82"` once.
 - **4.81.0**: **fewer tests that count more.** A spec names a test only where a rule decides something (a total, a
   limit, a choice, a refusal) and for each bug; any other item of what the user sees ends with `Test: walk <name>` on a
   critical path, else `Test: owner tries it`. A test checks a fact (the number, the unit, the day), never a whole sentence
