@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.66.0**: **a figure can say why it changed, behind a click.** `Why: <code name> | <one line>` in the brief; "Where it goes" also for
+  code the kit cannot follow (the parts' line); a not-planned file by a short title. After updating: nothing to do.
 - **4.65.0**: **the trouble-spot map and the board page are in the change page's look.** The map shows the parts first, the files that keep
   coming back as bars and the last changes as a timeline, the diagram folded; the board counts each column and says why a card
   waits in plain words. After updating: nothing to do.
