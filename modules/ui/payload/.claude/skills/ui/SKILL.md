@@ -21,8 +21,8 @@ line under it: prove that part on the phone first (`/spike`, SCREENS.md *Feel*),
   A `feature` card that turns out to need a new screen is relabelled `ui`, or split, with the owner's yes.
 - **Read only this** for UI work:
   - `src/web/CLAUDE.md`: the rules and the done checklist;
-  - the core of `docs/STYLE.md`: the tokens, components and rules; stop at *Board notes*;
-  - the one notes file in `docs/design/notes/` for the board this card is about. The *Board notes* index at the end of
+  - the core of `docs/STYLE.md`: the Look, tokens, components and rules; stop at *Board notes*;
+  - the one notes file in `docs/design/notes/` for the board this card is about. The *Board notes* index in
     `docs/STYLE.md` says which; for a board with no notes file, `grep -n` its number in `docs/design/README.md`, and never read
     that whole. Not the other notes files.
 
@@ -46,13 +46,11 @@ The style rules and the done checklist still apply. When it grows into a new par
    `docs/design/board-template.html`: copy it; it already has the variants A, B, C, the phone width and the states.
    - **On the real tokens**: `<link rel="stylesheet" href="../../<the tokens file>">` for the variables (light on `:root`, dark on
      `data-theme='dark'`). The tokens file is `ui.tokens` in `workflow/config/code.json`, or `src/web/styles.css` when that is not set
-     (a project whose tokens live elsewhere sets it). The board's own layout goes in a short `<style>` built from those
-     variables: no hex, no new size or radius.
-   - **Variants A, B, C**, side by side on the one page, each with a letter, a one-line name, and what it costs or gives up.
-     Mark the one you recommend, and say why in one sentence. Draw each width of `npm run surfaces -- --widths` at least for
-     the recommended one (400 px when it is used on phones; for a phone app only, just that one).
-   - **The real words** the app would show (short, plain, measured), and the states that matter (empty, loading, error) where
-     they apply.
+     (a project whose tokens live elsewhere sets it). The board's own layout: a short `<style>` from those variables only.
+   - **How to draw it**: read `drawing.md` (next to this file) now: the Look, the plan in the header, variants that differ
+     in idea, full content, the states, and the machine look to check the pictures against.
+   - **Variants A, B, C** side by side, each with a letter, a one-line name, and what it costs. Mark the one you recommend,
+     and why in one sentence. Draw each width of `npm run surfaces -- --widths` at least for the recommended one.
 3. **Pictures** with the T1 script, in `docs/design/png/`: light and dark at each width the surfaces have
    (`npm run surfaces -- --widths`). The computer width is 1320; the phone pictures only when there is a phone width, so four
    for `web-phone`:
@@ -77,7 +75,7 @@ The style rules and the done checklist still apply. When it grows into a new par
    - the docs: `docs/STYLE.md` only for a new token, component or rule; the notes file; the README row; the guide part in
      `docs/guide/` and README when what the user can do changes.
 
-   Write the pick and the date into the notes file. Then **stop**: tell the owner to open a new chat in the main folder and run
+   Write the pick and the date into the notes file, and its taste line into the Look (`drawing.md` 6). Then **stop**: tell the owner to open a new chat in the main folder and run
    `/ui <n>` again. The build starts from the spec and the pictures, so the board's HTML (often 35 to 100 KB) is not sent again
    on every build and feedback round.
 

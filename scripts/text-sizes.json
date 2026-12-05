@@ -8,7 +8,8 @@
     "modules/production/claude-section-debugging.md": 1309,
     "modules/production/claude-section.md": 251,
     "modules/production/starter/src/server/CLAUDE.md": 971,
-    "modules/ui/payload/.claude/skills/ui/SKILL.md": 11662,
+    "modules/ui/payload/.claude/skills/ui/drawing.md": 2144,
+    "modules/ui/payload/.claude/skills/ui/SKILL.md": 11626,
     "modules/ui/starter/src/web/CLAUDE.md": 3800,
     "payload/.claude/skills/advise/SKILL.md": 5201,
     "payload/.claude/skills/anatomy/example.md": 2608,
@@ -68,6 +69,7 @@
   "reasons": {
     "modules/production/claude-section-debugging.md": "4.20.0: one line: every outside call through callOutside with its plan and drill test (4.21)",
     "modules/production/starter/src/server/CLAUDE.md": "4.72.0: the route rule: exact addresses, never a folder the page has; a whole-folder route broke a built app while dev worked",
+    "modules/ui/payload/.claude/skills/ui/drawing.md": "4.84.0: the Look: how a /ui board is drawn (coverage first, the plan, variants by idea, full content, the machine look, the Look written on the pick, taste lines); read only at stage 1 step 2",
     "modules/ui/payload/.claude/skills/ui/SKILL.md": "4.10.0: with Orca the link opens in the session's browser tab, and a clicked element or diff notes are a feedback round",
     "payload/.claude/skills/anatomy/example.md": "4.14.0: the worked example, read on a project's first round only",
     "payload/.claude/skills/anatomy/SKILL.md": "4.29.0: The round's chat was the whole table and plan, too much to decide from: a short shape with an example; the detail stays on the page",
