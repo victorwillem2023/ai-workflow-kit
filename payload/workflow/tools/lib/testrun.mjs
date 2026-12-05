@@ -84,8 +84,10 @@ export function runTests(ctx) {
     const salt = cacheSalt(leaning.map((f) => [f, readIf(f)]));
     keys = Object.fromEntries(candidates.map((f) => [f, testKey(f, graph, salt)]));
   }
+  // (testAll is the project's own suite: the kit's tests, when due, by their own script)
+  const kitToo = plan.kit && /"test:kit"\s*:/.test(readIf('package.json') ?? '') ? ' && npm run test:kit' : '';
   const { run: files, skipped } = skipping ? splitByCache(candidates, keys, record.passed) : { run: candidates, skipped: [] };
-  if (skipping && !files.length) return { r: { ok: true, note: `${plan.note}; all ${skipped.length} passed before with the same code (--fresh runs them)` }, seconds: 0 };
+  if (skipping && !files.length && !kitToo) return { r: { ok: true, note: `${plan.note}; all ${skipped.length} passed before with the same code (--fresh runs them)` }, seconds: 0 };
 
   const results = join(tmpdir(), `workflow-tests-${process.pid}.json`);
   rmSync(results, { force: true });
@@ -98,18 +100,19 @@ export function runTests(ctx) {
   try {
     // a runner that takes no file list (Go: `go test ./...`, testPicking false) runs its whole suite; else the files go in batches
     // of 300 (a command line holds no more), each batch's files side by side, stopping at the first that fails
-    if (!skipping && (plan.mode === 'suite' || config.testPicking === false)) { r = run(config.commands.testAll, undefined, env); ran.push(...files); }
+    if (!skipping && (plan.mode === 'suite' || config.testPicking === false)) { r = run(`${config.commands.testAll}${kitToo}`, undefined, env); ran.push(...files); }
     else {
       for (let i = 0; i < files.length && r.ok; i += 300) {
         const batch = files.slice(i, i + 300);
         r = run(`${config.commands.testFiles}${cap} ${batch.join(' ')}`, undefined, env);
         ran.push(...batch);
       }
+      if (r.ok && kitToo) r = run('npm run test:kit', undefined, env);
     }
   } finally { load.done(); }
   const seconds = whole && !skipped.length ? (Date.now() - t0) / 1000 : 0;
 
-  const notes = [plan.note];
+  const notes = [kitToo ? `${plan.note}, and the kit's own (npm run test:kit)` : plan.note];
   if (skipped.length) notes.push(`${skipped.length} passed before with the same code`);
   if (cap) notes.push(`${load.others} other gate${load.others === 1 ? '' : 's'} running tests, so${cap}`);
   if (keep) {

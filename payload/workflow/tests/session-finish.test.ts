@@ -102,6 +102,18 @@ describe('finishing a session', () => {
     assert.ok(existsSync(r.wt('a')));
   });
 
+  it('finishes loose work that holds a file taken out with git rm (it stopped on "pathspec did not match")', () => {
+    const r = setup();
+    assert.ok(run(r, 'gone').ok);
+    commitIn(r.wt('gone'), 'old.test.ts', 'x\n', 'add');
+    git(r.wt('gone'), 'rm', '-q', 'old.test.ts');
+    writeFileSync(join(r.wt('gone'), 'new.txt'), 'kept\n');
+    const done = run(r, '--finish', 'gone', '--no-checks', '--subject', 'Tests: one file fewer');
+    assert.ok(done.ok, done.out);
+    assert.ok(run(r, '--push').ok);
+    assert.ok(originHas(r, 'new.txt') && !originHas(r, 'old.test.ts'));
+  });
+
   it('stops on a conflict with main, puts the squash and the rebase back and changes nothing', () => {
     const r = setup();
     assert.ok(run(r, 'a').ok);

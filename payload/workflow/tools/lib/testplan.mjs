@@ -1,8 +1,8 @@
 // Which tests the gate runs (no I/O here). The kit's own tests (workflow/tests/**) prove the kit's tools, which the kit's self-test
 // proves before every release; in a project they are most of the suite's time (49 of 53 s on a real one), so they run only when
 // what they test may have changed: a kit update, the tools, the scripts, the config, the packages, the skills. The same on GitHub,
-// which sees what a push changed (gate.yml passes the commit before it). Forced with --kit, by WORKFLOW_KIT_TESTS (the kit's
-// self-test), and for a language whose tests cannot be picked by file.
+// which sees what a push changed (gate.yml passes the commit before it). Forced with --kit and by WORKFLOW_KIT_TESTS (the kit's
+// self-test). They run by their own script (npm run test:kit), after the project's tests; commands.testAll is the project's own.
 
 export const KIT_TESTS = ['workflow/tests/**'];
 export const KIT_MACHINERY = ['workflow/**',
@@ -21,15 +21,17 @@ const SKIPPED = 'the kit\'s own tests skipped: no machinery changed (--kit runs 
  *   whole: --all; unknown: a changed file the import graph does not understand; reached: the tests the change reaches
  * @returns {{ mode: 'suite' | 'files' | 'none', files: string[], whole: boolean, note: string }}
  */
-// (`skipKit`: the kit's self-test runs them once itself, WORKFLOW_KIT_TESTS=0 on its other gates: never due then)
-export function testPlan({ whole, unknown, reached, allTests, changed, forced, matches, kitTests = KIT_TESTS, kitMachinery = KIT_MACHINERY, skipKit = false }) {
+// (`suite`: tests cannot be picked by file. `skipKit`: the kit's self-test runs them once itself, WORKFLOW_KIT_TESTS=0 on its other gates: never due then)
+export function testPlan({ whole, unknown, reached, allTests, changed, forced, matches, kitTests = KIT_TESTS, kitMachinery = KIT_MACHINERY, skipKit = false, suite = false }) {
   const kitDue = !skipKit && (forced || changed.some((f) => matches(f, kitMachinery) && !matches(f, KIT_SETTINGS)));
   const why = unknown && !whole ? ' (an unknown file changed)' : '';
   if (whole || unknown) {
+    // a runner that takes no file list (`testPicking: false`: Go, Rust, Python) runs its whole suite, the kit's beside it when due
+    if (suite) return { mode: 'suite', files: [], whole: true, kit: kitDue, note: `whole suite${why}` };
     const own = allTests.filter((f) => !matches(f, kitTests)).sort();
-    // every one of the project's own tests, however many (they run in batches: lib/testrun.mjs); the whole suite when the kit's are due.
-    // (A project with more than 300 test files of its own used to get the whole suite here, the kit's tests with it, on every run.)
-    if (kitDue) return { mode: 'suite', files: [], whole: true, note: `whole suite${why}` };
+    // every one of the project's own tests, however many (they run in batches: lib/testrun.mjs); the kit's when due by their own
+    // script after them (npm run test:kit: node's runner, whatever runs the project's), never through commands.testAll (npm test)
+    if (kitDue) return { mode: 'files', files: own, whole: true, kit: true, note: `all ${own.length} of the project's test files${why}` };
     if (!own.length) return { mode: 'none', files: [], whole: true, note: `no tests of the project's own; ${SKIPPED}` };
     return { mode: 'files', files: own, whole: true, note: `all ${own.length} of the project's test files${why}; ${SKIPPED}` };
   }

@@ -31,7 +31,7 @@ the rule tests check every way a total can be bad.
 - How the code does it: which function was called, in what order, how many times. Test what came out.
 - Words: a test checks the fact (the number, the unit, the day), never a whole sentence of what a screen says.
 - How the code is cut: file size, imports, how files are split, set-up order. Those are gate rules in the settings
-  (`npm run config -- size`), never a test. A refactor proves itself by the same tests passing before and after, none new.
+  (`npm run config -- size`; `boundaries` with `"reach": true`: not through other files either), never a test. A refactor proves itself by the same tests passing before and after, none new.
 
 ## Names and shape
 - The name is what the app now does, in the present tense, from the user's side: "caps an upload at 20 MB",

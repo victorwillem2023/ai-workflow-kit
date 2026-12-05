@@ -7,7 +7,7 @@ import { networkInterfaces, tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { startHidden } from '../tools/lib/hidden.mjs';
 import { dataCopyOf, pidFileOf } from './session-stop.mjs'; import { orcaNote, orcaOpen } from './session-adopt.mjs'; import { MAIN } from '../tools/lib/branch.mjs';
-import { CHECKPOINT, FIRST_PORT, PREFIX, cardOf, eachCard, moveAndSay, catchUp, conflictsIn, ensurePackages, folderEnv, folderOf, git, gitQuiet, keepBoth, looseFiles, looseWork, main, mainState, mapPages, writePages, pagesFailed, mapScript, npmRun, sessionCfg, splitConflicts, stopServer } from './session-core.mjs';
+import { CHECKPOINT, FIRST_PORT, PREFIX, cardOf, eachCard, moveAndSay, catchUp, conflictsIn, ensurePackages, folderEnv, folderOf, git, gitQuiet, keepBoth, looseWork, stageLoose, main, mainState, mapPages, writePages, pagesFailed, mapScript, npmRun, sessionCfg, splitConflicts, stopServer } from './session-core.mjs';
 
 // "serve" under "session" in workflow/config/sessions.json: `lan` is what makes the app listen on every address (its own setting names),
 // `data` the setting that names the data folder and where the real one is (from the main folder).
@@ -134,7 +134,7 @@ export function catchUpSession(topic, { again } = {}) {
     let failed = merge();
     if (failed && !merging() && looseWork(dir)) {
       // git starts no merge over loose work main also changed: that work is saved on the session's own branch, then main comes in
-      git(dir, 'add', '-A', '--', ...looseFiles(dir));
+      stageLoose(dir);
       git(dir, 'commit', '-q', '-m', `${CHECKPOINT} ${topic}: work in progress, saved to bring main in`);
       saved = true;
       failed = merge();

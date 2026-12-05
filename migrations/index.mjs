@@ -23,8 +23,9 @@ import seams from './4.30.0-seams.mjs';
 import contracts from './4.33.0-contracts.mjs';
 import codeReader from './4.49.0-code-reader.mjs';
 import gateWastesLess from './4.77.0-gate-wastes-less.mjs';
+import kitTestsOnce from './4.82.0-kit-tests-once.mjs';
 
-export const STEPS = [docFolders, productionBack, unusedCommand, notesRule, knipAndNotes, typecheckIncremental, commandsByPhase, settingsNotCode, auditWhatShips, testsOffline, measuredDocs, upkeepConflicts, rootBudget, codeHealthArea, seams, contracts, codeReader, gateWastesLess];
+export const STEPS = [docFolders, productionBack, unusedCommand, notesRule, knipAndNotes, typecheckIncremental, commandsByPhase, settingsNotCode, auditWhatShips, testsOffline, measuredDocs, upkeepConflicts, rootBudget, codeHealthArea, seams, contracts, codeReader, gateWastesLess, kitTestsOnce];
 
 const parts = (v) => String(v).split('.').map(Number);
 /** a is older than b (2.9.7 < 2.9.10). */

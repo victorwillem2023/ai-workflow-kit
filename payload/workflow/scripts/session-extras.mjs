@@ -4,7 +4,7 @@ import '../tools/lib/nowindow.mjs'; // no console window per child process on Wi
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { git, gitQuiet, main, folderOf, mainState, waiting, looseMessage, catchUp, isAncestor, looseWork, mapScript, ensurePackages, npmRun, rebaseOn } from './session-core.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs';
+import { git, gitQuiet, main, folderOf, mainState, waiting, looseMessage, catchUp, isAncestor, looseWork, stageLoose, mapScript, ensurePackages, npmRun, rebaseOn } from './session-core.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs';
 
 /**
  * Docs and settings left in the main folder (by /docs, /lesson, /shape or the owner's own edits): any .md file, everything under
@@ -70,7 +70,7 @@ export function commitNotes(subject) {
   const scripts = JSON.parse(readFileSync(join(main, 'package.json'), 'utf8')).scripts ?? {};
   if (mapScript(main)) npmRun(main, 'map', true); // a new doc changes the docs index
   if (scripts.gate) { console.log('npm run gate …'); if (!npmRun(main, 'gate', false)) throw new Error('The quick gate fails on these files: fix them, then run --commit-notes again. Nothing was committed.'); }
-  git(main, 'add', '-A', '--', ...looseFiles());
+  stageLoose(main);
   git(main, 'commit', '-q', '-m', subject);
   console.log(`Committed ${files.length} file${files.length === 1 ? '' : 's'} on main: ${subject} (not pushed: --push sends it with the next feature).`);
 }

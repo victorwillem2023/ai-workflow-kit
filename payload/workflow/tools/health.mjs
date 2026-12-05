@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { matchesAny } from './lib/glob.mjs';
 import { codeTest } from './lib/lang.mjs';
-import { allowanceUsed, limitOf, lineCount, measureOf, oversize } from './lib/size.mjs';
+import { allowanceUsed, limitOf, lineCount, measureOf, namedTextFiles, oversize } from './lib/size.mjs';
 import { longFunctions, copiedFunctions } from './lib/funclen.mjs';
 import { countPatterns } from './lib/ratchet.mjs';
 import { seamRatchets, seamTrend, workPerCard } from './lib/seams.mjs';
@@ -68,7 +68,11 @@ const used = Object.entries(allowanceUsed(baseline.allowed)).filter(([, n]) => n
 if (used.length) row('allowance used by big files', used.slice(0, 4).map(([f, n]) => `${f} ${n} of ${config.size.allowanceTotal ?? (config.size.allowance ?? 0) * 5} (cards ${baseline.allowed[f].map((r) => (r.card ? `#${r.card}` : '?')).join(', ')})`).join('; '));
 row(`functions of ${max} lines or more`, `${long.length} (${long.filter((n) => n >= 100).length} of 100 or more)`);
 row('functions copied word for word', copies.length ? `${copies.length}: ${copies.slice(0, 5).map((g) => g.join(' = ')).join('; ')}${copies.length > 5 ? '; ...' : ''}` : 0);
-for (const [name, n] of Object.entries(countPatterns(files, config.ratchets))) row(name, `${n}${baseline.ratchets?.[name] != null ? ` (baseline ${baseline.ratchets[name]})` : ''}`);
+// over the code and the stylesheets and pages a ratchet names, as the gate counts them
+const listed = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n').filter((f) => f && existsSync(f));
+const ratchetFiles = new Map([...listed.filter((f) => isCode(f) && config.roots.some((r) => f.startsWith(r + '/'))), ...namedTextFiles(listed, (config.ratchets ?? []).flatMap((r) => r.include ?? []), matchesAny)]
+  .filter((f) => !matchesAny(f, config.skipFiles ?? [])).map((f) => [f, readFileSync(f, 'utf8')]));
+for (const [name, n] of Object.entries(countPatterns(ratchetFiles, config.ratchets, isCode))) row(name, `${n}${baseline.ratchets?.[name] != null ? ` (baseline ${baseline.ratchets[name]})` : ''}`);
 const tests = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 }).split('\n')
   .filter((f) => f && matchesAny(f, [config.tests]) && !f.startsWith('workflow/tests/') && existsSync(f)).map((f) => [f, lineCount(readFileSync(f, 'utf8'))]).sort((x, y) => y[1] - x[1]);
 const codeLines = [...files.values()].reduce((n, t) => n + lineCount(t), 0);

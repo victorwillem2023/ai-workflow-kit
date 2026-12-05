@@ -95,6 +95,15 @@ export function importsOf(text) {
   return [...found];
 }
 
+/** What a file loads only later (`import('./x')`, never a static import too): a layer rule with `reach` does not follow it. */
+export function lazyImportsOf(text) {
+  const now = new Set();
+  // (an `import type` is gone when the code runs: the typed lazy load `import type { View } from './map'` stays lazy)
+  for (const re of [FROM, SIDE, REQUIRE]) { re.lastIndex = 0; for (let m; (m = re.exec(text)); ) if (!/^(?:import|export)\s+type\b/.test(m[0])) now.add(m[1]); }
+  DYNAMIC.lastIndex = 0;
+  return [...new Set([...text.matchAll(DYNAMIC)].map((m) => m[1] ?? m[2]))].filter((s) => !now.has(s));
+}
+
 export function isNodeModule(spec) {
   return spec.startsWith('node:') || BUILTIN.has(spec.split('/')[0]);
 }
@@ -225,6 +234,7 @@ export function buildGraph(files, others = [], { aliases = [] } = {}) {
   const nodeImports = new Map(); // file -> node: modules it imports
   const importedBy = new Map();
   const uses = new Map(); // file -> what it names from outside the project, as written (`express`, `std::fs`)
+  const lazy = new Map(); // file -> the project files it only loads later (import())
   const link = (file, to) => { if (!importedBy.has(to)) importedBy.set(to, new Set()); importedBy.get(to).add(file); };
   for (const [file, text] of files) {
     const resolved = [];
@@ -245,18 +255,23 @@ export function buildGraph(files, others = [], { aliases = [] } = {}) {
       continue;
     }
     const outside = [];
+    const later = new Set(lazyImportsOf(text));
+    const lazyTo = new Set(), nowTo = new Set();
     for (const spec of importsOf(text)) {
       if (isNodeModule(spec)) { nodes.push(spec.startsWith('node:') ? spec : 'node:' + spec); outside.push(spec); continue; }
       const to = resolveImport(file, spec, known, aliases);
       if (!to) { if (!spec.startsWith('.')) outside.push(spec); continue; }
       resolved.push(to);
+      if (later.has(spec)) lazyTo.add(to); else nowTo.add(to);
       link(file, to);
     }
+    for (const to of nowTo) lazyTo.delete(to); // also imported now, under another spelling
+    if (lazyTo.size) lazy.set(file, lazyTo);
     uses.set(file, outside);
     imports.set(file, resolved);
     nodeImports.set(file, nodes);
   }
-  return { files, known, imports, nodeImports, importedBy, uses };
+  return { files, known, imports, nodeImports, importedBy, uses, lazy };
 }
 
 // Tests reached from the changed files through any chain of imports.

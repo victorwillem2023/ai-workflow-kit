@@ -145,8 +145,11 @@ export const isAncestor = (dir, a, b) => { try { git(dir, 'merge-base', '--is-an
 /** Uncommitted work in a session's folder (the node_modules link is ours: an older project's .gitignore says "node_modules/", which matches a folder, not a link). */
 export const looseWork = (dir) => git(dir, 'status', '--porcelain').split('\n').some((l) => l && !/^\?\? node_modules\/?$/.test(l));
 /** Those files by name, for git add (untrimmed: the status columns come first; a rename's new name; -z leaves names unquoted). */
-export const looseFiles = (dir) => execFileSync('git', ['status', '--porcelain', '-z'], { cwd: dir, encoding: 'utf8' }).split('\0')
-  .filter((l) => l.length > 3 && /^[ MADRCU?!]{2} /.test(l)).map((l) => l.slice(3)).filter((f) => !/^node_modules\/?$/.test(f));
+const looseRows = (dir) => execFileSync('git', ['status', '--porcelain', '-z'], { cwd: dir, encoding: 'utf8' }).split('\0')
+  .filter((l) => l.length > 3 && /^[ MADRCU?!]{2} /.test(l) && !/^node_modules\/?$/.test(l.slice(3)));
+export const looseFiles = (dir) => looseRows(dir).map((l) => l.slice(3));
+/** Stages the loose work by name; a file taken out with git rm is staged already, and naming it stops git add ("pathspec did not match"). */
+export const stageLoose = (dir) => { const f = looseRows(dir).filter((l) => !l.startsWith('D ')).map((l) => l.slice(3)); if (f.length) git(dir, 'add', '-A', '--', ...f); };
 
 /** Stops the session's dev server (the one --serve recorded, and whatever listens on its port) and takes away the copy of the data --serve --copy-data made for it. */
 export const stopServer = (dir) => {

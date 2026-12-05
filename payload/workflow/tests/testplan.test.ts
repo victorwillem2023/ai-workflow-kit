@@ -15,20 +15,21 @@ describe('which tests the gate runs', () => {
     assert.deepEqual(p.files, ['tests/core/plan.test.ts', 'tests/server/goal.test.ts']);
     assert.match(p.note, /^all 2 of the project's test files; the kit's own tests skipped/);
   });
-  it('the whole suite when the machinery changed (a kit update, a tool, the packages) or when forced', () => {
+  it('the kit\'s tests too, by their own script after the project\'s (never through testAll, nor handed to its runner), when the machinery changed or when forced', () => {
     for (const changed of [['workflow/tools/gate.mjs'], ['workflow/record'], ['package-lock.json'], ['workflow/scripts/session.mjs']]) {
-      assert.equal(testPlan({ ...base, whole: true, changed }).mode, 'suite', changed[0]);
+      const p = testPlan({ ...base, whole: true, changed });
+      assert.deepEqual([p.files, p.kit], [['tests/core/plan.test.ts', 'tests/server/goal.test.ts'], true], changed[0]);
     }
-    assert.equal(testPlan({ ...base, whole: true, forced: true }).mode, 'suite', '--kit, the kit\'s self-test');
+    assert.equal(testPlan({ ...base, whole: true, forced: true }).kit, true, '--kit, the kit\'s self-test');
   });
   it('the owner\'s settings under workflow/ are not machinery: the kit\'s tests stay skipped', () => {
     for (const changed of [['workflow/levels.json'], ['workflow/tools/baseline.json'], ['workflow/specs/x.md'], ['workflow/tools/unused-baseline.json'],
       ['workflow/names.json'], ['workflow/config/gate.json'], ['workflow/config/rules.json'], ['workflow/tools/speed-baseline.json']]) {
-      assert.notEqual(testPlan({ ...base, whole: true, changed }).mode, 'suite', changed[0]);
+      assert.notEqual(testPlan({ ...base, whole: true, changed }).kit, true, changed[0]);
     }
   });
   it('the session tests copy the other settings into their repos: a change there is still machinery', () => {
-    for (const changed of [['workflow/config/sessions.json'], ['workflow/config/board.json'], ['workflow/config/project.json'], ['workflow/config/security.json']]) assert.equal(testPlan({ ...base, whole: true, changed }).mode, 'suite', changed[0]);
+    for (const changed of [['workflow/config/sessions.json'], ['workflow/config/board.json'], ['workflow/config/project.json'], ['workflow/config/security.json']]) assert.equal(testPlan({ ...base, whole: true, changed }).kit, true, changed[0]);
   });
   it('an unknown file runs the app\'s tests, not the whole suite with the kit\'s', () => {
     const p = testPlan({ ...base, unknown: true, changed: ['public/logo.png'] });
@@ -40,6 +41,10 @@ describe('which tests the gate runs', () => {
     assert.deepEqual(testPlan({ ...base, reached }).files, ['tests/core/plan.test.ts']);
     assert.deepEqual(testPlan({ ...base, reached, changed: ['workflow/tools/lib/board.mjs'] }).files, reached);
     assert.equal(testPlan({ ...base }).mode, 'none');
+  });
+  it("a runner that takes no file list runs its whole suite, marked for the kit's tests only when the kit's files changed", () => {
+    assert.deepEqual([testPlan({ ...base, whole: true, suite: true }).mode, testPlan({ ...base, whole: true, suite: true }).kit], ['suite', false]);
+    assert.equal(testPlan({ ...base, whole: true, suite: true, changed: ['workflow/record'] }).kit, true);
   });
   it('a project with hundreds of test files of its own still runs only its own (in batches), not the kit\'s with them', () => {
     const many = [...Array.from({ length: 400 }, (_, i) => `tests/t${i}.test.ts`), 'workflow/tests/gate.test.ts'];

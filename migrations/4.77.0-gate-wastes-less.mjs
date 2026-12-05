@@ -4,7 +4,7 @@
 //  - ignoreChanged gets the kit-written baselines and workflow/names.json (a project with the kit's list gets the new one
 //    from the defaults; one with its own list gets the two added);
 //  - npm test and test:full run only the project's own tests (the kit's: npm run test:kit), when still as the kit wrote them,
-//    and the gate's whole suite (commands.testAll) runs both;
+//    (the gate runs the kit's own when the kit's files change: 4.82.0);
 //  - the audit check runs when package.json or the lock changes (and with --all), when still as the kit wrote it.
 // A command or check the project changed is its own and stays, and the report says so.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -70,11 +70,10 @@ export default {
     rewrite(join(target, 'workflow', 'config.json'), (c) => {
       const ignoreChanged = withIgnored(c.ignoreChanged);
       const audit = Array.isArray(c.checks) && c.checks.some((x) => same(x, OLD_AUDIT));
-      // the whole suite holds the kit's tests too, now that npm test runs only the project's own; a test script of the
-      // project's own still runs them itself, so its whole suite stays npm test (not the kit's tests twice)
-      const testAll = ownOnly && c.commands?.testAll === OLD_ALL ? NEW_ALL : !ownOnly && c.commands?.testAll === NEW_ALL ? OLD_ALL : null;
+      // a test script of the project's own still runs the kit's tests itself, so its whole suite is npm test (not the kit's tests
+      // twice). (Up to 4.81 the kit's own scripts got npm test && npm run test:kit here; since 4.82 the gate runs those by itself.)
+      const testAll = !ownOnly && c.commands?.testAll === NEW_ALL ? OLD_ALL : null;
       const now = { ...c, ...(ignoreChanged ? { ignoreChanged } : {}), ...(testAll ? { commands: { ...c.commands, testAll } } : {}), ...(audit ? { checks: c.checks.map((x) => (same(x, OLD_AUDIT) ? NEW_AUDIT : x)) } : {}) };
-      if (now.commands?.testAll === NEW_ALL) said.push(`settings: the gate's whole suite is ${NEW_ALL}`);
       if (ADDED.every((g) => now.ignoreChanged?.includes(g))) said.push(`settings: ${ADDED.join(' and ')} on ignoreChanged (a change there ran the whole suite)`);
       if (now.checks?.some((x) => same(x, NEW_AUDIT))) said.push('settings: the audit check runs when package.json or package-lock.json changes, and with --all (it ran only with --all)');
       return ignoreChanged || testAll || audit ? now : null;

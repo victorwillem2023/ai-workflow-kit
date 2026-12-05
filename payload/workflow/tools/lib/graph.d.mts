@@ -6,8 +6,11 @@ export interface Graph {
   importedBy: Map<string, Set<string>>;
   /** what each file names from outside the project, as written (`express`, `std::fs`) */
   uses: Map<string, string[]>;
+  /** the project files each file only loads later (`import()`) */
+  lazy?: Map<string, Set<string>>;
 }
 export function importsOf(text: string): string[];
+export function lazyImportsOf(text: string): string[];
 export function isNodeModule(spec: string): boolean;
 export interface Alias { dir: string; pattern: string; targets: string[] }
 export function aliasesFrom(tsconfigText: string, dir?: string): Alias[];

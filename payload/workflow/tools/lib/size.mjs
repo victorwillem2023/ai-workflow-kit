@@ -33,10 +33,24 @@ export const limitOf = (settings, count = workLineCount) => (count === workLineC
 /** How a project's baseline counts: work lines once it says so (or has no sizes yet), else every line, as it was written. */
 export const measureOf = (baseline) => (baseline?.sizeMeasure === 'work' || !baseline?.sizes || !Object.keys(baseline.sizes).length ? workLineCount : lineCount);
 
+// Stylesheets and pages are read too when a size or ratchet glob names their ending (`src/web/css/*.css`): a line of one counts
+// unless it is blank, a comment or braces alone (`color: red;` is work there, not a field).
+export const TEXT_ENDS = ['css', 'scss', 'less', 'html', 'htm'];
+const endOf = (f) => TEXT_ENDS.find((e) => f.endsWith(`.${e}`));
+/** The paths that are no code but whose ending one of `globs` names, and that it matches. */
+export const namedTextFiles = (paths, globs, matches) => paths.filter((f) => { const e = endOf(f); return e && globs.some((g) => new RegExp(`[.{,]${e}(?![\\w-])`).test(g) && matches(f, [g])); });
+/** A code file `globs` match, or a stylesheet or page one of them matches by naming its ending (`src/**` alone reads no .css; `isCode`: the project reads it as code). */
+export const readsFile = (f, globs, matches, isCode = () => false) => (endOf(f) && !isCode(f) ? namedTextFiles([f], globs, matches).length > 0 : matches(f, globs));
+const MARKUP_PLUMBING = /^\s*(?:$|\/\*|\*|\/\/|<!--|-->|[{}()[\];,]+$)/;
+/** A line that only connects things, for this file: the code rule, or a stylesheet's or page's (blank, a comment, braces alone). */
+export const plumbingIn = (file) => (endOf(file) ? (l) => MARKUP_PLUMBING.test(l.replace(/\r$/, '')) : isPlumbing);
+/** `count` for code, and for a stylesheet or page its lines that are not blank, a comment or braces alone. */
+export const byKind = (count, isCode = () => false) => (text, file) => (file && endOf(file) && !isCode(file) ? text.split('\n').slice(0, lineCount(text)).filter((l) => !MARKUP_PLUMBING.test(l.replace(/\r$/, ''))).length : count(text));
+
 export function oversize(files, max, count = lineCount) {
   const out = {};
   for (const [file, text] of files) {
-    const n = count(text);
+    const n = count(text, file);
     if (n > max) out[file] = n;
   }
   return out;
@@ -68,11 +82,11 @@ export function sizeVerdict(sizes, baseline, reasons = {}, { allowance = 0, tota
  * The gate's size inputs: the files the size rule covers, their sizes over the limit (work lines once the baseline counts them
  * so; --update-baseline switches an older one), and the allowance a card (`settings`: config.size) with what each file used.
  */
-export function sizeSetup(files, settings, baseline, matches) {
-  const sizeFiles = new Map([...files].filter(([f]) => matches(f, settings.include)));
+export function sizeSetup(files, settings, baseline, matches, isCode = () => true) {
+  const sizeFiles = new Map([...files].filter(([f]) => readsFile(f, settings.include, matches, isCode)));
   const allowance = settings.allowance ?? 0;
   const limit = limitOf(settings, measureOf(baseline));
-  return { sizeFiles, limit, sizes: oversize(sizeFiles, limit, measureOf(baseline)), allow: { allowance, total: settings.allowanceTotal ?? allowance * 5, used: allowanceUsed(baseline.allowed) } };
+  return { sizeFiles, limit, sizes: oversize(sizeFiles, limit, byKind(measureOf(baseline), isCode)), allow: { allowance, total: settings.allowanceTotal ?? allowance * 5, used: allowanceUsed(baseline.allowed) } };
 }
 
 /** The lines each big file took of its allowance, from baseline.allowed ({ file: [{ card, lines }] }). */

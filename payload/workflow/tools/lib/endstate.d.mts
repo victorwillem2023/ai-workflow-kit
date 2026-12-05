@@ -4,3 +4,4 @@ export function endStateProblems(specs: [string, string][]): { fails: string[]; 
 export function phoneLineOf(spec: string | null | undefined): string | null;
 export function phoneLineProblems(specs: [string, string][], phone: boolean): { fails: string[]; advice: string[] };
 export function itemTestProblems(specs: [string, string][]): { fails: string[]; advice: string[] };
+export function missingTests(specs: [string, string][], o: { testTexts: string[]; walks: Set<string> }): string[];

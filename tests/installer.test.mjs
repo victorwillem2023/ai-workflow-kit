@@ -237,8 +237,8 @@ describe('migrations', () => {
     assert.deepEqual(due('2.8.5', 'before').map((s) => s.version), ['2.9.0', '2.9.3', '4.33.0', '4.49.0']);
     assert.deepEqual(due('2.9.1', 'before').map((s) => s.version), ['2.9.3', '4.33.0', '4.49.0'], 'a project at 2.9.1 still gets the correction');
     assert.deepEqual(due('2.9.3', 'before').map((s) => s.version), ['4.33.0', '4.49.0'], 'a project at 2.9.3 has its docs where they belong');
-    assert.deepEqual(due(null, 'config').map((s) => s.version), ['2.9.7', '3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0']);
-    assert.deepEqual(due('3.2.1', 'config').map((s) => s.version), ['3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0'], 'a project at 3.2.1 gets the knip.json and notes fix');
+    assert.deepEqual(due(null, 'config').map((s) => s.version), ['2.9.7', '3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0', '4.82.0']);
+    assert.deepEqual(due('3.2.1', 'config').map((s) => s.version), ['3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0', '4.82.0'], 'a project at 3.2.1 gets the knip.json and notes fix');
     const versions = STEPS.map((s) => s.version);
     assert.deepEqual(versions, [...versions].sort((a, b) => (older(a, b) ? -1 : older(b, a) ? 1 : 0)), 'STEPS are oldest first');
     for (const s of STEPS) assert.ok(['before', 'claude', 'config'].includes(s.phase) && s.what && typeof s.run === 'function', `${s.version} has a phase, a what and a run`);
@@ -316,7 +316,7 @@ describe('the gate stops wasting time (4.77.0)', () => {
     assert.match(said.join('\n'), /test:full left as you wrote it/);
     assert.deepEqual(cfg.ignoreChanged, ['docs/**', 'src/gen/**', 'workflow/tools/*baseline.json', 'workflow/names.json']);
     assert.deepEqual(cfg.checks, [NEW_AUDIT, { name: 'lint', command: 'x' }]);
-    assert.equal(cfg.commands.testAll, 'npm test && npm run test:kit', 'the whole suite holds the kit\'s tests too');
+    assert.equal(cfg.commands.testAll, 'npm test', 'the whole suite stays the project\'s own (since 4.82)');
     const again = readFileSync(join(d, 'workflow/config.json'), 'utf8');
     step.run({ target: d });
     assert.equal(readFileSync(join(d, 'workflow/config.json'), 'utf8'), again, 'once');
@@ -345,13 +345,33 @@ describe('the gate stops wasting time (4.77.0)', () => {
     assert.equal(withIgnored(undefined), null);
   });
   it("the kit's defaults leave the audit to dependency changes and npm test to the project's own tests", async () => {
-    const { NEW_SCRIPTS, NEW_AUDIT, NEW_ALL } = await import('../migrations/4.77.0-gate-wastes-less.mjs');
+    const { NEW_SCRIPTS, NEW_AUDIT } = await import('../migrations/4.77.0-gate-wastes-less.mjs');
+    const { NEW_ALL } = await import('../migrations/4.82.0-kit-tests-once.mjs');
     const { DEFAULTS } = await import('../payload/workflow/tools/lib/config.mjs');
     const scripts = JSON.parse(readFileSync(join(kit, 'starter', 'package-scripts.json'), 'utf8'));
     assert.deepEqual([scripts.test, scripts['test:full']], [NEW_SCRIPTS.test, NEW_SCRIPTS['test:full']]);
     assert.match(scripts['test:kit'], /"workflow\/tests\/\*\*\/\*\.test\.ts"$/);
     assert.deepEqual(DEFAULTS.checks.find((c) => c.name === 'audit'), NEW_AUDIT);
     assert.equal(DEFAULTS.commands.testAll, NEW_ALL);
+  });
+});
+
+describe("the kit's own tests leave the whole suite (4.82.0)", () => {
+  it('a testAll as 4.77 wrote it goes (the folder) or becomes npm test (one file), once; the project\'s own stays', async () => {
+    const { default: step, OLD_ALL } = await import('../migrations/4.82.0-kit-tests-once.mjs');
+    const d = folder({
+      'workflow/config/gate.json': JSON.stringify({ commands: { testAll: OLD_ALL }, testSeconds: 90 }, null, 2),
+      'workflow/config.json': JSON.stringify({ commands: { testAll: OLD_ALL, typecheck: 'tsc' } }, null, 2),
+    });
+    assert.match(step.run({ target: d }).said.join(''), /whole suite is npm test/);
+    assert.deepEqual(JSON.parse(readFileSync(join(d, 'workflow/config/gate.json'), 'utf8')), { testSeconds: 90 });
+    assert.deepEqual(JSON.parse(readFileSync(join(d, 'workflow/config.json'), 'utf8')).commands, { typecheck: 'tsc', testAll: 'npm test' });
+    assert.deepEqual(step.run({ target: d }).said, [], 'once');
+    writeFileSync(join(d, 'workflow/config/gate.json'), '{ "commands": { "testAll": "npx vitest run" } }\n');
+    assert.deepEqual(step.run({ target: d }).said, [], "the project's own stays");
+    writeFileSync(join(d, 'workflow/config/rules.json'), '{ "size": { "include": ["src/**/*.ts", "src/web/*.css"] }, "ratchets": [{ "name": "a", "include": ["src/**"] }] }\n');
+    assert.match(step.run({ target: d }).said.join(''), /src\/web\/\*\.css now counts stylesheets and pages too.*--update-baseline/, 'a glob that names .css counts them now');
+    rmSync(d, { recursive: true, force: true });
   });
 });
 

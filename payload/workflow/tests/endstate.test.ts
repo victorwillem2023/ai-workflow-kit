@@ -1,7 +1,7 @@
 // The end-state line of an approved spec (workflow/tools/lib/endstate.mjs): the gate refuses one with no best version named.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { endStateOf, endStateProblems, itemTestProblems } from '../../workflow/tools/lib/endstate.mjs';
+import { endStateOf, endStateProblems, itemTestProblems, missingTests } from '../../workflow/tools/lib/endstate.mjs';
 
 const spec = (endState: string | null, approval = 'approved on 2026-11-18 (by running /build)') =>
   `# Spec: plan-weeks\n\nCard: #12, type feature\n${endState == null ? '' : `End state: ${endState}\n`}Owner approval: ${approval}\n`;
@@ -63,6 +63,20 @@ describe('each item of a spec names the test that fails without it', () => {
       assert.match(r.advice[0], /^advice: workflow\/specs\/a\.md: its items name no test/);
     }
     assert.deepEqual(itemTestProblems([['a.md', items('- x. Test: "y"\n- z', '', 'not yet')]]), { fails: [], advice: [] });
+  });
+  it('at /ship, names each test and walk the spec names that is not there; the owner trying it is not looked for', () => {
+    const spec = items('- Grey. Test: "shows a rest week in grey" in tests/plan.test.ts\n- On the plan. Test: walk plan-a-loop\n- Its words. Test: owner tries it', '- Past. Test: "refuses a past week"\n- Gone. Test: walk trips');
+    const testTexts = ["it('shows a rest week in grey', () => {});", "it('refuses a past week', () => {});"];
+    assert.deepEqual(missingTests([['a.md', spec]], { testTexts, walks: new Set(['plan-a-loop', 'trips']) }), []);
+    assert.deepEqual(missingTests([['a.md', spec]], { testTexts: [testTexts[0], 'def test_refuses_a_past_week():'], walks: new Set(['plan-a-loop', 'trips']) }), [], 'a Python name');
+    const quoted = items('- Km. Test: "shows `km` on the total"\n- Map. Test: walk "trips"', 'nothing');
+    assert.deepEqual(missingTests([['a.md', quoted]], { testTexts: ["it('shows the total', () => {});"], walks: new Set() }).map((l) => l.split(': Test: ')[1].slice(0, 20)),
+      ['"shows `km` on the t', 'walk trips names no '], 'the whole quoted name, and a quoted walk');
+    const words = items("- A. Test: 'the user's plan' (the owner's case)\n- B. Test: \"the user’s week\"\n- C. Test: the owner tries it on the phone", 'nothing');
+    assert.deepEqual(missingTests([['a.md', words]], { testTexts: ["it('the user\\'s plan'); it(\"the user's week\");"], walks: new Set() }), [], 'apostrophes, and the owner by hand');
+    assert.deepEqual(missingTests([['a.md', spec]], { testTexts: testTexts.slice(0, 1), walks: new Set(['plan-a-loop']) }), [
+      'workflow/specs/a.md:11: Test: "refuses a past week" is in no test file: write it, or put the name of the test that checks it',
+      'workflow/specs/a.md:12: Test: walk trips names no walk: tests/smoke/trips.json is not there']);
   });
 
 });

@@ -3,7 +3,12 @@ export function isPlumbing(line: string): boolean;
 export function workLineCount(text: string): number;
 export function limitOf(settings: { maxLines: number; maxWorkLines?: number }, count?: (text: string) => number): number;
 export function measureOf(baseline: { sizeMeasure?: string; sizes?: Record<string, number> } | null | undefined): (text: string) => number;
-export function oversize(files: Map<string, string>, max: number, count?: (text: string) => number): Record<string, number>;
+export const TEXT_ENDS: string[];
+export function namedTextFiles(paths: string[], globs: string[], matches: (file: string, globs: string[]) => boolean): string[];
+export function readsFile(file: string, globs: string[], matches: (file: string, globs: string[]) => boolean, isCode?: (file: string) => boolean): boolean;
+export function plumbingIn(file: string): (line: string) => boolean;
+export function byKind(count: (text: string) => number, isCode?: (file: string) => boolean): (text: string, file?: string) => number;
+export function oversize(files: Map<string, string>, max: number, count?: (text: string, file?: string) => number): Record<string, number>;
 export function sizeVerdict(
   sizes: Record<string, number>,
   baseline: Record<string, number>,
@@ -21,6 +26,7 @@ export function sizeSetup(
   settings: { maxLines: number; maxWorkLines?: number; include: string[]; allowance?: number; allowanceTotal?: number },
   baseline: { sizeMeasure?: string; sizes?: Record<string, number>; allowed?: Record<string, { card: number | string | null; lines: number }[]> },
   matches: (file: string, globs: string[]) => boolean,
+  isCode?: (file: string) => boolean,
 ): { sizeFiles: Map<string, string>; limit: number; sizes: Record<string, number>; allow: { allowance: number; total: number; used: Record<string, number>; verdict?: ReturnType<typeof sizeVerdict> } };
 export function allowanceUsed(allowed?: Record<string, { card: number | string | null; lines: number }[]>): Record<string, number>;
 export function takeAllowance<B extends { sizes?: Record<string, number>; allowed?: Record<string, { card: number | string | null; lines: number }[]> }>(

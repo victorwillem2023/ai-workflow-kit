@@ -35,17 +35,17 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
 ## What it checks
 - **layers**: `boundaries` in the config says which folders may not import which (`src/core` is pure, no
   `node:` modules). Imports are read from `import ... from`, `import('...')`, `require('...')` and a folder's index file; a rule's
-  `except` names files it does not apply to, on purpose (the start file that loads the dev-only variants page), and `allow` the files inside a forbidden folder that may still be imported (its front door: `"forbid": ["src/climb/**"], "allow": ["src/climb/index.ts"]`). A violation already in `baseline.json` is accepted, a new one fails.
+  `except` names files it does not apply to, on purpose (the start file that loads the dev-only variants page), and `allow` the files inside a forbidden folder that may still be imported (its front door: `"forbid": ["src/climb/**"], "allow": ["src/climb/index.ts"]`). `"reach": true` follows imports through other files (not a lazy `import()`); the failure names the chain. A violation already in `baseline.json` is accepted, a new one fails.
 - **size**: counts the lines that hold work (`lib/size.mjs`): blank lines, comments, imports, braces, fields, `x = new X(ctx)` and
   one-line pass-throughs are plumbing and not counted (an older baseline counts every line until `--update-baseline` switches it).
   A new file over the limit fails (`size.maxLines`; for work lines `size.maxWorkLines`, by default 60% of it: 240). A big file in the baseline may stay but must not grow, except by `size.allowance` (5) lines
   a card: `gate:ship` writes the new size into the baseline with the card number, `npm run health` adds it up, and past
-  `size.allowanceTotal` (25) the file needs its split card. A failure names the file, how many new lines hold work and how many
-  are plumbing, and the next step (its split card, or one to make). `--update-baseline` only lowers or removes numbers; a raised
-  or new one is refused (files named, exit 1) unless `--allow-growth "<reason>"` is given (for a pure refactor such as an import
-  rewrite), and the reason is printed. Splitting a file and re-running `--update-baseline` shrinks the list. An optional `reasons`
+  `size.allowanceTotal` (25) the file needs its split card. A failure names the file, its new work and plumbing lines, and
+  the next step. `--update-baseline` only lowers or removes numbers; a raised
+  or new one is refused (files named, exit 1) unless `--allow-growth "<reason>"` is given (a pure
+  refactor), and the reason is printed. An optional `reasons`
   map in `baseline.json` (`"<file>": "<why it stays>"`) is kept for files still in the list and dropped for the rest; a reason
-  for a file not in the list fails as a stale reason.
+  for a file not in the list fails as a stale reason. `.css` and `.html` count (for `ratchets` too) when an `include` glob names the ending.
 - **waits**: a test line the change adds (a new test file: all of it) that waits a fixed time (`setTimeout(r, 20)`, `sleep(50)`, `time.sleep(0.1)`, `time.Sleep`)
   holds on an idle computer and fails on a busy one: wait for the thing itself, or use a fake clock. A wait that must stay says
   why with `wait-ok: <reason>` on its line. The waits an old test already had are not the change's: touching it never fails on

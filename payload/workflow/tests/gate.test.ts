@@ -4,11 +4,13 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { importsOf, resolveImport, buildGraph, affectedTests } from '../../workflow/tools/lib/graph.mjs';
 import { globToRegExp, matchesAny } from '../../workflow/tools/lib/glob.mjs';
-import { findViolations, newViolations } from '../../workflow/tools/lib/boundaries.mjs';
-import { allowanceUsed, isPlumbing, limitOf, measureOf, oversize, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from '../../workflow/tools/lib/size.mjs';
+import { findViolations, newViolations, violationLine } from '../../workflow/tools/lib/boundaries.mjs';
+import { allowanceUsed, byKind, isPlumbing, limitOf, namedTextFiles, plumbingIn, measureOf, oversize, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from '../../workflow/tools/lib/size.mjs';
 import { securityAdvice } from '../../workflow/tools/lib/securityscan.mjs';
 import { hostileAdvice } from '../../workflow/tools/lib/hostilecheck.mjs';
 import { addedRanges, reuseFindings, reuseLines } from '../../workflow/tools/lib/likeness.mjs';
+import { sourceRoots, testAdvice } from '../../workflow/tools/lib/testadvice.mjs';
+import { countPatterns } from '../../workflow/tools/lib/ratchet.mjs';
 import { spawnSync } from 'node:child_process';
 import { changeSize, outgrewLine, reviewDue, reviewLine, securityYes } from '../../workflow/tools/lib/reviewdue.mjs';
 
@@ -130,10 +132,36 @@ describe('layer boundaries', () => {
     assert.equal(fresh.length, 2);
     assert.ok(!fresh.some((v) => v.key.includes('bad.ts')));
   });
+  it('with reach, a folder never gets there through other files either, a lazy load aside, and the line names the chain', () => {
+    const g = buildGraph(files({
+      'src/phone/start.ts': "import '../shared/x';\nimport type { Map } from './map';\nconst later = () => import('./map');",
+      'src/phone/map.ts': "import maplibre from 'maplibre-gl';",
+      'src/shared/x.ts': "import '../screens/plan';",
+      'src/screens/plan.ts': "import 'maplibre-gl';",
+    }));
+    const rule = { name: 'phone stays apart', from: 'src/phone/start.ts', forbid: ['src/screens/**'], forbidUse: ['maplibre-gl'], reach: true };
+    assert.deepEqual(findViolations(g, [rule]).map(violationLine), [
+      'phone stays apart: src/phone/start.ts -> src/shared/x.ts -> src/screens/plan.ts',
+      'phone stays apart: src/phone/start.ts -> src/shared/x.ts -> src/screens/plan.ts -> maplibre-gl',
+    ]);
+    assert.deepEqual(findViolations(g, [{ ...rule, reach: false }]), [], 'one step deep sees nothing');
+    assert.deepEqual(findViolations(g, [{ ...rule, allow: ['src/screens/plan.ts'] }]), [], 'an allowed front door: what is behind it is its own');
+    assert.deepEqual(findViolations(g, [{ name: 'map later', from: 'src/phone/start.ts', forbid: ['src/phone/map.ts'], reach: true }]), []);
+  });
 });
 
 describe('file size', () => {
   const lines = (n: number) => 'x\n'.repeat(n);
+  it('reads a stylesheet or page only when a glob names its ending, and counts its lines that are not blank, a comment or a brace', () => {
+    const paths = ['src/web/css/a.css', 'src/web/b.css', 'src/web/logo.png', 'src/web/page.html', 'src/web/c.scss'];
+    assert.deepEqual(namedTextFiles(paths, ['src/web/css/*.css', 'src/**', 'src/**/*.{html,ts}'], matchesAny), ['src/web/css/a.css', 'src/web/page.html']);
+    const css = 'a {\n  color: red;\n  /* why */\n}\n\n';
+    assert.deepEqual(oversize(files({ 'src/web/css/a.css': css, 'src/a.ts': 'x: number;\ny: string;\n' }), 1, byKind(workLineCount)), { 'src/web/css/a.css': 2 });
+    const red = (include: string[]) => ({ name: include[0], include, patterns: ['red'] });
+    assert.deepEqual(countPatterns(files({ 'src/web/css/a.css': css, 'src/a.ts': "'red'" }), [red(['src/**']), red(['src/**/*.css'])], (f: string) => f.endsWith('.ts')), { 'src/**': 1, 'src/**/*.css': 1 }, 'each rule reads a stylesheet only when it names .css');
+    assert.deepEqual(countPatterns(files({ 'src/a.html': 'red' }), [red(['src/**'])], (f: string) => f.endsWith('.html')), { 'src/**': 1 }, 'a page the project reads as code, as before');
+    assert.deepEqual(['  color: red;', '/* why */'].map(plumbingIn('src/a.css')), [false, true], 'a property is work in a stylesheet');
+  });
   it('a new file over the limit still fails', () => {
     const sizes = oversize(files({ 'src/a.ts': lines(500), 'src/b.ts': lines(600), 'src/c.ts': lines(10) }), 400);
     assert.deepEqual(sizes, { 'src/a.ts': 500, 'src/b.ts': 600 });
@@ -291,6 +319,25 @@ describe('reuse-before-new advice', () => {
     const lines = reuseLines(reuseFindings(files, addedRanges(diff)));
     assert.equal(lines.length, 1);
     assert.match(lines[0], /^advice: src\/core\/to-route\.ts:1 pickExit looks like chooseExit \(\d+% alike\), whose home is src\/core\/exit\.ts:1 \(chooseExit\): use that home, or say why not/);
+  });
+});
+
+describe('advice on the tests a change adds', () => {
+  const all = (text: string) => new Set(text.split('\n').map((_, i) => i + 1));
+  const bug = "import { climb } from '../src/climb/up';\nit('a bug', () => {\n  assert.equal(climb(1).say, 'You climb 300 metres before lunch');\n  assert.equal(climb(1).m, 300, 'the climb before lunch is short');\n});";
+  const old = "import { climb } from '../src/climb/up';\nimport { down } from '../src/climb/down';\nit('a', () => {});\nit('b', () => {});";
+  const reads = "it('stays small', () => {\n  const t = readFileSync(join(root, 'src', 'web', 'boot.ts'), 'utf8');\n  readFileSync('dist/index.html', 'utf8');\n});";
+  const g = buildGraph(files({ 'src/climb/up.ts': '', 'src/climb/down.ts': '', 'tests/bug-123.test.ts': bug, 'tests/climbs.test.ts': old, 'tests/boot.test.ts': reads }));
+  const run = (prototype: boolean) => testAdvice({ tests: new Map([['tests/bug-123.test.ts', bug], ['tests/climbs.test.ts', old], ['tests/boot.test.ts', reads]]),
+    added: new Map([['tests/bug-123.test.ts', all(bug)], ['tests/boot.test.ts', all(reads)]]), fresh: ['tests/bug-123.test.ts'], imports: g.imports,
+    isSource: (f: string) => f.startsWith('src/'), roots: sourceRoots({ size: { include: ['src/**/*.ts', 'tests/**'] } }), prototype });
+  it('names the file to join, the test that reads the source, and (in a prototype) the whole sentence, never the message', () => {
+    assert.deepEqual(run(true), [
+      'advice: tests/bug-123.test.ts is a new test file with 1 test, and tests/climbs.test.ts already tests the same part: add it there',
+      'advice: tests/bug-123.test.ts:3 compares a whole sentence ("You climb 300 metres before lunch"): check the fact in it (the number, the unit, the day), so new words do not break the test',
+      'advice: tests/boot.test.ts:2 reads the source as text: what the code looks like (which file imports which, how long a file is, a pattern that may not come back) is a gate rule (boundaries with "reach", ratchets, size in workflow/config/rules.json), not a test',
+    ]);
+    assert.equal(run(false).length, 2, 'the sentence only while prototyping');
   });
 });
 

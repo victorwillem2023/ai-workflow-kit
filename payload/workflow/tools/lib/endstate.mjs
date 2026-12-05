@@ -106,3 +106,29 @@ export function itemTestProblems(specs) {
   }
   return { fails, advice };
 }
+
+/**
+ * The tests a finished spec names that are not there (what /ship checks): a "Test: <name>" no test file's text holds, a
+ * "Test: walk <name>" with no tests/smoke/<name>.json. `testTexts`: the test files' text; `walks`: the walk names there.
+ */
+export function missingTests(specs, { testTexts, walks }) {
+  // letters and digits only, so it('the user\'s plan') and def test_the_users_plan are found as the same name
+  const plain = (s) => ` ${s.toLowerCase().replace(/\\'|['\u2019]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()} `;
+  const all = testTexts.map(plain);
+  const out = [];
+  for (const [name, text] of specs) {
+    if (!isApproved(text)) continue;
+    for (const b of ITEM_SECTIONS.flatMap((s) => sectionOf(text, s).bullets).filter((x) => named(x.text))) {
+      const raw = /\bTests?:\s*(.*)$/i.exec(b.text)?.[1].trim() ?? '';
+      const q = /^["'`]/.exec(raw)?.[0];
+      // a closing ' is one no letter follows (the user's plan keeps its apostrophe)
+      const end = q === "'" ? raw.slice(1).search(/'(?![a-z])/i) + 1 : q ? raw.indexOf(q, 1) : -1;
+      const said = (q ? raw.slice(1, end > 0 ? end : undefined) : raw.replace(/\.+$/, '')).trim();
+      const walk = /^walk\s+["'`]?([\w.-]+?)(?:\.json)?["'`]?(?:[\s.,;]|$)/i.exec(said)?.[1];
+      if (walk) { if (!walks.has(walk)) out.push(`workflow/specs/${name}:${b.line}: Test: walk ${walk} names no walk: tests/smoke/${walk}.json is not there`); continue; }
+      if ((!q && /\bowner\b|\bby hand\b/i.test(said)) || /^walk\b/i.test(said)) continue;
+      if (!all.some((t) => t.includes(plain(said)))) out.push(`workflow/specs/${name}:${b.line}: Test: "${said.slice(0, 70)}" is in no test file: write it, or put the name of the test that checks it`);
+    }
+  }
+  return out;
+}

@@ -57,7 +57,7 @@ import '../tools/lib/frommain.mjs'; // a session folder with an older kit than t
 import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { heldMessage, removeEmptyStrangers, removeFolder, unlinkModules } from './session-stop.mjs'; import { adopt, release, connect, prepare, orcaCreate, orcaNote, orcaCards, startAgent, sessionNote, asTyped } from './session-adopt.mjs';
-import { git, gitQuiet, here, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, ghRun, onBoard, cardOf, eachCard, moveAndSay, sayPartial, isAncestor, looseWork, looseFiles, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, gh, CHECKPOINT } from './session-core.mjs';
+import { git, gitQuiet, here, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, ghRun, onBoard, cardOf, eachCard, moveAndSay, sayPartial, isAncestor, looseWork, stageLoose, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, gh, CHECKPOINT } from './session-core.mjs';
 import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs';
 
 async function make(topic, card, on, start, anyway) {
@@ -165,7 +165,7 @@ async function finish(topic, o) {
   const again = { again: `--finish ${topic}` }; // a clash an earlier --finish left open, settled since: its merge is concluded first
   if (gitQuiet(dir, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) catchUpSession(topic, again);
   if (looseWork(dir) && !o.subject) throw new Error(`${dir} has uncommitted work. Finish with --subject "<the approved subject>" (it goes into the feature's one commit), or ask the owner.`);
-  if (looseWork(dir)) { git(dir, 'add', '-A', '--', ...looseFiles(dir)); git(dir, 'commit', '-q', '-m', 'the work left at --finish'); } // squashed under the subject below
+  if (looseWork(dir)) { stageLoose(dir); git(dir, 'commit', '-q', '-m', 'the work left at --finish'); } // squashed under the subject below
   const on = onOf(topic);
   // built on another session: that one is finished first (its check comes first), which moves this one onto main
   if (on && branchExists(on) && !isAncestor(main, on, MAIN)) throw new Error(`"${topic}" is built on top of "${on}", which is not finished yet. Finish "${on}" first (that moves "${topic}" onto main by itself), then this one.`);

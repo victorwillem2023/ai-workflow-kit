@@ -21,14 +21,14 @@
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import './lib/frommain.mjs'; // a session folder with an older kit than the main folder's: the main folder's copy runs instead (lib/frommain.mjs)
 import { checkPackages, describeMissing, packagesFix } from '../../workflow/scripts/packages.mjs';
-import { gateOnlySettings, testPlan } from './lib/testplan.mjs';
+import { gateOnlySettings, KIT_TESTS, testPlan } from './lib/testplan.mjs'; import { sourceRoots, testAdvice } from './lib/testadvice.mjs';
 import { errorRuleFindings, notRead } from './lib/errorrules.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { buildGraph, affectedTests, projectAliases } from './lib/graph.mjs';
 import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
-import { findViolations, newViolations } from './lib/boundaries.mjs';
-import { isPlumbing, limitOf, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
+import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
+import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { securityAdvice, addedLines } from './lib/securityscan.mjs';
 import { hostileAdvice } from './lib/hostilecheck.mjs';
@@ -39,7 +39,7 @@ import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { folderCycles, groupKey, importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
-import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
+import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, missingTests, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
@@ -125,10 +125,13 @@ const isTest = (f) => globToRegExp(config.tests).test(f);
 
 const baselineFile = config.baseline;
 const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, 'utf8')) : { boundaries: [], sizes: {}, docs: [] };
-const { sizeFiles, sizes, limit: SIZE_LIMIT, allow: ALLOW } = sizeSetup(files, config.size, baseline, matchesAny); // work lines and the allowance (lib/size.mjs)
+// the stylesheets and pages a size or ratchet glob names by their ending, read beside the code (lib/size.mjs)
+const textFiles = new Map([...files, ...namedTextFiles(others, [...(config.size?.include ?? []), ...(config.ratchets ?? []).flatMap((r) => r.include ?? [])], matchesAny)
+  .filter((f) => statSync(f).size < 1_000_000).map((f) => [f, readFileSync(f, 'utf8')])]);
+const { sizeFiles, sizes, limit: SIZE_LIMIT, allow: ALLOW } = sizeSetup(textFiles, config.size, baseline, matchesAny, isCode); // work lines and the allowance (lib/size.mjs)
 // long functions (only when `functions` is set in the config): name -> lines, kept by the same ratchet as the file sizes
 const funcs = config.functions ? longFunctions(new Map([...files].filter(([f]) => matchesAny(f, config.functions.include))), config.functions.maxLines) : null;
-const counts = countPatterns(files, config.ratchets);
+const counts = countPatterns(textFiles, config.ratchets, isCode);
 // each seam's asks ("which kind is this?") outside its own files (lib/seams.mjs): name -> count, a ratchet in every phase
 const seamCounts = config.seams?.length ? countPatterns(files, seamRatchets(config.seams, { within: config.size?.include, tests: config.tests })) : null;
 // shared types and their optional fields (`shapes`, and each seam's interface; lib/typeshapes.mjs), and folders over `width.max` files (lib/width.mjs)
@@ -199,7 +202,7 @@ if (flag('--update-baseline')) {
   const owned = reason;
   if (!reason && !('cycles' in baseline)) reason = 'the first baseline';
   // counted as work lines from now on: the switch needs no reason, also for a file under the old line limit that joins the list
-  const upd = switchToWork(oversize(sizeFiles, limitOf(config.size), workLineCount), baseline, new Map([...sizeFiles].map(([f, t]) => [f, lineCount(t)])), config.size.maxLines, reason);  if (!upd.ok) {
+  const upd = switchToWork(oversize(sizeFiles, limitOf(config.size), byKind(workLineCount, isCode)), baseline, new Map([...sizeFiles].map(([f, t]) => [f, lineCount(t)])), config.size.maxLines, reason);  if (!upd.ok) {
     console.log('baseline not written: these would grow (put the new code in its own file, or --allow-growth "<reason>" for a pure refactor):');
     for (const x of upd.raised) console.log(`  ${x.file} ${x.was ?? 'new'} -> ${x.now}`);
     process.exit(1);
@@ -211,7 +214,7 @@ if (flag('--update-baseline')) {
   const newNames = naming && 'naming' in baseline ? naming.filter((n) => !baseline.naming.includes(n.key)) : [];
   if ((newRules.length || newRefs.length || newNames.length || newRuleRows.length) && !reason) {
     console.log('baseline not written: fix these instead of accepting them (or --allow-growth "<reason>"):');
-    for (const v of newRules) console.log(`  ${v.rule}: ${v.file} imports ${v.target}`);
+    for (const v of newRules) console.log(`  ${violationLine(v)}`);
     for (const s of newRefs) console.log(`  ${s.doc}:${s.line} names ${s.ref}, which does not exist: write it, or take the name out`);
     for (const n of newNames) console.log(`  ${n.line}`);
     for (const r of newRuleRows) console.log(`  ${longRowLine('docs/ARCHITECTURE.md', r, ruleMax)}`);
@@ -285,7 +288,7 @@ if (flag('--update-baseline')) {
 function sizeProblem(x) {
   if (x.was == null) return `${x.file} is ${x.lines} lines (limit ${SIZE_LIMIT}${SIZE_LIMIT === config.size.maxLines ? '' : ' that hold work'}): split it along what changes together (one responsibility per file), not only to get under the number`;
   const added = (gitOk('diff', '-U0', base, '--', x.file) ?? '').split('\n').filter((l) => l.startsWith('+') && !l.startsWith('+++')).map((l) => l.slice(1));
-  const plumbing = added.filter(isPlumbing).length;
+  const plumbing = added.filter(isCode(x.file) ? isPlumbing : plumbingIn(x.file)).length;
   const why = x.capped ? `it has used its allowance (${ALLOW.used[x.file] ?? 0} of ${ALLOW.total} lines over its cards): it needs its split card now`
     : ALLOW.allowance ? `more than its allowance of ${ALLOW.allowance} a card` : 'a big file may not grow';
   const name = x.file.split('/').pop();
@@ -300,7 +303,19 @@ function adviceLines() {
   // new files that git does not know yet count as added: the code, and the tests that say what it refuses
   const fresh0 = git('ls-files', '--others', '--exclude-standard', '--', codeDir, 'tests').split('\n').map((x) => x.trim());
   for (const f of fresh0.filter((x) => x && existsSync(x))) fresh.set(f, lines(readFileSync(f, 'utf8')));
-  return [...securityAdvice(diff, fresh, config.security), ...hostileAdvice(diff, fresh, config.security), ...dataAdvice(diff, fresh, config), ...notRead(changedFiles().filter((f) => existsSync(f))).advice, ...reuseAdvice()];
+  return [...securityAdvice(diff, fresh, config.security), ...hostileAdvice(diff, fresh, config.security), ...dataAdvice(diff, fresh, config), ...notRead(changedFiles().filter((f) => existsSync(f))).advice, ...reuseAdvice(), ...testLines()];
+}
+// the tests the change adds (lib/testadvice.mjs): one that reads the source as text, a small new file beside its feature's, and
+// in a prototype an assert on a whole sentence. The project's own tests only: the kit's are the kit's
+function testLines() {
+  const own = (f) => isTest(f) && !matchesAny(f, config.kitTests ?? KIT_TESTS) && existsSync(f);
+  const added = new Map([...addedRanges(gitOk('diff', '-U0', '--diff-filter=d', '--src-prefix=a/', '--dst-prefix=b/', '--no-color', base) ?? '')].filter(([f]) => own(f)));
+  const fresh = [...git('diff', '--name-only', '--diff-filter=A', base).split('\n'), ...git('ls-files', '--others', '--exclude-standard').split('\n')].map((x) => x.trim()).filter(own);
+  for (const f of fresh) added.set(f, new Set(lines(readFileSync(f, 'utf8')).map((_, i) => i + 1)));
+  if (!added.size) return [];
+  const roots = sourceRoots(config);
+  const tests = new Map([...files].filter(([f]) => own(f)));
+  return testAdvice({ tests, added, fresh, imports: graph.imports, isSource: (f) => !isTest(f) && roots.some((r) => f.startsWith(`${r}/`)), roots, prototype: levels.phase === 'prototype' });
 }
 // reuse before new (lib/likeness.mjs): a function the change adds that looks like one already there, a named number written
 // again; every code file is read once (about half a second on 800 files), and only when code changed
@@ -348,8 +363,8 @@ const reach = affectedTests(graph, forTests, { isTest, ignore: config.ignoreChan
 if (config.testPicking === false) { reach.all = forTests.some((f) => !matchesAny(f, config.ignoreChanged)); reach.tests = []; }
 // which tests run (lib/testplan.mjs): the kit's own only when the machinery changed (on GitHub too), with --kit or WORKFLOW_KIT_TESTS
 const plan = testPlan({ whole: wholeSuite, unknown: reach.all, reached: reach.tests, allTests: [...graph.files.keys()].filter(isTest), changed: forTests,
-  forced: Boolean(process.env.WORKFLOW_KIT_TESTS && process.env.WORKFLOW_KIT_TESTS !== '0') || flag('--kit') || config.testPicking === false, matches: matchesAny,
-  kitTests: config.kitTests, kitMachinery: config.kitMachinery, skipKit: process.env.WORKFLOW_KIT_TESTS === '0' });
+  forced: Boolean(process.env.WORKFLOW_KIT_TESTS && process.env.WORKFLOW_KIT_TESTS !== '0') || flag('--kit'), matches: matchesAny,
+  kitTests: config.kitTests, kitMachinery: config.kitMachinery, skipKit: process.env.WORKFLOW_KIT_TESTS === '0', suite: config.testPicking === false });
 
 /** The specs in workflow/specs/ as [name, text] pairs (none when the folder is not there). */
 const specFiles = () => (existsSync('workflow/specs') ? readdirSync('workflow/specs').filter((f) => f.endsWith('.md')).map((f) => [f, readFileSync(`workflow/specs/${f}`, 'utf8')]) : []);
@@ -401,7 +416,7 @@ function run(cmd, cwd, env) {
 const steps = [
   ['layers', () => {
     const fresh = newViolations(violations, baseline.boundaries);
-    if (fresh.length) return { ok: false, out: fresh.map((v) => `${v.rule}: ${v.file} imports ${v.target}`).join('\n') };
+    if (fresh.length) return { ok: false, out: fresh.map(violationLine).join('\n') };
     return { ok: true, note: `${violations.length} known exceptions` };
   }],
   ['size', () => {
@@ -576,7 +591,15 @@ const steps = [
     const ext = extendsProblems(specs, { seams: config.seams ?? [], kinds });
     // each item of what the user sees and of when it fails names the test that fails without it
     const items = itemTestProblems(specs);
-    const fails = [...end.fails, ...phone.fails, ...ext.fails, ...items.fails];
+    // at /ship, the tests and walks the session's own spec names are there (lib/endstate.mjs missingTests)
+    const branch = gitOk('branch', '--show-current') ?? '';
+    const own = specs.filter(([n]) => n === `${branch}.md`);
+    // (looked for in every code file the gate reads and in any test file elsewhere: an e2e/ folder, a .tsx test)
+    const elsewhere = () => git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => !files.has(f) && !/\.(?:md|json)$/.test(f) && !f.startsWith('workflow/') && /(?:^|\/)(?:tests?|e2e|specs?)\/|\.(?:test|spec)\.\w+$|_test\.\w+$|(?:^|\/)test_\w+\.py$/.test(f))
+      .map(readText).filter((t) => t != null);
+    const built = flag('--ship') ? missingTests(own.length ? own : specs.length === 1 && branch && branch !== MAIN ? specs : [], { testTexts: [...files.values(), ...elsewhere()],
+      walks: new Set(existsSync('tests/smoke') ? readdirSync('tests/smoke').filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)) : []) }) : [];
+    const fails = [...end.fails, ...phone.fails, ...ext.fails, ...items.fails, ...built];
     specAdvice.push(...end.advice, ...phone.advice, ...ext.advice, ...items.advice);
     return fails.length ? { ok: false, out: fails.join('\n') } : { ok: true, note: specs.some(([, t]) => isApproved(t)) ? 'the end state is named' : 'no approved spec here' };
   }],
