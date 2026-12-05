@@ -29,7 +29,7 @@ export interface Step {
   sameAs?: string;
   order?: { key: string; title: string; st: string; steps: { d: number; t: string; st: string; was?: string }[]; more: number; changed: number; total: number; gone: string[]; quiet: boolean } | null;
 }
-export interface Brief { headline: string | null; from: 'brief' | 'plan' | null; wrote: boolean; stale?: boolean; cards: { title: string; before: string; now: string; files: string[] }[]; named: { code: string; t: string }[] /* t '' when the line has no | */; whys: { file: string; t: string }[]; tries: { do: string; see: string }[]; open: string | null; long: string[]; sections: Sections; names: string[] }
+export interface Brief { headline: string | null; from: 'brief' | 'card' | 'plan' | null; wrote: boolean; stale?: boolean; cards: { title: string; before: string; now: string; files: string[] }[]; named: { code: string; t: string }[] /* t '' when the line has no | */; whys: { file: string; t: string }[]; tries: { do: string; see: string }[]; open: string | null; long: string[]; sections: Sections; names: string[] }
 /** The page's top: workflow/specs/<topic>.brief.txt as the builder wrote it, else the spec's End state as the headline (the rest is read from the code). */
 export function briefOf(text: string | null | undefined, spec: string | null | undefined): Brief;
 /** The first sentence of the comment a file opens with, from its diff lines; '' when it opens with code. */

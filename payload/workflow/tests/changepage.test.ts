@@ -172,7 +172,7 @@ describe('the change page', () => {
     assert.doesNotMatch(why.stdout, /deal\.ts was not planned/, 'a Why: beside its Step, with no spaces round the bar, is read');
     assert.match(why.stdout, /^brief: Card "The total": 81 is in no value the change moved/m, 'a number past the cut is still checked');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
-    assert.match(html, /<a class="item" href="#step=n\d+"><span class="pill not">Not planned<\/span><span>The total<\/span>/, 'an unplanned file is a line to look at, said by the card that names it, and opens its step');
+    assert.match(html, /<a class="item" href="#step=n\d+"><span class="pill not">Not planned<\/span><span>The total was not in the plan: check why it changed<\/span>/, 'an unplanned file is a line to look at, said by the card that names it, ends in what to check, and opens its step');
     assert.match(html, /<b>Prices<\/b>(?:<a class="fd [^"]*"[^>]*><\/a>)+<br><small class="not">2 not planned<\/small>/, 'the parts strip says how many files the plan missed, and where');
     assert.doesNotMatch(html, /<table class="plan"|Worth a look/, 'no plan table and no verdict box on the first page');
     assert.match(html, /<span class="pill fault">Fault<\/span><span>The total is off\.<\/span>/, 'a finding on the first page is a plain sentence, without its file and line');
@@ -183,7 +183,7 @@ describe('the change page', () => {
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\n// How many you pay for\nexport const PAID_ITEMS = 2;\nexport const deal = (n: number) => n - 1;\n');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nName: GONE_MS | Nothing\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
     const fig = picture(dir, { WORKFLOW_NO_OPEN: '1' }, '--figures');
-    assert.match(fig.stdout, /^figures: PAID_ITEMS \(src\/core\/deal\.ts\): new, 2 · You pay for$/m);
+    assert.match(fig.stdout, /^figures: PAID_ITEMS \(src\/core\/deal\.ts\): new, 2 · You pay for: 2, new$/m);
     assert.match(fig.stdout, /^brief: a figure can say why it changed, behind a click: Why: PAID_ITEMS \| <one line>$/m, 'a figure with no why asks for one');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nWhy: paid_items | the third one is free\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
     const withWhy = picture(dir, { WORKFLOW_NO_OPEN: '1' });
@@ -193,7 +193,7 @@ describe('the change page', () => {
     picture(dir, { WORKFLOW_NO_OPEN: '1' }, '--figures');
     assert.match(fig.stdout, /^brief: Name: GONE_MS names no value the change moved/m);
     assert.match(fig.stdout, /^brief: Card "The total": 81 is in no value the change moved/m);
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<section class="tile fig"><h3>You pay for<\/h3><div class="big">2<\/div>/);
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<section class="tile fig"><h3>You pay for: 2, new<\/h3><div class="big">2<\/div>/, 'the title is the sentence for a new value');
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 1;\n');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
     picture(dir, { WORKFLOW_NO_OPEN: '1' });
@@ -233,7 +233,7 @@ describe('the change page', () => {
     put(dir, 'workflow/specs/tidy.md', 'End state: x.\n## Files that change\n- `src/core/total.ts`: the total\n');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: deal.ts\nTitle: Three for the price of two\nnew: The deal is taken off\n');
     picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /Not planned<\/span><span>Three for the price of two<\/span>/);
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /Not planned<\/span><span>Three for the price of two was not in the plan: check why it changed<\/span>/);
     // one Step for two files doing one job: one page, the second file's dot opens the first's; a file with no Step is said
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n\nStep: total.ts, old.ts, src/core/total.ts\nTitle: The total, and the old one gone\n1: Add up the basket\n');
     const r3 = picture(dir, { WORKFLOW_NO_OPEN: '1' });
@@ -245,6 +245,20 @@ describe('the change page', () => {
     // a file whose own steps the code reads and that changed keeps its own page: the shared page's numbers are not its
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: total.ts, deal.ts\n1: Add up the basket\n');
     assert.match(picture(dir, { WORKFLOW_NO_OPEN: '1' }).stdout, /deal\.ts has changed steps of its own/);
+  });
+  it('leads with the card\'s title when no headline was written, and says when nothing names the change', () => {
+    const dir = project();
+    const log = join(dir, 'gh.log');
+    const gh = stub(dir, 'gh', "process.stdout.write('Bike rides are planned by our own router\\n');");
+    git(dir, 'config', 'branch.tidy.card', '856');
+    const r = picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    const html = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
+    assert.match(html, /<h1>Bike rides are planned by our own router<\/h1><p class="from"><span class="pill plan">The card<\/span>/);
+    assert.deepEqual(calls(log)[0].slice(0, 3), ['issue', 'view', '856']);
+    git(dir, 'config', '--unset', 'branch.tidy.card');
+    picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<h1>What tidy changes<\/h1><p class="from"><span class="pill plan">No card or plan names this change<\/span>/);
   });
   it('names a file and a part from workflow/names.json, and says which names the first page lacks', () => {
     const dir = project();

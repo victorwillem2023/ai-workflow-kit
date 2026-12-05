@@ -63,7 +63,7 @@ const PROBE = '<script>setTimeout(() => { const views = [...document.body.childr
   ' const p = e.parentElement, r = e.getBoundingClientRect(), q = p.getBoundingClientRect(); if ((r.right > q.right + 2 && !/auto|scroll|hidden/.test(getComputedStyle(p).overflowX)) || e.scrollWidth > e.clientWidth + 2) out.wide.push((e.className || e.tagName) + ": " + (e.innerText || "").slice(0, 50)); }' +
   ' const pre = document.createElement("pre"); pre.id = "__probe"; pre.textContent = JSON.stringify(out); document.body.append(pre); }, 400);</script>';
 // a word that reads like code, in text the owner reads (a value in quotes is the value as written, left alone)
-const CODE_WORDS = new Set(['length', 'null', 'undefined', 'nan', 'true', 'false', 'async', 'await', 'const', 'args', 'params', 'impl', 'func', 'fn', 'obj', 'arr', 'str', 'idx', 'ctx', 'cfg', 'tmp']);
+const CODE_WORDS = new Set(['null', 'undefined', 'nan', 'true', 'false', 'async', 'await', 'const', 'args', 'params', 'impl', 'func', 'fn', 'obj', 'arr', 'str', 'idx', 'ctx', 'cfg', 'tmp']);
 const OK_SHORT = new Set(['a', 'i', 'an', 'is', 'or', 'no', 'at', 'of', 'in', 'to', 'by', 'on', 'it', 'up', 'km', 'kg', 'ms', 'id', 'ok', 'if', 'as', 'be', 'do', 'go', 'we', 'he', 'me', 'my', 'so', 'us', 'vs', 'am', 'pm', 'h', 's', 'm', 'x']);
 // the code reader's sentences (lib/codereader.mjs) and a cut text: neither may reach the owner (only the code view has them)
 export function readAloud(text) {
@@ -76,7 +76,7 @@ export function codeLike(text) {
     const plain = line.replace(/"[^"]*"|“[^”]*”/g, ' ').replace(/(\w)['’][a-z]+\b/gi, '$1').replace(/\b(?:e\.g|i\.e|etc)\./gi, ' ');
     const hits = [
       ...(plain.match(/\b[a-z]{2,}[A-Z]\w*\b/g) ?? []), ...(plain.match(/\b[A-Za-z]+_\w+\b/g) ?? []),
-      ...(plain.match(/=>|===|!==|&&|\|\||\(\)|\w\.\w+\(/g) ?? []),
+      ...(plain.match(/=>|===|!==|&&|\|\||\(\)|\w\.\w+\(|\w\.length\b/g) ?? []),
       ...(plain.match(/\b[a-z]+\b/gi) ?? []).filter((w) => CODE_WORDS.has(w.toLowerCase()) || (w.length <= 2 && !OK_SHORT.has(w.toLowerCase()) && !/^[A-Z]+$/.test(w))),
     ];
     if (hits.length) out.push({ line: line.trim().slice(0, 90), words: [...new Set(hits)] });

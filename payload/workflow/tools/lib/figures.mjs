@@ -252,7 +252,7 @@ export function rangesOf(files, lookup = () => undefined) {
       seen.set(key, n + 1);
       const b = before.filter((x) => x.fn + ' ' + x.input === key)[n];
       if (b && b.min === r.min && b.max === r.max && b.k === r.k) continue;
-      out.push({ id: f.id, fn: r.fn, doc: r.doc, min: r.min, max: r.max, input: r.input, k: r.k, unit: r.unit, inUnit: r.inUnit, names: r.names, was: b ? { min: b.min, max: b.max, k: b.k } : undefined });
+      out.push({ id: f.id, fn: r.fn, doc: r.doc, min: r.min, max: r.max, minName: r.minName, maxName: r.maxName, input: r.input, k: r.k, unit: r.unit, inUnit: r.inUnit, names: r.names, was: b ? { min: b.min, max: b.max, k: b.k } : undefined });
     }
   }
   return out;
@@ -344,6 +344,9 @@ export function picksOf(files) {
 
 // words still in code: a bracket, a colon, a joined name
 const CODE_WORDS = /[()[\]{}:]|[a-z][A-Z]/;
+/** A value written as code, not words: one name with a capital inside, an underscore between letters or a dot between names
+ * (bikeProfile, BIKE_PROFILE, Profile.bike); an acronym (GPS) or "e.g." stays a word. */
+export const CODE_VALUE = /^(?=[\w$.]+$)(?=.*(?:[a-z][A-Z]|[A-Za-z0-9]_[A-Za-z0-9]|[A-Za-z]\.[A-Za-z]{2,}))/;
 // a condition's " or " parts, outside brackets: "trip or is one of (a or b)" is two
 function orParts(t) {
   const out = [];
@@ -493,7 +496,9 @@ export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null
   for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals, ...stopVals, ...pickVals, ...takeVals])) notes.push('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
   // at most two, the shortest first: a clean-up that moves many functions would fill the page
   // (a function the brief names is always drawn)
-  const took = takes.filter((s) => Object.values(s.sides).flat().every((c) => c.by || !CODE_WORDS.test(c.t))).sort((a, b) => Number(chosen.has(b.key) || b.cases.some((c) => chosen.has(c))) - Number(chosen.has(a.key) || a.cases.some((c) => chosen.has(c)))).filter((s, i) => i < 2 || chosen.has(s.key) || s.cases.some((c) => chosen.has(c))).map((s) => ({ ...s, kind: 'takes', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' }));
+  // a case still in code words is drawn as "Name needed" (the hand-over asks for its name), never as the code
+  for (const s of takes) for (const c of Object.values(s.sides).flat()) if (!c.by && CODE_WORDS.test(c.t)) { c.t = 'Name needed'; c.need = true; }
+  const took = takes.sort((a, b) => Number(chosen.has(b.key) || b.cases.some((c) => chosen.has(c))) - Number(chosen.has(a.key) || a.cases.some((c) => chosen.has(c)))).filter((s, i) => i < 2 || chosen.has(s.key) || s.cases.some((c) => chosen.has(c))).map((s) => ({ ...s, kind: 'takes', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' }));
   const picked = picks.sort((a, b) => Number(chosen.has(b.key)) - Number(chosen.has(a.key))).filter((s, i) => i < 2 || chosen.has(s.key)).map((s) => ({ ...s, kind: 'picks', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' }));
   // (a function drawn as a pick is not drawn again for its stops; one past the two picks drawn keeps its stops)
   const figures = [...took, ...picked, ...stops.filter((s) => !picked.some((p) => p.id === s.id && p.key === s.key)).sort((a, b) => Number(chosen.has(b.key)) - Number(chosen.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || chosen.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
@@ -518,4 +523,43 @@ export function sizeOf(rows, { isApp, isTest, isCode, isMade }) {
   }).filter((g) => g.files);
   const app = groups.find((g) => g.k === 'app')?.files ?? 0;
   return { kind: 'size', id: '', name: 'files', title: rows.length + ' files, ' + (app ? app + ' of them app code' : 'none of them app code'), by: 'code', groups };
+}
+
+/** A figure's title as one fixed sentence for its kind (the change page's figures), from the project's names (lib/names.mjs)
+ * and the values the script read: never free text, never a code word. nameOf(code) gives the project's name or null;
+ * fileName is the name of the file the figure is in. A name the project lacks reads "Name needed" (the hand-over asks for it). */
+export function figureSentence(f, nameOf, fileName) {
+  const NEED = 'Name needed';
+  const nm = (k) => (k && nameOf(k)) || NEED;
+  // mid-sentence a name starts small ("by route length"), unless it starts with a name of its own ("BRouter")
+  const low = (t) => (/^[A-Z][a-z]/.test(t) ? t[0].toLowerCase() + t.slice(1) : t);
+  // a value in quotes is a code value: its name, else the gap
+  // a value in quotes is a code value, and so is a bare code name (BIKE_PROFILE, Profile.bike, bikeProfile): its name, else the gap
+  const plain = (t) => (CODE_VALUE.test(String(t ?? '').trim()) ? nameOf(String(t).trim()) || NEED.toLowerCase()
+    : String(t ?? '').replace(/"([^"]*)"/g, (_, x) => nameOf(x) || NEED.toLowerCase()).replace(/[\w$]+(?:\.[\w$]+)*/g, (w) => (CODE_VALUE.test(w) ? nameOf(w) || NEED.toLowerCase() : w)));
+  const v = (x) => sayValue(x, f.unit);
+  const tail = f.was === undefined ? ', new' : typeof f.was === 'object' ? '' : ', was ' + v(f.was);
+  if (f.kind === 'size') return f.title;
+  if (f.kind === 'range') {
+    // was: the limits before when they moved; only the slope moved: whether it now grows faster or slower
+    const was = !f.was ? '' : f.was.min !== f.min || f.was.max !== f.max ? ', was ' + v(f.was.min) + ' to ' + v(f.was.max) : f.was.k !== f.k ? ', now growing ' + (f.k > f.was.k ? 'faster' : 'slower') : '';
+    return nm(f.rangeKey ?? f.fn) + ': ' + v(f.min) + ' to ' + v(f.max) + ', by ' + low(nm(f.input)) + was;
+  }
+  if (f.kind === 'stops') {
+    // the new cases (else all of them): one or two said, more counted
+    const c = (f.stops.some((s) => s.fresh) ? f.stops.filter((s) => s.fresh) : f.stops).map((s) => plain(s.t));
+    return nm(f.key) + ' does nothing when ' + (c.length <= 2 ? c.join(' or ') : c[0] + ', and in ' + (c.length - 1) + ' more cases');
+  }
+  if (f.kind === 'picks') { const o = f.options.find((x) => x.fresh) ?? f.options[0]; return (o.when ? plain(o.when).replace(/^./, (x) => x.toUpperCase()) : 'Anything else') + ' gets ' + plain(o.v); }
+  if (f.kind === 'takes') {
+    // the cases the change moved or added: to the side that says yes they now go to it; to no, they no longer do
+    for (const side of ['yes', 'no']) {
+      const cs = (f.sides[side] ?? []).filter((c) => c.st === 'moved' || c.st === 'new').map((c) => c.t);
+      if (cs.length) return cs.join(' and ') + (side === 'yes' ? ' now go to ' : ' no longer go to ') + low(nm(f.key));
+    }
+    return nm(f.key);
+  }
+  if (f.shape?.kind === 'wait') return (fileName || NEED) + ' waits ' + v(f.now) + ' after ' + (f.shape.again ? 'the last change' : 'it starts') + tail;
+  if (f.shape?.kind === 'batch') return nm(f.name) + ': ' + v(f.now) + ' at a time' + tail;
+  return nm(f.name) + ': ' + v(f.now) + tail;
 }

@@ -36,3 +36,6 @@ export function valuePairs(files: { id: string; path: string; was: string | null
 export function figureTitle(p: Pair, named?: Map<string, string>): string;
 /** The numbers a text states that no moved value holds. */
 export function numbersNotRead(text: string | null | undefined, pairs: Pair[]): string[];
+export const CODE_VALUE: RegExp;
+/** A figure's title as one fixed sentence for its kind, from the project's names; "Name needed" where one lacks. */
+export function figureSentence(f: Record<string, unknown>, nameOf: (code: string) => string | null | undefined, fileName?: string | null): string;

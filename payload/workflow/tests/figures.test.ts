@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
-import { figuresOf, figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, sizeOf, stopsOf, takesOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { figureSentence, figuresOf, figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, sizeOf, stopsOf, takesOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
 import { loadParser, readFunctions } from '../../workflow/tools/lib/codereader.mjs';
 
 const parse = await loadParser(process.cwd());
@@ -56,7 +56,7 @@ describe('the values a change moved', () => {
     for (const [miss, v] of [['for (let d = STEP; d <= MAX; d += STEP) out.push(d);', 6], ['for (let i = 0; i < n; i += CHUNK) {} // cells.slice(i, i + CHUNK)', 24], ["for (let i = 0; i < n; i += CHUNK) { const s = 'cells.slice(i, i + CHUNK)'; }", 24], ['for (let i = 0; i + CHUNK <= days.length; i++) avg(days.slice(i, i + CHUNK));\nfunction b() {\n' + 'x'.repeat(300) + '\nfor (let i = 0; i < n; i += CHUNK) mark(i);\n}', 7], ['cells.slice(i, j + CHUNK)', 24], ['for (let i = 0; i < text.length; i += CHUNK) parts.push(text.slice(i, i + CHUNK));', 24], ['for (let i = 0; i + CHUNK <= days.length; i++) avg(days.slice(i, i + CHUNK));', 7], [loop, 1], [loop, 2.5]] as const)
       assert.equal(shapeOf(miss.includes('STEP') ? 'STEP' : 'CHUNK', '', [miss], v), null, 'no batch: ' + miss + ' ' + v);
     assert.equal(shapeOf('CHUNK_M', 'm', [loop.replace(/CHUNK/g, 'CHUNK_M')], 24), null, 'a length is no count');
-    assert.match(figureHtml({ id: 'a', name: 'CHUNK', was: 16, now: 24, unit: '', doc: '', title: 'T', shape: { kind: 'batch', of: 'cells' } }), /class="batch">(<i><\/i>){24}<b><\/b>.*24 cells at a time<\/b>, was 16/);
+    assert.match(figureHtml({ id: 'a', name: 'CHUNK', was: 16, now: 24, unit: '', doc: '', title: 'T', shape: { kind: 'batch', of: 'cells' } }), /class="batch">(<i><\/i>){24}<b><\/b>.*24 at a time<\/b>, was 16/, 'the code\'s own noun (cells) never shows');
     assert.deepEqual(shapeOf('WAIT_MS', 'ms', ["const t: number = window.setTimeout(() => go(s.replace(/\\)/g, '')), WAIT_MS);\nclearTimeout(t);"]), { kind: 'wait', again: true }, 'a typed timer, a bracket in a regex');
     const two = valuePairs([{ id: 'a', path: 'a.ts', was: null, now: 'export const WAIT_MS = 600;\nfetchWithin(WAIT_MS);' }, { id: 'b', path: 'b.ts', was: null, now: 'const WAIT_MS = 5;\nsetTimeout(go, WAIT_MS);' }]);
     assert.deepEqual(two.map((p) => [p.id, p.shape?.kind ?? null]), [['a', null], ['b', 'wait']], "another file's own setting of that name is not this one");
@@ -124,7 +124,9 @@ describe('the values a change moved', () => {
     assert.deepEqual([t.otherwise, t.sides], ['yes', { no: [{ t: 'trip', st: 'same' }, { t: 'any avoid', st: 'same' }, { t: 'fewer than 2 waypoints', st: 'same' }], yes: [{ t: 'is bike (activity)', st: 'moved' }] }]);
     const texts = [{ id: 'f', path: 'takes.ts', was, now }], fnsOf = (p: string, x: string | null) => fns(x);
     const bare = figuresOf({ texts, brief: { named: [], cards: [] }, fnsOf });
-    assert.deepEqual([bare.figures.filter((f) => f.kind === 'takes').length, bare.notes], [0, ['names: who ownTakes takes: the case "is bike (activity)" needs a name in workflow/names.json: "isBike": "<at most four words>"']], 'a case in code words is not drawn, and asks for words');
+    assert.deepEqual([bare.figures.filter((f) => f.kind === 'takes').length, bare.notes], [1, ['names: who ownTakes takes: the case "is bike (activity)" needs a name in workflow/names.json: "isBike": "<at most four words>"']], 'a case in code words is drawn as the gap, and asks for a name');
+    const tk = bare.figures.find((f) => f.kind === 'takes') as unknown as { sides: Record<string, { t: string }[]> };
+    assert.ok(Object.values(tk.sides).flat().some((c) => c.t === 'Name needed'), 'never in code words');
     const named = figuresOf({ texts, brief: { named: [{ code: 'isBike', t: 'Bike rides' }], cards: [] }, fnsOf });
     assert.deepEqual([named.notes, (named.figures.find((f) => f.kind === 'takes') as unknown as { sides: { yes: unknown[] } }).sides.yes], [[], [{ t: 'Bike rides', st: 'moved', by: 'brief' }]]);
     assert.match(figureHtml(named.figures.find((f) => f.kind === 'takes') as never), /class="takes"><div class="side"><small>No when<\/small>.*<span class="chip same">trip<\/span>.*→.*Yes, otherwise.*<span class="chip moved">Bike rides <em>moved here<\/em>/);
@@ -139,7 +141,7 @@ describe('the values a change moved', () => {
     const cap = figuresOf({ texts: [{ id: 'f', path: 'takes.ts', was: not, now: not.replace('return false;', 'return false;\n  if (req.km > MAX_KM) return false;') }], brief: { named: [{ code: 'isAllowed', t: 'a sport it knows' }, { code: 'isOneOf', t: 'one of two' }, { code: 'MAX_KM', t: 'too long' }], cards: [] }, fnsOf });
     assert.deepEqual(cap.notes, [], 'a setting in a case is named too');
     const part = figuresOf({ texts: [{ id: 'f', path: 'takes.ts', was: not, now: not.replace('return false;', 'return false;\n  if (isOne(req.a) && isBike(req.activity)) return false;') }], brief: { named: [{ code: 'isAllowed', t: 'a sport it knows' }, { code: 'isOneOf', t: 'one of two' }, { code: 'isBike', t: 'Bike rides' }], cards: [] }, fnsOf });
-    assert.deepEqual([part.figures.filter((f) => f.kind === 'takes').length, part.notes.length], [0, 1], 'a case named only in part is not drawn, and asks');
+    assert.deepEqual([part.figures.filter((f) => f.kind === 'takes').length, part.notes.length], [1, 1], 'a case named only in part is drawn with the gap, and asks');
     for (const [miss, a, b] of [['a yes first can overrule', "export function t(req: Ask): boolean {\n  if (req.vip) return true;\n  if (req.trip) return false;\n  return true;\n}\n", "export function t(req: Ask): boolean {\n  if (req.vip) return true;\n  if (req.trip || req.night) return false;\n  return true;\n}\n"], ['an if that does more', now, now.replace('if (req.trip || ', 'if (req.trip) {\n    log(req);\n    return false;\n  }\n  if (')], ['a loop changed', now, now.replace('leg.km > 50', 'leg.km > 60')], ['the same cases', now, now.replace('return true;', '// all checked\n  return true;')], ['no yes-or-no at the end', now.replace('return true;', 'return go(req);'), now.replace('return true;', 'return go(req);').replace('req.trip || ', '')], ['a new function', null, now]] as const)
       assert.deepEqual(takesOf([{ id: 'f', was: fns(a), now: fns(b) }]), [], miss);
   });
@@ -161,5 +163,28 @@ describe('the values a change moved', () => {
     assert.deepEqual(numbersNotRead('Now 12 500 steps, was 10,000.', steps), [], 'a number written as the page writes it is one number');
     const odd = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1000;\nconst SHARE = 1 / 2;', now: 'const WAIT_MS = 1234;\nconst SHARE = 1 / 3;' }]);
     assert.deepEqual(numbersNotRead('It waits 1.23 seconds for 33% of it.', odd), [], 'a number as rounded as the page shows it');
+  });
+});
+
+describe('a figure\'s title is one fixed sentence', () => {
+  const names: Record<string, string> = { WARM_WAIT_MS: 'Pause before loading', CHUNK: 'Map squares per batch', warmRadiusM: 'Map loaded round start', 'warmRadiusM.km': 'Route length', ownTakes: 'Our own router', bike: 'the bike profile', isEmpty: 'Saved routes' };
+  const nameOf = (k: string) => names[k] ?? null;
+  it('says each kind of figure in its own pattern, from the names and the values', () => {
+    assert.equal(figureSentence({ name: 'WARM_WAIT_MS', was: 1500, now: 600, unit: 'ms' }, nameOf, null), 'Pause before loading: 0.6 s, was 1.5 s');
+    assert.equal(figureSentence({ name: 'CHUNK', now: 24, unit: '', shape: { kind: 'batch', of: 'cells' } }, nameOf, null), 'Map squares per batch: 24 at a time, new');
+    assert.equal(figureSentence({ name: 'WARM_WAIT_MS', now: 600, unit: 'ms', shape: { kind: 'wait', again: true } }, nameOf, 'The map warmer'), 'The map warmer waits 0.6 s after the last change, new');
+    assert.equal(figureSentence({ kind: 'range', fn: 'warmRadiusM', input: 'warmRadiusM.km', min: 3000, max: 10000, unit: 'm' }, nameOf, null), 'Map loaded round start: 3 km to 10 km, by route length');
+    assert.equal(figureSentence({ kind: 'takes', key: 'ownTakes', sides: { yes: [{ t: 'Bike rides', st: 'moved' }], no: [{ t: 'trip', st: 'same' }] } }, nameOf, null), 'Bike rides now go to our own router');
+    assert.equal(figureSentence({ kind: 'picks', key: 'profileFor', options: [{ v: '"bike"', when: 'a ride', fresh: true }, { v: '"foot"', when: '', fresh: false }] }, nameOf, null), 'A ride gets the bike profile');
+    assert.equal(figureSentence({ kind: 'stops', key: 'isEmpty', stops: [{ t: 'nothing is saved', fresh: true }] }, nameOf, null), 'Saved routes does nothing when nothing is saved');
+    assert.equal(figureSentence({ kind: 'stops', key: 'isEmpty', stops: [{ t: 'the list is empty', fresh: false }, { t: 'it is offline', fresh: false }] }, nameOf, null), 'Saved routes does nothing when the list is empty or it is offline');
+    assert.equal(figureSentence({ kind: 'range', fn: 'warmRadiusM', input: 'warmRadiusM.km', min: 3000, max: 10000, k: 200, unit: 'm', was: { min: 3000, max: 10000, k: 100 } }, nameOf, null), 'Map loaded round start: 3 km to 10 km, by route length, now growing faster');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: '"bike"', when: 'isBike says so', fresh: true }] }, nameOf, null), 'Name needed says so gets the bike profile', 'a code name inside a case is the gap');
+  });
+  it('says the gap where a name is missing, never the code', () => {
+    assert.equal(figureSentence({ name: 'WARM_MAX_M', was: 5000, now: 10000, unit: 'm' }, nameOf, null), 'Name needed: 10 km, was 5 km');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: '"mtb"', when: 'off road', fresh: true }] }, nameOf, null), 'Off road gets name needed');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'BIKE_PROFILE', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride gets name needed', 'a bare code value too');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'Bike rides', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride gets Bike rides', 'words stay words');
   });
 });

@@ -256,16 +256,16 @@ export function looksOf(d) {
   const out = [];
   const notIn = app.filter((n) => n.unplanned);
   // a few files one line each; many, one line per part
-  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: titleOf(d, n), href: '#step=' + encodeURIComponent(n.id), id: n.id });
-  else for (const [p, ns] of notIn.reduce((m, n) => m.set(n.part, [...(m.get(n.part) ?? []), n]), new Map())) out.push({ pill: 'Not planned', cls: 'not', text: ns.length + ' files in ' + (name.get(p) ?? p), href: '#details=' + encodeURIComponent(ns[0].id), id: null });
+  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: titleOf(d, n) + ' was not in the plan: check why it changed', href: '#step=' + encodeURIComponent(n.id), id: n.id });
+  else for (const [p, ns] of notIn.reduce((m, n) => m.set(n.part, [...(m.get(n.part) ?? []), n]), new Map())) out.push({ pill: 'Not planned', cls: 'not', text: ns.length + ' files in ' + (name.get(p) ?? p) + ' were not in the plan: check why they changed', href: '#details=' + encodeURIComponent(ns[0].id), id: null });
   for (const f of d.findings) { const w = findingWords(f.text); out.push({ pill: w.pill, cls: w.pill === 'Fault' ? 'fault' : 'test', text: w.text, href: f.id ? '#details=' + encodeURIComponent(f.id) + (f.line ? '@' + f.line : '') : '#details', id: f.id ?? null }); }
   for (const l of d.links.filter((x) => x.bad)) out.push({ pill: 'Breaks a rule', cls: 'rule', text: cap(l.bad.why || l.bad.rule), href: '#details=' + encodeURIComponent(l.from), id: l.from });
-  for (const n of d.nodes) for (const m of d.steps?.[n.id]?.moved ?? []) if (m.changed.length) out.push({ pill: 'Moved and changed', cls: 'not', text: cap(m.from) + ' to ' + titleOf(d, n), href: '#step=' + encodeURIComponent(n.id), id: n.id });
+  for (const n of d.nodes) for (const m of d.steps?.[n.id]?.moved ?? []) if (m.changed.length) out.push({ pill: 'Moved and changed', cls: 'not', text: cap(m.from) + ' moved to ' + titleOf(d, n) + ' and changed: check the change was meant', href: '#step=' + encodeURIComponent(n.id), id: n.id });
   // the verdict's warnings no line above says already (a new link between parts, a new part, a file that changes often)
   const v = d.verdict;
   if (v?.word === 'Watch' && !/plan did not name|rule of the project forbids/.test(v.text)) {
     const often = /^the file (\S+) changed (\d+) times/i.exec(v.text), n = often && app.find((x) => x.path.endsWith('/' + often[1]) || x.path === often[1]);
-    out.push(often ? { pill: 'Often changed', cls: 'not', text: (n ? titleOf(d, n) : 'One file') + ': ' + often[2] + ' times in 3 months', href: n ? '#step=' + encodeURIComponent(n.id) : '#details', id: n?.id ?? null }
+    out.push(often ? { pill: 'Often changed', cls: 'not', text: (n ? titleOf(d, n) : 'One file') + ' changes a lot (' + often[2] + ' times in 3 months): check it still does one job', href: n ? '#step=' + encodeURIComponent(n.id) : '#details', id: n?.id ?? null }
       : { pill: 'Watch', cls: 'not', text: cap(v.text), href: '#details', id: null });
   }
   return out;
@@ -299,16 +299,16 @@ export function figureHtml(f) {
     // the floor, the slope and the cap as a line: the value against its input, the bends where the floor and the cap begin
     const x1 = f.min / f.k, x2 = f.max / f.k, end = x2 * 1.35, X = (x) => 58 + (x / end) * 250, Y = (y) => 92 - (y / f.max) * 70;
     const say = (v) => esc(sayValue(v, f.unit)), sx = (x) => esc(sayValue(Math.round(x * 10) / 10, f.inUnit));
-    body = '<svg class="range" viewBox="0 0 320 124" role="img" aria-label="' + say(f.min) + ' up to ' + say(f.max) + '"><path class="ax" d="M58 16V96H312"/><path class="ln" d="M58 ' + Y(f.min) + 'H' + X(x1) + 'L' + X(x2) + ' ' + Y(f.max) + 'H312"/>' +
+    body = '<svg class="range" viewBox="0 0 320 134" role="img" aria-label="' + say(f.min) + ' up to ' + say(f.max) + '"><path class="ax" d="M58 16V96H312"/><path class="ln" d="M58 ' + Y(f.min) + 'H' + X(x1) + 'L' + X(x2) + ' ' + Y(f.max) + 'H312"/>' +
       '<circle cx="' + X(x1) + '" cy="' + Y(f.min) + '" r="4.5"/><circle cx="' + X(x2) + '" cy="' + Y(f.max) + '" r="4.5"/>' +
       '<text x="52" y="' + (Y(f.min) + 4) + '" text-anchor="end">' + say(f.min) + '</text><text x="52" y="' + (Y(f.max) + 4) + '" text-anchor="end">' + say(f.max) + '</text>' +
-      '<text x="' + X(x1) + '" y="112" text-anchor="middle">' + sx(x1) + '</text><text x="' + X(x2) + '" y="112" text-anchor="middle">' + sx(x2) + '</text><text x="312" y="124" text-anchor="end" class="q">' + esc(f.inputWords) + '</text></svg>' +
+      '<text x="' + X(x1) + '" y="112" text-anchor="middle">' + sx(x1) + '</text><text x="' + X(x2) + '" y="112" text-anchor="middle">' + sx(x2) + '</text><text x="312" y="130" text-anchor="end" class="q">' + esc(f.inputWords) + '</text></svg>' +
       (f.was ? '<p class="quiet" style="margin:2px 0 0;font-size:12px">was ' + esc(sayValue(f.was.min, f.unit)) + ' up to ' + esc(sayValue(f.was.max, f.unit)) + '</p>' : '');
   } else if (f.shape?.kind === 'batch') {
     // a batch, as squares: one piece filled, the next one outlined (at most 48 drawn)
     const n = Number(f.now), drawn = Math.min(n, 48), sq = (c, k) => Array.from({ length: k }, () => '<i' + c + '></i>').join('');
     body = '<div class="batch">' + sq('', drawn) + '<b>' + (n > drawn ? '…' : '') + '</b>' + sq(' class="o"', Math.min(drawn, 12)) + '<b>…</b></div>' +
-      '<p class="quiet" style="margin:4px 0 0;font-size:12px"><b style="color:var(--text)">' + esc(sayValue(f.now, f.unit)) + ' ' + esc(f.shape.of) + ' at a time</b>' + (f.was === undefined ? ' · new' : ', was ' + esc(sayValue(f.was, f.unit))) + '</p>';
+      '<p class="quiet" style="margin:4px 0 0;font-size:12px"><b style="color:var(--text)">' + esc(sayValue(f.now, f.unit)) + ' at a time</b>' + (f.was === undefined ? ' · new' : ', was ' + esc(sayValue(f.was, f.unit))) + '</p>';
   } else if (f.shape?.kind === 'wait') {
     // a wait, as a line: what starts it, the pause, then what runs (the last change, when each change starts it over)
     body = '<div class="tl"><span></span><b class="v">' + esc(sayValue(f.now, f.unit)) + '</b><span></span><span class="ticks">' + (f.shape.again ? '<i></i><i></i><i></i><i></i><i></i>' : '<i></i>') + '</span><span class="pause"></span><span class="run"></span></div>' +
@@ -346,9 +346,9 @@ function briefHtml(d) {
   const STALE = 'Written by the agent that built it, before its last change: it may be out of date.';
   let h = '<main class="brief" id="brief"><div class="eyebrow">' + esc(d.topic) + '</div>' +
     '<h1>' + esc(b.headline ? cap(b.headline) : 'What ' + d.topic + ' changes') + '</h1>' +
-    // without a brief: the plan's end state, marked as the plan's, and the rest read from the code
-    (!b.wrote ? '<p class="from">' + (b.from === 'plan' ? '<span class="pill plan">From the plan</span> ' : '') + 'No brief was written. This is read from the code.</p>' :
-      from(b.from === 'brief' ? (b.stale ? STALE : "the builder's words") : b.from === 'plan' ? 'From the plan, written before the build' : '')) +
+    // without a brief: the card's title, else the plan's end state, each marked as such; with neither, the session's name, said
+    (!b.wrote ? '<p class="from">' + (b.from === 'card' ? '<span class="pill plan">The card</span> ' : b.from === 'plan' ? '<span class="pill plan">From the plan</span> ' : b.headline ? '' : '<span class="pill plan">No card or plan names this change</span> ') + 'No brief was written. This is read from the code.</p>' :
+      from(b.from === 'brief' ? (b.stale ? STALE : "the builder's words") : b.from === 'card' ? 'The card' : b.from === 'plan' ? 'From the plan, written before the build' : '')) +
     (b.names.length ? '<p class="warn">The written lines use names from the code (' + esc(b.names.join(', ')) + '): this page is meant to be read without them.</p>' : '');
   h += tryHtml(b);
   // what is different: the figures, then the builder's cards as tiles, Before small over Now (no sentences from the plan)

@@ -31,13 +31,14 @@ import { MAIN } from './lib/branch.mjs';
 import { fileNamed, stepWords } from './lib/briefsteps.mjs';
 import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
 import { loadParser, projectWords, readable, readFunctions } from './lib/codereader.mjs';
-import { figuresOf, sayValue, settingsOf, sizeOf } from './lib/figures.mjs';
+import { CODE_VALUE, figureSentence, figuresOf, sayValue, settingsOf, sizeOf } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
 import { GENERATED } from './lib/shipped.mjs';
 import { NAMES_FILE, asName, nameProblem, readNames } from './lib/names.mjs';
+import { ghRun } from './lib/gh.mjs';
 // core.quotePath off: a name with an accent comes back as written, not quoted
 const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
 const root = git('rev-parse', '--show-toplevel') || process.cwd();
@@ -245,7 +246,7 @@ function planData() {
   // what to look at: a broken rule, a file that is costly to change, two parts that need each other
   const looks = [
     ...wrong.map((v) => ({ pill: 'Breaks a rule', cls: 'rule', text: cap1(whyOf.get(v.rule) || 'a link from ' + partName(partOf(v.file), partNames) + ' to ' + partName(partOf(v.target), partNames)) })),
-    ...hot.map((x) => ({ pill: x.changes ? 'Often changed' : 'Near its size limit', cls: 'not', text: cap1(titleOf(x.file)) + ': ' + (x.changes ? x.changes + ' times in 3 months' : x.lines + ' lines of ' + x.max) })),
+    ...hot.map((x) => ({ pill: x.changes ? 'Often changed' : 'Near its size limit', cls: 'not', text: cap1(titleOf(x.file)) + (x.changes ? ' changes a lot (' + x.changes + ' times in 3 months): check it still does one job' : ' is near its size limit (' + x.lines + ' lines of ' + x.max + '): check whether it should be split') })),
     ...pic.facts.filter((f) => / need each other/.test(f)).map((f) => ({ pill: 'Tied together', cls: 'not', text: f.replace(/\*\*/g, '').replace(/\s*\(.*$/, '').replace(/\.$/, '') })),
     // a new kind of thing, a new part, the last code of one gone: said once each
     ...pic.facts.filter((f) => /^(It adds |It starts something|It changes what all|A new part|It removes the last code)/.test(f)).map((f) => ({ pill: 'Also', cls: 'test', text: f.replace(/\*\*/g, '').replace(/\.$/, '') })),
@@ -292,6 +293,16 @@ function changeData() {
   // the page's top as the builder wrote it for the owner (lib/changepage.mjs briefOf): said when missing or full of code names
   const briefFile = [join(root, 'workflow/specs', topic + '.brief.txt'), join(main, 'workflow/specs', topic + '.brief.txt')].find(existsSync);
   const brief = briefOf(briefFile ? read(briefFile) : null, spec);
+  // no Headline: of the builder's: the title of the card the session was started with (session.mjs keeps it as branch.<topic>.card),
+  // before the plan's End state; the board unreachable or no card: as before
+  if (brief.from !== 'brief') {
+    const card = /\d+/.exec(git('config', '--get', 'branch.' + topic + '.card'))?.[0];
+    // the board's repo as gh wants it, owner/repo (the config keeps them apart, as lib/access.mjs reads them)
+    const repo = config.board?.owner && config.board?.repo && !String(config.board.repo).includes('/') ? config.board.owner + '/' + config.board.repo : config.board?.repo ?? config.repo;
+    const r = card ? ghRun(['issue', 'view', card, ...(repo ? ['--repo', repo] : []), '--json', 'title', '-q', '.title'], undefined, { timeout: 10000 }) : null;
+    const t = r?.status === 0 ? r.stdout.trim() : '';
+    if (t) { brief.headline = t; brief.from = 'card'; brief.names = [...new Set([...brief.names, ...(t.match(/\b[a-z]+[A-Z]\w*\b|\b[A-Za-z0-9]+_\w+\b/g) ?? [])])]; }
+  }
   // written before the build last changed (a round of feedback may have made it untrue): the brief as first seen beside its
   // diff (<topic>.brief.seen), and the same brief now beside another diff; main coming in leaves the session's own diff as it is
   const hash = (s) => createHash('sha256').update(s).digest('hex').slice(0, 16);
@@ -303,7 +314,7 @@ function changeData() {
     if (seen?.brief !== now.brief) writeFileSync(seenFile, JSON.stringify(now));
   }
   if (brief.stale) console.log('brief: written before the last change to the build: still true? (workflow/specs/' + topic + '.brief.txt)');
-  if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
+  if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from === 'card' ? "the card's title" : brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
   if (brief.names.length) console.log('brief: names from the code in its lines: ' + brief.names.join(', '));
   for (const x of brief.named.filter((y) => y.t && !ownNames.has(y.code))) console.log('brief: Name: ' + x.code + ': names go in ' + NAMES_FILE + ' now, as "' + x.code + '": "' + x.t + '"');
   for (const l of brief.long) console.log('brief: too long, shorten it and hand over again: ' + l);
@@ -393,6 +404,19 @@ function changeData() {
   const fnsOf = parser ? (path, t) => (t == null || !readable(path) ? null : readFunctions(parser, path, t, words ?? {}) ?? null) : null;
   const { figures, notes } = figuresOf({ texts, brief: { ...brief, named: [...brief.named, ...codeNames.map(([code, t]) => ({ code, t, kept: true }))] }, lookup, fnsOf });
   for (const n of notes) console.log(n);
+  // each figure's title as one fixed sentence from the names (lib/figures.mjs figureSentence); what grows in a range by its name
+  const namedNow = new Map([...brief.named.filter((x) => x.t).map((x) => [x.code, x.t]), ...codeNames]);
+  const nameOf = (k) => namedNow.get(k) ?? null;
+  for (const f of figures) {
+    // what grows, by its name in that function first ("warmRadiusM.km": an argument's name is rarely one name project-wide)
+    // (a range read from no named function goes by its cap setting)
+    const key = f.kind === 'range' ? [f.fn, f.maxName, f.minName].find((k) => /^[A-Za-z_$]/.test(k ?? '')) ?? null : null;
+    const input = f.kind === 'range' ? [key && key + '.' + f.input, f.input].find((k) => k && nameOf(k)) ?? (key ? key + '.' + f.input : f.input) : null;
+    if (f.kind === 'range') f.rangeKey = key;
+    if (f.kind === 'range') f.inputWords = nameOf(input) || 'Name needed';
+    const n = nodes.find((x) => x.id === f.id);
+    f.title = figureSentence({ ...f, input }, nameOf, n ? titleOf(n.path) : null);
+  }
   // why a figure changed, behind a click on it: the builder's Why: line that names its function or value (Why: ownTakes | ...);
   // only the first six are drawn (lib/changepage.mjs), so a Why: for a later one is said
   const low = (s) => String(s ?? '').toLowerCase(), figWhy = (f) => brief.whys.find((x) => [f.name, f.key].some((k) => k && low(x.file) === low(k)));
@@ -414,7 +438,19 @@ function changeData() {
   if (!path && way) for (const s of way) fileNeeds(s.path);
   for (const n of notPlanned) if (!n.what) fileNeeds(n.path);
   for (const p of new Set(codeFiles.map(partOf))) if (!ownNames.has(p) && !ownNames.has(p + '/') && partName(p, partNames) === p.split('/').pop()) need.set(p, partName(p, partNames));
-  for (const f of figures.slice(0, 6)) if (f.by === 'code' && f.name && !ownNames.has(f.name)) need.set(f.name, f.title);
+  for (const f of figures.slice(0, 6)) {
+    const key = f.kind === 'range' ? f.rangeKey : f.name;
+    if (f.kind !== 'size' && !(f.shape?.kind === 'wait') && key && !nameOf(key)) need.set(key, f.title);
+    if (f.kind === 'range' && f.input && !(key && nameOf(key + '.' + f.input)) && !nameOf(f.input)) need.set(key ? key + '.' + f.input : f.input, f.title);
+    // a wait is said by the name of the file it is in
+    if (f.shape?.kind === 'wait') { const n = nodes.find((x) => x.id === f.id); if (n) fileNeeds(n.path); }
+    // a code value in quotes in a pick or a case (lib/figures.mjs figureSentence says it by its name)
+    const said = f.kind === 'picks' ? f.options.flatMap((o) => [o.v, o.when]) : f.kind === 'stops' ? f.stops.map((s) => s.t) : [];
+    for (const t of said) {
+      for (const w of String(t ?? '').match(/[\w$]+(?:\.[\w$]+)*/g) ?? []) if (CODE_VALUE.test(w) && !nameOf(w)) need.set(w, f.title);
+      for (const m of String(t ?? '').matchAll(/"([^"]*)"/g)) if (m[1] && !nameOf(m[1])) need.set(m[1], f.title);
+    }
+  }
   for (const [k, now] of need) console.log('names: ' + k + ' needs a name (at most four words) in ' + NAMES_FILE + ': the page says "' + now + '"');
   return changePageHtml({ topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, // no way through the imports (code it cannot follow, as Rust): the parts' line the plan's picture draws
     way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : lineStops(pic.line).map((s) => ({ title: s.title, id: null, changed: s.st === 'changed' })), appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
