@@ -251,6 +251,7 @@ function changeData() {
   if (brief.stale) console.log('brief: written before the last change to the build: still true? (workflow/specs/' + topic + '.brief.txt)');
   if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
   if (brief.names.length) console.log('brief: names from the code in its lines: ' + brief.names.join(', '));
+  for (const l of brief.long) console.log('brief: too long, shown cut: ' + l);
   // each changed file as a step: read aloud against before, where its code went, what leans on it; the way a request goes
   const reading = nodes.filter((n) => n.kind !== 'affected' && n.app && readable(n.path));
   if (reading.length && !parser) console.log('steps: not read aloud: the project has no code reader (npm i -D @babel/parser)');
@@ -297,6 +298,10 @@ function changeData() {
   // the card that names it; the plan table groups the files by it
   const cardOf = (f) => brief.cards.find((c) => c.files.some((x) => fileNamed(x, ownPaths) === f))?.title;
   for (const n of nodes) if (n.app && n.unplanned) { const t = written.get(sameAs.get(n.path) ?? n.path)?.title || cardOf(n.path); if (t) n.what = t; }
+  // why a file the plan did not name is here: the builder's one line, on its step page
+  const notPlanned = nodes.filter((n) => n.app && n.unplanned && n.kind !== 'affected');
+  for (const w of brief.whys) { const f = fileNamed(w.file, notPlanned.map((n) => n.path)); const n = notPlanned.find((x) => x.path === f); if (n) n.why = w.t; else console.log('brief: Why: ' + w.file + ' names no file the plan left out'); }
+  if (brief.wrote) for (const n of notPlanned) if (!n.why) { const short = n.path.slice(n.path.lastIndexOf('/') + 1); console.log('brief: ' + n.path + ' was not planned: say why, Why: ' + (fileNamed(short, notPlanned.map((x) => x.path)) === n.path ? short : n.path) + ' | <one line>'); }
   // for the writer: each changed file's steps as the code reads them, numbered as a Step's rows name them
   if (args.includes('--steps')) for (const n of reading) {
     const o = per[n.path]?.order;
@@ -322,7 +327,7 @@ function changeData() {
   };
   // where a function now does nothing, read aloud by the code reader (none without one, or for a file it does not read)
   const fnsOf = parser ? (path, t) => (t == null || !readable(path) ? null : readFunctions(parser, path, t, words ?? {}) ?? null) : null;
-  const { figures, notes } = figuresOf({ texts, brief, lookup, fnsOf });
+  const { figures, notes } = figuresOf({ texts, brief: { ...brief, cards: brief.cards.map((c) => ({ ...c, ...c.full })) }, lookup, fnsOf });
   for (const n of notes) console.log(n);
   // how big it really is: every file of the change by kind, the binary and generated ones too
   const size = sizeOf(rows.map(([a, d, f]) => ({ path: f, added: Number(a) || 0, removed: Number(d) || 0, binary: a === '-' })), { isApp: ownFile, isTest, isCode, isMade: (f) => GENERATED.test(f) });

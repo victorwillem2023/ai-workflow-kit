@@ -132,6 +132,14 @@ describe('the change page', () => {
     assert.match(html, /<h3>The total <b>· not planned<\/b><\/h3>/, 'a card whose file the plan did not name says so');
     const deal = d.nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts');
     assert.deepEqual([deal.app, deal.unplanned], [true, true]);
+    assert.match(r.stdout, /^brief: src\/core\/deal\.ts was not planned: say why, Why: deal\.ts \| <one line>$/m, 'a file the plan left out asks for its why');
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nWhy: nope.ts | nothing\nCard: The total\nNow: It says 54, the receipt for the basket says 81.\nPath: You pay > The deal = deal.ts\nStep: deal.ts\nWhy: deal.ts|the deal sets the price\n');
+    const why = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    assert.equal(dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8')).nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts').why, 'the deal sets the price');
+    assert.match(why.stdout, /^brief: Why: nope\.ts names no file the plan left out$/m);
+    assert.doesNotMatch(why.stdout, /deal\.ts was not planned/, 'a Why: beside its Step, with no spaces round the bar, is read');
+    assert.match(why.stdout, /^brief: Card "The total": 81 is in no value the change moved/m, 'a number past the cut is still checked');
+    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
     assert.match(html, /<a class="item" href="#step=n\d+"><span class="pill not">Not planned<\/span><span>The total<\/span>/, 'an unplanned file is a line to look at, said by the card that names it, and opens its step');
     assert.match(html, /<b>Prices<\/b>(?:<a class="fd [^"]*"[^>]*><\/a>)+<br><small class="not">2 not planned<\/small>/, 'the parts strip says how many files the plan missed, and where');
     assert.doesNotMatch(html, /<table class="plan"|Worth a look/, 'no plan table and no verdict box on the first page');
@@ -200,6 +208,10 @@ describe('the change page', () => {
     assert.match(picture(dir, { WORKFLOW_NO_OPEN: '1' }).stdout, /deal\.ts has changed steps of its own/);
   });
   it('reads a brief and a file\'s opening words by fixed rules', () => {
+    const lim = briefOf('Headline: Maps load early.\nCard: How long a route takes to plan now\nBefore: slow\nNow: fast\nWhy: cache.ts | the map is kept so a second ask is quick\nWhy: lone.ts\nPath: You ask > It plans\nStep: a.ts\n1: Reads the map and the bike profile and the turns that are forbidden here | Before, it read only the map\n', null);
+    assert.deepEqual([lim.cards[0].title, lim.whys, lim.sections.steps[0].rows[0].t], ['How long a route takes to…', [{ file: 'cache.ts', t: 'the map is kept so a second ask is quick' }], 'Reads the map and the bike profile and the turns…'], 'a title cut at six words, a step at ten; a Why: with no line is not read');
+    assert.deepEqual(lim.long.map((l) => l.split(' has ')[0]), ['Card:', 'a step'], 'what is cut is said');
+    assert.deepEqual(briefOf('Headline: ' + 'word '.repeat(16) + '\nCard: A\nNow: ' + 'b '.repeat(6) + '\n'.repeat(1) + ('Card: C\nBefore: one two three four five six\nNow: one two three four five six\n').repeat(5), null).long.map((l) => l.split(/ ha(?:s|ve) /)[0]), ['Headline:', 'the cards'], 'a long headline and too many words in all');
     assert.deepEqual(briefOf('Now: It loads early.\nheadline:  Maps load early. \n', '').cards, [{ title: '', before: '', now: 'It loads early.', files: [] }]);
     const none = briefOf(null, 'End state: <the best version>. This spec: is it\n## What the user sees\n- none\n');
     assert.deepEqual([none.headline, none.from, none.seen], [null, null, []], 'a line as the template left it says nothing');
@@ -208,7 +220,7 @@ describe('the change page', () => {
     assert.equal(openingWords([['+', 'import x;'], ['+', '// later']]), '', 'a file that opens with code says nothing');
     assert.equal(openingWords([['-', '//! The old router.']]), 'The old router', 'a removed file is read as it was');
     assert.equal(openingWords([['+', '#map { height: 100% }']]), '', 'a style sheet\'s #id is code, not a comment');
-    assert.deepEqual(briefOf('Card: Totals\nNow: 54\nCard:\nNow: a voucher works on your iPhone, with Node.js\n', null).cards.map((c) => c.now), ['54', 'a voucher works on your iPhone, with Node.js']);
+    assert.deepEqual(briefOf('Card: Totals\nNow: 54\nCard:\nNow: works on iPhone, with Node.js\n', null).cards.map((c) => c.now), ['54', 'works on iPhone, with Node.js']);
     assert.deepEqual(briefOf('Headline: Works on your iPhone and macOS, with Node.js', null).names, [], 'product words are no code names');
     assert.equal(briefOf('Card: Totals\nNow: 54\n', 'End state: they agree.').wrote, true, 'cards with no headline are still written');
     assert.equal(openingWords([['+', '// ' + 'x'.repeat(120)]]).length, 89, 'a long word is cut too');

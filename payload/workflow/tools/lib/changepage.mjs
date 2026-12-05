@@ -69,7 +69,7 @@ const CODE_NAME = /\x60[^\x60]+\x60|\b[a-z][\w-]*\.(?:[mc]?[jt]sx?|rs|py|go|css|
  * seen: [text], names: [code names the written lines use] }.
  */
 export function briefOf(text, spec) {
-  const cards = [], named = [];
+  const cards = [], named = [], whys = [];
   let headline = null;
   // the sections (a rule, a strip, the path, the steps: lib/briefsteps.mjs) come after the cards, and are theirs
   const all = String(text ?? ''), at = sectionsAt(all), sections = briefSections(all);
@@ -94,9 +94,21 @@ export function briefOf(text, spec) {
   const seen = sees.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, '').replace(/\s*Test:.*$/, '').trim()).filter((t) => said(t) && !/^none\b/i.test(t));
   const from = headline ? 'brief' : end ? 'plan' : null;
   const kept = cards.filter((c) => c.title || c.before || c.now);
+  // why a file the plan did not name is in the change: its file, then one line; anywhere, beside its Step too
+  for (const l of all.split(/\r?\n/)) { const w = /^\s*why\s*:\s*(.*?)\s*\|\s*(.*?)\s*$/i.exec(l); if (w && w[1] && w[2]) whys.push({ file: w[1], t: w[2] }); }
+  // the word limits (a card's title and values six words each, a step's sentence and its before ten): longer is said at the
+  // hand-over and shown cut
+  const long = [], words = (t) => (t.match(/\S+/g) ?? []).length;
+  const cut = (t, n, what) => { if (words(t) <= n) return t; long.push(what + ' has ' + words(t) + ' words, at most ' + n + ': "' + t + '"'); return t.match(/\S+/g).slice(0, n).join(' ') + '…'; };
+  if (headline && words(headline) > 15) long.push('Headline: has ' + words(headline) + ' words, at most 15 (one sentence)');
+  // (a value cut keeps its whole text in full, for the check of its numbers)
+  for (const c of kept) { const full = { before: c.before, now: c.now }; c.title = cut(c.title, 6, 'Card:'); c.before = cut(c.before, 6, 'Before:'); c.now = cut(c.now, 6, 'Now:'); if (c.before !== full.before || c.now !== full.now) c.full = full; }
+  for (const st of sections.steps) for (const r of st.rows) { r.t = cut(r.t, 10, 'a step'); r.before = cut(r.before, 10, "a step's before"); }
+  const cardWords = kept.reduce((n, c) => n + words(c.title) + words(c.before) + words(c.now), 0);
+  if (cardWords > 60) long.push('the cards have ' + cardWords + ' words, at most 60: say less, or leave it to the figures');
   const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now]), ...named.map((x) => x.t).filter(Boolean), sectionWords(sections)].join('\n');
   const any = sections.rules.length + sections.strips.length + sections.steps.length + (sections.path ? 1 : 0);
-  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0, cards: kept, named, sections, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
+  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0, cards: kept, named, whys, long, sections, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
 }
 
 /** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, cut to about 90 characters;
@@ -170,7 +182,7 @@ const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,m
   '.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.part{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel)}.part.on{border-color:var(--chg);background:var(--chgbg)}.part b{display:block;font-size:14px;margin-bottom:6px}.part small{color:var(--muted)}.part small.not{color:var(--chgT);font-weight:600}' +
   'a.fd{display:inline-block;width:13px;height:13px;border-radius:50%;margin:0 5px 2px 0;background:var(--chg)}a.fd.new{background:var(--add)}a.fd.removed{background:transparent;border:2.5px solid var(--del)}a.fd.not{box-shadow:0 0 0 1.5px var(--panel),0 0 0 3px var(--chgT)}.legend2{float:right;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--muted)}.legend2 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px;vertical-align:-1px}' +
   'main.brief h2.look{color:var(--chgT)}.looks{border:1px solid var(--chg);border-radius:12px;background:var(--panel);overflow:hidden}.looks a.item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text);text-decoration:none}.looks a.item+a.item{border-top:1px solid var(--line)}.looks .go{margin-left:auto;color:var(--muted)}' +
-  '.pill{flex:none;display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--chgbg);color:var(--chgT)}.pill.fault{background:var(--badbg);color:var(--badT)}.pill.test{background:var(--line);color:var(--text)}.pill.rule{background:var(--badbg);color:var(--badT)}.pill.new{background:var(--addbg);color:var(--addT)}' +
+  'p.why{margin:-4px 0 14px;font-size:15px}p.why::before{content:"Why: ";color:var(--muted)}.pill{flex:none;display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--chgbg);color:var(--chgT)}.pill.fault{background:var(--badbg);color:var(--badT)}.pill.test{background:var(--line);color:var(--text)}.pill.rule{background:var(--badbg);color:var(--badT)}.pill.new{background:var(--addbg);color:var(--addT)}' +
   '.tile.wide{grid-column:span 2}@media (max-width:560px){.tile.wide{grid-column:auto}}.tl{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;row-gap:2px;margin:10px 0 4px}.tl .v{text-align:center;color:var(--text);font-size:18px}.tl .ticks{display:flex;gap:9px;border-bottom:1px solid var(--line);padding-bottom:2px}.tl .ticks i{width:2px;height:14px;background:var(--text)}.tl .pause{height:2px;background:var(--chgT);align-self:end;margin-bottom:2px}.tl .run{height:9px;border-radius:5px;background:var(--add)}.tlw{display:grid;grid-template-columns:1fr 1.2fr 1fr;font-size:12px;color:var(--muted)}.tlw span:nth-child(2){text-align:center}.tlw span:last-child{text-align:right}' +
   '.bars.sizes .bar{grid-template-columns:minmax(64px,110px) minmax(30px,1fr) 30px minmax(0,auto)}@media (max-width:560px){.bars.sizes .bar{grid-template-columns:minmax(64px,96px) minmax(30px,1fr) 30px}.bars.sizes .bar em{grid-column:1/-1;margin-top:-4px}}.bars.sizes .bar b{font-size:14px;text-align:right}.bars.sizes .bar em{font-style:normal;font-size:12px;color:var(--muted)}' +
   '.takes{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch;margin-top:8px}.takes .side{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.takes .side small{color:var(--muted);display:block;margin-bottom:6px}.takes .arrow{align-self:center;color:var(--muted)}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px}.chip.new,.chip.moved{border:1.5px solid var(--add);font-weight:600}.chip.gone{text-decoration:line-through;color:var(--muted)}.chip.gone em{text-decoration:none;color:var(--muted)}.chip em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--addT)}' +
@@ -616,6 +628,9 @@ function client(D) {
     if (n.unplanned) sub.append(el('span', 'pill', 'Not planned'), document.createTextNode(' '));
     sub.append(document.createTextNode(count));
     stepBox.append(sub);
+    // why it is in the change, in the builder's one line
+    // (and of the files that share this page)
+    for (const x of D.nodes.filter((x) => x.unplanned && x.why && (x.id === n.id || (D.steps || {})[x.id]?.sameAs === n.id))) stepBox.append(el('p', 'why', (x.id === n.id ? '' : x.path.slice(x.path.lastIndexOf('/') + 1) + ': ') + x.why));
     // the values this file moved, as on the first page (made there, from the code)
     const figs = V.figs.filter((f) => f.id === n.id);
     if (figs.length) { const t = el('div', 'tiles'); t.style.marginBottom = '18px'; t.innerHTML = figs.map((f) => f.html).join(''); stepBox.append(t); }

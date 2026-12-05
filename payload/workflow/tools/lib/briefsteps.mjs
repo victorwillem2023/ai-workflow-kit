@@ -2,11 +2,7 @@
 // plain words, and the code keeps honest. A step's sentence names the code's numbered steps it says, so whether it is new,
 // changed or as before comes from the code, never from the writer; a changed step no sentence names is shown in the code's
 // own words. Each section starts with its line, after the cards, and shows only when written:
-//   Rule: Who plans which route            a decision: its outcomes, the cases under each
-//   Says: One kind of request moved.
-//   Side: Our own router | a bike ride (new here), a route on foot      "(moved)": crossed out where it was
-//   Strip: How the map gets ready early    settings in plain units, in the order they act; [values] lit
-//   Box: It stays the same for [0.6 seconds] | so a half-typed place loads nothing
+//   Rule:, Says:, Side:, Strip:, Box:      the old form, still read so an old brief makes a page; not drawn (figures are)
 //   Path: You ask for a route > Our router picks bike or foot = own.ts > ...   "= file": a changed file, marked from it
 //   Step: own.ts                           a changed file (path, or a name only one has); several files that do one
 //                                          job: Step: graph.rs, grow.rs (one page, its numbers from the first)
