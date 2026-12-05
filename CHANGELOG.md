@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.64.0**: **the plan's picture is in the change page's look.** The plan's goal as the headline, the parts with a dot per file,
+  what to look at; the diagram and the files folded. After updating: nothing to do.
 - **4.63.0**: **the change page without a brief reads from the code.** The plan's End state as the headline, marked "From the plan",
   and the figures; no sentences from the plan. After updating: nothing to do.
 - **4.62.0**: **the brief is shorter and says why a file was not planned.** Six words a card value, ten a step, said when longer; a
