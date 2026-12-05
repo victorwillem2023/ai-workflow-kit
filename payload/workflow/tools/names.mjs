@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// npm run names [-- --all | --json | --used <n>]: what the app has no plain name for yet (workflow/names.json, lib/names.mjs),
+// npm run names [-- --all | --json | --used <n> | --say <path or code name>...]: what the app has no plain name for yet (workflow/names.json, lib/names.mjs),
 // so an agent can name a whole app at once: each part (its folder), each folder inside it and each file of the app's code without a name, with the
 // first sentence of its opening comment as a hint, then the settings and functions used in many files (5, --used) without
 // one, with the comment over them. Also says a name that breaks the rules and a name whose file is gone, and keeps the file in
@@ -13,7 +13,7 @@ import { codeTest } from './lib/lang.mjs';
 import { readConfig } from './lib/config.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { partOf } from './lib/picture.mjs';
-import { FOLDER_NAME, NAMES_FILE, flatNames, readNames, sortedNamesText, unnamed, usedCodeNames } from './lib/names.mjs';
+import { FOLDER_NAME, NAMES_FILE, flatNames, readNames, sayPath, sortedNamesText, unnamed, usedCodeNames } from './lib/names.mjs';
 
 const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
 const root = git('rev-parse', '--show-toplevel') || process.cwd();
@@ -48,6 +48,16 @@ function hint(f) {
 
 const { names, problems } = readNames(read(NAMES_FILE));
 const missing = unnamed({ files, names, partOf, hint });
+
+// --say <path or code name>...: how to say each in what the owner reads (its name, in the folder it sits in); nothing written
+if (args.includes('--say')) {
+  const keys = args.slice(args.indexOf('--say') + 1).filter((a) => !a.startsWith('--')), w = Math.max(0, ...keys.map((k) => k.length));
+  for (const k of keys) {
+    const s = sayPath(names, k);
+    console.log(k.padEnd(w) + '   ' + (s.name ? s.name + (s.in ? ' (in ' + s.in + ')' : '') : 'no name yet' + (s.in ? ', in ' + s.in : '') + ': add one to ' + NAMES_FILE));
+  }
+  process.exit(0);
+}
 
 // the file in order, by folder, so a person reads it part by part (only when it is a list of names, and only when it changed)
 const tops = new Set(tracked.map((f) => f.split('/')[0]));

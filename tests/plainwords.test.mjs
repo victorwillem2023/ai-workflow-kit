@@ -72,5 +72,7 @@ for (const { file, lines } of all) {
     const labelled = lines.filter((l, i) => !(i === 0 && /^\*\*.*\*\*/.test(l)) && LABEL.test(l) && !l.startsWith('Needed from you:') && !/^(?:Open|Try this|Not in this card|Goal):/.test(l));
     assert.deepEqual(labelled, [], 'a line that starts with a label: say it as a sentence');
     assert.ok(!lines.some((l) => /→|->/.test(l)), 'no arrows: say where it goes in words, or leave it to the page');
+    const paths = lines.filter((l) => /(?:^|[\s`(])[\w.-]+\/[\w./-]*\.[a-z]{1,4}\b|`[\w-]+\.(?:m?[jt]sx?|py|rs|go|css|html)`/.test(l) && !/^(?:Open|Try this):/.test(l));
+    assert.deepEqual(paths, [], 'a file by its name in workflow/names.json, not its path (npm run names -- --say)');
   });
 }

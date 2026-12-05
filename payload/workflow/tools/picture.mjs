@@ -197,7 +197,7 @@ const pic = changePicture({ files: codeFiles, imports, changed, fresh, links, wr
 const missed = built && planNamed.size ? ownTouched.filter((f) => !inApp(f) && !planNamed.has(f)) : [];
 if (missed.length) {
   if (pic.verdict?.word === 'Fits') pic.verdict = { word: 'Watch', text: 'It changed files the plan did not name (' + [...new Set(missed.map((f) => partName(partOf(f), partNames)))].join(', ') + ')' };
-  pic.facts = pic.facts.filter((f) => !f.startsWith('Built as planned')).concat('**Not in the plan:** ' + missed.slice(0, 5).map((f) => f.slice(f.lastIndexOf('/') + 1)).join(', ') + (missed.length > 5 ? ' and ' + (missed.length - 5) + ' more' : '') + '.');
+  pic.facts = pic.facts.filter((f) => !f.startsWith('Built as planned')).concat('**Not in the plan:** ' + missed.slice(0, 5).map((f) => ownNames.get(f) || f.slice(f.lastIndexOf('/') + 1)).join(', ') + (missed.length > 5 ? ' and ' + (missed.length - 5) + ' more' : '') + '.');
 }
 const pageFiles = [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))];
 mkdirSync(join(main, 'workflow/specs'), { recursive: true });
@@ -244,7 +244,9 @@ function planData() {
   const titleOf = (f) => ownNames.get(f) || specWords(f) || opening(f) || f.slice(f.lastIndexOf('/') + 1);
   const files = pageFiles.map((f) => ({ path: f.path, title: titleOf(f.path), st: st(f), app: ownFile(f.path) }));
   const touched = [...new Set(files.filter((f) => f.app).map((f) => partOf(f.path)))];
-  const parts = touched.map((p) => ({ name: partName(p, partNames), files: files.filter((f) => f.app && partOf(f.path) === p).map((f) => ({ title: cap1(f.title), st: f.st })) }));
+  // a file inside a folder of its part: that folder by its name (workflow/names.json), so the part opens by its folders
+  const foldOf = (f, p) => { const dir = f.slice(0, Math.max(0, f.lastIndexOf('/'))); if (p === '.' || dir.length <= p.length) return ''; for (let k = dir; k.length > p.length; k = k.slice(0, k.lastIndexOf('/'))) if (ownNames.get(k) ?? ownNames.get(k + '/')) return ownNames.get(k) ?? ownNames.get(k + '/'); return dir.slice(dir.lastIndexOf('/') + 1); };
+  const parts = touched.map((p) => ({ name: partName(p, partNames), files: files.filter((f) => f.app && partOf(f.path) === p).map((f) => ({ title: cap1(f.title), st: f.st, fold: foldOf(f.path, p) })) }));
   const untouched = [...new Set(codeFiles.map(partOf))].filter((p) => !touched.includes(p)).map((p) => partName(p, partNames));
   // the way a request goes, from the picture's line: a part in brackets is one it changes, its steps after the colon
   const line = lineStops(pic.line);
@@ -469,7 +471,9 @@ function changeData() {
   for (const [k, now] of need) console.log('names: ' + k + ' needs a name (at most four words) in ' + NAMES_FILE + ': the page says "' + now + '"');
   const data = { topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, // no way through the imports (code it cannot follow, as Rust): the parts' line the plan's picture draws
     way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : lineStops(pic.line).map((s) => ({ title: s.title, id: null, changed: s.st === 'changed' })), appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
-    size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings };
+    size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings,
+    // the project's names for the changed files and the folders they sit in, so a touched part opens by its folders
+    names: Object.fromEntries(nodes.filter((n) => n.app).flatMap((n) => { const out = []; for (let k = n.path; k.includes('/'); k = k.slice(0, k.lastIndexOf('/'))) { const n = ownNames.get(k) ?? ownNames.get(k + '/'); if (n) out.push([k, n]); } return out; })) };
   pageLooks = looksOf(data).length;
   return changePageHtml(data);
 }

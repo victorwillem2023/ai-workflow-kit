@@ -59,7 +59,7 @@
     "payload/workflow/guides/TESTING.md": 10335,
     "payload/workflow/guides/TOKENS.md": 6788,
     "payload/workflow/guides/TOOLS.md": 10725,
-    "payload/workflow/guides/WORDS.md": 4093,
+    "payload/workflow/guides/WORDS.md": 4383,
     "payload/workflow/guides/WORKFLOW.md": 15345,
     "payload/workflow/tools/README.md": 83251,
     "starter/CLAUDE.md": 16524,
@@ -93,7 +93,7 @@
     "payload/workflow/guides/SCREENS.md": "4.23.0: one state for the computer and the phone: the plan says what the phone shows, so no view is built twice",
     "payload/workflow/guides/TESTING.md": "4.16.0: measuring before and after with npm run measure",
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
-    "payload/workflow/guides/WORDS.md": "4.73.0: How a report reads: reports must read as sentences, not forms; the owner's top complaint",
+    "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
     "payload/workflow/tools/README.md": "4.74.0: npm run names: one row for the scan that names every file, folder and widely used setting",
     "starter/CLAUDE.md": "4.73.0: One rule that what the owner reads runs as sentences, pointing to WORDS.md"

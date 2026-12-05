@@ -9,6 +9,9 @@
 // The builder adds the ones a hand-over asks for (picture.mjs --built lists them); they stay, so the next change reuses
 // them and the owner learns one vocabulary.
 
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
 export const NAMES_FILE = 'workflow/names.json';
 export const MAX_NAME_WORDS = 4;
 /** Where a folder's own name sits, and the group the code names sit in. */
@@ -125,4 +128,36 @@ export function usedCodeNames(texts, min = 5) {
     }
   }
   return [...uses].filter(([, fs]) => fs.size >= min).map(([name, fs]) => ({ name, file: declared.get(name), uses: fs.size })).sort((a, b) => b.uses - a.uses || (a.name < b.name ? -1 : 1));
+}
+
+/** The names file of the project at root, read: key -> name (no file: none). */
+export function projectNames(root = '.') {
+  try { return readNames(readFileSync(join(root, NAMES_FILE), 'utf8')).names; } catch { return new Map(); }
+}
+
+/** How to say a path or code name: its own name, and the name of the nearest named folder it sits in ('' when none). */
+export function sayPath(names, key) {
+  const k = String(key).replace(/\/$/, ''), own = names.get(k) ?? names.get(k + '/') ?? '';
+  let where = '';
+  for (let d = k.slice(0, Math.max(0, k.lastIndexOf('/'))); d && !where; d = d.slice(0, Math.max(0, d.lastIndexOf('/')))) where = names.get(d) ?? names.get(d + '/') ?? '';
+  return { name: own, in: where };
+}
+
+/** A text with each path that has a name said by it first: "src/a/b.ts" -> "The b step (src/a/b.ts)". A path in quotes or
+ * backticks (JSON a command prints, code) or already in brackets after its name is left as it is. */
+export function labelPaths(text, names) {
+  if (!names.size) return text;
+  return String(text).replace(/(?<![\w./("'`-])((?:[\w.-]+\/)+[\w.-]*[\w-])(?![\w/-])/g, (m, p, at, all) => {
+    const n = names.get(p) ?? names.get(p + '/');
+    return n && !all.slice(0, at).endsWith(n + ' (') ? n + ' (' + p + ')' : m;
+  });
+}
+
+/** For a command whose output the agent reads to the owner: each path it prints said by its name first (not with --json). */
+export function namePathsInOutput(root = '.') {
+  if (process.argv.includes('--json')) return;
+  const names = projectNames(root);
+  if (!names.size) return;
+  const log = console.log;
+  console.log = (...a) => log(...a.map((x) => (typeof x === 'string' ? labelPaths(x, names) : x)));
 }

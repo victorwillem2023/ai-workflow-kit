@@ -14,3 +14,11 @@ export function unnamed(o: { files: string[]; names: Map<string, string>; partOf
 export function sortedNamesText(obj: Record<string, string>, isPath: (key: string) => boolean): string;
 /** The exported settings and functions imported by at least `min` other files, the most used first. */
 export function usedCodeNames(texts: Map<string, string>, min?: number): { name: string; file: string; uses: number }[];
+/** The names file of the project at root, read (no file: none). */
+export function projectNames(root?: string): Map<string, string>;
+/** A path's own name and the name of the nearest named folder it sits in. */
+export function sayPath(names: Map<string, string>, key: string): { name: string; in: string };
+/** A text with each named path said by its name first: "The b step (src/a/b.ts)". */
+export function labelPaths(text: string, names: Map<string, string>): string;
+/** Says each named path in this command's output by its name first (not with --json). */
+export function namePathsInOutput(root?: string): void;

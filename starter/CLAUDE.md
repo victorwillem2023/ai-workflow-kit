@@ -159,6 +159,7 @@ style rules, the feedback rounds and the done checklist.
   a spec line like "Extends:") stay in the files: say what they mean in this app (`workflow/guides/WORDS.md`).
   It reads like a colleague talking, not a form: whole sentences joined by "because" and "so", no "Now:/Why:/Fix:" labels
   before fragments, no arrows; read it aloud before sending (`workflow/guides/WORDS.md`, *How a report reads*).
+  A file, folder or setting is said by its name in `workflow/names.json` (`npm run names -- --say <paths>`), its path only on "details".
 - **A shape is a picture**, not a list (parts, steps, a path): a Mermaid flowchart in the doc, drawn by GitHub;
   one idea, at most 12 boxes, a few plain words a box (the gate's docs check counts them).
 - Commit messages: a subject that says what changed for the user ("Area: what changed, and what else"), then the why.

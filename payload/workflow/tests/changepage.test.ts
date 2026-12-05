@@ -9,8 +9,8 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { briefOf, changePageHtml, findingWords, findingsOf, openingWords, parsePatch } from '../../workflow/tools/lib/changepage.mjs';
-import { flatNames, readNames, sortedNamesText, unnamed, usedCodeNames } from '../../workflow/tools/lib/names.mjs';
+import { briefOf, changePageHtml, findingWords, findingsOf, openingWords, parsePatch, planPageHtml } from '../../workflow/tools/lib/changepage.mjs';
+import { flatNames, labelPaths, readNames, sayPath, sortedNamesText, unnamed, usedCodeNames } from '../../workflow/tools/lib/names.mjs';
 import { git as sgit, makeRepo, ran, roots, run } from './session-repo';
 
 const made: string[] = [];
@@ -85,7 +85,7 @@ describe('the change page', () => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     const html = readFileSync(join(dir, 'workflow/specs/plan.picture.html'), 'utf8');
     assert.match(html, /<h1>The basket and the receipt agree\.<\/h1><p class="from">From the plan, before anything is built<\/p>/);
-    assert.match(html, /<div class="part on"><b>Prices<\/b><a class="fd changed" title="The basket total, counted once"><\/a><a class="fd new" title="Fresh\.ts"><\/a><\/div>/, 'a file by the spec\'s words; "changes" says nothing, so its name');
+    assert.match(html, /<div class="part on"><b>Prices<\/b><a class="fd changed w" title="The basket total, counted once">The basket total, counted once<\/a><a class="fd new w" title="Fresh\.ts">Fresh\.ts<\/a><\/div>/, 'a file by the spec\'s words; "changes" says nothing, so its name; a few files said in words');
     assert.match(html, /<details class="more"><summary>The parts and the links between them<\/summary>/, 'the diagram folded');
     assert.doesNotMatch(html, /title="[^"]*(?:Not this|both read it)/i, 'only the file\'s own line under Files that change, and never a line naming two');
     assert.match(html, /<li><i class="fd changed"><\/i>View\.ts <small>src\/web\/view\.ts<\/small><\/li>/, 'the files folded, the plain title first');
@@ -174,7 +174,7 @@ describe('the change page', () => {
     assert.match(why.stdout, /^brief: Card "The total": 81 is in no value the change moved/m, 'a number past the cut is still checked');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
     assert.match(html, /<a class="item" href="#step=n\d+"><span class="pill not">Not planned<\/span><span>The total changed, but the plan did not mention it, so check why<\/span>/, 'an unplanned file is a line to look at, said by the card that names it, ends in what to check, and opens its step');
-    assert.match(html, /<b>Prices<\/b>(?:<a class="fd [^"]*"[^>]*><\/a>)+<br><small class="not">2 not planned<\/small>/, 'the parts strip says how many files the plan missed, and where');
+    assert.match(html, /<b>Prices<\/b>(?:<a class="fd [^"]*"[^>]*>[^<]*<\/a>)+<br><small class="not">2 not planned<\/small>/, 'the parts strip says how many files the plan missed, and where');
     assert.doesNotMatch(html, /<table class="plan"|Worth a look/, 'no plan table and no verdict box on the first page');
     assert.match(html, /<span class="pill fault">Fault<\/span><span>The total is off\.<\/span>/, 'a finding on the first page is a plain sentence, without its file and line');
     assert.match(html, /<div id="details" class="hide">/, 'every file and the code are one click away, not first');
@@ -317,6 +317,8 @@ describe('the change page', () => {
     assert.match(spawnSync(process.execPath, ['workflow/tools/names.mjs'], { cwd: dir, env: ENV, encoding: 'utf8' }).stdout, /^names: workflow\/names\.json left as it is, not put in order: a key is written twice/m, 'never rewritten when a name would be lost');
     assert.equal(readFileSync(join(dir, 'workflow/names.json'), 'utf8'), '{ "src/web": "The shop pages", "src": { "web": { "name": "Shop pages" } } }');
     put(dir, 'workflow/names.json', JSON.stringify({ 'src/core/total.ts': 'The basket total', 'src/web': 'The shop pages' }));
+    assert.equal(spawnSync(process.execPath, ['workflow/tools/names.mjs', '--say', 'src/core/total.ts', 'src/web/basket.ts'], { cwd: dir, env: ENV, encoding: 'utf8' }).stdout,
+      'src/core/total.ts   The basket total\nsrc/web/basket.ts   no name yet, in The shop pages: add one to workflow/names.json\n');
     // a setting or function many files use, with the comment over it
     put(dir, 'src/core/total.ts', '/** Adds up the prices. Never negative. */\nexport const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);\n');
     const used = spawnSync(process.execPath, ['workflow/tools/names.mjs', '--used', '2'], { cwd: dir, env: ENV, encoding: 'utf8' }).stdout;
@@ -335,6 +337,12 @@ describe('the change page', () => {
     assert.deepEqual(usedCodeNames(new Map([['a.ts', 'export const config = 1;\nexport const W = 2;\n'], ['b.ts', 'export const config = 2;\n'], ['c.ts', "import  type { W } from './a'\nimport { config, W } from './a'\n"], ['d.ts', "import { W } from 'some-package';\n"]]), 1),
       [{ name: 'W', file: 'a.ts', uses: 1 }], 'a name two files export, a package import and a spaced import type do not count');
     assert.deepEqual(flatNames(JSON.parse(sortedNamesText({ 'src/v1.2/a.ts': 'A', 'src/v1.2': 'Old' }, (k) => k.includes('/')))), [['src/v1.2', 'Old'], ['src/v1.2/a.ts', 'A']], 'a folder with a dot keeps its name and its files');
+    const said = new Map([['src/pipeline/climb/route-up.ts', 'Routing a way up'], ['src/pipeline/climb', 'Planning ways up']]);
+    assert.equal(labelPaths('hot: src/pipeline/climb/route-up.ts changed; src/x/y.ts and Routing a way up (src/pipeline/climb/route-up.ts)', said),
+      'hot: Routing a way up (src/pipeline/climb/route-up.ts) changed; src/x/y.ts and Routing a way up (src/pipeline/climb/route-up.ts)', 'a named path said by its name first, once');
+    const plan = planPageHtml({ topic: 't', parts: [{ name: 'The route planner', files: [{ title: 'Timing', st: 'new', fold: '' }, { title: 'Routing a way up', st: 'changed', fold: 'Planning ways up' }] }] });
+    assert.match(plan, /<b>The route planner<\/b><div class="fold"><a class="fd new w" title="Timing">Timing<\/a><\/div><div class="fold"><small>Planning ways up<\/small><a class="fd changed w" title="Routing a way up">Routing a way up<\/a>/, 'a part opens by its folders, each file by its name');
+    assert.deepEqual([sayPath(said, 'src/pipeline/climb/route-up.ts'), sayPath(said, 'src/pipeline/climb/new.ts')], [{ name: 'Routing a way up', in: 'Planning ways up' }, { name: '', in: 'Planning ways up' }]);
   });
   it('reads a brief and a file\'s opening words by fixed rules', () => {
     const lim = briefOf('Headline: Maps load early.\nCard: How long a route takes to plan now\nBefore: slow\nNow: fast\nWhy: cache.ts | the map is kept so a second ask is quick\nWhy: lone.ts\nPath: You ask > It plans\nStep: a.ts\n1: Reads the map and the bike profile and the turns that are forbidden here | Before, it read only the map\n', null);

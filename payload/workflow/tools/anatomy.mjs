@@ -20,9 +20,13 @@ import { anatomyTable, codeKinds, comparisons, fixesPerFlow, flagsOf, flowDetail
 import { lookAlikes, repeatedRules } from './lib/likeness.mjs';
 import { proposeSeams } from './lib/seams.mjs';
 import { readConfig } from './lib/config.mjs';
+import { namePathsInOutput } from './lib/names.mjs';
+
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
+// each path it prints said by the project's name for it first, so the agent can say it that way (workflow/names.json)
+namePathsInOutput();
 const argv = process.argv.slice(2);
 const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
 const config = readConfig();

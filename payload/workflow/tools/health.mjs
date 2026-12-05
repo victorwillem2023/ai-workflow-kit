@@ -18,8 +18,12 @@ import { hookProblem } from './lib/hookcheck.mjs';
 import { codeHotspots } from './lib/codestate.mjs';
 import { hotspotLines } from './lib/hotspots.mjs';
 import { readConfig } from './lib/config.mjs';
+import { namePathsInOutput } from './lib/names.mjs';
+
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
+// each path it prints said by the project's name for it first, so the agent can say it that way (workflow/names.json)
+namePathsInOutput();
 const config = readConfig();
 const baseline = existsSync(config.baseline) ? JSON.parse(readFileSync(config.baseline, 'utf8')) : {};
 const isCode = codeTest(config);

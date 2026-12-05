@@ -41,6 +41,9 @@ colleague talking, not like a form. Read it aloud: every line should be somethin
 - **Nothing about how the report was made** (which script read what, who wrote which line) unless it changes what they do.
 - **A name from `workflow/names.json` is said like a noun**, so it can start a sentence: "Map around the start",
   "Bike rides", "The app's connection"; not a caption like "Map loaded round start" or "Link to the app".
+- **A file, folder or setting by its name, never its path**: "Routing a way up", not `src/pipeline/climb/route-up.ts`.
+  `npm run names -- --say <paths or code names>` gives each; one with no name yet: add it to `workflow/names.json` first.
+  The path comes only when they ask for details.
 
 | Reads like a form | Reads like a person |
 | --- | --- |
