@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
-import { figureTitle, numbersNotRead, rangesOf, sayValue, settingsOf, shapeOf, stopsOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, stopsOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
 import { loadParser, readFunctions } from '../../workflow/tools/lib/codereader.mjs';
 
 const parse = await loadParser(process.cwd());
@@ -95,6 +95,26 @@ describe('the values a change moved', () => {
       ['the same words on both sides', "class A {\n  key = 1;\n  on(key: number) {\n    run(key);\n  }\n}\n", "class A {\n  key = 1;\n  on(key: number) {\n    if (key === this.key) return;\n    run(key);\n  }\n}\n"],
       ['a function that did not change', now, now],
     ]) assert.deepEqual(stopsOf([{ id: 'f', was: fns(a), now: fns(b) }]), [], miss);
+  });
+  it('draws which one a function picks, from the code reader', { skip: !parse && 'no code reader in this project' }, () => {
+    const fns = (t: string | null) => (t == null ? null : readFunctions(parse!, 'a.ts', t));
+    const was = "export function routeKind(site: string) {\n  return 'hiking';\n}\n";
+    const now = "export function routeKind(site: string) {\n  if (site === 'cycling') return 'bicycle';\n  return 'hiking';\n}\n";
+    assert.deepEqual(picksOf([{ id: 'f', was: fns(was), now: fns(now) }]).map((p) => p.options), [[{ v: '"bicycle"', when: 'site is "cycling"', fresh: true }, { v: '"hiking"', when: '', fresh: false }]], 'the one it gave back before is not new');
+    assert.deepEqual(picksOf([{ id: 'f', was: null, now: fns("export const kind = (site: string) => (site === 'cycling' ? 'bicycle' : 'hiking');\n") }]).map((p) => p.options.map((o) => o.v)), [['"bicycle"', '"hiking"']], 'one line');
+    assert.match(figureHtml({ id: 'f', name: 'routeKind', title: 'Kind', kind: 'picks', options: [{ v: '"bicycle"', when: 'site is "cycling"', fresh: true }, { v: '"hiking"', when: '', fresh: false }] } as never), /class="picks"><div class="pick fresh"><b>&quot;bicycle&quot;<\/b><small>when site is &quot;cycling&quot;<\/small><em>new<\/em><\/div><div class="pick"><b>&quot;hiking&quot;<\/b><small>otherwise/);
+    for (const [miss, t] of [
+      ['a yes or a no is an answer', "export function ok(site: string) {\n  if (site === 'mtb') return true;\n  return false;\n}\n"],
+      ['a thing or nothing is a filter', "export function own(maker: string, route: O) {\n  if (maker === 'own') return route;\n  return null;\n}\n"],
+      ['a check of a type is code', "export function trim(value: unknown) {\n  if (typeof value === 'string') return 'yes it is';\n  return 'none';\n}\n"],
+      ['it does more than pick', "export function kind(site: string) {\n  log(site);\n  if (site === 'cycling') return 'bicycle';\n  return 'hiking';\n}\n"],
+      ['it works out something it does not pick by', "export function kind(site: string) {\n  const sent = track(site);\n  if (site === 'cycling') return 'bicycle';\n  return 'hiking';\n}\n"],
+      ['four outcomes', "export function k(count: number) {\n  if (count === 1) return 'one';\n  if (count === 2) return 'two';\n  if (count === 3) return 'three';\n  return 'more';\n}\n"],
+    ]) assert.deepEqual(picksOf([{ id: 'f', was: null, now: fns(t) }]), [], miss);
+    assert.deepEqual(picksOf([{ id: 'f', was: fns(now), now: fns(now) }]), [], 'the same as before');
+    assert.deepEqual(picksOf([{ id: 'f', was: fns(now), now: fns(now.replace('routeKind', 'siteKind')) }]), [], 'only renamed');
+    assert.equal(picksOf([{ id: 'f', was: null, now: fns("export function own(maker: string, route: O) {\n  if (maker === 'mtb') return 'bike';\n  return 'foot';\n}\n") }]).length, 1, 'the near misses fail for their own reason');
+    assert.equal(picksOf([{ id: 'f', was: null, now: fns("export function kind(site: string) {\n  const ride = site === 'cycling';\n  if (ride) return 'bicycle';\n  return 'hiking';\n}\n") }]).length, 1, 'a value it picks by');
   });
   it('says the numbers a card states that no moved value holds', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1500;', now: 'const WAIT_MS = 600;' }]);

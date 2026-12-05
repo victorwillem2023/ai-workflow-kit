@@ -294,6 +294,54 @@ export function stopsOf(files) {
   return out;
 }
 
+// the outcomes a function picks between, from the code reader's steps: "When X: gives back A" lines, then "Gives back B"
+// (or one line "Gives back A when X, else B"); null when it does more than pick, or picks between a yes and a no
+function choices(fn) {
+  const top = (fn?.steps ?? []).filter((s) => s.d === 0 && !/^Works out /.test(s.t));
+  if ((fn?.steps ?? []).some((s) => s.d > 0)) return null;
+  let out = [];
+  const one = top.length === 1 && /^Gives back (.+) when (.+), else (.+)$/.exec(top[0].t);
+  if (one && !/ when /.test(one[3])) out = [{ v: one[1], when: one[2] }, { v: one[3], when: '' }];
+  else {
+    for (const [i, s] of top.entries()) {
+      const w = /^When (.+): gives back (.+)$/.exec(s.t), last = i === top.length - 1 && /^Gives back (.+)$/.exec(s.t);
+      if (w) out.push({ v: w[2], when: w[1] }); else if (last) out.push({ v: last[1], when: '' }); else return null;
+    }
+    if (!out.length || out.at(-1).when) return null;
+  }
+  // a value it works out first is part of the pick only when a condition or an outcome says it; else it does more
+  for (const s of (fn?.steps ?? []).filter((x) => /^Works out /.test(x.t))) {
+    const name = s.t.replace(/^Works out (?:a value: .*|the )?/, '').split(':')[0].trim();
+    if (!name || !out.some((o) => (o.v + ' ' + o.when).includes(name))) return null;
+  }
+  // words the owner reads (no code, no "that value", no one-letter name, no check of a type), and two real outcomes: a
+  // thing or nothing is a filter, a yes or a no an answer
+  const plain = (t) => t.length <= 32 && !/[:()[\]{}…,]| number |[a-z][A-Z]|that value|a step to run later|the type of|^""$/.test(t) && !(t.match(/[a-z]+/gi) ?? []).some((w) => w.length === 1 && !/^[ai]$/i.test(w));
+  const empty = (v) => /^(?:nothing|an empty list|yes|no)$/.test(v);
+  if (out.length < 2 || out.length > 3 || !out.every((o) => plain(o.v) && plain(o.when || 'otherwise'))) return null;
+  if (new Set(out.map((o) => o.v)).size !== out.length || out.filter((o) => !empty(o.v)).length < 2) return null;
+  return out;
+}
+/** Where a new or changed function picks one of two or three outcomes: [{ id, key, title, options: [{ v, when, fresh }] }],
+ * an option new when the old function did not give it back under that condition. files as stopsOf. */
+export function picksOf(files) {
+  const out = [], before = files.flatMap((f) => f.was ?? []);
+  for (const f of files) for (const fn of f.now ?? []) {
+    if (before.some((x) => x.body === fn.body)) continue;
+    const now = choices(fn);
+    if (!now) continue;
+    // a function that only moved or was renamed picks as one in the old code did: not drawn
+    const same = (a, b) => a && a.length === b.length && a.every((o, i) => o.v === b[i].v && o.when === b[i].when);
+    if (before.some((x) => same(choices(x), now))) continue;
+    // its old self: what it picked, or the one thing it gave back
+    const old = (f.was ?? []).find((x) => x.key === fn.key) ?? before.find((x) => x.name === fn.name);
+    const only = old?.steps.length === 1 && /^Gives back (.+)$/.exec(old.steps[0].t), was = choices(old) ?? (only ? [{ v: only[1], when: '' }] : []);
+    const options = now.map((o) => ({ ...o, fresh: !was.some((w) => w.v === o.v && w.when === o.when) }));
+    if (options.some((o) => o.fresh)) out.push({ id: f.id, key: fn.key, title: fn.title, options });
+  }
+  return out;
+}
+
 /** The values a change moved or added: files [{ id, path, was, now }] (texts; was null for a new file, now null for a gone one).
  * [{ id, name, was, now, unit, doc }] (was undefined: new; a value that stayed is left out). */
 export function valuePairs(files) {
@@ -345,6 +393,7 @@ export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null
   // a side the reader cannot read (null though the file was there) would make every old stop look new: that file is left out
   const read2 = fnsOf ? texts.map((t) => ({ id: t.id, was: fnsOf(t.path, t.was), now: fnsOf(t.path, t.now), t })) : [];
   // (one whose new side cannot be read still gives its old functions, so a stop that moved out of it is no new one)
+  const picks = fnsOf ? picksOf(read2.filter((x) => x.t.was == null || x.was).map(({ id, was, now }) => ({ id, was, now }))) : [];
   const stops = fnsOf ? stopsOf(read2.filter((x) => x.t.was == null || x.was).map(({ id, was, now }) => ({ id, was, now }))) : [];
   for (const x of brief.named) if (!x.t) notes.push('brief: Name: ' + x.code + ' needs a code name, then | and a few words');
   const namedBy = new Map(brief.named.filter((x) => x.t).map((x) => [x.code, x.t]));
@@ -353,15 +402,18 @@ export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null
   const usedBy = (p) => ranges.some((r) => r.names.includes(p.name) && (r.id === p.id || new RegExp('import\\s*(?:type\\s*)?\\{[^}]*\\b' + p.name + '\\b').test(texts.find((t) => t.id === r.id)?.now ?? '')));
   const inRange = new Set(pairs.filter((p) => p.was === undefined && usedBy(p)).map((p) => p.name));
   for (const x of brief.named.filter((y) => y.t && inRange.has(y.code))) notes.push('brief: Name: ' + x.code + ' is drawn inside the range ' + ranges.find((r) => r.names.includes(x.code)).fn + ': name that one');
-  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code) && !stops.some((s) => s.key === x.code)) notes.push('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
+  for (const x of brief.named.filter((y) => y.t && !inRange.has(y.code))) if (!pairs.some((p) => p.name === x.code) && !ranges.some((r) => r.fn === x.code) && !stops.some((s) => s.key === x.code) && !picks.some((s) => s.key === x.code)) notes.push('brief: Name: ' + x.code + ' names no value the change moved (--figures lists them)');
   // a card may say a range's floor and cap, now and before, and where it bends
   const rangeVals = ranges.flatMap((r) => [r, ...(r.was ? [{ ...r, ...r.was }] : [])].flatMap((x) => [{ name: r.fn, now: x.min, unit: r.unit }, { name: r.fn, now: x.max, unit: r.unit }, { name: r.fn, now: x.min / x.k, unit: r.inUnit }, { name: r.fn, now: x.max / x.k, unit: r.inUnit }]));
   // and the numbers a 'does nothing when' figure says
   const stopVals = stops.flatMap((s) => s.stops.flatMap((x) => (x.t.match(/\d+(?:\.\d+)?/g) ?? []).map((n) => ({ name: s.key, now: Number(n), unit: '' }))));
-  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals, ...stopVals])) notes.push('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
+  const pickVals = picks.flatMap((s) => s.options.flatMap((o) => ((o.v + ' ' + o.when).match(/\d+(?:\.\d+)?/g) ?? []).map((n) => ({ name: s.key, now: Number(n), unit: '' }))));
+  for (const c of brief.cards) for (const n of numbersNotRead(c.before + ' ' + c.now, [...pairs, ...rangeVals, ...stopVals, ...pickVals])) notes.push('brief: Card "' + c.title + '": ' + n + ' is in no value the change moved (say it with a figure, or leave the number out)');
   // at most two, the shortest first: a clean-up that moves many functions would fill the page
   // (a function the brief names is always drawn)
-  const figures = [...stops.sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
+  const picked = picks.sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key))).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'picks', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' }));
+  // (a function drawn as a pick is not drawn again for its stops; one past the two picks drawn keeps its stops)
+  const figures = [...picked, ...stops.filter((s) => !picked.some((p) => p.id === s.id && p.key === s.key)).sort((a, b) => Number(namedBy.has(b.key)) - Number(namedBy.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || namedBy.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
     ...pairs.filter((p) => !inRange.has(p.name)).map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }))];
   // shapes first, then moved values, then new ones; the first page shows six
   figures.sort((a, b) => Number(!a.kind && !a.shape) - Number(!b.kind && !b.shape) || Number(a.was === undefined) - Number(b.was === undefined));

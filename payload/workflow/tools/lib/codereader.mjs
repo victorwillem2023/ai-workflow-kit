@@ -21,7 +21,7 @@ export async function loadParser(root) {
 // a name in words: ownMaxLegKm -> own max leg km
 export const split = (s) => String(s).replace(/^[_#]+/, '').replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
 // a comment's first plain words, as a title: no card numbers, cut at the first sentence or bracket, short
-const cut = (s) => { const t = String(s ?? '').replace(/\s*\((cards?) #[^)]*\)/g, '').split(/[:;.]\s| — | \(|, (?:so|as|which|or) /)[0].replace(/[.:;]$/, '').trim(); return t && t.length < 70 ? t[0].toLowerCase() + t.slice(1) : null; };
+const cut = (s) => { const t = String(s ?? '').replace(/\s*\((cards?) #[^)]*\)/g, '').split(/[:;.]\s| — | \(|, (?:so|as|which|or) /)[0].replace(/[.:;]$/, '').trim(); return t && t.length < 70 && (t.match(/"/g) ?? []).length % 2 === 0 && (t.match(/`/g) ?? []).length % 2 === 0 ? t[0].toLowerCase() + t.slice(1) : null; };
 const docText = (c) => c.replace(/^\*+/, '').replace(/^\s*\*+ ?/gm, ' ').replace(/\s+/g, ' ').trim();
 
 // a function, a method or a function held in a name: what calls can reach by that name
