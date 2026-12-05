@@ -448,6 +448,10 @@ function changeData() {
   if (!path && way) for (const s of way) fileNeeds(s.path);
   for (const n of notPlanned) if (!n.what) fileNeeds(n.path);
   for (const p of new Set(codeFiles.map(partOf))) if (!ownNames.has(p) && !ownNames.has(p + '/') && partName(p, partNames) === p.split('/').pop()) need.set(p, partName(p, partNames));
+  // every new file of the app gets its name in the change that makes it, so the list grows with the app (npm run names: the rest)
+  for (const f of fresh) if (codeFiles.includes(f) && !ownNames.has(f)) need.set(f, titleOf(f));
+  // and the folder inside a part that a new file sits in, so the names file reads like the folders
+  for (const f of fresh) if (codeFiles.includes(f) && partOf(f) !== '.') for (let d = f.slice(0, f.lastIndexOf('/')); d.length > partOf(f).length; d = d.slice(0, d.lastIndexOf('/'))) if (!ownNames.has(d) && !ownNames.has(d + '/')) need.set(d, d.split('/').pop());
   for (const f of figures.slice(0, 6)) {
     const key = f.kind === 'range' ? f.rangeKey : f.name;
     if (f.kind !== 'size' && !(f.shape?.kind === 'wait') && key && !nameOf(key)) need.set(key, f.title);

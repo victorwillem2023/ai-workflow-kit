@@ -36,6 +36,7 @@
   "library": "node workflow/tools/library.mjs",
   "levels": "node workflow/tools/levels.mjs",
   "phase": "node workflow/tools/phase.mjs",
-  "picture": "node workflow/tools/picture.mjs",  "schedule": "node workflow/scripts/schedule.mjs",
+  "picture": "node workflow/tools/picture.mjs",
+  "names": "node workflow/tools/names.mjs",  "schedule": "node workflow/scripts/schedule.mjs",
   "surfaces": "node workflow/tools/surfaces.mjs"
 }

@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { briefOf, changePageHtml, findingWords, findingsOf, openingWords, parsePatch } from '../../workflow/tools/lib/changepage.mjs';
+import { flatNames, readNames, sortedNamesText, unnamed, usedCodeNames } from '../../workflow/tools/lib/names.mjs';
 import { git as sgit, makeRepo, ran, roots, run } from './session-repo';
 
 const made: string[] = [];
@@ -292,8 +293,48 @@ describe('the change page', () => {
     assert.doesNotMatch(r.stdout, /^names: src\/core\/total\.ts /m, 'a named file is not asked for');
     assert.doesNotMatch(r.stdout, /is not JSON/, 'a byte-order mark first is read past');
     assert.match(r.stdout, /^names: "src\/web\/view\.ts": " " is empty$/m, 'an empty name is said, and not used');
+    assert.match(r.stdout, /^names: src\/core\/deal\.ts needs a name/m, 'a new file of the app is asked for, so the list grows with the app');
     const bare = picture(project(), { WORKFLOW_NO_OPEN: '1' });
     assert.doesNotMatch(bare.stdout, /^names: .*names\.json is not/m, 'no names file is no problem');
+  });
+  it('lists what the whole app has no name for yet, with a hint from each file\'s opening comment (npm run names)', () => {
+    const dir = project();
+    put(dir, 'src/web/basket.ts', "// The basket: what you are about to buy. It adds up the prices.\nimport { total } from '../core/total';\nexport const shown = total([1]);\n");
+    put(dir, 'tests/basket.test.ts', 'x\n');
+    put(dir, 'workflow/names.json', JSON.stringify({ 'src/core/total.ts': 'The basket total', 'src/web': 'The shop pages', 'src/gone.ts': 'Something gone' }));
+    const r = spawnSync(process.execPath, ['workflow/tools/names.mjs'], { cwd: dir, env: ENV, encoding: 'utf8' });
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^names: 1 of 5 files and 1 of 3 parts have a name in workflow\/names\.json$/m, r.stdout);
+    assert.match(r.stdout, /^missing: src\/core$/m, 'a part without a name, parts first');
+    assert.match(r.stdout, /^missing: src\/web\/basket\.ts\tThe basket: what you are about to buy\.$/m, 'a file with the first sentence of its comment');
+    assert.doesNotMatch(r.stdout, /tests\/basket|src\/core\/total\.ts/, 'no test, and no file that has a name');
+    assert.match(r.stdout, /^names: "src\/gone\.ts" names a file or folder that is gone: take it out$/m);
+    assert.match(r.stdout, /^next: add each to workflow\/names\.json/m);
+    const j = JSON.parse(spawnSync(process.execPath, ['workflow/tools/names.mjs', '--json'], { cwd: dir, env: ENV, encoding: 'utf8' }).stdout);
+    assert.deepEqual([j.files, j.parts, j.missing[0]], [5, 3, { key: 'src/core', kind: 'part', hint: '' }]);
+    assert.equal(readFileSync(join(dir, 'workflow/names.json'), 'utf8'), '{\n  "src": {\n    "gone.ts": "Something gone",\n    "core": {\n      "total.ts": "The basket total"\n    },\n    "web": {\n      "name": "The shop pages"\n    }\n  }\n}\n', 'kept in order, nested by folder');
+    put(dir, 'workflow/names.json', '{ "src/web": "The shop pages", "src": { "web": { "name": "Shop pages" } } }');
+    assert.match(spawnSync(process.execPath, ['workflow/tools/names.mjs'], { cwd: dir, env: ENV, encoding: 'utf8' }).stdout, /^names: workflow\/names\.json left as it is, not put in order: a key is written twice/m, 'never rewritten when a name would be lost');
+    assert.equal(readFileSync(join(dir, 'workflow/names.json'), 'utf8'), '{ "src/web": "The shop pages", "src": { "web": { "name": "Shop pages" } } }');
+    put(dir, 'workflow/names.json', JSON.stringify({ 'src/core/total.ts': 'The basket total', 'src/web': 'The shop pages' }));
+    // a setting or function many files use, with the comment over it
+    put(dir, 'src/core/total.ts', '/** Adds up the prices. Never negative. */\nexport const total = (xs: number[]) => xs.reduce((a, b) => a + b, 0);\n');
+    const used = spawnSync(process.execPath, ['workflow/tools/names.mjs', '--used', '2'], { cwd: dir, env: ENV, encoding: 'utf8' }).stdout;
+    assert.match(used, /^missing: total \(used in 2 files; src\/core\/total\.ts\)\tAdds up the prices\.$/m, used);
+    assert.doesNotMatch(spawnSync(process.execPath, ['workflow/tools/names.mjs'], { cwd: dir, env: ENV, encoding: 'utf8' }).stdout, /^missing: total/m, 'used in fewer than 5 files: not asked for');
+  });
+  it('keeps the names file by folder and finds the code names many files use', () => {
+    assert.equal(sortedNamesText({ isBike: 'Bike rides', 'src/web/b.ts': 'B', 'src/core': 'Rules', 'src/web': 'Screens', 'src/core/a.ts': 'A', lib: 'Helpers', WAIT_MS: 'Pause' }, (k) => k.includes('/') || k === 'lib'),
+      '{\n  "lib": {\n    "name": "Helpers"\n  },\n  "src": {\n    "core": {\n      "name": "Rules",\n      "a.ts": "A"\n    },\n    "web": {\n      "name": "Screens",\n      "b.ts": "B"\n    }\n  },\n  "Settings and functions": {\n    "isBike": "Bike rides",\n    "WAIT_MS": "Pause"\n  }\n}\n');
+    assert.deepEqual([...readNames('{ "src": { "web": { "name": "Screens", "ui": { "a.ts": "A" } }, "core/b.ts": "B" }, "Settings and functions": { "isBike": "Bike rides" }, "src/c.ts": "C" }').names],
+      [['src/web', 'Screens'], ['src/web/ui/a.ts', 'A'], ['src/core/b.ts', 'B'], ['isBike', 'Bike rides'], ['src/c.ts', 'C']], 'nested and flat keys read alike');
+    assert.deepEqual(unnamed({ files: ['src/web/ui/deep/a.ts', 'src/web/b.ts'], names: new Map([['src/web/ui', 'Panels']]), partOf: (f) => f.split('/').slice(0, 2).join('/') }).map((m) => m.kind + ' ' + m.key),
+      ['part src/web', 'folder src/web/ui/deep', 'file src/web/b.ts', 'file src/web/ui/deep/a.ts'], 'a folder inside a part is asked for too');
+    const texts = new Map([['a.ts', 'export const WAIT_MS = 1;\nexport function isBike() {}\nexport const Card = 1;\nexport type T = 1;\n'], ['b.ts', "import { WAIT_MS, isBike as bike, Card } from './a';\n"], ['c.ts', "import { WAIT_MS } from './a';\nimport type { isBike } from './a';\n"]]);
+    assert.deepEqual(usedCodeNames(texts, 1), [{ name: 'WAIT_MS', file: 'a.ts', uses: 2 }, { name: 'isBike', file: 'a.ts', uses: 1 }], 'a type import and a Capitalised name do not count');
+    assert.deepEqual(usedCodeNames(new Map([['a.ts', 'export const config = 1;\nexport const W = 2;\n'], ['b.ts', 'export const config = 2;\n'], ['c.ts', "import  type { W } from './a'\nimport { config, W } from './a'\n"], ['d.ts', "import { W } from 'some-package';\n"]]), 1),
+      [{ name: 'W', file: 'a.ts', uses: 1 }], 'a name two files export, a package import and a spaced import type do not count');
+    assert.deepEqual(flatNames(JSON.parse(sortedNamesText({ 'src/v1.2/a.ts': 'A', 'src/v1.2': 'Old' }, (k) => k.includes('/')))), [['src/v1.2', 'Old'], ['src/v1.2/a.ts', 'A']], 'a folder with a dot keeps its name and its files');
   });
   it('reads a brief and a file\'s opening words by fixed rules', () => {
     const lim = briefOf('Headline: Maps load early.\nCard: How long a route takes to plan now\nBefore: slow\nNow: fast\nWhy: cache.ts | the map is kept so a second ask is quick\nWhy: lone.ts\nPath: You ask > It plans\nStep: a.ts\n1: Reads the map and the bike profile and the turns that are forbidden here | Before, it read only the map\n', null);
