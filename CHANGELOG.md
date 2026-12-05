@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.71.0**: **a small change with nothing to look at hands over without opening its page.** A bug or `effort: small`
+  card whose page has nothing to look at: the page is made, not opened, and the chat says where it is. After updating: nothing to do.
 - **4.70.0**: **each figure on the change page says what changed in one plain sentence.** The headline is the card's title;
   each figure's title is one fixed sentence from `workflow/names.json`; each "To look at" line ends in what to check; a
   figure with a missing name is drawn with "Name needed". After updating: add the names the next hand-over asks for.
