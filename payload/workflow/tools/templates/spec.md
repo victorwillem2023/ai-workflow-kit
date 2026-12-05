@@ -2,7 +2,7 @@
 
 Card: #<n> (`npm run board -- --show <n>`; cards combined into one commit: #<n>, #<m>), type <ui | feature | bug | workflow>
 End state: <the best version, in one sentence>. This spec: <is it | a step toward it, because <reason>; the rest is card #<n>>
-Extends: <the seam it builds on (`seams` in workflow/config.json): <seam>, a new kind: <name> | <seam> | a new seam: <name>, made first (step 1, or card #n) | none: <why no kind of thing is involved>>
+Extends: <the seam it builds on (`seams` in workflow/config/code.json): <seam>, a new kind: <name> | <seam> | a new seam: <name>, made first (step 1, or card #n) | none: <why no kind of thing is involved>>
 Interface: <only when it adds a seam's second kind: keeps (the second kind fits it as it is) | changes: <what>, first (step 1, or card #n)>
 Flow: <the flow and the job this card changes (`docs/anatomy/<flow>.md`) | a new job or a second home for one: <which> (two designs, `/spec` step 2) | none>
 Design not taken: <none: one design was drafted | the other design in one line, and why it lost (`/spec` step 2, two designs)>

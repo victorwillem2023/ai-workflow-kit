@@ -12,6 +12,7 @@ import { existsSync, readdirSync, readFileSync, statSync, watchFile } from 'node
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { readConfig } from '../tools/lib/config.mjs';
 
 const LEVELS = ['debug', 'info', 'warn', 'error'];
 const SHOWN_ALREADY = new Set(['time', 'level', 'msg', 'requestId', 'method', 'path', 'error', 'causes', 'app', 'version']);
@@ -48,7 +49,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const what = argv.find((a, i) => !a.startsWith('--') && !['--ref', '--level'].includes(argv[i - 1]));
   const main = execFileSync('git', ['worktree', 'list', '--porcelain'], { encoding: 'utf8' }).split('\n')[0].replace(/^worktree /, '');
   let prefix = basename(main);
-  try { prefix = JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8')).session?.prefix ?? prefix; } catch { /* the folder's name */ }
+  try { prefix = readConfig(main).session?.prefix ?? prefix; } catch { /* the folder's name */ }
   if (!what) {
     const logs = readdirSync(tmpdir()).filter((f) => f.startsWith(`${prefix}-`) && f.endsWith('-dev.log'));
     console.log(logs.length ? `Session logs: ${logs.map((f) => f.slice(prefix.length + 1, -'-dev.log'.length)).join(', ')} (node workflow/scripts/logs.mjs <topic> --follow)` : 'No session server has written a log yet (node workflow/scripts/session.mjs --serve <topic> starts one).');

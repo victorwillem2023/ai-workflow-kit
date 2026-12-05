@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// A person signs off a change to sensitive files (`sensitive.paths` in workflow/config.json: money, health, legal texts,
+// A person signs off a change to sensitive files (`sensitive.paths` in workflow/config/security.json: money, health, legal texts,
 // personal data) after checking it themselves. Writes one signed row in docs/company/SIGNOFFS.md; the gate's *signoff* check
 // needs it. Why and how it holds: workflow/tools/lib/signoff.mjs and workflow/guides/SENSITIVE.md.
 //   npm run signoff                    show the sensitive files this change touches, ask the checklist and the passphrase, sign
@@ -24,10 +24,11 @@ import { randomInt, createPublicKey } from 'node:crypto';
 import { matchesAny } from './lib/glob.mjs';
 import { CHECKLIST, SIGNERS, SIGNOFFS, deadPaths, fingerprint, makeKey, publicOf, parseSigners, sensitiveFiles, signerRow, signoffRow, signoffVerdict } from './lib/signoff.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 process.chdir(git('rev-parse', '--show-toplevel'));
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const args = process.argv.slice(2);
 const today = new Date().toISOString().slice(0, 10);
 const keyFile = process.env.WORKFLOW_SIGNOFF_KEY || join(homedir(), '.config', 'ai-workflow-kit', 'signoff-key.pem');
@@ -46,7 +47,7 @@ if (args.includes('--show-key')) {
 /** --list: what a sign-off would cover, and whether this version has one. Reads only: no key, no passphrase, nothing written. */
 function listOnly() {
   const paths = config.sensitive?.paths ?? [];
-  if (!paths.length) { console.log('signoff: no sensitive.paths in workflow/config.json, so nothing needs a sign-off'); process.exit(0); }
+  if (!paths.length) { console.log('signoff: no sensitive.paths in workflow/config/security.json, so nothing needs a sign-off'); process.exit(0); }
   const from = args.includes('--base') ? args[args.indexOf('--base') + 1] : git('merge-base', 'HEAD', ORIGIN_MAIN) ?? git('merge-base', 'HEAD', MAIN) ?? 'HEAD';
   const changed = [...(git('diff', '--name-only', from) ?? '').split('\n'), ...(git('ls-files', '--others', '--exclude-standard') ?? '').split('\n')].filter(Boolean);
   const all = [...(git('ls-files', '--cached', '--others', '--exclude-standard') ?? '').split('\n'), ...changed].filter(Boolean);
@@ -139,12 +140,12 @@ async function addSigner() {
 if (args.includes('--add-signer')) await addSigner();
 
 const paths = config.sensitive?.paths ?? [];
-if (!paths.length) { rl.close(); console.log('signoff: no sensitive.paths in workflow/config.json, so nothing needs a sign-off'); process.exit(0); }
+if (!paths.length) { rl.close(); console.log('signoff: no sensitive.paths in workflow/config/security.json, so nothing needs a sign-off'); process.exit(0); }
 const changed = [...(git('diff', '--name-only', base) ?? '').split('\n'), ...(git('ls-files', '--others', '--exclude-standard') ?? '').split('\n')].filter(Boolean);
 const files = sensitiveFiles(changed, paths, matchesAny);
 // an entry that covers no file guards nothing: said before anything is signed, so a mistyped folder is seen here
 const dead = deadPaths(paths, [...(git('ls-files', '--cached', '--others', '--exclude-standard') ?? '').split('\n'), ...changed].filter(Boolean), matchesAny);
-if (dead.length) console.log(`signoff: sensitive.paths names ${dead.join(', ')}, which cover${dead.length === 1 ? 's' : ''} no file: nothing there is guarded (a folder is written as src/accounts/). Fix it in workflow/config.json.`);
+if (dead.length) console.log(`signoff: sensitive.paths names ${dead.join(', ')}, which cover${dead.length === 1 ? 's' : ''} no file: nothing there is guarded (a folder is written as src/accounts/). Fix it in workflow/config/security.json.`);
 if (!files.length) { rl.close(); console.log('signoff: this change touches no sensitive file'); process.exit(0); }
 const print = fingerprint(files, read);
 const verdict = signoffVerdict({ changed: files, paths, matches: matchesAny, read, signoffs: read(SIGNOFFS), baseSigners: onMain, signers: read(SIGNERS) });

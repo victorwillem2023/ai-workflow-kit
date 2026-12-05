@@ -1,4 +1,4 @@
-// Seams: the kinds an app has several of (sports, trip types), declared once in workflow/config.json and read by the checks the
+// Seams: the kinds an app has several of (sports, trip types), declared once in workflow/config/code.json and read by the checks the
 // kit already has. A seam is { name, interface, implementations, asks, values, flags, door, within }:
 //   interface        the file every kind keeps (optional: a seam named before its first kind has none yet)
 //   implementations  globs of the kinds' own files; what differs between kinds lives there

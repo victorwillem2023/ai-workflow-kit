@@ -84,7 +84,7 @@ The project's own table, filled at `/setup` and kept with the code (in `docs/SEC
 - A test that passes only because a check was loosened is a finding, never a fix.
 
 ## What the gate checks
-- With `security.signIn` true in `workflow/config.json`: a change that adds a route and no test named for who is refused
+- With `security.signIn` true in `workflow/config/security.json`: a change that adds a route and no test named for who is refused
   ("signed out", "another user") gets an `advice:` line.
 - A change to the sign-in or permission code (under `sensitive.paths`) needs the owner's sign-off.
 - Not checked: that every route really calls the deciding function. That is `/review`'s first question.

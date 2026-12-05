@@ -20,11 +20,12 @@ import { accessDue, combine, fromCerts, fromGitleaks, fromOsv, fromSemgrep, from
 import { ipRuleProblems } from './lib/network.mjs';
 import { productionHosts } from './lib/production.mjs';
 import { ghRun } from './lib/gh.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const args = process.argv.slice(2);
 const opt = (n) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const repo = String(config.board?.repo ?? '').includes('/') ? config.board.repo : `${config.board?.owner}/${config.board?.repo}`;
 
 export const SCANNERS = {
@@ -64,7 +65,7 @@ async function build(dir) {
   const access = forOthers(config) && existsSync('docs/company/ACCESS.md') ? readFileSync('docs/company/ACCESS.md', 'utf8') : null;
   const ranMore = [];
   // IP rules past their end date (the gate already refuses a bad one; dates run out on their own)
-  const ipRules = ipRuleProblems(config.security?.ipRules).map((x) => ({ area: 'network', severity: x.severity, id: 'ip-rule', what: x.what, where: x.where, fix: 'take the entry out, or renew it in workflow/config.json with a reason and a new end date' }));
+  const ipRules = ipRuleProblems(config.security?.ipRules).map((x) => ({ area: 'network', severity: x.severity, id: 'ip-rule', what: x.what, where: x.where, fix: 'take the entry out, or renew it in workflow/config/security.json with a reason and a new end date' }));
   const recovery = existsSync('docs/run/RECOVERY.md') ? readFileSync('docs/run/RECOVERY.md', 'utf8') : null;
   const drill = forOthers(config) || config.recovery?.drill ? drillDue(recovery, new Date(), Boolean(config.recovery?.drill)) : [];
   const findings = combine(fromOsv(got.osv), fromTrivy(got.trivy), fromSemgrep(got.semgrep), fromGitleaks(got.gitleaks), fromCerts(certs), accessDue(access), ipRules, drill);

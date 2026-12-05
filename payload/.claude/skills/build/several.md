@@ -34,7 +34,7 @@ No packages in the spec, or a single package: step 4 of `SKILL.md`, one builder.
    - Different files in the same folder do not overlap.
    - Go through the topics in the order given: a topic that overlaps an earlier one (starting or waiting) becomes *waiting*.
      Say which topic, which file, and that it is built after the first one is shipped (`/ship`).
-3. **The cap.** Start at most `board.wip` independent topics (`workflow/config.json`: how many cards may be in progress at once;
+3. **The cap.** Start at most `board.wip` independent topics (`workflow/config/board.json`: how many cards may be in progress at once;
    3 when it is not set), counting the cards already *In progress*. The rest wait until one is shipped (say so); then
    `/build <waiting topic>` as usual.
 4. **Start them.** Do steps 2 and 3 of `SKILL.md` for each starting topic (one session folder each, with its own port). Then start

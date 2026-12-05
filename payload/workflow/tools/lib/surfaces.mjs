@@ -1,4 +1,4 @@
-// What people use the product on (`project.surfaces` in workflow/config.json), decided at /setup and read by every part that
+// What people use the product on (`project.surfaces` in workflow/config/project.json), decided at /setup and read by every part that
 // depends on it: which widths the UI is drawn and checked at, whether there are web pages to weigh and test in a browser, and
 // whether a phone app is its own app in the repository. One or more of:
 //   web              a web app on a computer (no phone layout to keep)

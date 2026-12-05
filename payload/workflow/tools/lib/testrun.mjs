@@ -7,6 +7,7 @@ import { availableParallelism, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterRun, cacheSalt, failedFiles, flakyCard, flakyLines, readRecord, splitByCache, testKey, updateFlaky } from './testcache.mjs';
 import { concurrencyOption, noteRun, shareOfCores } from './testload.mjs';
+import { CONFIG_PATHS } from './config.mjs';
 
 const readJson = (f) => { try { return JSON.parse(readFileSync(f, 'utf8')); } catch { return null; } };
 const slug = (f) => f.replace(/[^\w.-]+/g, '-');
@@ -79,7 +80,7 @@ export function runTests(ctx) {
   let keys = {};
   if (keep) {
     // what the graph does not show: the packages, the settings, and every changed file it cannot follow (a fixture, a stylesheet)
-    const leaning = ['package-lock.json', 'tsconfig.json', 'tsconfig.gate.json', 'workflow/config.json', ...changed.filter((f) => !graph.files.has(f))];
+    const leaning = ['package-lock.json', 'tsconfig.json', 'tsconfig.gate.json', ...CONFIG_PATHS, 'workflow/tools/lib/config-defaults.json', ...changed.filter((f) => !graph.files.has(f))];
     const salt = cacheSalt(leaning.map((f) => [f, readIf(f)]));
     keys = Object.fromEntries(candidates.map((f) => [f, testKey(f, graph, salt)]));
   }

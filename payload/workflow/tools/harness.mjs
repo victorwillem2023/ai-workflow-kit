@@ -4,23 +4,24 @@
 //                                             generated), and opencode.jsonc (and AGENTS.md when harness.agentsMd is true) only when
 //                                             missing (yours to edit). AGENTS.md is opt-in: OpenCode reads it instead of CLAUDE.md.
 //   node workflow/tools/harness.mjs --check   says which command files are missing or out of date, writes nothing (exit 1 when any)
-// Settings: the "harness" block of workflow/config.json: { "opencode": { model, cheapModel, smallModel, exploreModel } | false,
+// Settings: the "harness" block of workflow/config/project.json: { "opencode": { model, cheapModel, smallModel, exploreModel } | false,
 // "private": [".env", "data/"], "agentsMd": false }. No "harness" block: OpenCode on with the kit's default models.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { addMissingRules, commandFile, opencodeConfig, agentsMd, OPENCODE_PLUGIN } from './lib/harness.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const h = config.harness ?? {};
 const check = process.argv.includes('--check');
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 const same = (a, b) => a !== null && a.replace(/\r\n/g, '\n') === b;
 
-if (h.opencode === false) { console.log('harness: OpenCode is off in workflow/config.json'); process.exit(0); }
+if (h.opencode === false) { console.log('harness: OpenCode is off in workflow/config/project.json'); process.exit(0); }
 const skillsDir = join('.claude', 'skills');
 const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((n) => existsSync(join(skillsDir, n, 'SKILL.md'))).sort() : [];
 const stale = [];

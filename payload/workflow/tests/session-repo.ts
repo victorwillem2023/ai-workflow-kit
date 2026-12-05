@@ -5,6 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
+import { readConfig } from '../tools/lib/config.mjs';
 
 const SCRIPTS = ['session.mjs', 'session-core.mjs', 'session-extras.mjs', 'session-live.mjs', 'session-stop.mjs', 'session-adopt.mjs', 'session-claims.mjs', 'schedule.mjs', 'notes.mjs', 'packages.mjs'].map((f) => resolve('workflow', 'scripts', f));
 export const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
@@ -48,9 +49,9 @@ export function makeRepo({ prefix = 'app' }: { prefix?: string } = {}): Repo {
   for (const s of SCRIPTS) copyFileSync(s, join(main, 'workflow', 'scripts', basename(s)));
   mkdirSync(join(main, 'workflow', 'tools', 'lib'), { recursive: true });
   // the board library and what it imports (a missing one fails every card move in these repos, silently: the board is only a warning)
-  for (const lib of ['board.mjs', 'cardgraph.mjs', 'branch.mjs', 'gh.mjs', 'shippass.mjs', 'nowindow.mjs', 'hidden.mjs', 'frommain.mjs', 'signoff.mjs', 'folderenv.mjs', 'stopped.mjs', 'sessionfiles.mjs', 'orca.mjs', 'claims.mjs', 'sessionclaims.mjs', 'scope.mjs', 'glob.mjs']) copyFileSync(resolve('workflow/tools/lib', lib), join(main, 'workflow', 'tools', 'lib', lib));
-  // the project's own config, with the session folders named app-<topic> whatever the project calls its own
-  const config = JSON.parse(readFileSync(resolve('workflow/config.json'), 'utf8'));
+  for (const lib of ['board.mjs', 'cardgraph.mjs', 'branch.mjs', 'gh.mjs', 'shippass.mjs', 'nowindow.mjs', 'hidden.mjs', 'frommain.mjs', 'signoff.mjs', 'folderenv.mjs', 'stopped.mjs', 'sessionfiles.mjs', 'orca.mjs', 'claims.mjs', 'sessionclaims.mjs', 'scope.mjs', 'glob.mjs', 'config.mjs', 'jsonlayout.mjs', 'config-defaults.json']) copyFileSync(resolve('workflow/tools/lib', lib), join(main, 'workflow', 'tools', 'lib', lib));
+  // the project's own settings (as one workflow/config.json), with the session folders named app-<topic> whatever the project calls its own
+  const config = readConfig();
   writeFileSync(join(main, 'workflow/config.json'), JSON.stringify({ ...config, session: { prefix, firstPort: 8788 + PORTS, mainPort: 8787 + PORTS, env: {} } }));
   writeFileSync(join(main, 'package.json'), JSON.stringify({ scripts: { map: 'node map.cjs', test: 'node check.cjs' } }));
   writeFileSync(join(main, 'map.cjs'), MAP_SCRIPT); writeFileSync(join(main, 'check.cjs'), CHECK_SCRIPT);

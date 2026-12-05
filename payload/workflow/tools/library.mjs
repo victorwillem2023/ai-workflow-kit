@@ -11,10 +11,11 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { LIBRARY, libraryLines, libraryTaken } from './lib/library.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 process.chdir(git('rev-parse', '--show-toplevel') ?? '.');
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const mark = existsSync('workflow/record') ? readFileSync('workflow/record', 'utf8') : '';
 const taken = libraryTaken(/^library=(.*)$/m.exec(mark)?.[1], (f) => existsSync(f));
 const args = process.argv.slice(2);

@@ -32,7 +32,7 @@ the vision becomes cards for later, not this spec.
   name the flow and the job on the spec's "Flow:" line. A flow with no page yet: write it as the code is now
   (`npm run anatomy -- --flow <name> --page` writes a known flow's skeleton; the shape: `docs/anatomy/README.md`), under
   *Docs that change*. Each job the change does goes to its home.
-- **The seam** (`seams` in `workflow/config.json`): the kind of thing the app has several of that this card adds a kind to or
+- **The seam** (`seams` in `workflow/config/code.json`): the kind of thing the app has several of that this card adds a kind to or
   changes. It goes on the "Extends:" line: `<seam>, a new kind: <name>`, `<seam>`, `a new seam: <name>` (made first: step 1,
   or its own card), or `none: <why>`. The gate refuses an approved spec without it. A new kind joins each test in
   `tests/contracts/` of its seam (a rule every kind keeps); a new such rule is one there, over every kind.
@@ -100,7 +100,7 @@ in one line whether it becomes a card (`/idea`, `Depends on: #<this card>`; then
 - **How it moves or feels** (gestures, scrolling, animation, loading): the End state line names the best known way
   (`workflow/guides/SCREENS.md`, *Feel*); a part still to prove on the phone is a spike first, not a spec.
 - **Used on a phone** (`npm run surfaces` has a phone width): the "On the phone:" line says what the phone shows, planned with
-  the computer's view, so neither is built twice. A state both draw is an entry in `views` (`workflow/config.json`): its
+  the computer's view, so neither is built twice. A state both draw is an entry in `views` (`workflow/config/rules.json`): its
   new fields are drawn on both, or go under `only` with why (the gate's *views* check).
 - **Hard to undo** (a new service or datastore, a platform or provider, a boundary): suggest `/arch` first (the architecture
   board, `docs/run/SCALING.md`), and write the spec on the decision it accepts.

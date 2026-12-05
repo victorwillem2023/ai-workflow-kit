@@ -124,7 +124,7 @@ export function planMove(files, known, moves, { aliases = [] } = {}) {
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * A JSON file (workflow/config.json, the baseline) with each moved path renamed where it stands whole inside a string
+ * A JSON file (workflow/config/, the baseline) with each moved path renamed where it stands whole inside a string
  * ("src/core/geo.ts", "src/core/geo.ts:distance", "docs/X.md|src/core/geo.ts", a moved folder's "src/core/climb/**"), its
  * layout kept. moves: old file -> new file; folders: old folder -> new folder. Returns the text, how many strings changed, and
  * globs: each pattern that named a moved file before and does not after (to fix by hand: "src/core/top-*.ts"). tidy, when given,

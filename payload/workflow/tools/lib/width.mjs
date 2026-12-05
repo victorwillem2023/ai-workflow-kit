@@ -1,4 +1,4 @@
-// Folders that hold too many files directly: `width` in workflow/config.json ({ max: 25, include: [globs] }). Past a few dozen
+// Folders that hold too many files directly: `width` in workflow/config/rules.json ({ max: 25, include: [globs] }). Past a few dozen
 // files side by side nobody can see what a folder is for; a group of them that does one job goes in a sub-folder with a front
 // door. Wide folders of today are kept in the baseline and may not get wider. Pure: file paths in, counts out.
 import { matchesAny } from './glob.mjs';

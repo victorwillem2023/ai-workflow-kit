@@ -49,7 +49,7 @@ technology question (most owners cannot judge it either):
   default, and what the kit assumes until told otherwise.
 - **Several things that ship together** (a web app, an API, a worker, a mobile app that share rules): one repository with a folder
   per app (`apps/<name>`) and the shared code beside them (`packages/<name>`). The right choice for one owner working with an AI:
-  the agent sees every side of a change and one commit covers them. Write it in `workflow/config.json`: each app under `apps`
+  the agent sees every side of a change and one commit covers them. Write it in `workflow/config/code.json`: each app under `apps`
   (`{ "name", "root", "commands": { "typecheck", "testAll" } }`) and the shared folders under `shared`; the gate then runs each
   app's own typecheck and tests in its folder for the apps a change reaches (`workflow/tools/README.md`, *Several apps in one
   repository*), the layer rules in `boundaries` name the apps' own folders, and `map.folders` lists `apps/*/src/**`.

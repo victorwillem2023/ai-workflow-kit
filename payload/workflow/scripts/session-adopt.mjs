@@ -8,9 +8,9 @@
 //                                               server and unlinks node_modules, so the delete never follows the link into the main folder's
 //   node workflow/scripts/session.mjs --serve <topic> [--phone]  with Orca the link opens in the session's own browser tab (--phone: as the phone
 //                                               "serve": { "device": "<name>" } names, an iPhone 12 without one); the card is a link on the session
-//   node workflow/scripts/session.mjs --connect orca        once per project: "orchestrator": "orca" in workflow/config.json, the project added to
+//   node workflow/scripts/session.mjs --connect orca        once per project: "orchestrator": "orca" in workflow/config/sessions.json, the project added to
 //                                               Orca, the sessions that exist shown there with their cards
-// With "orchestrator": "orca" under "session" in workflow/config.json a new session is made by Orca (its own folder and terminal,
+// With "orchestrator": "orca" under "session" in workflow/config/sessions.json a new session is made by Orca (its own folder and terminal,
 // seen in its sidebar and on the phone) and its state follows the card (in progress, in review). Orca that cannot be reached is one
 // warning line, never a stop: the folder is then made next to the main one, as without an orchestrator. ORCA: not yet tried in a real project.
 // WORKFLOW_ORCA (tests): a node script that stands in for the orca command.
@@ -19,6 +19,7 @@ import { appendFileSync, existsSync, lstatSync, readFileSync, symlinkSync, write
 import { dirname, join, resolve } from 'node:path';
 import { git, gitQuiet, main, sessionCfg, worktrees, sameDir, FIRST_PORT, SESSION_ENV, usedPorts, free, warmTypecheck, bringSpec, cardOf, moveAndSay, stopServer } from './session-core.mjs';
 import { unlinkModules } from './session-stop.mjs'; import { orcaRun, quoted } from '../tools/lib/orca.mjs'; import { MAIN } from '../tools/lib/branch.mjs'; import { noteSessionFolder } from '../tools/lib/sessionfiles.mjs'; import { checkClaims } from './session-claims.mjs';
+import { readConfig, updateConfig } from '../tools/lib/config.mjs';
 
 /** Who makes the session folders and runs the agents in them: 'orca', or '' (the kit itself, in folders next to the main one). */
 export const ORCHESTRATOR = String(sessionCfg.orchestrator ?? '').toLowerCase() === 'orca' ? 'orca' : '';
@@ -147,11 +148,11 @@ export function orcaNote(dir, status, comment) {
   orca(['worktree', 'set', '--worktree', `path:${dir}`, '--workspace-status', status, ...(comment ? ['--comment', comment] : [])], {}, { extra: true });
 }
 
-/** The board's cards as links on the session in Orca (its sidebar opens the issue): the board's repo in workflow/config.json says where they are. */
+/** The board's cards as links on the session in Orca (its sidebar opens the issue): the board's repo in workflow/config/board.json says where they are. */
 export function orcaCards(dir, cards) {
   if (!active || !cards) return;
   let board;
-  try { board = JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8')).board; } catch { return; }
+  try { board = readConfig(main).board; } catch { return; }
   if (!board?.owner || !board?.repo) return;
   for (const n of String(cards).split(',').filter(Boolean)) orca(['reference', 'add', `https://github.com/${board.owner}/${board.repo}/issues/${n}`, '--worktree', `path:${dir}`], {}, { extra: true });
 }
@@ -206,20 +207,13 @@ export function startAgent(dir, topic, prompt) {
   console.log(made ? `  agent:  started in Orca, in a terminal of its own: ${command}` : `  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}Open a terminal in ${dir} and run: ${command}`);
 }
 
-/** Sets "orchestrator" under "session" in the config's text; null when it is there already or the text has no "session" block. */
-export function withOrchestrator(text, name) {
-  const has = /("session"\s*:\s*\{[^}]*?"orchestrator"\s*:\s*")([^"]*)(")/s.exec(text);
-  if (has) return has[2] === name ? null : text.replace(has[0], `${has[1]}${name}${has[3]}`);
-  const at = /"session"\s*:\s*\{(\r?\n)?(\s*)/.exec(text);
-  return at ? text.replace(at[0], `${at[0]}"orchestrator": "${name}",${at[1] ?? ' '}${at[2]}`) : null;
-}
-
 /** Once per project: the setting, the project in Orca with its other worktrees shown, and each session's card and port in the sidebar. */
 export function connect(name) {
   if (name !== 'orca') throw new Error('--connect takes the orchestrator: --connect orca (the one the kit knows; any other tool that makes git worktrees works with --adopt in its setup script).');
-  const at = join(main, 'workflow/config.json');
-  const now = existsSync(at) ? withOrchestrator(readFileSync(at, 'utf8'), 'orca') : null;
-  if (now) { writeFileSync(at, now); console.log('workflow/config.json: "orchestrator": "orca" under "session" (commit it with: node workflow/scripts/session.mjs --commit-notes "<subject>").'); }
+  if (readConfig(main).session?.orchestrator !== 'orca') {
+    const wrote = updateConfig(main, (c) => ({ ...c, session: { ...c.session, orchestrator: 'orca' } }));
+    if (wrote.length) console.log(`${wrote.join(', ')}: "orchestrator": "orca" under "session" (commit it with: node workflow/scripts/session.mjs --commit-notes "<subject>").`);
+  }
   if (!existsSync(join(main, 'orca.yaml'))) console.log('No orca.yaml in the main folder: run the kit\'s installer again, it adds one (the setup and archive scripts Orca runs for each worktree).');
   active = true;
   const why = {};

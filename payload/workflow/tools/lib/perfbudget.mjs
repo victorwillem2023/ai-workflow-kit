@@ -1,5 +1,5 @@
 // The page-weight budget (no I/O here): what a visitor downloads before the app works, compressed as the server sends it.
-// `performance` in workflow/config.json: { "files": ["dist/assets/*.js", "dist/assets/*.css"], "maxKb": 250 }. A slow phone on
+// `performance` in workflow/config/gate.json: { "files": ["dist/assets/*.js", "dist/assets/*.css"], "maxKb": 250 }. A slow phone on
 // a slow network pays for every kilobyte; a budget that only shrinks keeps a "small" library from adding a second of waiting.
 // A page already over the budget when the check first weighs it (an older project) gets a baseline instead of a failure:
 // today's weight, with ROOM for ordinary changes; heavier than that fails, and the way back is under the budget.

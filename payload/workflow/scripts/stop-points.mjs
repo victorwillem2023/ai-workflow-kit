@@ -164,7 +164,7 @@ export function editVerdict(main, file, { ignored = false, mainEdits = false } =
   if (at.toLowerCase() !== root.toLowerCase() && !at.toLowerCase().startsWith(`${root.toLowerCase()}/`)) return null;
   const rel = at.slice(root.length + 1);
   if (!rel || NOTE.test(rel)) return null;
-  return `Refused: ${rel} is code in the main folder. Code is written only in a session folder (\`node workflow/scripts/session.mjs <topic>\`, then every path under ../<prefix>-<topic>); the main folder takes docs and settings only. If you are building in this chat, write the same file under the session folder instead. (workflow/scripts/stop-points.mjs; a project that edits code here sets "session": { "mainEdits": true } in workflow/config.json)`;
+  return `Refused: ${rel} is code in the main folder. Code is written only in a session folder (\`node workflow/scripts/session.mjs <topic>\`, then every path under ../<prefix>-<topic>); the main folder takes docs and settings only. If you are building in this chat, write the same file under the session folder instead. (workflow/scripts/stop-points.mjs; a project that edits code here sets "session": { "mainEdits": true } in workflow/config/sessions.json)`;
 }
 
 /** The text a person typed, from one line of Claude Code's transcript; null for anything else (a tool's result, the harness's own). */
@@ -252,7 +252,11 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     try { main = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n')[0].replace(/^worktree /, '').trim(); } catch { process.exit(0); }
     if (!main || !existsSync(join(main, 'workflow', 'scripts', 'session.mjs'))) process.exit(0); // no sessions here: nothing to hold
     let mainEdits = false;
-    try { mainEdits = JSON.parse(readFileSync(join(main, 'workflow', 'config.json'), 'utf8')).session?.mainEdits === true; } catch { /* the default */ }
+    // read here, not through lib/config.mjs: the hook loads nothing it can do without, since a hook that cannot start lets
+    // everything through (mainEdits has no kit default, so the project's own file is the whole answer)
+    for (const at of ['workflow/config/sessions.json', 'workflow/config.json']) {
+      try { mainEdits = JSON.parse(readFileSync(join(main, at), 'utf8')).session?.mainEdits === true; break; } catch { /* the next, else the default */ }
+    }
     let ignored = false;
     try { execFileSync('git', ['check-ignore', '-q', file], { cwd: main, stdio: 'ignore' }); ignored = true; } catch { /* not ignored, or outside */ }
     const why = editVerdict(main, file, { ignored, mainEdits });

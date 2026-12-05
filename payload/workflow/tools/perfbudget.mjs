@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The page-weight check: builds the app (npm run build) and weighs each built page by what the browser downloads before it
-// works (its scripts and styles and all they import at once, compressed), against `performance.maxKb` in workflow/config.json,
+// works (its scripts and styles and all they import at once, compressed), against `performance.maxKb` in workflow/config/gate.json,
 // or a page's own (`performance.pages`: [{ "name", "html", "maxKb" }]; without it every .html at the top of the build). No page:
 // all the built files together. Runs as a `checks` entry of the gate when screens change. No budget, no build
 // script or no built files: it says so and passes, so a project without screens is never blocked.
@@ -15,9 +15,10 @@ import { matchesAny } from './lib/glob.mjs';
 import { buildApp } from './lib/buildapp.mjs';
 import { builtPages, pageRoots, startupFiles, weighPages, weightLine } from './lib/perfbudget.mjs';
 import { hasWeb, surfacesOf } from './lib/surfaces.mjs';
+import { readConfig } from './lib/config.mjs';
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const perf = config.performance;
 if (!perf?.maxKb) { console.log('page weight: no budget ("performance.maxKb" in the config)'); process.exit(0); }
 // a product with no web pages (a phone app only, a command line, an API: project.surfaces) has no page to weigh

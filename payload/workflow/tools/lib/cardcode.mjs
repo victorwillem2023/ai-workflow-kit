@@ -51,7 +51,7 @@ export function codeAdvice(card, { spots = [], records = [], areas = [], open = 
   return null;
 }
 
-/** The words that say a card is about how something moves or feels (`ui.feel` in workflow/config.json replaces them). */
+/** The words that say a card is about how something moves or feels (`ui.feel` in workflow/config/code.json replaces them). */
 export const FEEL = ['swipe', 'drag', 'pinch', 'scroll', 'gesture', 'animation', 'animate', 'transition', 'loading'];
 
 /**

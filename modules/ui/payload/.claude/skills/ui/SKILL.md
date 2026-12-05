@@ -45,7 +45,7 @@ The style rules and the done checklist still apply. When it grows into a new par
 2. **Draw one HTML board** in `docs/design/<Name>.html`, with the next board number (`tail -5 docs/design/README.md`). Start from
    `docs/design/board-template.html`: copy it; it already has the variants A, B, C, the phone width and the states.
    - **On the real tokens**: `<link rel="stylesheet" href="../../<the tokens file>">` for the variables (light on `:root`, dark on
-     `data-theme='dark'`). The tokens file is `ui.tokens` in `workflow/config.json`, or `src/web/styles.css` when that is not set
+     `data-theme='dark'`). The tokens file is `ui.tokens` in `workflow/config/code.json`, or `src/web/styles.css` when that is not set
      (a project whose tokens live elsewhere sets it). The board's own layout goes in a short `<style>` built from those
      variables: no hex, no new size or radius.
    - **Variants A, B, C**, side by side on the one page, each with a letter, a one-line name, and what it costs or gives up.
@@ -83,7 +83,7 @@ The style rules and the done checklist still apply. When it grows into a new par
 
 ### Stage 1 with a UI framework
 
-With `"ui": { "boards": "components" }` in `workflow/config.json`: the same stops and the same record, but the variants are real
+With `"ui": { "boards": "components" }` in `workflow/config/code.json`: the same stops and the same record, but the variants are real
 components, so the pick is already half built, and no HTML board is written.
 
 - **Steps 1 and 4 to 6** as above.

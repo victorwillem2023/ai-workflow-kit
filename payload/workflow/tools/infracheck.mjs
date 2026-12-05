@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The infra check: the infrastructure code under infra/ is formatted, valid and free of known misconfigurations, whatever tool
-// `/launch` chose (`launch.iac` in workflow/config.json). Runs in Docker, nothing installed. A `checks` entry of the gate, when
+// `/launch` chose (`launch.iac` in workflow/config/project.json). Runs in Docker, nothing installed. A `checks` entry of the gate, when
 // infra/ changes. Never plans or applies: it needs no cloud account.
 //   OpenTofu / Terraform: fmt -check, then init -backend=false and validate per stack
 //   Pulumi (TypeScript): the project's typecheck covers the code; here only Trivy
@@ -15,6 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stacks, startupFiles, startupProblems } from './lib/infracheck.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const IMAGES = {
   tofu: 'ghcr.io/opentofu/opentofu:1.10.0', // renovate: docker
@@ -28,7 +29,7 @@ const IMAGES = {
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const dir = config.map?.infraDir ?? 'infra';
 // Helm charts (the cluster module: deploy/helm/<chart>/), each rendered per environment it has a values-<env>.yaml for
 const charts = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '--', 'deploy/helm'], { encoding: 'utf8' }).split('\n').filter((f) => /^deploy\/helm\/[^/]+\/Chart\.yaml$/.test(f)).map((f) => f.slice(0, -'/Chart.yaml'.length));

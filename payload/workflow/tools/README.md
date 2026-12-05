@@ -1,7 +1,9 @@
 # Workflow gate
 
 Scripts that check a change so an AI session doesn't have to. No packages; plain Node ESM.
-Project settings are in `workflow/config.json` at the repo root, the rest is generic.
+Project settings are in `workflow/config/` at the repo root, one file per kind (project, code, rules, gate, security, board, sessions)
+over the kit's defaults (`lib/config-defaults.json`): a file holds only what differs, `null` turns a default off, and
+`npm run config -- <key>` says where a setting lives. The rest is generic.
 How to use the whole flow day to day (`/idea`, `/work`, `/ui`): `workflow/guides/WORKFLOW.md`. This file is the reference, read by the
 section (`grep -n '^## '` lists them), never whole. The flow runs in Claude Code and in OpenCode (see *Agents and models*).
 
@@ -397,7 +399,7 @@ approved spec into it and starts a subagent that builds it there, so nobody chan
 - **`--push`**: finished features stay on this PC until this sends them to `origin/main` in one go. If someone pushed meanwhile they are replayed on top and checked again; a conflict stops it with nothing changed.
 - **`--list`**: each session's card, which sessions are finished (merged) or hold uncommitted work, and how many finished features are not pushed.
 - **`--clean`**: lists the finished sessions; `--clean --yes` removes them through `--remove`'s own checks (folders git does not know are only named).
-- **`--check-main`** (`/ship` starts with it): fast-forwards a `main` that is only behind; stops on uncommitted files, or on unpushed features when origin has moved too. Docs and settings left in the main folder (any `.md`, `workflow/config.json`, `renovate.json`, `.claude/`, `.opencode/`: from `/docs`, `/lesson`, `/shape` or the owner's own edits) are named as such.
+- **`--check-main`** (`/ship` starts with it): fast-forwards a `main` that is only behind; stops on uncommitted files, or on unpushed features when origin has moved too. Docs and settings left in the main folder (any `.md`, `workflow/config/`, `renovate.json`, `.claude/`, `.opencode/`: from `/docs`, `/lesson`, `/shape` or the owner's own edits) are named as such.
 - **`--commit-notes "<subject>"`**: `/ship` puts those docs and settings in first with it: one commit of their own, after the quick gate passes on them, never folded into the feature; code among them is refused.
 - **Files a session holds** (`lib/claims.mjs`, read fresh from git and the specs by `lib/sessionclaims.mjs`): its spec's "Files that change", else its cards' "Touches" lines, and every file it changed against main: the code. Never docs, tests (each session adds its own cases; a clash there stops the catch-up and the builder keeps both), CLAUDE.md's *Shared files*, generated pages (the request rows too, written again when two sessions meet), sign-off rows, lock files or specs. A new `<topic>` on a held file does not start (it names the session and the ways on; `--anyway` is the owner's; `--adopt` only warns). The gate in a session advises when another one changed the same file; `--list` shows each one's files; **`--beside [<topic>]`** prints each session sharing files with it, those files and its spec's rule.
 - **`--catch-up <topic>`**: brings main into a session mid-build (a fix the build or its review needs), so a clash comes out mid-build and not at `--finish`.
@@ -494,7 +496,7 @@ feedback as one numbered list per round, one pass per round, only `src/web` chan
 tweak to a part that exists skips the board: a live draft, one pass. A UI session reads the core of `docs/STYLE.md` and one board's
 notes file, not every board's history.
 
-The `board` block in `workflow/config.json`: `owner` (the project's owner), `repo` (`owner/name`, where the issues
+The `board` block in `workflow/config/board.json`: `owner` (the project's owner), `repo` (`owner/name`, where the issues
 live), `project` (the project number in its URL), `field` (the column field, `Status`), `columns` (the column
 names, spelled as on the board; `Blocked` must be one for `--block`), `types` (the type labels; leave it out for no
 type rule) and `labels` (`areas`, `effort`, `feasibility`: the lists `/idea` picks from and `--init` makes). Field and option ids are read from the project, never stored in the repo; a script
@@ -510,7 +512,7 @@ The skills live once, in `.claude/skills/<name>/SKILL.md`; every agent reads tho
 - **Claude Code** runs them as `/<name>`. `/idea`, `/check`, `/find`, `/docs` carry `model: haiku` in their front matter.
 - **OpenCode** reads the root `CLAUDE.md` (no `AGENTS.md`: with one, OpenCode reads it instead of `CLAUDE.md`; it does not load folder `CLAUDE.md` files, so the root file says to read them) and the same skills. `.opencode/commands/<name>.md` is one short file per
   skill naming the skill, the agent (plan or build) and the model; `node workflow/tools/harness.mjs` writes them from the skills and
-  `workflow/config.json` (`harness.opencode`), and `--check` (part of the gate) fails when one is missing or out of date.
+  `workflow/config/project.json` (`harness.opencode`), and `--check` (part of the gate) fails when one is missing or out of date.
   `opencode.jsonc` sets the models and mirrors the permissions of `.claude/settings.json` and `settings.local.json` (the shell asks, the workflow's own
   commands don't; `.env` and the data folders can't be read, so they are never sent to a model provider).
 - **Model rule**: the flow (`/work /spec /build /ship /ui`, Plan, Build, subagents) runs on a paid model. Free models only for
@@ -520,7 +522,7 @@ The skills live once, in `.claude/skills/<name>/SKILL.md`; every agent reads tho
   spec, so the planning context is not sent again on every feedback round.
 
 ## Commits and sessions (the details behind CLAUDE.md)
-**A main branch with another name** ("trunk", "master", "develop"): `"git": { "main": "<name>" }` in `workflow/config.json`. The
+**A main branch with another name** ("trunk", "master", "develop"): `"git": { "main": "<name>" }` in `workflow/config/project.json`. The
 gate compares with it, sessions start from it, finish onto it and push it, and the retro and the stage read its history; the
 skills and guides still say "main" for it.
 
@@ -554,7 +556,7 @@ Set `CHROME_PATH` if the browser is not in its usual place. It gives up after 30
 ## Using it in another project
 Run the kit's `install.mjs` (see the kit's README.md): it copies this folder and the skills, fills the config and package scripts,
 and leaves you the files to edit. By hand: copy `workflow/tools/`, `workflow/scripts/session.mjs`, `workflow/scripts/shots.mjs`, `.claude/skills/` and
-`workflow/config.json`, edit the config (roots, test glob, commands, boundaries, security folders, session, board), run
+`workflow/config/`, edit the config (roots, test glob, commands, boundaries, security folders, session, board), run
 `--update-baseline` once, add the npm scripts (`gate`, `gate:all`, `map`, `board`).
 
 The `security` block: `code` (the source folder the advice looks at), `server` (where a new route counts as a trigger) and

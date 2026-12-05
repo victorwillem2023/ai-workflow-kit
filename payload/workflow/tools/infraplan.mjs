@@ -16,6 +16,7 @@ import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { stacks } from './lib/infracheck.mjs';
 import { PROTECTED, destroyLines, fromPulumiPreview, fromTofuPlan, parseExpect, renderReview, reviewPlan } from './lib/infraplan.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const IMAGES = {
   tofu: 'ghcr.io/opentofu/opentofu:1.10.0', // renovate: docker
@@ -28,7 +29,7 @@ process.chdir(root);
 const args = process.argv.slice(2);
 const applying = args.includes('--apply');
 const dir = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--allow-destroy')?.replace(/\/+$/, '');
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const files = git('ls-files', '--cached', '--others', '--exclude-standard', '--', config.map?.infraDir ?? 'infra').split('\n').filter(Boolean);
 const stack = stacks(files, config.map?.infraDir ?? 'infra', config.launch?.iac).find((s) => s.dir === dir);
 if (!stack) stop(`Name a stack: npm run infra-plan -- <folder>. The stacks: ${stacks(files, config.map?.infraDir ?? 'infra', config.launch?.iac).map((s) => s.dir).join(', ') || 'none yet (/launch makes them)'}.`);

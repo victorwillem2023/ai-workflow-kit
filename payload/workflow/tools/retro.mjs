@@ -7,10 +7,11 @@ import './lib/nowindow.mjs'; // no console window per child process on Windows (
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { healthMoves, shipping, signsDue, signsDueInProduct } from './lib/retro.mjs'; import { tookLines, trendLines } from './lib/shipped.mjs'; import { shippedRecords } from './lib/codestate.mjs'; import { cardDates, ghRun } from './lib/gh.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return null; } };
 process.chdir(git('rev-parse', '--show-toplevel'));
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const now = new Date();
 // the retro's mark for the stage nudge (workflow/tools/stage.mjs): a retro is often not committed, so its commit cannot say it ran
 git('config', 'workflow.lastRetro', now.toISOString());

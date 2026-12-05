@@ -1,5 +1,5 @@
 // The human sign-off for sensitive files (money, health, legal texts, personal data): a change to a file under
-// `sensitive.paths` in workflow/config.json passes the gate only when docs/company/SIGNOFFS.md holds a row for the files as they
+// `sensitive.paths` in workflow/config/security.json passes the gate only when docs/company/SIGNOFFS.md holds a row for the files as they
 // are now, signed by one of the people in docs/company/SIGNERS.md. Why: workflow/guides/SENSITIVE.md.
 // How it holds: each signer has a key pair (ed25519, node:crypto). The private key stays on their computer, encrypted with a
 // passphrase only they know (`npm run signoff -- --init` makes it); the public key is committed in SIGNERS.md. A row is signed

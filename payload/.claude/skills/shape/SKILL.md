@@ -12,7 +12,7 @@ words, one batch of questions at a time (AskUserQuestion, with your best guess a
 
 ## 0. Fit the questions to the project
 
-`project.audience` in `workflow/config.json` says who it is for.
+`project.audience` in `workflow/config/project.json` says who it is for.
 - **`me`** (personal, learning, a hobby): ask only for the smallest useful version and the sign that it works for the owner.
   Never argue that it already exists or will not sell: wanting it is the reason.
 - **`team` or `customers`**: ask all the questions.

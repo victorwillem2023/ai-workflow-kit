@@ -25,6 +25,7 @@ import { CORRECTIONS, MOVES, movePaths, movePathsBack, oldPaths } from '../doc-l
 import { FILE_MOVES, FOLDER_MOVES, moveKitPaths, moveKitPathsBack, oldKitPaths } from '../kit-layout.mjs';
 import { newConfigText } from '../migrations/3.0.0-workflow-folder.mjs'; import { guarded } from '../migrations/4.2.0-tests-offline.mjs';
 import { lines } from '../payload/workflow/tools/lib/text.mjs';
+import { hasConfigFolder, readConfig } from '../payload/workflow/tools/lib/config.mjs';
 // the pages the kit opens by itself (lib/showpage.mjs) stay shut in the throwaway projects these runs make
 process.env.WORKFLOW_NO_OPEN = '1';
 
@@ -70,6 +71,8 @@ function oldDocPaths(dir) {
 }
 /** The project as a kit from before 2.9 left it: every doc back at the top of docs/, every path in its text the old one. */
 function asOlderKitLeftIt(dir) {
+  // the settings in one file again, as every kit before 4.75 kept them (with the defaults, as an older kit wrote them in)
+  if (hasConfigFolder(dir)) { writeFileSync(join(dir, 'workflow/config.json'), `${JSON.stringify(readConfig(dir), null, 2)}\n`); rmSync(join(dir, 'workflow/config'), { recursive: true }); }
   // the kit's files back out of workflow/ as before 3.0 (the specs, ignored by git, as files), then the docs as before 2.9
   const back = (from, to) => { if (!existsSync(join(dir, to)) || existsSync(join(dir, from))) return; mkdirSync(dirname(join(dir, from)), { recursive: true }); try { execFileSync('git', ['mv', to, from], { cwd: dir, stdio: 'ignore' }); } catch { renameSync(join(dir, to), join(dir, from)); } };
   for (const [from, to] of FILE_MOVES) back(from, to);
@@ -186,7 +189,7 @@ async function runMessy({ name, dir, step, git, install }) {
   for (const part of line ? line.split('&&').map((p) => p.trim().split(/\s+/).slice(2)) : []) await step(`npm i ${part.join(' ')}`, 'npm', ['install', '--no-audit', '--no-fund', '--silent', ...part]);
   // (what the update means to change is not lost: the moved doc paths, a kit check's old command that the kit replaced)
   const { OLD_COMMANDS } = await import(pathToFileURL(join(kit, 'install-config.mjs')).href);
-  const after = JSON.parse(readFileSync(join(dir, 'workflow/config.json'), 'utf8'));
+  const after = readConfig(dir);
   const meant = JSON.parse(newConfigText(moveKitPaths(movePaths(JSON.stringify(before, null, 2)))));
   for (const c of meant.checks ?? []) if (OLD_COMMANDS[c.name]?.includes(c.command)) c.command = after.checks.find((x) => x.name === c.name)?.command;
   verdict(name, 'the update keeps every setting and page the project had', [
@@ -290,7 +293,7 @@ async function runVariant(name) {
     console.log(`${claimed ? 'FAIL' : 'ok  '} ${name}: the update takes no kit file for the project's own${claimed ? `:\n${claimed}` : ''}`);
     if (claimed) throw new Error('kit files taken for the project');
     // every value the project's config had is still there after the update (it may only add): a list the kit also fills keeps the project's own entries
-    const lost = configLost(configBefore, JSON.parse(readFileSync(join(dir, 'workflow/config.json'), 'utf8')));
+    const lost = configLost(configBefore, readConfig(dir));
     console.log(`${lost.length ? 'FAIL' : 'ok  '} ${name}: the update keeps every setting the project had${lost.length ? `:\n${lost.slice(0, 20).join('\n')}` : ''}`);
     if (lost.length) throw new Error('settings lost');
     const left = [...oldDocPaths(dir), ...[...MOVES, ...CORRECTIONS].filter(([from]) => existsSync(join(dir, from))).map(([from]) => `${from} was not moved`),

@@ -1,6 +1,6 @@
 // What the AI sessions on this project used (no I/O here; workflow/tools/sessioncost.mjs reads Claude Code's own records): the
 // tokens of every answer, by day, by model and by command (the skill that answered), instead of asking an agent to guess.
-// Money only from prices the project wrote down (`session.prices` in workflow/config.json, per million tokens, with the date
+// Money only from prices the project wrote down (`session.prices` in workflow/config/sessions.json, per million tokens, with the date
 // they were checked): prices change, so the kit never holds them.
 
 /**
@@ -103,7 +103,7 @@ export function costLines(sum, { prices = null, checked = null, label = 'the las
   const byModel = [...sum.byModel].sort(([, a], [, b]) => all(b) - all(a));
   const totalMoney = prices ? byModel.reduce((s, [model, u]) => s + (money(u, prices[model]) ?? 0), 0) : null;
   return [
-    `AI use in ${label}: ${tokens(all(sum.total))} tokens over ${sum.total.answers} answers${totalMoney != null ? `, about ${totalMoney.toFixed(2)} (prices checked ${checked ?? 'on an unknown date'})` : ' (no prices set: session.prices in workflow/config.json turns tokens into money)'}.`,
+    `AI use in ${label}: ${tokens(all(sum.total))} tokens over ${sum.total.answers} answers${totalMoney != null ? `, about ${totalMoney.toFixed(2)} (prices checked ${checked ?? 'on an unknown date'})` : ' (no prices set: session.prices in workflow/config/sessions.json turns tokens into money)'}.`,
     'By model:', ...priced(byModel.map(([k, u]) => [k, u, k])),
     // (a command's answers can come from several models, so it gets tokens, not money)
     'By command (the skill that answered):', ...[...sum.bySkill].sort(([, a], [, b]) => all(b) - all(a)).slice(0, 8)

@@ -29,6 +29,7 @@ import { answers, startApp } from './lib/startapp.mjs';
 import { builtPages, pageRoots, startupFiles } from './lib/perfbudget.mjs';
 import { LINES, median, speedVerdict, timedSteps, walkVerdict } from './lib/speed.mjs';
 import { hasWeb, surfacesOf } from './lib/surfaces.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const BASELINE_AT = 'workflow/tools/speed-baseline.json';
 // the computer the numbers were taken on: its processor and how many, nothing that names a person
@@ -95,7 +96,7 @@ async function run(b, url, o) {
 
 async function main() {
   process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
-  const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+  const config = readConfig();
   const perf = config.performance ?? {};
   const args = process.argv.slice(2);
   const given = args.includes('--url') ? args[args.indexOf('--url') + 1] : null;

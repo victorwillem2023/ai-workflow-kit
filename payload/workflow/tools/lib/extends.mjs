@@ -1,4 +1,4 @@
-// What an approved spec builds on (/spec step 1): its "Extends:" line names the seam (workflow/config.json `seams`, lib/seams.mjs)
+// What an approved spec builds on (/spec step 1): its "Extends:" line names the seam (workflow/config/code.json `seams`, lib/seams.mjs)
 // it adds a kind to or changes, "a new seam: <name>" (made first), or "none: <why>". A spec that adds a seam's second kind is
 // where a wrong interface is still cheap to change: its "Interface:" line says whether the interface keeps or changes. Every
 // approved spec is read (specs are local and `--finish` deletes one once it ships, so each is work still to come); one waiting
@@ -30,7 +30,7 @@ export function extendsProblems(specs, { seams = [], kinds = () => 0 } = {}) {
     // the longest seam name the line starts with (`trip-type` before `trip`)
     const seam = seams.filter((s) => slug(line).startsWith(slug(s.name)) && (slug(line).length === slug(s.name).length || slug(line)[slug(s.name).length] === '-'))
       .sort((a, b) => slug(b.name).length - slug(a.name).length)[0];
-    if (!seam) { fails.push(`${at}: "Extends: ${line}" names no seam in workflow/config.json (seams: ${seams.map((s) => s.name).join(', ') || 'none yet'}) ${how}`); continue; }
+    if (!seam) { fails.push(`${at}: "Extends: ${line}" names no seam in workflow/config/code.json (seams: ${seams.map((s) => s.name).join(', ') || 'none yet'}) ${how}`); continue; }
     const newKind = /\bnew kind\b[\s:]*([^,;(]+)/i.exec(line)?.[1]?.trim() ?? null;
     // its kinds are counted by their names (`values`): with none, the second kind cannot be told and is only said
     if (newKind != null && !seam.values?.length) { advice.push(`advice: ${at} adds a kind to "${seam.name}", which lists no kind names (values): put them in the seam, so the gate can tell its second kind`); continue; }

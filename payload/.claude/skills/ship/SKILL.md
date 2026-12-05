@@ -22,7 +22,7 @@ In the main folder, run `node workflow/scripts/session.mjs --check-main`. It fas
   stop and show the owner its message.
 - **Only docs and settings are left there**: its message says "docs and settings that are not committed yet" (from `/docs`,
   `/lesson`, `/shape` or the owner's own edits). That is no reason to stop or ask. Where they go is the project's choice,
-  `commits.notes` in `workflow/config.json`:
+  `commits.notes` in `workflow/config/project.json`:
   - `"own"` (the default): they are the owner's, never folded into this feature. Run
     `node workflow/scripts/session.mjs --commit-notes "<Area: what changed>"`, with a subject from their diff (e.g. "Product:
     the problem and the first users"). Say in one line that they went in first as their own commit, run `--check-main` again,

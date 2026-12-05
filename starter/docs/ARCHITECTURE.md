@@ -7,7 +7,7 @@ The file-by-file map is `docs/MAP.md` (generated: `npm run map`).
 <!-- covers new files: src/*/CLAUDE.md -->
 <one line per folder: what lives there and what it does.>
 
-What each may import (made from `boundaries` in workflow/config.json by `npm run map`, enforced by the gate):
+What each may import (made from `boundaries` in workflow/config/rules.json by `npm run map`, enforced by the gate):
 <!-- generated: layers -->
 <!-- /generated -->
 
@@ -20,7 +20,7 @@ outing). Its jobs are the steps it takes, in order, and each job has one home: o
 `docs/anatomy/<flow>.md` (the shape: `docs/anatomy/README.md`): its jobs in order, each one's home, and the end state. A second
 home for a job, or a new job, is a design question for the owner, never a patch (`/spec` drafts two designs for it). A step
 every flow shares does not ask which flow it is in: what differs lives in the flow's own job, and a ratchet in
-`workflow/config.json` counts the patterns that ask (`if (plan === 'pro')`, `shape === 'summit'`) so their number only goes down.
+`workflow/config/` counts the patterns that ask (`if (plan === 'pro')`, `shape === 'summit'`) so their number only goes down.
 
 | Flow | Its page | Starts at |
 |---|---|---|

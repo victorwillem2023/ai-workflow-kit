@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
 import { LIBRARY, libraryTaken } from './payload/workflow/tools/lib/library.mjs';
+import { readConfig } from './payload/workflow/tools/lib/config.mjs';
 
 /**
  * Each module says what the installer needs to know about it in modules/<name>/module.json (in a full install by default or only
@@ -74,7 +75,7 @@ export const MINIMAL = ['workflow/tools/', 'workflow/scripts/packages.mjs', 'wor
   'workflow/levels.json', '.gitignore', 'gitignore.txt', 'package-scripts.json', '.tool-versions', 'tsconfig.json', 'biome.json', 'knip.json', '.gitattributes', 'pyproject.toml', 'Cargo.toml', 'go.mod'];
 export const inMinimal = (key) => MINIMAL.some((m) => (m.endsWith('/') ? key.startsWith(m) : key === m));
 /** The npm scripts a minimal install adds: the checks and what they run. */
-export const MINIMAL_SCRIPTS = ['test', 'test:full', 'typecheck', 'gate', 'gate:all', 'map', 'levels'];
+export const MINIMAL_SCRIPTS = ['test', 'test:full', 'typecheck', 'gate', 'gate:all', 'map', 'levels', 'config'];
 
 export const list = (s) => String(s ?? '').split(',').map((m) => m.trim()).filter(Boolean);
 // --take and --skip name files, folders (workflow/tools/** or workflow/tools/) or, for --take, all
@@ -133,11 +134,11 @@ export function readChoices(args, kit) {
   };
   const lang = pick('lang', '--lang', () => detectLang(target));
   const LANGS = JSON.parse(readFileSync(join(kit, 'starter', 'lang.json'), 'utf8'));
-  if (!LANGS[lang]) return { error: `Unknown language "${lang}". Languages: ${Object.keys(LANGS).join(', ')} (another one: install with ts and set the commands in workflow/config.json)` };
+  if (!LANGS[lang]) return { error: `Unknown language "${lang}". Languages: ${Object.keys(LANGS).join(', ')} (another one: install with ts and set the commands in workflow/config/gate.json)` };
   const remote = spawnSync('git', ['-C', target, 'remote', 'get-url', 'origin'], { encoding: 'utf8' }).stdout;
   // a project from before the record held these has them in its own settings (the board's repo, its name, the session prefix)
   let cfg = {};
-  try { cfg = JSON.parse(readFileSync(join(target, 'workflow/config.json'), 'utf8')); } catch { /* a new project */ }
+  try { cfg = readConfig(target); } catch { /* a new project */ }
   const repo = pick('repo', '--repo', () => cfg.board?.repo ?? repoFromRemote(remote));
   const project = pick('project', '--project', () => cfg.name ?? detectProject(target));
   const prefix = pick('prefix', '--prefix', () => cfg.session?.prefix ?? (repo ? repo.split('/')[1] : basename(target)).toLowerCase().replace(/[^a-z0-9-]/g, '-'));

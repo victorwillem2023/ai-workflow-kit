@@ -99,7 +99,7 @@ in the tests' helper file, never a private copy per test file), or use the fake 
 at once share the computer's cores, so a busy machine does not turn a slow wait into a failure.
 
 ## Speed
-The whole suite has a time budget (`testSeconds` in `workflow/config.json`); the gate says when it is passed. A slow suite
+The whole suite has a time budget (`testSeconds` in `workflow/config/gate.json`); the gate says when it is passed. A slow suite
 is run less, so it protects less. Keep rule tests free of I/O, start the database once per run, and keep browser tests few.
 
 ## Measuring before and after

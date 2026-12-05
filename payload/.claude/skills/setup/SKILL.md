@@ -1,6 +1,6 @@
 ---
 name: setup
-description: Set up {{PROJECT}} for the AI workflow right after the kit is installed: interviews the owner, then fills CLAUDE.md, workflow/config.json, the guide, docs/ARCHITECTURE.md and the folder notes from the answers and the code, writes the OpenCode commands, makes the board, and runs the gate. Run once, from the main folder.
+description: Set up {{PROJECT}} for the AI workflow right after the kit is installed: interviews the owner, then fills CLAUDE.md, workflow/config/, the guide, docs/ARCHITECTURE.md and the folder notes from the answers and the code, writes the OpenCode commands, makes the board, and runs the gate. Run once, from the main folder.
 model: opus
 disable-model-invocation: true
 ---
@@ -31,7 +31,7 @@ AskUserQuestion, each question with your best guess as the recommended option. A
 only real decisions, never what the code already says.
 
 **0. Who it is for**: just you (a personal, learning or hobby project), your team or company, or customers (people outside,
-who may pay). Write it as `project.audience` (`me`, `team`, `customers`) in `workflow/config.json`. It decides how much of the
+who may pay). Write it as `project.audience` (`me`, `team`, `customers`) in `workflow/config/project.json`. It decides how much of the
 kit speaks up: for `me`, nothing about access reviews, restore drills, launch, market, privacy texts or "does this already
 exist?" unless the owner asks; they stay in the kit, one command away. It can change any day (a hobby that gets users).
 
@@ -97,14 +97,14 @@ be reachable by other people (a tunnel, a deploy)?
 **7. The quality score**: is there a set of real cases whose pass count should never drop (typed requests and what must come
 out, sample files, recorded inputs)? If yes: the command that runs them and prints "N of M", for `quality` in the config.
 
-**8. Agents and models**: Claude Code only, or OpenCode too, and which paid and free models (the kit's defaults are in
-`workflow/config.json` under `harness`)? Which folders hold private data that must never be read or sent to a model provider?
+**8. Agents and models**: Claude Code only, or OpenCode too, and which paid and free models (the kit's defaults:
+`npm run config -- harness`, the models in `workflow/tools/lib/harness.mjs` DEFAULTS)? Which folders hold private data that must never be read or sent to a model provider?
 
 ## 3. Write
 
 Show a short summary of each before writing it.
 
-- **`workflow/config.json`**:
+- **`workflow/config/`** (each setting in its own file, `npm run config -- <key>` names it; write only what differs from the kit's default):
   - `roots`, `tests`, `commands` (typecheck, testAll, testFiles); `code` and `testPicking` for a language other than TypeScript; `functions`;
   - `quality` from answer 7 (`{ "command": "npm run cases", "when": ["src/**"] }`);
   - `boundaries` from answer 2;

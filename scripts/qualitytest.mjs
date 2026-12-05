@@ -16,6 +16,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runScenario } from './skilltest.mjs';
+import { updateConfig } from '../payload/workflow/tools/lib/config.mjs';
 import { jsonAt } from './kitreview.mjs';
 import { FINISH_TWICE, FINISH_TWICE_SHIPS, GRAVEL_PACE, SPREAD_SUMMIT, WEEK_COUNT, WEEK_TOTAL } from './quality/fixtures.mjs';
 // the pages the kit opens by itself (lib/showpage.mjs) stay shut in the throwaway projects these runs make
@@ -121,10 +122,8 @@ export const QUALITY = {
     setup: (dir) => {
       plant(dir, FINISH_TWICE);
       writeFileSync(join(dir, '.git', 'workflow-shipped.jsonl'), FINISH_TWICE_SHIPS);
-      const config = JSON.parse(read(join(dir, 'workflow', 'config.json')));
-      config.board = { ...config.board, labels: { ...config.board?.labels, areas: ['area: Routes'] } };
-      config.anatomy = { flows: { 'one-way': { files: ['src/day/**', 'src/trip/**'] } } };
-      writeFileSync(join(dir, 'workflow', 'config.json'), JSON.stringify(config, null, 2));
+      updateConfig(dir, (config) => ({ ...config, board: { ...config.board, labels: { ...config.board?.labels, areas: ['area: Routes'] } },
+        anatomy: { flows: { 'one-way': { files: ['src/day/**', 'src/trip/**'] } } } }));
       git(dir, 'add', '-A'); git(dir, '-c', 'user.name=Quality test', '-c', 'user.email=quality@example.invalid', 'commit', '-q', '-m', 'The board areas and the flows');
     },
     ghCards: { 12: { number: 12, title: 'A 40 km one-way day ride ends 15 km short', state: 'OPEN', url: 'https://github.com/example/skilltest/issues/12', labels: [{ name: 'bug' }, { name: 'area: Routes' }, { name: 'effort: small' }], projectItems: [{ status: { name: 'Backlog' } }],

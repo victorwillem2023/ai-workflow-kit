@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // What the AI sessions on this project used, from Claude Code's own records (~/.claude/projects/<this folder>, and the session
 // folders next to it: ../<prefix>-<topic>): tokens by model, by command and by day, and money when `session.prices` in
-// workflow/config.json has the prices (per million tokens: { "<model>": { "input", "output", "cacheWrite", "cacheRead" } },
+// workflow/config/ has the prices (per million tokens: { "<model>": { "input", "output", "cacheWrite", "cacheRead" } },
 // with "pricesChecked": "<year>-<month>"). /retro shows the week; the rules for spending less: workflow/guides/TOKENS.md.
 //   node workflow/tools/sessioncost.mjs            the last 7 days
 //   node workflow/tools/sessioncost.mjs --days 30
@@ -14,12 +14,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerUse, costLines, kitLines, sumUse, useByKit } from './lib/sessioncost.mjs'; import { MAIN } from './lib/branch.mjs';
 import { recordFiles } from './lib/sessionfiles.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 // the main folder (a session folder's records belong to the same project): git's common folder is the main one's .git
 const common = execFileSync('git', ['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim();
 const main = common.replace(/[\\/]\.git$/, '');
-const config = JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8'));
+const config = readConfig(main);
 const daysAt = process.argv.indexOf('--days');
 const byKit = process.argv.includes('--by-kit');
 const days = Number(daysAt >= 0 ? process.argv[daysAt + 1] : byKit ? 60 : 7) || 7;

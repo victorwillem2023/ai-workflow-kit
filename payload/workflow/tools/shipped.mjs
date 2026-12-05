@@ -26,6 +26,7 @@ import { tokens as tokenCount } from './lib/sessioncost.mjs';
 import { needs, readLevels, FILE as LEVELS } from './lib/levels.mjs';
 import { over } from './lib/reviewdue.mjs';
 import { MAIN } from './lib/branch.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const git = (cwd, ...a) => { try { return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
 const root = git(process.cwd(), 'rev-parse', '--show-toplevel');
@@ -53,7 +54,7 @@ if (argv.includes('--record')) {
   const topic = value('--record');
   const dir = value('--dir');
   if (!topic || !dir) { console.error('shipped: --record <topic> --dir <session folder> (session.mjs --finish runs it)'); process.exit(1); }
-  const config = JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8'));
+  const config = readConfig(main);
   const cards = String(value('--card') ?? '').split(',').map(Number).filter(Boolean);
   const started = sessionStart(main, topic);
   const chats = featureChats(main, { topic, dir, cards, since: started ? new Date(started) : null, prefix: config.session?.prefix ?? basename(main) });
@@ -91,6 +92,6 @@ if (argv.includes('--record')) {
   const records = shippedRecords(main);
   console.log(tookLines(records, { since: weeks ? new Date(Date.now() - weeks * 7 * 86_400_000) : null }).join('\n'));
   // the five numbers, two weeks against the two before (lib/shipped.mjs trendLines); the cards' dates from the board when it can be read
-  const config = (() => { try { return JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8')); } catch { return {}; } })();
+  const config = (() => { try { return readConfig(main); } catch { return {}; } })();
   console.log(trendLines(records, { cards: cardDates(config.board?.repo, new Date(Date.now() - 28 * 86_400_000)) }).join('\n'));
 }

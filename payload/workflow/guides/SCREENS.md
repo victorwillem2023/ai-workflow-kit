@@ -20,7 +20,7 @@ each (`workflow/guides/TESTING.md`, *The levels*). A part that waits on data (a 
   (who is signed in, the theme) is shared. A value kept in two places will disagree.
 - **Derived, not stored**: a total, a filtered list or "is this valid" is worked out from the state each time, never stored beside it.
 - **One state, every screen**: what the computer and the phone both draw is one state; each field is drawn on both or named
-  as one's with why (`views` in `workflow/config.json`, the gate's *views* check).
+  as one's with why (`views` in `workflow/config/rules.json`, the gate's *views* check).
 - **The address holds what can be shared**: a filter, a page, an open item go in the URL, so a link and the back button work.
 
 ## Getting data
@@ -58,7 +58,7 @@ action); a browser check in CI (a smoke test and an axe scan per main screen) is
 the recipe is in `.claude/skills/setup/stack.md`, *7. Tests*.
 
 ## Speed on a slow phone
-The page-weight check holds what is downloaded (`performance` in `workflow/config.json`). On the screen itself: images sized for
+The page-weight check holds what is downloaded (`performance` in `workflow/config/gate.json`). On the screen itself: images sized for
 where they show and lazy below the fold; a long list paged or windowed; nothing heavy on every keystroke (debounce a search).
 
 ## Feel: gestures, scrolling, animation, loading

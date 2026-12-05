@@ -1,4 +1,4 @@
-// Shared types that may not grow optional fields: `shapes` in workflow/config.json, each "<file>#<Type>" or a whole "<file>"
+// Shared types that may not grow optional fields: `shapes` in workflow/config/rules.json, each "<file>#<Type>" or a whole "<file>"
 // (every interface and object type in it), and each seam's interface (lib/seams.mjs). A field only one kind fills belongs to
 // that kind's type: a shared type that keeps gaining `x?:` is a bag every step must ask about. TypeScript only: read from the
 // text (comments left out, the fields at the type's own level), no compiler. Pure: the files come in as path -> text.

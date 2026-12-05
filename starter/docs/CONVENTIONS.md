@@ -1,7 +1,7 @@
 # {{PROJECT}}: conventions
 
 How things are named and shaped, and why, so a reader (or an agent) finds things where the name says. Names are checked by the
-gate (`naming` in `workflow/config.json`); the rest by review. A new convention is a line here and, when it can be, a rule in
+gate (`naming` in `workflow/config/rules.json`); the rest by review. A new convention is a line here and, when it can be, a rule in
 the config, in the same commit.
 
 ## Names
@@ -19,7 +19,7 @@ the config, in the same commit.
 | Branches and session folders | `<prefix>-<topic>`, made by `workflow/scripts/session.mjs` | `{{PREFIX}}-export-pdf` | |
 | Commits | "Area: what changed for the user", then why | `Orders: a refund shows on the invoice` | `git log` reads as what the app learned |
 
-The rules the gate checks now (made from `naming` in workflow/config.json by `npm run map`):
+The rules the gate checks now (made from `naming` in workflow/config/rules.json by `npm run map`):
 <!-- generated: naming -->
 <!-- /generated -->
 

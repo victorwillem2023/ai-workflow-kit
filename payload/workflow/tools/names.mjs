@@ -10,6 +10,7 @@ import './lib/nowindow.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { codeTest } from './lib/lang.mjs';
+import { readConfig } from './lib/config.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { partOf } from './lib/picture.mjs';
 import { FOLDER_NAME, NAMES_FILE, flatNames, readNames, sortedNamesText, unnamed, usedCodeNames } from './lib/names.mjs';
@@ -18,7 +19,7 @@ const git = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=
 const root = git('rev-parse', '--show-toplevel') || process.cwd();
 process.chdir(root);
 const args = process.argv.slice(2);
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 
 // the app's code as the change page counts it (picture.mjs): the roots the gate reads, less the tests and the kit's own files

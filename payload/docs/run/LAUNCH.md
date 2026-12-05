@@ -2,7 +2,7 @@
 
 The decisions `/launch` walks through before the first real deploy, each with the usual start for a small product and what
 would make it change. Nothing here is tied to one provider: the platform, the infrastructure tool and the sizes are the
-project's answers, written in `workflow/config.json` (`launch`) and in a decision record (`docs/decisions/`). Prices change:
+project's answers, written in `workflow/config/project.json` (`launch`) and in a decision record (`docs/decisions/`). Prices change:
 `/launch` looks them up on the day. Read by the section.
 
 ## The order of the decisions
@@ -106,7 +106,7 @@ Which environments and how they differ: `docs/run/ENVIRONMENTS.md`. Where the ch
 works: `docs/run/MONITORING.md`. Releases and user testing: `docs/run/RELEASES.md`.
 
 ## What gets written
-`launch` in `workflow/config.json`: `{ "platform": "hetzner", "iac": "tofu", "shape": "one server", "database": "sqlite",
+`launch` in `workflow/config/project.json`: `{ "platform": "hetzner", "iac": "tofu", "shape": "one server", "database": "sqlite",
 "loadBalancer": "none", "region": "hel1", "protect": null, "credentials": [] }` (the values are the project's answers), a
 decision record with the reasons and what would change them, `infra/<env>/` stacks, `deploy.environments`, and the project
 docs: `docs/run/ENVIRONMENTS.md`, `docs/run/NETWORK.md`, `docs/run/RECOVERY.md`.

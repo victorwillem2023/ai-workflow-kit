@@ -4,17 +4,18 @@
 // Slower than the gate (the whole suite), so it is its own command: /retro shows it once a month. Advice, never a failure.
 //   node workflow/tools/coverage.mjs                 the code under src/
 //   node workflow/tools/coverage.mjs --include "src/core/**"
-// Another language: "commands.coverage" in workflow/config.json, a command that writes an lcov file, and "coverageFile" its path.
+// Another language: "commands.coverage" in workflow/config/gate.json, a command that writes an lcov file, and "coverageFile" its path.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { coverageLines, coverageSummary, readLcov } from './lib/coverage.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const at = process.argv.indexOf('--include');
 const include = at >= 0 ? process.argv[at + 1] : 'src/**';
 const tmp = mkdtempSync(join(tmpdir(), 'coverage-'));
@@ -34,7 +35,7 @@ try {
     if (r.status !== 0) { console.log('coverage: the tests failed, so there is no figure (npm test says which)'); process.exit(1); }
     lcov = existsSync(out) ? readFileSync(out, 'utf8') : null;
   }
-  if (!lcov) { console.log('coverage: not measured for this project\'s language yet ("commands.coverage" and "coverageFile" in workflow/config.json: a command that writes lcov)'); process.exit(0); }
+  if (!lcov) { console.log('coverage: not measured for this project\'s language yet ("commands.coverage" and "coverageFile" in workflow/config/gate.json: a command that writes lcov)'); process.exit(0); }
   console.log(coverageLines(coverageSummary(readLcov(lcov), { root: root.replace(/\\/g, '/') })).join('\n'));
 } finally {
   rmSync(tmp, { recursive: true, force: true });

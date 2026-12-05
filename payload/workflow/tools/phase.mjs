@@ -13,12 +13,13 @@ import { FILE, PHASES, readLevels } from './lib/levels.mjs';
 import { PAYMENT, fitPhase, missingFor, phaseLines } from './lib/phase.mjs';
 import { isProductionEnv } from './lib/production.mjs';
 import { hasWeb, surfacesOf } from './lib/surfaces.mjs';
+import { configFrom } from './lib/config.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 const root = git('rev-parse', '--show-toplevel');
 if (root) process.chdir(root);
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
-const config = JSON.parse(read('workflow/config.json') ?? '{}');
+const config = configFrom(read);
 const args = process.argv.slice(2);
 const levels = readLevels(read(FILE), (config.checks ?? []).map((c) => c.name));
 const phase = levels.phase;

@@ -24,7 +24,7 @@
 //                                               commit, typecheck and test, move main forward, take the session away, move the card to
 //                                               "Done" (the owner said done; with --no-checks the folder and branch stay until --clean --yes); with --partial the card is only partly done: it stays in "In progress"
 //                                               (moved there if it was elsewhere) and the comment adds "Still open: <what is left>"
-//   "flow": "pr" under "session" in workflow/config.json: --finish pushes the branch and opens a pull request instead (GitHub runs the
+//   "flow": "pr" under "session" in workflow/config/sessions.json: --finish pushes the branch and opens a pull request instead (GitHub runs the
 //                                               checks on it, the session folder stays for fixes), and
 //   node workflow/scripts/session.mjs --merge <topic>    merges it when its checks are green, brings main up to date and removes the session
 //   node workflow/scripts/session.mjs --push [--no-checks]  send every finished feature to origin/main in one go (fast-forward only; when someone pushed
@@ -39,7 +39,7 @@
 //                                               has uncommitted files or has unpushed features while origin moved (ignored files such as waiting specs don't count)
 //   node workflow/scripts/session.mjs --sync             bring the main folder level with origin when nothing is in the way (a fast-forward), then
 //                                               its packages: what merged on GitHub (an update Renovate merged by itself) is here
-//   node workflow/scripts/session.mjs --commit-notes "<subject>"  the docs and settings left in the main folder (any .md, workflow/config.json,
+//   node workflow/scripts/session.mjs --commit-notes "<subject>"  the docs and settings left in the main folder (any .md, workflow/config/,
 //                                               renovate.json, .claude/, .opencode/) as one commit of their own, after the quick gate passes; refuses code
 //   node workflow/scripts/session.mjs --serve <topic> [--lan] [--copy-data]  start the session's dev server in the background and wait until its link answers (for
 //                                               the owner's check); it starts with the folder's .env deciding, never a PORT left set in the shell. --lan: also
@@ -49,7 +49,7 @@
 //   node workflow/scripts/session.mjs --handover <topic> before the owner tries it: main comes in (as --catch-up) and the cards wait for the check
 //   node workflow/scripts/session.mjs --list             the sessions, their ports and cards, the files each one changes, and how many finished features are not pushed
 // node_modules is linked to the main folder's; .env is copied and given its own PORT plus the lines of "session.env" in
-// workflow/config.json ({main} in a value is the main folder: use it to share a big data folder instead of copying it).
+// workflow/config/ ({main} in a value is the main folder: use it to share a big data folder instead of copying it).
 // The board is reached through workflow/tools/lib/board.mjs; a board that cannot be reached is one warning line, never a stop.
 // WORKFLOW_GH (tests): a node script that stands in for the gh command.
 import '../tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
@@ -234,7 +234,7 @@ async function openPullRequest(topic, dir, card, subject, o) {
 
 /** Lands a pull request: only with green checks; then main is brought up to date and the session is taken away. */
 async function merge(topic) {
-  if (FLOW !== 'pr') throw new Error('This project sends features straight to main (node workflow/scripts/session.mjs --push). For pull requests: "flow": "pr" under "session" in workflow/config.json.');
+  if (FLOW !== 'pr') throw new Error('This project sends features straight to main (node workflow/scripts/session.mjs --push). For pull requests: "flow": "pr" under "session" in workflow/config/sessions.json.');
   const checks = ghRun(['pr', 'checks', topic]);
   const said = `${checks.stdout ?? ''}${checks.stderr ?? ''}`.trim();
   if (checks.error || (checks.status !== 0 && !/no checks reported/i.test(said))) {

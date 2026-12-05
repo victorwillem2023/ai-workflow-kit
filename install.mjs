@@ -4,7 +4,7 @@
 //   node install.mjs <target-folder> --project ... --repo ... --check     list the machinery files that differ from the kit; changes nothing
 //   node install.mjs <target-folder> --project ... --repo ... --update    bring an existing project up to this kit without losing its own changes:
 //       a machinery file the project never changed is replaced, one it changed is kept and listed (--take <path,path> takes the kit's
-//       for those), missing files are added, and settings the kit has and the project lacks are added to workflow/config.json.
+//       for those), missing files are added, and a project's settings are kept in workflow/config/ (only what differs from the kit's defaults).
 //   --lean: only the build loop (the gate, the board, the map, sessions and the skills setup, next, idea, work, spec, build,
 //       ship, review, check, find, docs, lesson), no modules unless --modules names them, and none of the parts (shape, spike,
 //       tidy, estimate, advise, launch, market, retro, secops, setup-check) unless --with names them. Remembered: an update stays
@@ -40,6 +40,8 @@ import { moveKitPathsBack } from './kit-layout.mjs';
 import { addModuleSections, printReport, writeScripts } from './install-steps.mjs';
 import { hookProblem } from './payload/workflow/tools/lib/hookcheck.mjs';
 import { STAGE_FOLDERS, mergeKitBlocks, rewriteChangedRules, keepNamedStageDocs, nameHelpersInCodeDocs, pruneStageCopies, stageSetup, unmarkEnteredStages, unmarkInstalled } from './install-docs.mjs';
+import { CONFIG_DIR, LEGACY, hasConfigFolder, nullPaths, readConfig, splitLegacy, without as withoutPaths } from './payload/workflow/tools/lib/config.mjs';
+import { formatJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
 
 const kit = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -170,6 +172,12 @@ const untouched = (key, text) => written.has(key) && [text, moveKitPathsBack(tex
 let claudeGrowth = 0; // bytes the kit itself added to CLAUDE.md (longer doc paths, its own parts brought up to date): its budget grows by exactly that, below
 // what changed in the kit since the project's version, one step per version (migrations/): run once, each looking before it acts
 const migrated = [];
+// the settings in workflow/config/ (kit 4.75): put together as one workflow/config.json with the kit's defaults for the run, so the
+// steps below read and change them the way they always have; split back into the folder at the end (lib/config.mjs)
+const hadConfigFolder = hasConfigFolder(target);
+// (the defaults the project turned off with null: put back off before the split, since the steps below add a missing key again)
+const turnedOff = hadConfigFolder ? nullPaths(target) : [];
+if (hadConfigFolder) writeFileSync(join(target, LEGACY), `${formatJson(readConfig(target))}\n`);
 const migrate = (phase) => { if (update) migrated.push(runMigrations(phase, { from: before, target, kit, fill, written, stamp })); return migrated.at(-1) ?? {}; };
 claudeGrowth = (migrate('before').claudeGrowth ?? 0) + layout.claudeGrowth;
 // starter files that are helpers the kit's rules (CLAUDE.md sections) name, not example code: an update adds them when a project
@@ -321,6 +329,7 @@ if (team && wrote('workflow/config.json')) {
   const at = join(target, 'workflow/config.json'), was = readFileSync(at, 'utf8'), c = JSON.parse(was);
   writeFileSync(at, rewriteJson(was, { ...c, project: { ...c.project, audience: 'team' }, session: { ...c.session, flow: 'pr' } }));
 }
+for (const list of [done.added, done.kept]) { const i = list.findIndex((f) => f.replace(/\\/g, '/') === LEGACY); if (i >= 0) list.splice(i, 1, `${CONFIG_DIR}/`); }
 // a part or module added later: the "(not installed)" marks in the project's own text come out where it is there now
 const unmarked = update ? unmarkInstalled({ target }) : [];
 
@@ -339,11 +348,19 @@ const harness = gateOnly ? { status: 0, stdout: 'harness: none (the minimal prof
 const harnessLine = harness.status === 0 ? harness.stdout.trim() : `harness: not written (${(harness.stderr || harness.stdout).trim().split('\n')[0]}); run npm run harness in the project`;
 
 spawnSync('git', ['-C', target, 'config', 'workflow.kit', kitPath], { stdio: 'ignore' });
+// (last of all the steps that change the settings: CLAUDE.md's budget above, the team profile, the modules)
+// the settings into workflow/config/: only what differs from the kit's defaults, each key in its file (lib/config.mjs)
+if (turnedOff.length && existsSync(join(target, LEGACY))) {
+  writeFileSync(join(target, LEGACY), `${formatJson(withoutPaths(JSON.parse(readFileSync(join(target, LEGACY), 'utf8')), turnedOff))}\n`);
+  for (let i = addedSettings.length - 1; i >= 0; i--) if (turnedOff.some((p) => addedSettings[i] === p || addedSettings[i].startsWith(`${p} `))) addedSettings.splice(i, 1);
+}
+const configSplit = existsSync(join(target, LEGACY)) ? splitLegacy(target, { replace: true }) : [];
+const configMoved = hadConfigFolder ? [] : configSplit;
 writeFileSync(markFile, `# which ai-workflow-kit this project came from and what it chose (install.mjs writes it; running it again goes by it). The sha lines: each machinery file as the kit wrote it.\n${recordLines({ version: kitVersion, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections: [...sectionsDone], profile, without, library }).join('\n')}\n${[...stamp].filter(([f]) => existsSync(join(target, f))).sort().map(([f, h]) => `sha ${h} ${f}`).join('\n')}\n`);
 // the report: what was done, what is the project's, and what to do next (install-steps.mjs)
 printReport({ kit, target, before, kitVersion, force, update, done, lang, langs: LANGS, profile, modules, lean, gateOnly, parts, without,
   kitPartsAdded, harnessLine, addedSettings, claudeAdded, lfHint, rulesRewritten, written, stages, unmarked, requestsBefore, layout,
-  migrated, framework, nodeTypes, happyDom, aiLibs });
+  migrated, framework, nodeTypes, happyDom, aiLibs, configMoved });
 // last and loud: the stop points must start (a hook script that cannot load lets every commit and push through: lib/hookcheck.mjs)
 const hookLine = hookProblem(target);
 if (hookLine) { console.log(`\n${hookLine}\n`); process.exitCode = 1; }

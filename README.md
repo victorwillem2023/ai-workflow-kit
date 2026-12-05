@@ -84,7 +84,7 @@ starter/                  CORE files that are YOURS (copied only when missing, t
   docs/ARCHITECTURE.md    layers and flow, read by the section
   docs/code/core.md, src/core/CLAUDE.md   the pattern for every big folder: rules in the folder note, "where things are" in docs/code
   tsconfig.json
-  workflow/config.json    roots, test commands, layer rules, naming rules, security folders, session ports, board columns, harness models
+  workflow/config/        the settings, one file each: project, code, rules, gate, security, board, sessions (npm run config)
   orca.yaml               Orca's setup and archive scripts for each worktree (workflow/guides/ORCHESTRATOR.md)
   renovate.json, .tool-versions   the update policy (one repository, or moved to a config repository for several) and the pinned tools
   docs/SETUP.md, docs/CONVENTIONS.md   the setup guide whose marked steps are run, and the conventions with their reasons
@@ -184,7 +184,7 @@ its hooks and scripts; a kit file you changed stays and is named, and what becam
 moved over by its next update, with git, and the old paths in its own text follow.
 The installer also writes `.opencode/commands/` and `opencode.jsonc`. Then open Claude Code (or OpenCode) in the
 project and type **`/setup`**. It reads the code, asks you about the app, the layers, where outside
-data comes in and the board's areas, then writes `CLAUDE.md`, `workflow/config.json`, `docs/GUIDE.md` and `docs/ARCHITECTURE.md`,
+data comes in and the board's areas, then writes `CLAUDE.md`, `workflow/config/`, `docs/GUIDE.md` and `docs/ARCHITECTURE.md`,
 runs `npm run board -- --init` (labels, the GitHub project, its columns) and the gate, and stops for your yes before one commit.
 After that: type `/next` whenever you are not sure; it tells you which command (the first time: `/idea`, then `/work <n>`).
 
@@ -197,15 +197,15 @@ and named, the kit's rule sections are added at the end of your CLAUDE.md betwee
 
 **Updating to a newer kit**: `git pull` in the kit, then run the installer in the project again. A kit file the project never
 changed is replaced; one it changed is kept and listed (compare, then `--take <path,path>` takes the kit's, `--take all` takes
-everything); missing files are added; settings the kit has and the project lacks are added to `workflow/config.json`, nothing in
-it is changed; the steps since the project's version run once (`migrations/`), and the update says what changed for you. Then
+everything); missing files are added; the kit's default settings come with the kit (`workflow/config/` holds only the project's own, none
+of them changed); the steps since the project's version run once (`migrations/`), and the update says what changed for you. Then
 `npm run map`, `node workflow/tools/gate.mjs --update-baseline` and `npm run gate:all`. `--force` replaces all the machinery
 (never your starter files) and still keeps your choices.
 
 ## Agents and models
 - **Claude Code**: the skills as they are. `/idea /check /find /docs` say `model: haiku`; the flow runs on your chosen model.
 - **OpenCode**: reads `CLAUDE.md` and `.claude/skills`. `npm run harness` writes one command per skill in `.opencode/commands/`
-  (agent and model from `harness.opencode` in `workflow/config.json`; read-only skills get the plan agent), and once an
+  (agent and model from `harness.opencode` in `workflow/config/project.json`; read-only skills get the plan agent), and once an
   `opencode.jsonc` whose permissions mirror `.claude/settings.local.json` and deny reading `.env` and the `harness.private`
   folders, in OpenCode 2's format (`permissions`, `agents`, `shell`; OpenCode 1 refuses it). The gate fails when a command is
   out of date. Defaults: DeepSeek for the flow, a free model only for the cheap helpers.
@@ -228,7 +228,7 @@ it is changed; the steps since the project's version run once (`migrations/`), a
   one warning line, never a stop.
 
 ## Adapting it
-- **No web UI**: install with `--modules security,testing,dev` (no ui), and drop the `ui` type from `workflow/config.json` and the `/work` skill. Everything else stands alone.
+- **No web UI**: install with `--modules security,testing,dev` (no ui), and drop the `ui` type from `board.types` in `workflow/config/board.json` and the `/work` skill. Everything else stands alone.
 - **Not TypeScript / Node**: change `commands` in the config. Import-graph test selection (`lib/graph.mjs`) reads JS/TS imports; for another language, drop to `gate:all` or write a graph for it.
 - **Solo vs. team**: "the owner" in the skills is the person steering. Rename it if you like; the stop points are what matters.
 - **No GitHub**: the board is isolated in `workflow/tools/lib/board.mjs`. Swap it for another tracker, or delete the card steps from the skills; the board never blocks a start or finish anyway.

@@ -7,7 +7,7 @@
 //        then <folder>/index.ts re-exports what code outside the folder imports from it, and those imports name the folder
 //   --dry   only print what would change
 // It moves the files (git keeps them as renames), rewrites every import of them (relative paths and tsconfig aliases, the way
-// each was written) and the moved files' own imports, and renames their paths in workflow/config.json and both baselines. It
+// each was written) and the moved files' own imports, and renames their paths in workflow/config/ and both baselines. It
 // lists the docs that name a moved path; npm run map, the typecheck and the tests come after.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
@@ -16,6 +16,7 @@ import { dirname, posix } from 'node:path';
 import { projectAliases } from './lib/graph.mjs';
 import { groupKey, sideBySide } from './lib/structure.mjs';
 import { linesNaming, NOT_YET, planDoor, planMove, renameJsonPaths, SCRIPT } from './lib/move.mjs';
+import { CONFIG_DIR, hasConfigFolder, LEGACY, readConfig, writeConfig } from './lib/config.mjs';
 
 const git = (...a) => execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 256 << 20 });
 let root;
@@ -71,7 +72,7 @@ if (plain.length) {
 if (doorAt && NOT_YET.test(doorAt)) problems.push(`${doorAt}: a front door is a folder`);
 if (problems.length) fail(['move: nothing changed:', ...problems.map((p) => '  ' + p)]);
 
-const config = existsSync('workflow/config.json') ? JSON.parse(readFileSync('workflow/config.json', 'utf8')) : {};
+const config = readConfig();
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 const aliases = projectAliases(config.apps, read);
 const texts = new Map(all.filter((f) => SCRIPT.test(f) && statSync(f).size < 4 << 20).map((f) => [f, readFileSync(f, 'utf8')]));
@@ -89,8 +90,11 @@ const knownAfter = new Set(all.map((f) => moves.get(f) ?? f));
 // is named again by the folders side by side, the way the gate names it after a folder moved deeper or higher)
 const gateBaseline = config.baseline ?? 'workflow/tools/baseline.json';
 const linesIn = (text, keys) => { try { const b = JSON.parse(text); return new Set(keys.flatMap((k) => b[k] ?? [])); } catch { return new Set(); } };
-const jsons = ['workflow/config.json', gateBaseline, 'workflow/tools/unused-baseline.json'].filter((f) => existsSync(f)).map((f) => {
-  const text = readFileSync(f, 'utf8'), gate = f === gateBaseline;
+// the settings as the code reads them (the kit's defaults too, so a default glob that named a moved folder is written into the
+// project's own file under its new name; lib/config.mjs writes only what differs)
+const settingsAt = hasConfigFolder() ? `${CONFIG_DIR}/` : LEGACY;
+const jsons = [settingsAt, gateBaseline, 'workflow/tools/unused-baseline.json'].filter((f) => f === settingsAt || existsSync(f)).map((f) => {
+  const text = f === settingsAt ? `${JSON.stringify(config, null, 2)}\n` : readFileSync(f, 'utf8'), gate = f === gateBaseline;
   const groups = gate ? linesIn(text, ['cycles', 'copies']) : new Set(), loops = gate ? linesIn(text, ['folderCycles']) : new Set();
   return { f, ...renameJsonPaths(text, moves, folders, (renamed, old) => (loops.has(old) ? sideBySide(renamed) : groups.has(old) ? groupKey(renamed) : renamed)) };
 });
@@ -129,7 +133,7 @@ if (dry) { console.log(['move --dry: nothing changed; it would do this:', ...out
 for (const [o, n] of moves) { mkdirSync(dirname(n), { recursive: true }); if (tracked.has(o)) git('mv', '--', o, n); else renameSync(o, n); }
 const toWrite = new Set([...rewritten, ...(door ? [...door.texts.keys(), door.door] : [])]);
 for (const f of toWrite) { const t = after.get(f); if (t !== read(f)) { mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, t); } }
-for (const j of jsons) if (j.changed) writeFileSync(j.f, j.text);
+for (const j of jsons) if (j.changed) { if (j.f === settingsAt) writeConfig('.', JSON.parse(j.text)); else writeFileSync(j.f, j.text); }
 // a folder left empty by the move goes too
 const empty = (d) => isDir(d) && readdirSync(d).every((e) => empty(posix.join(d, e)));
 for (const from of new Set([...moves.keys()].map((f) => dirname(f)))) { let d = from; while (d && d !== '.' && empty(d)) { rmSync(d, { recursive: true }); d = dirname(d); } }

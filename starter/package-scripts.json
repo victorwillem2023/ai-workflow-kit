@@ -8,6 +8,7 @@
   "gate:ship": "node workflow/tools/gate.mjs --ship",
   "map": "node workflow/tools/map.mjs",
   "board": "node workflow/tools/board.mjs",
+  "config": "node workflow/tools/config.mjs",
   "harness": "node workflow/tools/harness.mjs",
   "health": "node workflow/tools/health.mjs",
   "anatomy": "node workflow/tools/anatomy.mjs",

@@ -30,7 +30,7 @@ CLI itself** in a real terminal: every flag, mode and experimental feature of th
 
 1. Install Orca and, from its settings, its command line (`orca status` in a terminal answers).
 2. In the main folder: `node workflow/scripts/session.mjs --connect orca`. It writes `"orchestrator": "orca"` under `session`
-   in `workflow/config.json`, adds the project to Orca, shows the sessions that exist there (worktrees Orca did not make are
+   in `workflow/config/`, adds the project to Orca, shows the sessions that exist there (worktrees Orca did not make are
    hidden until then) and tells Orca each one's card and port.
 3. Commit `orca.yaml` and the config (`node workflow/scripts/session.mjs --commit-notes "Workflow: sessions in Orca"`). Orca reads
    the setup script from the new worktree's own `orca.yaml`, so it has to be on main. The first time, Orca asks whether it may

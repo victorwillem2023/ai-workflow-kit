@@ -69,7 +69,7 @@ describe('contracts', () => {
   it('names its seam when the imports do not, and fails on one the config lacks or on two at once', () => {
     const api = run({ 'tests/contracts/c.test.ts': '// Contract: the orders API answers as the app expects\n' });
     assert.deepEqual([contractProblems(api), api.loose], [[], ['tests/contracts/c.test.ts']], 'another kind of contract test (an API\'s) is said, not failed; "Contract:" in prose names no seam');
-    assert.match(contractProblems(run({ 'tests/contracts/c.test.ts': '// rule\n// contract: trip\n' }))[0], /"trip", which workflow\/config.json does not have/);
+    assert.match(contractProblems(run({ 'tests/contracts/c.test.ts': '// rule\n// contract: trip\n' }))[0], /"trip", which workflow\/config\/code.json does not have/);
     const two = run({ 'tests/contracts/c.test.ts': "// rule\nimport '../../src/loop';\nimport '../../src/sports/run';\n" });
     assert.match(contractProblems(two)[0], /several seams \(shape, sport\)/);
     const named = run({ 'tests/contracts/c.test.ts': "// rule\n// contract: sport\nimport '../../src/loop';\nimport '../../src/sports/run';\nimport '../../src/sports/bike';\n" });

@@ -1,5 +1,5 @@
 // Several apps in one repository (a monorepo): each app's typecheck and tests run in its own folder with its own commands, for the
-// apps a change reaches. `apps` in workflow/config.json:
+// apps a change reaches. `apps` in workflow/config/code.json:
 //   "apps": [{ "name": "web", "root": "apps/web", "commands": { "typecheck": "npm run typecheck", "testAll": "npm test" } }, ...]
 //   "shared": ["packages/**"]   code every app uses: a change there runs every app
 // A change inside an app's root reaches that app; one in shared code reaches all of them; --all runs them all. The other checks

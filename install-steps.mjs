@@ -8,6 +8,7 @@ import { rewriteJson } from './install-config.mjs';
 import { MINIMAL_SCRIPTS } from './install-choices.mjs';
 import { whatChanged } from './install-report.mjs';
 import { STAGE_FOLDERS } from './install-docs.mjs';
+import { readConfig } from './payload/workflow/tools/lib/config.mjs';
 
 /**
  * A module's own section of CLAUDE.md (modules/<name>/claude-section.md): added once, at the end. "Once" is remembered in
@@ -86,11 +87,12 @@ export function writeScripts({ kit, target, prefix, lang, langs, modules, absent
 /** The lines an update adds about what it did (only when something happened). */
 function updateLines(r) {
   const { done, target, lang } = r;
-  const config = () => JSON.parse(readFileSync(join(target, 'workflow/config.json'), 'utf8'));
+  const config = () => readConfig(target);
   const list = (xs) => xs.map((f) => `    ${f}`).join('\n');
   const ran = r.migrated.flatMap((m) => m.ran);
   return [
-    r.addedSettings.length && `  settings added to workflow/config.json: ${r.addedSettings.join(', ')}`,
+    r.configMoved?.length && `  workflow/config.json split into workflow/config/, one file per kind of setting, each holding only what differs from the kit's defaults (npm run config -- <key> says where a setting lives):\n${list(r.configMoved)}`,
+    r.addedSettings.length && `  settings added to workflow/config/: ${r.addedSettings.join(', ')}`,
     r.claudeAdded.length && `  rules added to .claude/settings.local.json: ${r.claudeAdded.join(', ')}`,
     r.lfHint,
     r.rulesRewritten.length && `  CLAUDE.md: the kit's own text brought up to date, yours left as it is (${r.rulesRewritten.join('; ')})`,

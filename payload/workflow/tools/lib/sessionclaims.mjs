@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { MAIN } from './branch.mjs';
 import { DOCS, claimOf, resolvePath, settledFiles, sharedFiles } from './claims.mjs';
+import { configFrom } from './config.mjs';
 
 const run = (cwd, args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return null; } };
 const read = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
@@ -17,7 +18,7 @@ export const mainOf = (dir) => resolve((run(dir, ['worktree', 'list', '--porcela
 /** What is never claimed in this project: the settled files (the config's), the docs and CLAUDE.md's shared files. */
 export function neverIn(main) {
   let config = {};
-  try { config = JSON.parse(read(join(main, 'workflow/config.json')) || '{}'); } catch { /* the defaults */ }
+  try { config = configFrom((p) => read(join(main, p)) || null); } catch { /* the defaults */ }
   return [...settledFiles(config), ...DOCS, ...sharedFiles(read(join(main, 'CLAUDE.md')))];
 }
 

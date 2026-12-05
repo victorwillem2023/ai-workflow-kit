@@ -6,7 +6,7 @@ just as sure either way. So for this work the kit trusts sources, scripts and a 
 section.
 
 ## What counts
-The folders and files listed under `sensitive.paths` in `workflow/config.json`, chosen at `/setup` and grown with the app (a
+The folders and files listed under `sensitive.paths` in `workflow/config/security.json`, chosen at `/setup` and grown with the app (a
 folder is written with its last slash, `src/server/accounts/`, and covers every file under it; the gate's *signoff* line names
 an entry that covers no file, and from the pilot phase on it fails on one, so a mistyped one never guards nothing):
 - **Money**: prices, totals, VAT and other taxes, discounts, invoices, refunds, payouts, currency and rounding.

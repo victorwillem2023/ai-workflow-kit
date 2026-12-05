@@ -9,7 +9,7 @@ import { startHidden } from '../tools/lib/hidden.mjs';
 import { dataCopyOf, pidFileOf } from './session-stop.mjs'; import { orcaNote, orcaOpen } from './session-adopt.mjs'; import { MAIN } from '../tools/lib/branch.mjs';
 import { CHECKPOINT, FIRST_PORT, PREFIX, cardOf, eachCard, moveAndSay, catchUp, conflictsIn, ensurePackages, folderEnv, folderOf, git, gitQuiet, keepBoth, looseFiles, looseWork, main, mainState, mapPages, writePages, pagesFailed, mapScript, npmRun, sessionCfg, splitConflicts, stopServer } from './session-core.mjs';
 
-// "serve" under "session" in workflow/config.json: `lan` is what makes the app listen on every address (its own setting names),
+// "serve" under "session" in workflow/config/sessions.json: `lan` is what makes the app listen on every address (its own setting names),
 // `data` the setting that names the data folder and where the real one is (from the main folder).
 const SERVE = { device: sessionCfg.serve?.device ?? 'iPhone 12', lan: sessionCfg.serve?.lan ?? { HOST: '0.0.0.0' }, data: { env: 'DATA_DIR', from: 'data', ...(sessionCfg.serve?.data ?? {}) } };
 
@@ -30,7 +30,7 @@ const envValue = (dir, name) => {
 function copyData(dir) {
   const named = envValue(main, SERVE.data.env) ?? String(SERVE.data.from).split('{main}').join(main);
   const from = isAbsolute(named) ? named : resolve(main, named);
-  if (!existsSync(from) || !statSync(from).isDirectory()) throw new Error(`There is no data folder to copy at ${from} (${SERVE.data.env} in the main folder's .env, else "serve": { "data": { "env": "<the setting>", "from": "<the folder>" } } under "session" in workflow/config.json).`);
+  if (!existsSync(from) || !statSync(from).isDirectory()) throw new Error(`There is no data folder to copy at ${from} (${SERVE.data.env} in the main folder's .env, else "serve": { "data": { "env": "<the setting>", "from": "<the folder>" } } under "session" in workflow/config/sessions.json).`);
   const to = dataCopyOf(dir);
   rmSync(to, { recursive: true, force: true });
   cpSync(from, to, { recursive: true });
@@ -98,7 +98,7 @@ export async function serve(topic, { lan = false, copyData: withCopy = false, ph
 async function lanLines(address, port, answersAt) {
   const names = Object.entries(SERVE.lan).map(([k, v]) => `${k}=${v}`).join(' ');
   if (!address) return '  Wi-Fi:  this computer has no address on a local network, so there is nothing to open from a phone';
-  if (!(await answersAt(`http://${address}:${port}`))) return `  Wi-Fi:  http://${address}:${port} does not answer: the app does not listen on every address with ${names}. Name the setting that does: "serve": { "lan": { "<NAME>": "<value>" } } under "session" in workflow/config.json`;
+  if (!(await answersAt(`http://${address}:${port}`))) return `  Wi-Fi:  http://${address}:${port} does not answer: the app does not listen on every address with ${names}. Name the setting that does: "serve": { "lan": { "<NAME>": "<value>" } } under "session" in workflow/config/sessions.json`;
   const lines = [`  Wi-Fi:  http://${address}:${port}   (open it on a phone on the same network; every device on it can, until the server is stopped)`];
   if (process.platform === 'win32') lines.push(`  if the phone gets no answer, Windows blocks it. Once, in a terminal run as administrator:\n          netsh advfirewall firewall add rule name="${PREFIX} sessions" dir=in action=allow protocol=TCP localport=${FIRST_PORT}-${FIRST_PORT + 211} profile=private`);
   return lines.join('\n');

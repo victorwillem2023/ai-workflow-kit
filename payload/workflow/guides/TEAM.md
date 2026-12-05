@@ -31,7 +31,7 @@ with their own change.
 - **Talk on the card**: a question about a card is a comment on it, not a chat message, so the next person finds it.
 
 ## Review between people
-- **Pull requests, not straight to main**: `"flow": "pr"` under `session` in `workflow/config.json`. `--finish` opens a pull
+- **Pull requests, not straight to main**: `"flow": "pr"` under `session` in `workflow/config/sessions.json`. `--finish` opens a pull
   request; `node workflow/scripts/session.mjs --merge <topic>` lands it only when its checks are green and, with the rule below, a review.
 - **Make GitHub hold it**: `node workflow/tools/protect.mjs` sets the rule against force pushes and deleted branches; in the
   repository's settings, add *Require a pull request before merging* with one approval (needs a public repository or a paid

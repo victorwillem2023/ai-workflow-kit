@@ -1,4 +1,4 @@
-// The project's own gate steps, from workflow/config.json. Pure: the changed files come in as a list.
+// The project's own gate steps, from workflow/config/. Pure: the changed files come in as a list.
 //   "checks":   [{ "name": "e2e", "command": "npx playwright test", "when": ["src/web/**"], "all": true, "setup": "npx playwright install --with-deps chromium" }]
 //               a command that must pass. `when`: only when a changed file matches; `all`: only with --all (slow checks); `setup`: run first, on GitHub only;
 //               `ship`: always at gate:ship, whatever changed (the app starts).

@@ -4,7 +4,7 @@
 // docs (`<!-- generated: layers -->`, see lib/docblocks.mjs). Nothing it writes may be edited by hand.
 //   node workflow/tools/map.mjs           write it     node workflow/tools/map.mjs --check   fail if it is out of date
 //   node workflow/tools/map.mjs --find <words>   print only the map lines whose description has every word (without their imports; --imports adds them);  --uses <file>   the lines that import that file (read the map, write nothing)
-// Settings: `map` in workflow/config.json ({ out, folders }).
+// Settings: `map` in workflow/config/code.json ({ out, folders }).
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -20,10 +20,11 @@ import { renderDocsIndex } from './lib/docsindex.mjs';
 import { lines } from './lib/text.mjs';
 import { contractsOf } from './lib/contracts.mjs';
 import { globToRegExp } from './lib/glob.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const findAt = process.argv.indexOf('--find'), usesAt = process.argv.indexOf('--uses');
 if (findAt >= 0 || usesAt >= 0) {
   const at = findAt >= 0 ? findAt : usesAt;

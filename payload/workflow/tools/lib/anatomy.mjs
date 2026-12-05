@@ -1,7 +1,7 @@
 // What the shape of the code says, flow by flow (no I/O here; npm run anatomy reads the project and prints it, /anatomy works
 // from it one flow at a time). The kit's other checks stop new duplication; this goes back over code written before them:
 //   flows          a kind of request: each value of a field the code asks about (`shape: summit`), the app map's kinds, or
-//                  the `seams` in workflow/config.json (lib/seams.mjs); the files it lives in (following imports reaches most of the app)
+//                  the `seams` in workflow/config/code.json (lib/seams.mjs); the files it lives in (following imports reaches most of the app)
 //   kind checks    a branch on what kind of thing a step handles, in a file that asks about two or more kinds (a shared step),
 //                  and the project's ratchet patterns there: how far a kind is spread over steps it should not touch
 //   repeated rules a named number or a list of numbers that appears in more than one file, or one name with different values
@@ -172,7 +172,7 @@ export function anatomyLine(pages, codeFiles, { every = 60, now = new Date() } =
 
 /** The table, worst first: one line per flow, and what to look at next. */
 export function anatomyTable(rows, n = 12) {
-  if (!rows.length) return 'anatomy: no flows found: no kind the code asks about, no app map; name them as seams in workflow/config.json, "seams": [{ "name": "<flow>", "implementations": ["<glob>"], "values": ["<kind>"] }] (workflow/tools/README.md, *seams*)';
+  if (!rows.length) return 'anatomy: no flows found: no kind the code asks about, no app map; name them as seams in workflow/config/code.json, "seams": [{ "name": "<flow>", "implementations": ["<glob>"], "values": ["<kind>"] }] (workflow/tools/README.md, *seams*)';
   const cell = (r) => [`${r.files} files`, `asked about in ${r.spread} shared step${r.spread === 1 ? '' : 's'} (${r.kindChecks.length + r.ratchets.reduce((t, x) => t + x.n, 0)} checks)`,
     `${r.rules.length} repeated rules`, `${r.alikes.length} look-alikes`, `${r.fixes.length} fixes in 4 weeks`].join(', ');
   return ['flows, worst first (npm run anatomy -- --flow <name> for one):',
@@ -194,7 +194,7 @@ export function flowDetail(r) {
   return [`${r.name} (${r.from}), ${r.files} files, score ${r.score}`,
     `its files (${r.files}${r.files > 30 ? ', the first 30' : ''}): ${r.fileList.slice(0, 30).join(', ') || 'none'}`,
     `kind checks in shared steps (${r.kindChecks.length}):`, ...byWord(r.kindChecks),
-    ...(r.from !== 'code' && !r.kindChecks.length ? ['  (none counted: name its flags in its seam (seams in workflow/config.json), and every shared step that branches on them is counted)'] : []),
+    ...(r.from !== 'code' && !r.kindChecks.length ? ['  (none counted: name its flags in its seam (seams in workflow/config/code.json), and every shared step that branches on them is counted)'] : []),
     ...r.ratchets.map((x) => `  ${x.file}: ${x.n} of the ratchet "${x.name}"`),
     `repeated rules (${r.rules.length}):`, ...r.rules.slice(0, 20).map((x) => `  ${x.what}: ${x.value} at ${x.places.map((p) => `${at(p)}${p.name ? ` (${p.name})` : ''}`).join(', ')}`),
     `look-alike functions (${r.alikes.length}):`, ...r.alikes.slice(0, 20).map((x) => `  ${x.a.file}:${x.a.line} ${x.a.name} ~ ${x.b.file}:${x.b.line} ${x.b.name} (${Math.round(x.alike * 100)}% alike)`),

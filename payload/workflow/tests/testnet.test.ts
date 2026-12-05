@@ -9,9 +9,10 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { refusal } from '../../workflow/tools/lib/testnet.mjs';
+import { readConfig } from '../../workflow/tools/lib/config.mjs';
 
-// this project's own ports (workflow/config.json), as the preload reads them
-const own = existsSync('workflow/config.json') ? JSON.parse(readFileSync('workflow/config.json', 'utf8')).session ?? {} : {};
+// this project's own ports (`session` in workflow/config/sessions.json), as the preload reads them
+const own = readConfig().session ?? {};
 const MAIN = Number(own.mainPort ?? 8787); const FIRST = Number(own.firstPort ?? 8788);
 const preload = pathToFileURL(resolve('workflow/tools/lib/testnet.mjs')).href;
 const dirs: string[] = [];

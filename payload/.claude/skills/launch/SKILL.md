@@ -26,7 +26,7 @@ Nothing here is tied to one provider: the owner's answers are.
 
 Read `docs/PRODUCT.md` (who uses it, how many, where), `docs/STACK.md`, `workflow/guides/SENSITIVE.md` and `sensitive.paths`,
 `docs/run/ENVIRONMENTS.md`, `docs/PRODUCTION.md` (what the app already does for production: settings, logs, health, stopping),
-`launch` in `workflow/config.json` when it is set, and the card when one was named. A cluster chosen: `docs/run/CLUSTER.md` too.
+`launch` in `workflow/config/project.json` when it is set, and the card when one was named. A cluster chosen: `docs/run/CLUSTER.md` too.
 
 **The kit's library**: `npm run library -- --list` says which guides a project takes only when it needs them, and when each
 helps. Several services that call each other: the mesh guide (`mesh`). `--show <name>` reads one from the kit to weigh it
@@ -53,7 +53,7 @@ up, and give the date), what would make it change, and one recommendation with t
 ## 3. The record
 
 Write `docs/decisions/<date>-launch.md`: each decision, the choice, the reason, the price that day, and what would change it.
-Set `launch` in `workflow/config.json`: `platform`, `iac`, `shape`, `database`, `loadBalancer`, `region`, `labels`, and
+Set `launch` in `workflow/config/project.json`: `platform`, `iac`, `shape`, `database`, `loadBalancer`, `region`, `labels`, and
 `credentials` (the names of the environment variables the tool needs, never their values). Stop for the owner's yes.
 
 ## 4. The code, in a session

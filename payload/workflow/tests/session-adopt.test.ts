@@ -8,7 +8,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { ENV, PORTS, commitIn, ghCalls, git, makeRepo, ran, roots, run, type Repo } from './session-repo';
-import { asTyped, withOrchestrator } from '../scripts/session-adopt.mjs';
+import { asTyped } from '../scripts/session-adopt.mjs';
 import { planOf } from '../scripts/schedule.mjs';
 
 /** The session script run from inside a folder, as an orchestrator's setup script runs it. */
@@ -232,12 +232,6 @@ describe('sessions in folders an orchestrator makes', () => {
     assert.match(planOf({ config: orcaOn(false), levels: '{ "phase": "pilot" }', hasSkill: has, project: 'app' }).off, /"schedule": false/);
     assert.match(planOf({ config: { session: {} }, levels: '{ "phase": "pilot" }', hasSkill: has, project: 'app' }).off, /"orchestrator": "orca"/);
     assert.match(planOf({ config: orcaOn(), levels: null, hasSkill: has, project: 'app' }).off, /prototype/);
-  });
-
-  it('the setting is added to a config that lacks it and left alone when it is there', () => {
-    assert.match(withOrchestrator('{\n  "session": {\n    "prefix": "app"\n  }\n}', 'orca') ?? '', /"session": \{\n    "orchestrator": "orca",\n    "prefix": "app"/);
-    assert.equal(withOrchestrator('{ "session": { "orchestrator": "orca" } }', 'orca'), null);
-    assert.equal(withOrchestrator('{}', 'orca'), null);
   });
 
   it('a prompt Git Bash made into a path in its own folder is given back as typed', () => {

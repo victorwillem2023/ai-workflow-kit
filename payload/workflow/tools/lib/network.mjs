@@ -1,5 +1,5 @@
 // Traffic rules as code (no I/O here).
-// Egress: every outside host the code calls is on the allowlist `security.egress` in workflow/config.json (exact hosts, or
+// Egress: every outside host the code calls is on the allowlist `security.egress` in workflow/config/security.json (exact hosts, or
 // "*.example.com" for its subdomains), so a new outbound call is a decision the owner sees, and the same list becomes the
 // firewall's outbound rules and the network policy. Found by scanning the code for https:// addresses in strings.
 // IP rules: `security.ipRules`, [{ "cidr": "203.0.113.0/24", "action": "allow" | "block", "for": "admin", "why": "...",

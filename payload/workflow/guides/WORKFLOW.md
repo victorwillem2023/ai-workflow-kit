@@ -57,7 +57,7 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Grow | `/market [part]` | Positioning, pricing, the page, converting, ads, the launch; `npm run launch-check -- <address>` checks the page. |
 | Every week | `/retro`, `/lesson` | What the week taught, turned into checks; a correction made to last. `npm run shipped`: what each shipped card took against its effort label, which the retro reads. |
 
-Three cheap helpers, run on a small/free model (Haiku in Claude Code; in OpenCode the `cheapModel` of `harness.opencode` in `workflow/config.json`), for jobs you start
+Three cheap helpers, run on a small/free model (Haiku in Claude Code; in OpenCode the `cheapModel` of `harness.opencode` in `workflow/config/project.json`), for jobs you start
 yourself and can simply run again:
 
 | You type | What happens |
@@ -96,7 +96,7 @@ Why the flow is split this way, and what keeps a session cheap: `workflow/guides
 
 ## Several cards at once
 `/work 12 14 15` reads the three cards and writes their plans one after another in the same chat; then one `/build <their topics>` in a new chat approves and builds them all.
-Then, in a new chat, `/build a b c` starts one builder per plan, at most 3 at the same time (more with `board.wip` in `workflow/config.json`, how many cards may be in progress at once), each in its own folder and port. If two plans change the
+Then, in a new chat, `/build a b c` starts one builder per plan, at most 3 at the same time (more with `board.wip` in `workflow/config/board.json`, how many cards may be in progress at once), each in its own folder and port. If two plans change the
 same file, the later one waits until the first is finished with `/ship`. You get one summary with each folder, URL and
 questions for you (each with a recommendation); what was left out is already on the board as new cards. Give feedback naming the topic ("on fan-out: ..."), and ship one at a time: `/ship a`, then `/ship b`.
 `ui` cards join only after you have picked a variant.
@@ -139,7 +139,7 @@ A small tweak to something that exists (spacing, a label, a colour) skips the bo
 Columns, left to right: Backlog, Needs a board or decision, Ready, In progress, Waiting for your check, Blocked, Done.
 
 ## Two servers, don't mix them up
-- The **main** folder runs on the main port (`session.mainPort` in `workflow/config.json`, e.g. 8787): it shows what is finished.
+- The **main** folder runs on the main port (`session.mainPort` in `workflow/config/sessions.json`, e.g. 8787): it shows what is finished.
 - A session's work is on **its own port** (8788 and up): start the dev server in that folder.
 
 ## When something goes wrong

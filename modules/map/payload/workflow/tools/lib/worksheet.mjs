@@ -4,6 +4,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
+import { readConfig } from './config.mjs';
 
 /** The app map's groups (requests first, as the page shows them), read by running the two browser scripts in a sandbox. */
 export function loadFlow(root) {
@@ -13,9 +14,9 @@ export function loadFlow(root) {
     if (existsSync(file)) vm.runInNewContext(readFileSync(file, 'utf8'), { window }, { filename: f, timeout: 2000 });
   }
   if (!window.FLOW) throw new Error('docs/flow/map.js did not set window.FLOW.');
-  // where the request pages live: `map.requests` in workflow/config.json ({ index, folder }), else the kit's own places
+  // where the request pages live: `map.requests` in workflow/config/code.json ({ index, folder }), else the kit's own places
   let requests = {};
-  try { requests = JSON.parse(readFileSync(join(root, 'workflow/config.json'), 'utf8')).map?.requests ?? {}; } catch { /* no config: the kit's places */ }
+  try { requests = readConfig(root).map?.requests ?? {}; } catch { /* no config: the kit's places */ }
   const requestPages = [requests.index ?? 'docs/REQUESTS.md', requests.folder ?? 'docs/requests/'];
   // kinds: which stages each kind of request runs through (lib/goals.mjs measures a kind by its page and by those stages)
   return { groups: [...(window.FLOW_REQUESTS ? [window.FLOW_REQUESTS] : []), ...window.FLOW.groups], requestPages, kinds: window.FLOW.kinds ?? {} };

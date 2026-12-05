@@ -1,5 +1,5 @@
 // Load, stress, spike and soak tests (no I/O here): the k6 script for each kind, made from `performance.load` and the goals in
-// `performance.goals` (workflow/config.json), and the verdict from k6's summary in plain words. The goals are the pass line,
+// `performance.goals` (workflow/config/gate.json), and the verdict from k6's summary in plain words. The goals are the pass line,
 // so a load test passes or fails by script, the same way every run.
 //   "performance": { "goals": { "p95ms": 300, "errorRate": 0.01 },
 //                    "load": { "url": "http://127.0.0.1:8787", "paths": ["/health", "/api/plans"], "users": 20, "duration": "2m",

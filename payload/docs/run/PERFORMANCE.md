@@ -4,7 +4,7 @@ Speed is a feature people feel before they read a word, and capacity is what kee
 treats both like the rest: goals written down, checked by scripts that pass or fail the same way every run. Read by the section.
 
 ## Goals first
-`performance` in `workflow/config.json` holds the pass lines; every test below checks against them:
+`performance` in `workflow/config/gate.json` holds the pass lines; every test below checks against them:
 | Goal | Start with | Why that number |
 |---|---|---|
 | `maxKb`: what a page downloads before it works, compressed (each page on its own: `pages`, [{ name, html, maxKb }]) | 250 KB | a mid-range phone on a slow 4G network shows it in about 3 seconds |

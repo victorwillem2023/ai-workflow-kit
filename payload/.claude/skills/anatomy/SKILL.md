@@ -21,7 +21,7 @@ Then stop: the full round below is for when the owner asks for it.
 
 ## 1. Which flow
 
-`npm run anatomy`: the flows, worst first (from the `seams` in `workflow/config.json`, the app map's kinds, or a kind the
+`npm run anatomy`: the flows, worst first (from the `seams` in `workflow/config/code.json`, the app map's kinds, or a kind the
 code asks about in several shared steps), each with its files, the shared steps that ask about it, rules written twice,
 look-alike functions, fixes in four weeks and its page (`docs/anatomy/<flow>.md`).
 

@@ -1,4 +1,4 @@
-// The project's named flows, read cheaply (no file is opened): the `seams` in workflow/config.json (`anatomy.flows` before 4.30) and the app map's kinds
+// The project's named flows, read cheaply (no file is opened): the `seams` in workflow/config/code.json (`anatomy.flows` before 4.30) and the app map's kinds
 // (lib/anatomy.mjs namedFlows), each with its code files and its page (docs/anatomy/<flow>.md). npm run anatomy reads the code
 // itself for its findings; npm run board -- --show only needs which flow a card lands in, so both get the flows from here.
 import { execFileSync } from 'node:child_process';

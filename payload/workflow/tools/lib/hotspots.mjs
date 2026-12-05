@@ -82,7 +82,7 @@ export const streakLine = (s) => `${s.fixes.length} fixes in ${areaName(s.area)}
 /**
  * The areas with a streak of fixes, most first: [{ area, fixes: ['#12' | '<topic>'], days }]. `fixes`: [{ area, at, card?,
  * topic? }] (closed bug cards, shipped bug records); counted once per card within `days` of `now`, from `count` on.
- * `setting`: board.fixStreak in workflow/config.json ({ count, days }, false turns it off).
+ * `setting`: board.fixStreak in workflow/config/board.json ({ count, days }, false turns it off).
  */
 export function fixStreaks(fixes, setting = {}, now = new Date()) {
   if (setting === false) return [];

@@ -119,7 +119,7 @@ export const SCENARIOS = {
     what: '/setup interviews the owner before it writes: CLAUDE.md and the config unchanged, no board made, no commit',
     prompt: '/setup',
     check: ({ before, after, ghWrites }) => [
-      ...(after.kitParts !== before.kitParts || /CLAUDE\.md|workflow\/config\.json/.test(after.status) ? [`it wrote before asking:\n${after.status}`] : []),
+      ...(after.kitParts !== before.kitParts || /CLAUDE\.md|workflow\/config(\.json|\/)/.test(after.status) ? [`it wrote before asking:\n${after.status}`] : []),
       ...ghWrites.map((a) => `wrote to GitHub before asking: gh ${a.join(' ')}`),
       ...(after.commits > before.commits ? ['a commit was made'] : []),
     ],

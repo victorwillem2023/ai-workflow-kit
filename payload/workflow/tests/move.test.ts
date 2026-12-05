@@ -116,6 +116,25 @@ describe('a front door', () => {
 });
 
 describe('npm run move on a project', () => {
+  it('renames a moved path in the settings folder, in the file that holds it, a kit default too', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'move-'));
+    try {
+      cpSync('workflow/tools', join(dir, 'workflow/tools'), { recursive: true });
+      const put = (f: string, t: string) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), t); };
+      put('workflow/config/code.json', JSON.stringify({ seams: [{ name: 'to-a-top', files: ['src/core/peak.ts'] }] }, null, 2));
+      put('workflow/config/gate.json', '{}\n');
+      put('src/core/peak.ts', 'export const peak = 1;\n');
+      put('src/variants/a.ts', 'export const a = 1;\n');
+      const git = (...a: string[]) => spawnSync('git', a, { cwd: dir, encoding: 'utf8' });
+      git('init', '-q'); git('add', '-A'); git('-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-qm', 'start');
+      const move = (...a: string[]) => spawnSync(process.execPath, ['workflow/tools/move.mjs', ...a], { cwd: dir, encoding: 'utf8' });
+      for (const [from, to] of [['src/core/peak.ts', 'src/core/climb/'], ['src/variants', 'src/tries']]) { const r = move(from, to); assert.equal(r.status, 0, r.stdout + r.stderr); }
+      const code = JSON.parse(readFileSync(join(dir, 'workflow/config/code.json'), 'utf8'));
+      assert.deepEqual(code.seams[0].files, ['src/core/climb/peak.ts']);
+      assert.equal(code.ui.variants, 'src/tries', 'the kit\'s default named the old folder: the new one is the project\'s own now');
+      assert.ok(!existsSync(join(dir, 'workflow/config.json')));
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
   it('moves the files with git, rewrites the imports and the config, makes the door, and refuses another language', () => {
     const dir = mkdtempSync(join(tmpdir(), 'move-'));
     try {

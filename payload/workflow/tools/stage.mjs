@@ -14,10 +14,11 @@ import { listCards } from './lib/board.mjs';
 import { shipping } from './lib/retro.mjs';
 import { BEFORE_DEPLOY, readRoadmap, stageNudges } from './lib/stage.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { ghRun } from './lib/gh.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return null; } };
 process.chdir(git('rev-parse', '--show-toplevel') ?? '.');
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const board = config.board;
 
 const enterAt = process.argv.indexOf('--enter');

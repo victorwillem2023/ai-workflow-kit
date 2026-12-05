@@ -58,7 +58,7 @@ are (its page opens by itself). Add nothing, read no card, and stop.
      a new card; say which are in progress.
    - **`you were on:`**: start your answer with it, in one line of plain words ("You were building #12 and #9 waits for you
      to try"). A card that waits to be tried is the first next step: trying it is quicker than starting another. More in
-     progress than `board.wip` in `workflow/config.json` (2 when not set): the next step is to finish or park those (the
+     progress than `board.wip` in `workflow/config/board.json` (2 when not set): the next step is to finish or park those (the
      board tidy-up), never a new card.
    - **`goal:`** (or `focus:` for a block of one area): the owner picked what the coming days are about. Say the line as it
      is, with its count ("A hike to a top: 14 of 26 on the app map done, 3 of 9 cards done"), and offer only the cards listed: the others wait on purpose. An
@@ -109,7 +109,7 @@ come first: a look back due, an empty roadmap, decisions waiting; then the card.
 > Needed from you: a number, or "not now".
 
 **On the answer, do not run it here**: a new chat gives the command its own model and none of this chat's reading. With
-`"orchestrator": "orca"` (`session` in `workflow/config.json`), open it for them: `node workflow/scripts/session.mjs --chat
+`"orchestrator": "orca"` (`session` in `workflow/config/sessions.json`), open it for them: `node workflow/scripts/session.mjs --chat
 "<command>"`, then say "It is open in a new Orca terminal of the main folder." Otherwise, or when Orca did not start it, say:
 "Start it in a new chat (so it begins clean, on the right model): type `<command>`". "1" or a card's number is enough of an
 answer; "Not now" ends it.

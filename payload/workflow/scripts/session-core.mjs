@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkPackages, checkShortcuts, describeMissing } from './packages.mjs';
 import { dataCopyOf, stopMessage, stopSessionServer } from './session-stop.mjs'; import { SIGNOFFS } from '../tools/lib/signoff.mjs'; import { folderEnv } from '../tools/lib/folderenv.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs';
 import { ghRun } from '../tools/lib/gh.mjs'; import { changedSince, shipPassOf } from '../tools/lib/shippass.mjs';
+import { readConfig } from '../tools/lib/config.mjs';
 
 export const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
@@ -21,9 +22,9 @@ export const here = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 /** The first worktree git lists is the main folder, wherever this runs from. */
 export const main = resolve(git(here, 'worktree', 'list', '--porcelain').split('\n')[0].replace(/^worktree /, '').trim());
 
-/** Project settings: the "session" block of workflow/config.json (prefix of the session folders, ports, extra .env lines). */
+/** Project settings: the "session" block of workflow/config/sessions.json (prefix of the session folders, ports, extra .env lines). */
 export const sessionCfg = (() => {
-  try { return JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8')).session ?? {}; } catch { return {}; }
+  try { return readConfig(main).session ?? {}; } catch { return {}; }
 })();
 
 export const PREFIX = sessionCfg.prefix ?? basename(main);
@@ -107,8 +108,8 @@ export { ghRun };
 export async function onBoard(what, fn) {
   try {
     const lib = await import(pathToFileURL(join(main, 'workflow', 'tools', 'lib', 'board.mjs')).href);
-    const board = JSON.parse(readFileSync(join(main, 'workflow/config.json'), 'utf8')).board;
-    if (!board) throw new Error('workflow/config.json has no "board" block.');
+    const board = readConfig(main).board;
+    if (!board) throw new Error('workflow/config/board.json has no "board" block.');
     fn(lib, board, ghRun);
   } catch (e) {
     console.log(`Board warning: ${(e.message ?? String(e)).split('\n')[0]} ${what} by hand on the board.`);
@@ -172,7 +173,7 @@ const hasRequests = (dir) => existsSync(join(dir, REQUESTS.script));
  */
 export function mapPages(dir) {
   let map = {};
-  try { map = JSON.parse(readFileSync(join(dir, 'workflow/config.json'), 'utf8')).map ?? {}; } catch { /* the defaults */ }
+  try { map = readConfig(dir).map ?? {}; } catch { /* the defaults */ }
   return [map.out ?? 'docs/MAP.md', 'docs/README.md', map.infraOut ?? 'docs/run/INFRA-MAP.md', ...(hasRequests(dir) ? [REQUESTS.out] : [])];
 }
 

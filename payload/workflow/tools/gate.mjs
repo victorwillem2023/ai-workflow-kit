@@ -17,7 +17,7 @@
 //   --base <ref>  compare with this commit instead of the merge-base with origin/main
 //   --only <files> one builder of several: the type errors in these files only, and the tests that reach them (lib/only.mjs)
 //   --ship        what /ship runs (the phase says how much); a pass is recorded, and a second --ship on the same files stops at once
-// Project settings live in workflow/config.json; nothing here knows about the project.
+// Project settings live in workflow/config/; nothing here knows about the project.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import './lib/frommain.mjs'; // a session folder with an older kit than the main folder's: the main folder's copy runs instead (lib/frommain.mjs)
 import { checkPackages, describeMissing, packagesFix } from '../../workflow/scripts/packages.mjs';
@@ -56,12 +56,13 @@ import { dueChecks, missingPartners } from './lib/checks.mjs';
 import { secretsIn, envFiles } from './lib/secrets.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels } from './lib/levels.mjs';
 import { appsOf, onPhone, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
+import { configFrom, isConfigFile, readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
 // the folder's .env decides, never a PORT or data folder left set in the shell: the tests and checks started below go by it (lib/folderenv.mjs)
 if (!process.env.CI) useFolderEnv(root);
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 // (a --base git does not have, such as the commit before a forced push on GitHub, is left out and said: the usual base is used)
@@ -224,7 +225,7 @@ if (flag('--update-baseline')) {
     next.ratchets = counts;
   }
   if (shapes) {
-    if (shapes.missing.length) { console.log('baseline not written: these shapes entries name no file or type the gate reads (fix them in workflow/config.json): ' + shapes.missing.join(', ')); process.exit(1); }
+    if (shapes.missing.length) { console.log('baseline not written: these shapes entries name no file or type the gate reads (fix them in workflow/config/rules.json): ' + shapes.missing.join(', ')); process.exit(1); }
     const up = grownShapes(shapes.counts, baseline.shapes);
     if (up.length && !reason) { console.log('baseline not written: these shared types gained optional fields (give the kind its own type, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
     next.shapes = shapes.counts;
@@ -258,7 +259,7 @@ if (flag('--update-baseline')) {
   }
   if (config.quality?.command) {
     // the score now becomes the number that may not drop; a lower one needs a reason, like a file that grew
-    // the command comes from workflow/config.json, the project's own file, never from outside input
+    // the command comes from workflow/config/, the project's own file, never from outside input
     // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
     const score = parseScore(spawnSync(config.quality.command, { shell: true, encoding: 'utf8', maxBuffer: 256 << 20 }).stdout ?? '', config.quality.pattern);
     if (score && baseline.quality?.pass != null && score.pass < baseline.quality.pass && !reason) { console.log(`baseline not written: the quality score dropped ${baseline.quality.pass} -> ${score.pass} (fix the cases, or --allow-growth "<reason>")`); process.exit(1); }
@@ -326,10 +327,11 @@ function adviceOnly() {
 if (flag('--advice')) adviceOnly();
 
 const changed = changedFiles();
-// workflow/config.json changed only in the gate's own settings (lib/testplan.mjs GATE_SETTINGS): the checks read the new
-// values, and no test is picked for it (neither the kit's tests nor, for a file no test names, the whole suite)
-const gateSettings = changed.includes('workflow/config.json') ? gateOnlySettings(gitOk('show', `${base}:workflow/config.json`), readFileSync('workflow/config.json', 'utf8')) : null;
-const forTests = gateSettings ? changed.filter((f) => f !== 'workflow/config.json') : changed;
+// the settings (workflow/config/, lib/config.mjs) changed only in the gate's own (lib/testplan.mjs GATE_SETTINGS): the checks read
+// the new values, and no test is picked for it (neither the kit's tests nor, for a file no test names, the whole suite)
+const settingsBefore = () => { try { const was = configFrom((p) => gitOk('show', `${base}:${p}`)); return Object.keys(was).length ? JSON.stringify(was) : null; } catch { return null; } };
+const gateSettings = changed.some(isConfigFile) ? gateOnlySettings(settingsBefore(), JSON.stringify(config)) : null;
+const forTests = gateSettings ? changed.filter((f) => !isConfigFile(f)) : changed;
 // "reach": "direct" in workflow/levels.json: only the tests that import a changed file themselves (never for the whole suite)
 const reach = affectedTests(graph, forTests, { isTest, ignore: config.ignoreChanged, isCode, naming: config.testsNaming, depth: levels.reach === 'direct' && !wholeSuite ? 1 : Infinity });
 // a language whose tests the gate cannot pick by file (`testPicking: false`): the whole suite, unless only docs changed
@@ -380,7 +382,7 @@ let suiteSeconds = 0;
 const testPaths = recordPaths(gitOk); // what passed here, the flaky list, the gates running tests now (lib/testrun.mjs)
 const tail = (text) => text.trim().split('\n').slice(-config.failTailLines).join('\n');
 function run(cmd, cwd, env) {
-  // the commands come from workflow/config.json, the project's own file, never from outside input
+  // the commands come from workflow/config/, the project's own file, never from outside input
   // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
   const r = spawnSync(cmd, { shell: true, encoding: 'utf8', maxBuffer: 256 << 20, ...(cwd ? { cwd } : {}), ...(env ? { env: { ...process.env, ...env } } : {}) });
   return { ok: r.status === 0, out: (r.stdout ?? '') + (r.stderr ?? '') };
@@ -411,14 +413,14 @@ const steps = [
   }],
   seamCounts && ['seams', () => {
     const twice = sharedNames(config.seams);
-    if (twice.length) return { ok: false, out: twice.map((n) => `two seams are named "${n}" in workflow/config.json: one seam per kind of thing, so put their files and values in one`).join('\n') };
+    if (twice.length) return { ok: false, out: twice.map((n) => `two seams are named "${n}" in workflow/config/code.json: one seam per kind of thing, so put their files and values in one`).join('\n') };
     const up = risen(seamCounts, baseline.seams);
     if (up.length) return { ok: false, out: up.map((x) => `${x.name}: asked about ${x.now} times outside its kinds' own files, the baseline is ${x.was}. Put what differs in the kind's own file`).join('\n') };
     const fresh = Object.keys(seamCounts).filter((n) => !(n in (baseline.seams ?? {})));
     return { ok: true, note: Object.entries(seamCounts).map(([k, n]) => `${k} ${n}`).join(', ') + (fresh.length ? ` (no baseline yet for ${fresh.join(', ')}: npm run gate -- --update-baseline)` : '') };
   }],
   shapes && ['shapes', () => {
-    if (shapes.missing.length) return { ok: false, out: shapes.missing.map((e) => `shapes: ${e} names no file or type the gate reads: fix the entry in workflow/config.json`).join('\n') };
+    if (shapes.missing.length) return { ok: false, out: shapes.missing.map((e) => `shapes: ${e} names no file or type the gate reads: fix the entry in workflow/config/rules.json`).join('\n') };
     if (!baseline.shapes) return { ok: true, note: `${Object.keys(shapes.counts).length} types, no baseline yet: npm run gate -- --update-baseline` };
     const up = grownShapes(shapes.counts, baseline.shapes);
     if (up.length) return { ok: false, out: up.map((x) => `${x.name} has ${x.now} optional fields, the baseline is ${x.was}. A field only one kind fills belongs to that kind's type`).join('\n') };
@@ -471,7 +473,7 @@ const steps = [
   }],
   naming && ['naming', () => {
     const fresh = naming.filter((n) => !(baseline.naming ?? []).includes(n.key));
-    if (fresh.length) return { ok: false, out: `${fresh.map((n) => n.line).join('\n')}\nRename it to follow docs/CONVENTIONS.md (the rules are "naming" in workflow/config.json).` };
+    if (fresh.length) return { ok: false, out: `${fresh.map((n) => n.line).join('\n')}\nRename it to follow docs/CONVENTIONS.md (the rules are "naming" in workflow/config/rules.json).` };
     return { ok: true, note: `${naming.length} known` };
   }],
   copies && ['copies', () => {

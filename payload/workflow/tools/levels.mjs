@@ -8,9 +8,10 @@ import './lib/nowindow.mjs'; // no console window per child process on Windows (
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { FILE, fromWords, levelOf, loosenedLine, needs, QUALITY, readLevels, SAFETY } from './lib/levels.mjs';
+import { readConfig } from './lib/config.mjs';
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
-const config = existsSync('workflow/config.json') ? JSON.parse(readFileSync('workflow/config.json', 'utf8')) : {};
+const config = readConfig();
 const own = (config.checks ?? []).map((c) => c.name);
 const levels = readLevels(existsSync(FILE) ? readFileSync(FILE, 'utf8') : null, own);
 if (levels.problems.length) { console.log(levels.problems.join('\n')); process.exit(1); }

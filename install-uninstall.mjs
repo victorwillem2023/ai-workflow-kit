@@ -83,7 +83,7 @@ export function uninstall({ target, kit }) {
   remove(target, markFile);
   removed.push('workflow/record');
   spawnSync('git', ['-C', target, 'config', '--unset', 'workflow.kit'], { stdio: 'ignore' });
-  const left = ['workflow/config.json', 'docs', 'workflow/specs', 'opencode.jsonc', 'renovate.json', '.github/dependabot.yml'].filter((f) => existsSync(join(target, f)));
+  const left = ['workflow/config', 'workflow/config.json', 'docs', 'workflow/specs', 'opencode.jsonc', 'renovate.json', '.github/dependabot.yml'].filter((f) => existsSync(join(target, f)));
   return [
     `The kit is out of ${target}: ${removed.length} of its files removed, as it wrote them.`,
     ...cleaned.map((l) => `  ${l}`),

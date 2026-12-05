@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The restore drill: proves the backups can be used. Restores the latest backup into a new, empty folder, starts the app on it,
 // asks it the health address and a few read-only paths, stops it, and writes the date and the timings into docs/run/RECOVERY.md
-// (the weekly SecOps report flags a drill older than 3 months). Settings: recovery.drill in workflow/config.json:
+// (the weekly SecOps report flags a drill older than 3 months). Settings: recovery.drill in workflow/config/project.json:
 //   { "restore": "<command that restores the latest backup into {dir}>", "start": "<command that starts the app on the data in
 //     {dir}, listening on {port}>", "port": 8799, "paths": ["/health"], "waitSeconds": 120, "pingEnv": "<name of an env var
 //     holding a dead man's switch URL, e.g. Healthchecks.io>" }
@@ -13,12 +13,13 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { drillRow } from './lib/drill.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const stop = (line) => { console.log(line); process.exit(1); };
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
-const cfg = JSON.parse(readFileSync('workflow/config.json', 'utf8')).recovery?.drill;
-if (!cfg?.restore || !cfg?.start) stop('Not set up yet: put "recovery": { "drill": { "restore": ..., "start": ... } } in workflow/config.json (the header of workflow/tools/drill.mjs says how; /launch sets it up).');
+const cfg = readConfig().recovery?.drill;
+if (!cfg?.restore || !cfg?.start) stop('Not set up yet: put "recovery": { "drill": { "restore": ..., "start": ... } } in workflow/config/project.json (the header of workflow/tools/drill.mjs says how; /launch sets it up).');
 const port = cfg.port ?? 8799;
 const dir = mkdtempSync(join(tmpdir(), 'restore-drill-'));
 const fill = (c) => c.replaceAll('{dir}', dir).replaceAll('{port}', String(port));
@@ -28,7 +29,7 @@ let app;
 try {
   console.log(`Restoring the latest backup into ${dir}...`);
   const t0 = Date.now();
-  // recovery.drill.restore and .start come from workflow/config.json, the project's own file, never from outside input
+  // recovery.drill.restore and .start come from workflow/config/project.json, the project's own file, never from outside input
   // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
   if (spawnSync(fill(cfg.restore), { shell: true, stdio: 'inherit' }).status !== 0) throw new Error('the restore command failed');
   const restoreSeconds = seconds(t0);

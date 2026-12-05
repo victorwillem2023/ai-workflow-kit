@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // The numbers that say whether the code is staying healthy, in one screen: npm run health. Reads the same settings as the
-// gate (workflow/config.json) and changes nothing. A number going the wrong way between two runs is a card.
+// gate (workflow/config/) and changes nothing. A number going the wrong way between two runs is a card.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -17,9 +17,10 @@ import { readSkips, recentSkips } from './lib/stepskip.mjs';
 import { hookProblem } from './lib/hookcheck.mjs';
 import { codeHotspots } from './lib/codestate.mjs';
 import { hotspotLines } from './lib/hotspots.mjs';
+import { readConfig } from './lib/config.mjs';
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const baseline = existsSync(config.baseline) ? JSON.parse(readFileSync(config.baseline, 'utf8')) : {};
 const isCode = codeTest(config);
 const inSize = (f) => matchesAny(f, config.size.include) && !matchesAny(f, ['tools/**']);

@@ -115,7 +115,7 @@ export function restack(topic, oldTip) {
 }
 
 /**
- * For a project whose notes go in with the feature (`commits.notes: "with-feature"` in workflow/config.json, a project that allows
+ * For a project whose notes go in with the feature (`commits.notes: "with-feature"` in workflow/config/project.json, a project that allows
  * no commit of docs alone): the docs and settings left in the main folder move into the session folder, at the same paths, and the
  * main folder is put back as it was, so they are part of the feature's one commit. Code among them is refused, and so is a file
  * the session changed itself (it would be overwritten).

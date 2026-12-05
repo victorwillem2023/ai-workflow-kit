@@ -11,12 +11,13 @@ import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { ruleset, verdict, hookText, repoName } from './lib/protect.mjs';
 import { ghRun } from './lib/gh.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const args = process.argv.slice(2);
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 // the hooks folder is shared by every session folder of this repository
 const hook = join(resolve(root, execFileSync('git', ['rev-parse', '--git-common-dir'], { cwd: root, encoding: 'utf8' }).trim()), 'hooks', 'pre-push');
-const flow = (() => { try { return JSON.parse(readFileSync(join(root, 'workflow/config.json'), 'utf8')).session?.flow; } catch { return undefined; } })();
+const flow = (() => { try { return readConfig(root).session?.flow; } catch { return undefined; } })();
 const ours = () => existsSync(hook) && readFileSync(hook, 'utf8').includes('workflow/tools/protect.mjs');
 const gh = (a, input) => ghRun(a, input); // lib/gh.mjs: no shell, gh's Windows place, WORKFLOW_GH in tests
 
@@ -28,7 +29,7 @@ function local() {
 }
 
 function github(check) {
-  const { board } = JSON.parse(readFileSync(join(root, 'workflow/config.json'), 'utf8'));
+  const { board } = readConfig(root);
   const path = `repos/${repoName(board)}/rulesets`;
   const list = gh(['api', path]);
   if (list.error) return 'GitHub: not set. gh is not installed (https://cli.github.com), then: gh auth login';

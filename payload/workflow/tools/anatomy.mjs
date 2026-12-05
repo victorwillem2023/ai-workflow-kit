@@ -6,7 +6,7 @@
 //   npm run anatomy -- --short <flow | file | area>   the short round of a step back: the flow's page, what keeps coming back, the last five ships
 //   npm run anatomy -- --seams         the seams to propose: each kind the code asks about in three or more shared steps that no seam names yet
 //   npm run anatomy -- --json          the same as data
-// Flows: the `seams` in workflow/config.json (lib/seams.mjs) and `anatomy.flows`, ({ "<flow>": { "files": ["<glob>"], "values": ["<kind>"], "flags": ["<property>"] } }), else the app
+// Flows: the `seams` in workflow/config/code.json (lib/seams.mjs) and `anatomy.flows`, ({ "<flow>": { "files": ["<glob>"], "values": ["<kind>"], "flags": ["<property>"] } }), else the app
 // map's kinds; and always each kind the code asks about (`shape === 'summit'` in several files). Pages: docs/anatomy/<flow>.md (/anatomy writes them).
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
@@ -19,12 +19,13 @@ import { shippedRecords } from './lib/codestate.mjs';
 import { anatomyTable, codeKinds, comparisons, fixesPerFlow, flagsOf, flowDetail, pageSkeleton, pageStates, scoreFlows, shortLines, slug } from './lib/anatomy.mjs';
 import { lookAlikes, repeatedRules } from './lib/likeness.mjs';
 import { proposeSeams } from './lib/seams.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
 const argv = process.argv.slice(2);
 const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 
 // the short round reads no code: the flows, the page and the records are enough, so it answers at once
 if (argv.includes('--short')) {

@@ -1,4 +1,4 @@
-// The one file that calls a language model (`ai.wrapper` in workflow/config.json; the gate's *ai* check fails a model call
+// The one file that calls a language model (`ai.wrapper` in workflow/config/security.json; the gate's *ai* check fails a model call
 // anywhere else). It holds the guards of workflow/guides/AI-SECURITY.md: a spend cap per month and per user per day (reserved
 // before the call, so calls at the same moment cannot pass it together), a rate limit per user, limits on input and output, a
 // timeout with retries and back-off, untrusted text passed as marked data, a canary that shows when the instructions leak, an answer checked against a

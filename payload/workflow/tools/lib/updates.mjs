@@ -3,7 +3,7 @@
 //   take   a small update (a fix or a new feature, same major version) whose checks passed
 //   look   a new major version (or a 0.x minor, which may break as much), or checks that failed or still run
 //   hold   an update that clashes with a decision: type definitions for a newer Node than the app runs on, or a library the
-//          config holds (`updates.hold` in workflow/config.json: { "<library>": "<why>" }); stop it at the source
+//          config holds (`updates.hold` in workflow/config/security.json: { "<library>": "<why>" }); stop it at the source
 //          (an ignore entry in .github/dependabot.yml, holdSnippet) so the same pull request does not come back every week
 
 const ORDER = { take: 0, look: 1, hold: 2 };
@@ -73,7 +73,7 @@ export function runtimeNode({ pkg, dockerfile, nvmrc, toolVersions } = {}) {
 
 /** The verdict on one library's update: { verdict, why }. */
 export function judge(u, { checks = 'none', node = null, hold = {}, tools = new Set() } = {}) {
-  if (hold[u.name]) return { verdict: 'hold', why: `held in workflow/config.json: ${hold[u.name]}` };
+  if (hold[u.name]) return { verdict: 'hold', why: `held in workflow/config/security.json: ${hold[u.name]}` };
   const step = bump(u.from, u.to);
   // green checks do not prove these: the gate never runs the tool images (helm, k6, the scanners), and Node is what everything runs on
   if (tools.has(u.name)) return { verdict: 'look', why: 'a tool your checks do not run: try it once before taking it' };

@@ -14,7 +14,7 @@ the code notes, the guide and architecture, setup and conventions) are in the sk
 ## When the ui module is **not** installed
 
 There is no `src/web/CLAUDE.md`. Take the *UI style* section, the board and picture lines and the `docs/design` paths out of
-`CLAUDE.md`, and the `ui` type out of `workflow/config.json`.
+`CLAUDE.md`, and the `ui` type out of `board.types` in `workflow/config/board.json`.
 
 ## When the map module is installed
 
@@ -39,7 +39,7 @@ The first lines of `docs/SECURITY.md`: how to share a link safely, from answer 3
 
 ## Checks that follow from the stack
 
-In `workflow/config.json` (`workflow/tools/README.md`, *What it checks*):
+In `workflow/config/` (`workflow/tools/README.md`, *What it checks*):
 - **With a database**: `together` keeps the table and its migration in one change:
   `{ "name": "migration", "when": ["<the schema file>"], "needs": ["<the migrations folder>/**"] }`.
 - **With screens**: the `e2e` entry of `stack.md` part 7 in `checks` (required: a smoke test and an accessibility scan per main

@@ -1,5 +1,5 @@
 // The naming check: names follow the project's conventions, so a reader (or an agent) finds things where the name says.
-// `naming` in workflow/config.json:
+// `naming` in workflow/config/rules.json:
 //   "files":   [{ "glob": "src/**/*.ts", "style": "kebab", "except": ["main.ts"] }, ...]   a file's name, before its first dot
 //   "exports": ["src/**/*.ts", "src/**/*.tsx"]   what TypeScript and JavaScript files export: functions and values in camelCase
 //              (a constant may be UPPER_CASE), classes, types, interfaces and enums in PascalCase, and in a .tsx file a

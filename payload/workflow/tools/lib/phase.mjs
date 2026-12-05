@@ -8,7 +8,7 @@ import { PHASES } from './levels.mjs';
 
 /** The facts, each with the phase it calls for and the words that say it. */
 export const FACTS = [
-  { id: 'reachable', phase: 'pilot', says: 'other people can open it (an address in deploy, workflow/config.json)' },
+  { id: 'reachable', phase: 'pilot', says: 'other people can open it (an address in deploy, workflow/config/project.json)' },
   { id: 'personal', phase: 'pilot', says: 'it keeps other people\'s personal data (docs/company/PRIVACY.md, or its rule in "together")' },
   { id: 'money', phase: 'production', says: 'it takes money (a payment package among the dependencies)' },
   { id: 'relied', phase: 'production', says: 'it has a production address people rely on (deploy.environments.production, or a launch decision record)' },
@@ -69,7 +69,7 @@ export function needsFor(phase, has) {
     ['security', ['pilot', 'production'], !has.securityDoc, 'what is protected and what is open (docs/SECURITY.md, the security module)'],
     ['walks', ['pilot', 'production'], !has.criticalWalk, 'a walk through each path people cannot do without, marked "critical": true (tests/smoke/<name>.json): the gate then walks them on the dev server and the built app'],
     ['backups', ['production'], !has.drill, 'backups that were restored once: a restore drill on record (npm run drill, docs/run/RECOVERY.md)'],
-    ['rollback', ['production'], !has.rollback, 'a way back: deploy.rollback (or the production environment\'s) in workflow/config.json'],
+    ['rollback', ['production'], !has.rollback, 'a way back: deploy.rollback (or the production environment\'s) in workflow/config/project.json'],
     ['monitoring', ['production'], !has.monitoring, 'who hears about it when it breaks, and how (docs/run/MONITORING.md)'],
     ['scan', ['production'], !has.secops, 'the weekly security scan (.github/workflows/secops.yml, /secops)'],
     ['run', ['production'], !has.runDocs, 'where and how it runs (docs/run/, /launch)'],

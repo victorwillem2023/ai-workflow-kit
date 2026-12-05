@@ -1,14 +1,14 @@
 // Tests never reach the network: loaded before every test run (`node --import ./workflow/tools/lib/testnet.mjs --test ...`).
 // A connection to another computer is refused, and so is one to this computer's dev servers (the main folder's port and the
-// session ports in workflow/config.json) unless the test itself listens there: a stand-in browser whose page is
+// session ports in workflow/config/sessions.json) unless the test itself listens there: a stand-in browser whose page is
 // http://127.0.0.1:8787/ once loaded a help video from the main folder's running server, and nothing noticed. The socket fails
 // at once, and the test file fails at its end, naming each address it reached. A server a test starts (in its own process or
 // a child it spawns) on any other port of this computer is fine. A test that must reach a real address (rare: an end-to-end
 // run against a staging site) names it in WORKFLOW_TEST_NETWORK ("host:port,host:port").
 import net from 'node:net';
-import { existsSync, readFileSync } from 'node:fs';
+import { readConfig } from './config.mjs';
 
-const session = (() => { try { return existsSync('workflow/config.json') ? JSON.parse(readFileSync('workflow/config.json', 'utf8')).session ?? {} : {}; } catch { return {}; } })();
+const session = (() => { try { return readConfig().session ?? {}; } catch { return {}; } })();
 const mainPort = Number(session.mainPort ?? 8787);
 const firstPort = Number(session.firstPort ?? 8788);
 /** The dev servers' ports: the main folder's and the sessions' (8788 to 8999 by default). */

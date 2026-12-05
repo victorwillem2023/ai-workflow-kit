@@ -62,7 +62,7 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
 ## Layout rules
 - `src/core`: pure logic, no I/O, <must also run in the browser>.
 - `src/<io layer>`: all network and disk I/O.
-- <the other layers, one line each, and the direction they may import. The same rules go in `workflow/config.json` under `boundaries`: the gate enforces them.>
+- <the other layers, one line each, and the direction they may import. The same rules go in `workflow/config/rules.json` under `boundaries`: the gate enforces them.>
 - Tests: `{{TESTS}}`, <runner>. Fakes for every outside service; never hit the network in tests.{{TEST_TIPS}}
 
 <!-- kit:code-structure -->
@@ -70,7 +70,7 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
 <!-- generated: phase -->
 <!-- /generated -->
 
-1. A new feature implements a seam (a kind's own file; `seams` in `workflow/config.json`), or makes the seam first; else it
+1. A new feature implements a seam (a kind's own file; `seams` in `workflow/config/code.json`), or makes the seam first; else it
    gets its own file, named after it. Never add a feature's logic to a file in `workflow/tools/baseline.json`
    (pass-through lines are not counted; `size.allowance` gives a few a card): the gate says so if one grows.
 2. Split by responsibility, not to hit a number: 300 lines is a sign to look, 400 the gate's limit for a new file. A split

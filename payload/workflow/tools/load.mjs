@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Load testing with k6 (Grafana's open-source load tester), run in Docker so nothing is installed: the kind of test, the
-// address and the goals come from `performance` in workflow/config.json; the verdict is a few plain lines, and it fails when
+// address and the goals come from `performance` in workflow/config/gate.json; the verdict is a few plain lines, and it fails when
 // the goals are not met. Never against production unless the owner planned it: use the dev server or staging, made-up data.
 //   npm run load -- smoke | load | stress | spike | soak   [--url <address>]   [--script-only]
 //   (--script-only prints the k6 script to keep and change by hand in load/, which then wins over the made one)
@@ -11,11 +11,12 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { KINDS, k6Script, readSummary } from './lib/load.mjs';
 import { isProduction } from './lib/production.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const K6 = 'grafana/k6:1.0.0'; // renovate: docker
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const args = process.argv.slice(2);
 const kind = args.find((a) => KINDS[a]);
 if (!kind) { console.log(`usage: npm run load -- <kind> [--url <address>]\n${Object.entries(KINDS).map(([k, v]) => `  ${k.padEnd(7)} ${v}`).join('\n')}`); process.exit(1); }

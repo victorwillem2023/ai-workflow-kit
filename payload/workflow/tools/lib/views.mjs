@@ -1,4 +1,4 @@
-// One state, every view (no I/O here; the gate's *views* check, `views` in workflow/config.json): when the computer and the phone
+// One state, every view (no I/O here; the gate's *views* check, `views` in workflow/config/rules.json): when the computer and the phone
 // draw the same state (what the app says back: its notes, missed stops, tips, questions, problems), every field of it is read
 // by every view, or is listed as one view's with a one-line reason. A field added for one screen and forgotten on the other is
 // found when it is added, not when someone opens the other screen and the work is built a second time.

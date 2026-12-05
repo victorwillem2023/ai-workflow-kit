@@ -7,6 +7,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { readConfig } from '../payload/workflow/tools/lib/config.mjs';
 
 export const OLD_TAG = 'v2.8.5';
 
@@ -100,6 +101,6 @@ export function ownWorkLost(dir) {
   // the kit's sections the project never touched are the kit's now, with their markers
   for (const part of ['how-we-work', 'docs-before-memory']) if (!claude.includes(`<!-- kit:${part} -->`)) lost.push(`CLAUDE.md: the kit's ${part} was not brought up to date`);
   if (!existsSync(join(dir, 'notes', 'ROUTES.md'))) lost.push('notes/ROUTES.md');
-  if (!JSON.parse(readFileSync(join(dir, 'workflow/config.json'), 'utf8')).house) lost.push('workflow/config.json: house');
+  if (!readConfig(dir).house) lost.push('workflow/config/project.json: house');
   return lost;
 }

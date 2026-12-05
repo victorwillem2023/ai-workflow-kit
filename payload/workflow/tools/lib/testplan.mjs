@@ -36,13 +36,13 @@ export function testPlan({ whole, unknown, reached, allTests, changed, forced, m
   return { mode: 'files', files: picked, whole: false, note: `${picked.length} test files${left}` };
 }
 
-// the settings in workflow/config.json that only say how strict the gate's own checks are: no test reads them, so a change to
+// the settings in workflow/config/ that only say how strict the gate's own checks are: no test reads them, so a change to
 // them alone runs no test (it ran the kit's tests and, with no test naming the file, the whole suite)
 export const GATE_SETTINGS = ['size', 'functions', 'untested', 'width', 'budget', 'testSeconds', 'scope', 'copies', 'naming',
   'ratchets', 'failTailLines', 'boundaries', 'docs', 'ignoreChanged'];
 
 /**
- * The top-level settings that differ between two texts of workflow/config.json, when every one of them is a gate setting
+ * The top-level settings that differ between two texts of workflow/config/, when every one of them is a gate setting
  * (`keys`): those keys, sorted; null when another setting changed too, nothing changed, or a text is missing or not JSON.
  */
 export function gateOnlySettings(before, after, keys = GATE_SETTINGS) {

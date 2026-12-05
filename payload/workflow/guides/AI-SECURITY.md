@@ -6,7 +6,7 @@ around it, never in the prompt alone. The gate's *ai* check holds the first rule
 cases. The list follows the OWASP Top 10 for LLM Applications (2025). Read by the section.
 
 ## The one file
-Every call to a model goes through one file, the wrapper (`ai.wrapper` in `workflow/config.json`; the gate fails a model SDK
+Every call to a model goes through one file, the wrapper (`ai.wrapper` in `workflow/config/security.json`; the gate fails a model SDK
 or API used anywhere else, and any use with no wrapper named). That file holds:
 - the **model and its settings** (one place to change them; the cheapest model until the cases say otherwise), its **prices**
   from the provider's page (settings, never written in code), and the **spend cap**: a monthly budget, a limit per user per

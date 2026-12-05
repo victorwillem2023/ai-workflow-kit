@@ -41,6 +41,6 @@ that comes later, with `/launch`, when the first card needs it (`workflow/guides
 
 ## Personal data
 - `docs/company/PRIVACY.md` lists every kind of personal data: what, why, how long, where, who else sees it. A change to the tables
-  changes that page in the same commit (`together` in `workflow/config.json`).
+  changes that page in the same commit (`together` in `workflow/config/rules.json`).
 - Each person can get everything stored about them, and have it deleted. Build both with the first table that holds personal
   data, not later.

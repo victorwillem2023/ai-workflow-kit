@@ -88,7 +88,7 @@ export function contractsOf(graph, seams = [], isTest = () => false) {
     let entry = null;
     if (named) {
       entry = bySeam.get(named);
-      if (!entry) problems.push(`names the seam "${named}", which workflow/config.json does not have (${[...bySeam.keys()].join(', ') || 'no seams yet'})`);
+      if (!entry) problems.push(`names the seam "${named}", which workflow/config/code.json does not have (${[...bySeam.keys()].join(', ') || 'no seams yet'})`);
     } else {
       const hit = [...bySeam.values()].filter((e) => (e.seam.interface && reach.has(e.seam.interface)) || e.kinds.some((k) => k.files.some((f) => reach.has(f))));
       if (hit.length === 1) entry = hit[0];

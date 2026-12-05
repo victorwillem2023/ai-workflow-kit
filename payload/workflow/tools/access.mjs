@@ -9,9 +9,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { accessReport, compareAccess, parseAccess } from './lib/access.mjs';
 import { ghRun } from './lib/gh.mjs';
+import { readConfig } from './lib/config.mjs';
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
-const config = JSON.parse(readFileSync('workflow/config.json', 'utf8'));
+const config = readConfig();
 const repo = String(config.board?.repo ?? '').includes('/') ? config.board.repo : `${config.board?.owner}/${config.board?.repo}`;
 const args = process.argv.slice(2);
 const FILE = 'docs/company/ACCESS.md';

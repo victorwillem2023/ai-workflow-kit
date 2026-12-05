@@ -22,6 +22,7 @@ import { watchPage } from './lib/pagewatch.mjs';
 import { startApp } from './lib/startapp.mjs';
 import { criticalOn, mainScreenShown, overlapLines, prefixClaims } from './lib/starts.mjs';
 import { hasWeb, surfacesOf, widthsOf } from './lib/surfaces.mjs';
+import { readConfig } from './lib/config.mjs';
 
 const CODE = /\.(?:[mc]?[jt]sx?|py|go|rs)$/;
 const TEST = /(?:^|\/)(?:tests?|__tests__)\/|\.(?:test|spec)\.[^/]+$/;
@@ -66,9 +67,9 @@ function serversOf(config, noBuild) {
   const servers = [];
   const notes = [];
   if (dev) servers.push({ name: 'the dev server', label: 'dev', command: dev, build: false });
-  else notes.push('the dev server: not checked, there is no "dev" script ("starts.dev" in workflow/config.json names another command)');
+  else notes.push('the dev server: not checked, there is no "dev" script ("starts.dev" in workflow/config/gate.json names another command)');
   if (built) servers.push({ name: 'the built app', label: 'built', command: built, env, build: !noBuild && Boolean(scripts.build) });
-  else notes.push('the built app: not checked, nothing starts it (a "start" script, or "starts.built" in workflow/config.json)');
+  else notes.push('the built app: not checked, nothing starts it (a "start" script, or "starts.built" in workflow/config/gate.json)');
   return { servers, notes };
 }
 
@@ -115,7 +116,7 @@ async function walkWatched(openBrowser, wm, base, w) {
 async function main(args) {
   const flag = (f) => args.includes(f);
   try { process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()); } catch { /* not in git: here */ }
-  const config = existsSync('workflow/config.json') ? JSON.parse(readFileSync('workflow/config.json', 'utf8')) : {};
+  const config = readConfig();
   const levels = readLevels(existsSync(FILE) ? readFileSync(FILE, 'utf8') : null, (config.checks ?? []).map((c) => c.name));
   const failed = routeOverlaps(config);
   for (const l of failed) console.log(`starts: ${l}`);
@@ -136,7 +137,7 @@ async function main(args) {
     const say = (why) => { bad++; console.log(`starts FAILED on ${server.name}${server.command ? ` (${server.command})` : ''}: ${why}`); };
     if (server.build) { const b = buildApp(); if (!b.ok && !b.none) { say(`the build failed\n${b.tail}`); continue; } }
     let app;
-    try { app = server.url ? { base: server.url, stop: () => {} } : await startApp(server.command, { env: server.env ?? {}, named: server.name }); } catch (e) { say(`${e.message}: it must listen on the port PORT names (or takes it as {port}: vite --port {port}), or "starts.${server.label}" in workflow/config.json names a command that does`); continue; }
+    try { app = server.url ? { base: server.url, stop: () => {} } : await startApp(server.command, { env: server.env ?? {}, named: server.name }); } catch (e) { say(`${e.message}: it must listen on the port PORT names (or takes it as {port}: vite --port {port}), or "starts.${server.label}" in workflow/config/gate.json names a command that does`); continue; }
     try {
       const found = await openFirst(openBrowser, app.base, { ...page, label: server.label });
       if (found.length) say(found.join('\n  '));

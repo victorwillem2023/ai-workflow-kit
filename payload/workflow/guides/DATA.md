@@ -11,7 +11,7 @@ reads it when a card stores or changes data, `/review` when a diff does. Read by
   library. The rest of the app asks that file: "the open orders of this customer".
 - Each function there takes what it needs and returns the core's shapes, never a raw row. It takes the **tenant or user it
   acts for** as an argument, so a query that forgets it cannot be written (`workflow/guides/PERMISSIONS.md`).
-- The same rule goes in `boundaries` in `workflow/config.json`, so the gate fails an import of the database library from
+- The same rule goes in `boundaries` in `workflow/config/rules.json`, so the gate fails an import of the database library from
   anywhere else.
 
 ## Shaping the tables
@@ -76,7 +76,7 @@ cannot be tried again.
 
 ## What the gate checks
 - **A migration that was there before a change and is edited, renamed or deleted fails** (`data.migrations` in
-  `workflow/config.json` says where they are).
+  `workflow/config/` says where they are).
 - **SQL text built from a value** gets an `advice:` line. A name from a fixed list in the code (a column to sort by) says
   "fixed list" in a comment on that line.
 - **Only the data folder uses the database library**: the `boundaries` rule `/setup` writes.

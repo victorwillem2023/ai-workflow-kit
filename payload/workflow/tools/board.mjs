@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// The backlog board from the command line (npm run board -- ...), on lib/board.mjs; settings: `board` in workflow/config.json.
+// The backlog board from the command line (npm run board -- ...), on lib/board.mjs; settings: `board` in workflow/config/board.json.
 //   --init                       makes what the config describes and GitHub lacks: labels, the project (when board.project is not set; the number is
 //                                written into the config), the columns. Safe to run again.
 //   --labels                     the labels the config allows, grouped (types, areas, effort, feasibility); /idea reads this
@@ -70,6 +70,7 @@ import { boardColumns, boardPageHtml } from './lib/boardpage.mjs'; import { show
 import { codeAdvice, feelLine, filesNamed } from './lib/cardcode.mjs'; import { onPhone, surfacesOf } from './lib/surfaces.mjs';
 import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, laterLines, laterNotes, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
 import { balanceLine, expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
+import { fileFor, readConfig, updateConfig } from './lib/config.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // where a goal is picked and planned: /tidy focus, or the command itself in a lean install without /tidy
@@ -659,10 +660,9 @@ async function withinFocus(config, all, ranked) {
 }
 
 async function main() {
-  const configFile = join(root, 'workflow/config.json');
-  const config = JSON.parse(readFileSync(configFile, 'utf8'));
+  const config = readConfig(root);
   const board = config.board;
-  if (!board) throw new BoardError('workflow/config.json has no "board" block.');
+  if (!board) throw new BoardError(`${fileFor('board')} has no "board" block.`);
   // board.wip: how many cards may be in progress at once (2 for one person); board.backlogMax: when the backlog needs pruning
   // the issues tools keep open (Renovate's dashboard, under the title renovate.json gives it) are never inbox items
   let renovateTitle;
@@ -672,9 +672,8 @@ async function main() {
   if (argv.includes('--init')) {
     const r = initBoard(board, run, undefined, { title: config.name });
     if (r.created) {
-      config.board.project = r.project;
-      writeFileSync(configFile, JSON.stringify(config, null, 2) + '\n');
-      console.log(`board: project ${r.project} made for ${board.owner} and written into workflow/config.json`);
+      updateConfig(root, (c) => ({ ...c, board: { ...c.board, project: r.project } }));
+      console.log(`board: project ${r.project} made for ${board.owner} and written into ${fileFor('board')}`);
     }
     console.log(`board: ${r.labelsMade.length ? 'labels made: ' + r.labelsMade.join(', ') : 'every label exists'}`);
     console.log(`board: ${r.columnsAdded.length ? 'columns added: ' + r.columnsAdded.join(', ') : 'every column exists'}`);
