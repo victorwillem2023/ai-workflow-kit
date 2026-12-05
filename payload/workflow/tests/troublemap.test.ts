@@ -1,6 +1,6 @@
-// The trouble-spot map (picture.mjs --trouble, lib/troublemap.mjs; opened by npm run board -- --show): the flagged parts red on
-// the app's picture, a part the picture does not draw boxed on its own, under each the files that keep coming back with how often
-// and the last ships there, a subject kept as text; a card on a quiet part opens nothing; the same page is not opened twice.
+// The trouble-spot map (picture.mjs --trouble, lib/troublemap.mjs; opened by npm run board -- --show): the flagged parts red beside
+// the quiet ones, the app's picture folded (a part it does not draw boxed on its own), under each the files that keep coming back
+// as bars and the last ships there as a timeline, a subject kept as text; a card on a quiet part opens nothing; the same page is not opened twice.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -34,7 +34,11 @@ describe('the trouble-spot map', () => {
     const html = troublePageHtml({ card: { number: 7, title: 'Tax ' + HOSTILE }, why: ['code: #7 ...'], mermaid, parts });
     assert.ok(!html.includes(HOSTILE), 'a title or a subject is text, never markup');
     assert.match(html, /Ship 5/);
-    assert.match(html, /<svg class="diagram"/);
+    const more = troublePageHtml({ parts: [{ part: 'src', of: 2, files: [{ file: 'src/.htaccess', ships: 2, back: 0 }], ships: [{ at: '2026-11-01', tag: '#1', subject: 'Add test fixtures' }] }] });
+    assert.match(more, /<b>\.htaccess<\/b>/, 'a dot file keeps its name');
+    assert.match(more, /<li><small>2026-11-01<\/small>Add test fixtures/, 'fixtures are no repair');
+    assert.match(html, /<details class="more"><summary>The app's parts and the links between them<\/summary><div class="map"><svg class="diagram"/, 'the picture folded');
+    assert.match(html, /<ol class="when"><li class="fix"><small>2026-11-07<\/small>Total fixed/, 'the last changes as a timeline, a repair marked');
     assert.doesNotMatch(html, /<(?:link|img|script)[^>]+(?:src|href)="https?:/, 'nothing is loaded from the internet');
   });
 
@@ -69,8 +73,9 @@ describe('the trouble-spot map', () => {
     assert.match(r.stdout, /^code: #7 is likely to change src\/core\/total\.ts/m);
     assert.match(r.stdout, /^page: .*trouble-7\.html \(open in the browser\)$/m);
     const html = readFileSync(page, 'utf8');
-    assert.match(html, /class="part"><h2>[^<]*<small>src\/core<\/small>/);
-    assert.match(html, /src\/core\/total\.ts<\/td><td class="n">8 ships/);
+    assert.match(html, /<div class="part bad"><b>[^<]+<\/b><small>1 file comes back often<\/small><\/div><div class="part"><b>[^<]+<\/b><small>quiet<\/small>/, 'the flagged part red, the rest quiet');
+    assert.match(html, /<div class="bar"><b>Total<\/b><span class="track"><i style="width:100%"><\/i><\/span><em>8 changes<\/em>/, 'a file that keeps coming back as a bar, by its title');
+    assert.match(html, /<li>Total: src\/core\/total\.ts<\/li>/, 'its name, without the .ts, and its path folded under the page');
     assert.match(show(7).stdout, /^page: .*trouble-7\.html \(open already\)$/m, 'the same page is not opened again');
     // a page that could not be opened opens the next time
     rmSync(page);

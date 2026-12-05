@@ -92,7 +92,9 @@ if (trouble !== null) {
   const file = join(main, 'workflow', 'specs', 'trouble' + (Number(t.card?.number) ? '-' + Number(t.card.number) : '') + '.html');
   if (!parts.length) { rmSync(file, { force: true }); console.log('page: none, no shipped record says which part of the code that is'); process.exit(0); }
   const pic = appPicture({ files: codeFiles, imports: graph.imports, names: partNames, does: partDoes, keep: parts.map((p) => p.part) });
-  const html = troublePageHtml({ card: t.card ?? null, why: t.why ?? [], mermaid: troubleMermaid(pic.mermaid, pic.ids, parts.map((p) => p.part), partNames), parts, names: partNames });
+  // each file by its opening words, and every part of the app, to show the rest quiet
+  const titles = Object.fromEntries(parts.flatMap((p) => p.files.map((f) => { const x = read(f.file); return [f.file, x ? openingWords(x.split('\n').map((l) => ['+', l])) : null]; })).filter(([, w]) => w));
+  const html = troublePageHtml({ card: t.card ?? null, why: t.why ?? [], mermaid: troubleMermaid(pic.mermaid, pic.ids, parts.map((p) => p.part), partNames), parts, names: partNames, titles, all: [...new Set(codeFiles.map(partOf))] });
   // the same page opened in the last 10 minutes (the card read twice, by /work and then /spec): not opened again
   if (read(file) === html && Date.now() - statSync(file).mtimeMs < 10 * 60e3) { console.log('page: ' + file + ' (open already)'); process.exit(0); }
   mkdirSync(join(main, 'workflow', 'specs'), { recursive: true });

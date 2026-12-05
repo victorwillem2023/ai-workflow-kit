@@ -1,7 +1,8 @@
 // The board as a picture (npm run board -- --next and --together open it; lib/showpage.mjs): the cards as boxes in columns,
-// in progress, start now (each session the free room takes, lib/today.mjs, with its command), waiting (for a card it needs, or
+// each column counted first: in progress, start now (each session the free room takes, lib/today.mjs, its command in a hover), waiting (for a card it needs, or
 // for running work on the same part) and later, best first; an arrow for each "waits for" (lib/cardgraph.mjs), the picked goal's
-// cards marked, each box with its number, title, size and type and a link to its card. Pure: data in, HTML out.
+// cards marked, each box with its number, title, size and type, why it waits in plain words, and a link to its card. Pure:
+// data in, HTML out.
 import { BRIEF_CSS, esc, json, shell } from './changepage.mjs';
 import { cardGraph } from './cardgraph.mjs';
 import { afterWords } from './today.mjs';
@@ -24,12 +25,15 @@ export function boardColumns({ ranked = [], all = ranked, plan = null, startable
   // start, let in by the owner, of the goal when one is picked)
   const ready = (n) => { const c = byNo.get(n); return open(n) && startable.includes(c.column) && !c.labels.includes(unsorted); };
   const held = new Set((plan?.after ?? []).map((a) => a.card));
-  const waits = new Map((plan?.after ?? []).filter((a) => ready(a.card)).map((a) => [a.card, afterWords(a)]));
+  // a reason in plain words for the page; the line the commands print (afterWords) kept for a hover
+  const by = (b) => (typeof b === 'number' ? '#' + b : 'the session ' + b);
+  const plain = (a) => (a.needs ? 'Needs ' + by(a.by) + ' first' : 'After ' + by(a.by) + (a.running ? ' (in progress)' : '') + ': both change the same part of the app');
+  const waits = new Map((plan?.after ?? []).filter((a) => ready(a.card)).map((a) => [a.card, { why: plain(a), full: afterWords(a) }]));
   for (const [n, deps] of waitsFor) {
     const on = deps.filter(open);
-    if (on.length && !waits.has(n) && ready(n) && (!goal.length || goal.includes(n))) waits.set(n, '#' + n + ' needs ' + on.map((d) => '#' + d).join(', ') + ' first');
+    if (on.length && !waits.has(n) && ready(n) && (!goal.length || goal.includes(n))) waits.set(n, { why: 'Needs ' + on.map((d) => '#' + d).join(', ').replace(/, (#\d+)$/, ' and $1') + ' first', full: '#' + n + ' needs ' + on.map((d) => '#' + d).join(', ') + ' first' });
   }
-  const rest = ranked.filter((c) => !started.has(c.number) && !waits.has(c.number) && !held.has(c.number)).slice(0, later);
+  const after = ranked.filter((c) => !started.has(c.number) && !waits.has(c.number) && !held.has(c.number)), rest = after.slice(0, later);
   // a long wait list: the first ones, and how many more
   const waiting = [...waits.keys()].slice(0, later);
   if (!doing.length && !sessions.length && !waits.size && !rest.length) return null;
@@ -38,15 +42,15 @@ export function boardColumns({ ranked = [], all = ranked, plan = null, startable
     { title: 'In progress', sub: plan ? plan.count + ' of ' + plan.limit + ' places taken' + (plan.count > doing.length ? ' (a session with no card takes one)' : '') : doing.length ? '' : 'nothing', groups: doing.length ? [{ cards: doing.map((c) => c.number) }] : [] },
     { title: 'Start now', sub: sessions.length ? (sessions.length > 1 ? sessions.length + ' sessions side by side' : 'one session') : plan && !plan.free ? 'no room: finish or try what is built first' : 'nothing can start beside the work running',
       groups: sessions.map((s, i) => ({ title: sessions.length > 1 ? 'Session ' + (i + 1) : 'One session', command: '/work ' + s.join(' '), cards: s })) },
-    { title: 'Waits', sub: !waits.size ? 'nothing' : 'for a card it needs, or for work on the same part' + (waits.size > waiting.length ? ' (' + waiting.length + ' of ' + waits.size + ' shown)' : ''), groups: waits.size ? [{ cards: waiting }] : [] },
-    { title: 'Later', sub: rest.length ? 'best first' : 'nothing', groups: rest.length ? [{ cards: rest.map((c) => c.number) }] : [] },
+    { title: 'Waits', n: waits.size, sub: !waits.size ? 'nothing' : 'for a card it needs, or for work on the same part' + (waits.size > waiting.length ? ' (' + waiting.length + ' of ' + waits.size + ' shown)' : ''), groups: waits.size ? [{ cards: waiting }] : [] },
+    { title: 'Later', n: after.length, sub: rest.length ? 'best first' + (after.length > rest.length ? ' (' + rest.length + ' of ' + after.length + ' shown)' : '') : 'nothing', groups: rest.length ? [{ cards: rest.map((c) => c.number) }] : [] },
   ];
   const shown = new Set(columns.flatMap((c) => c.groups.flatMap((g) => g.cards)));
   const mark = new Set(goal);
   const cards = {};
   for (const n of shown) {
     const c = byNo.get(n);
-    cards[n] = { number: n, title: c.title, size: effortOf(c), type: c.labels.find((l) => types.includes(l)) ?? null, goal: mark.has(n), why: waits.get(n) ?? null,
+    cards[n] = { number: n, title: c.title, size: effortOf(c), type: c.labels.find((l) => types.includes(l)) ?? null, goal: mark.has(n), why: waits.get(n)?.why ?? null, full: waits.get(n)?.full ?? null,
       url: repo ? 'https://github.com/' + repo + '/issues/' + n : null };
   }
   const links = [];
@@ -71,9 +75,9 @@ export function boardPageHtml({ columns, cards, links, goal = null, start = null
     if (!c) return '';
     const tags = [c.size, c.type].filter(Boolean);
     return '<a class="card' + (c.goal ? ' goal' : '') + '" id="c' + n + '"' + (c.url ? ' href="' + esc(c.url) + '" target="_blank" rel="noopener"' : '') + '><span class="no">#' + n + '</span><span class="t">' + esc(c.title) + '</span>' +
-      (tags.length ? '<div class="tags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + (c.why ? '<div class="why">' + esc(c.why) + '</div>' : '') + '</a>';
+      (tags.length ? '<div class="tags">' + tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + (c.why ? '<div class="why"' + (c.full ? ' title="' + esc(c.full) + '"' : '') + '>' + esc(c.why) + '</div>' : '') + '</a>';
   };
-  const group = (g) => (g.command ? '<div class="group"><h3><span>' + esc(g.title) + '</span><code>' + esc(g.command) + '</code></h3>' + g.cards.map(box).join('') + '</div>' : g.cards.map(box).join(''));
+  const group = (g) => (g.command ? '<div class="group" title="' + esc(g.command) + '"><h3><span>' + esc(g.title) + '</span></h3>' + g.cards.map(box).join('') + '</div>' : g.cards.map(box).join(''));
   // the page's top, as the change page's: what to do now in one sentence, then the sessions and what goes together
   const list = (ns) => ns.map((n) => '#' + n).join(ns.length > 2 ? ', ' : ' and ').replace(/, (#\d+)$/, ' and $1');
   const now = columns[1].groups, doing = columns[0].groups.flatMap((g) => g.cards).length;
@@ -85,10 +89,10 @@ export function boardPageHtml({ columns, cards, links, goal = null, start = null
     (start || offers.length || notes.length ? '<div class="box go" style="margin-top:20px">' + (start ? '<div class="word">Start now</div><div class="say"><code>' + esc(start) + '</code></div>' : '') +
       (offers.length ? '<ul class="offers">' + offers.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul>' : '') +
       (notes.length ? '<ul class="offers quiet">' + notes.map((o) => '<li>' + esc(o) + '</li>').join('') + '</ul>' : '') + '</div>' : '') +
-    '<div id="wrap" style="margin-top:26px"><svg id="wires"></svg><div class="cols">' + columns.map((col) => '<section class="col"><h2>' + esc(col.title) + '</h2><div class="sub">' + esc(col.sub) + '</div>' + col.groups.map(group).join('') + '</section>').join('') + '</div></div>' +
+    '<div id="wrap" style="margin-top:26px"><svg id="wires"></svg><div class="cols">' + columns.map((col) => '<section class="col"><h2><b class="n">' + (col.n ?? col.groups.flatMap((g) => g.cards).length) + '</b>' + esc(col.title) + '</h2><div class="sub">' + esc(col.sub) + '</div>' + col.groups.map(group).join('') + '</section>').join('') + '</div></div>' +
     '</main>' +
     '<script type="application/json" id="data">' + json(links) + '</script>';
-  return shell('Board', BRIEF_CSS + CSS, body, '(' + wires.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
+  return shell('Board', BRIEF_CSS + CSS + '.col h2 .n{display:block;font-size:28px;line-height:1.1;color:var(--text);letter-spacing:0;margin-bottom:2px}', body, '(' + wires.toString() + ')(JSON.parse(document.getElementById("data").textContent));');
 }
 
 /* In the browser: an arrow from each waiting card to the card it waits for, drawn again when the window changes size. */

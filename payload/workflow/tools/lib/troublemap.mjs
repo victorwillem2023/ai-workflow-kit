@@ -1,8 +1,9 @@
 // The trouble-spot map (npm run picture -- --trouble, opened by npm run board -- --show when a card lands on a part the records
-// flag: its "code:" or "step back:" line, lib/cardcode.mjs and lib/hotspots.mjs): the app's parts as the app picture draws them
-// (lib/picture.mjs appPicture), the flagged ones red, and under each the files there that keep coming back, how often, and the
-// subjects of the last ships there (the shipped records, lib/shipped.mjs). Pure: data in, HTML out.
-import { esc, shell } from './changepage.mjs';
+// flag: its "code:" or "step back:" line, lib/cardcode.mjs and lib/hotspots.mjs), the app's parts
+// in the change page's look: the flagged parts red beside the quiet ones; for each, the files there that keep coming back as bars
+// and the last ships there as a timeline (the shipped records, lib/shipped.mjs); the app picture (lib/picture.mjs appPicture) folded.
+// Pure: data in, HTML out.
+import { BRIEF_CSS, CHANGE_CSS, esc, shell } from './changepage.mjs';
 import { diagramSvg } from './diagram.mjs';
 import { comingBack } from './shipped.mjs';
 import { partName, partOf } from './picture.mjs';
@@ -49,21 +50,34 @@ export function troubleMermaid(mermaid, ids, parts, names = {}) {
     ...(hot.length ? ['  classDef hot stroke:#d33,stroke-width:4px,fill:#dd333340', '  class ' + hot.join(',') + ' hot'] : [])].join('\n');
 }
 
-const CSS = '.map{overflow:auto;padding:12px 20px}.map svg{max-width:100%;max-height:62vh;width:auto;height:auto}.parts{display:flex;flex-wrap:wrap;gap:16px;padding:0 20px 20px}' +
-  '.part{flex:1 1 380px;border:2px solid var(--bad);border-radius:10px;padding:10px 14px}.part h2{margin:0 0 6px;font-size:16px}.part h2 small{color:var(--muted);font-weight:400}' +
-  '.part table{border-collapse:collapse;width:100%;font-size:13px}.part td{padding:2px 6px;border-top:1px solid var(--line)}.part td.n{text-align:right;white-space:nowrap;color:var(--muted)}' +
-  '.part ul{margin:4px 0 0;padding-left:18px;font-size:13px}.part h3{font-size:12.5px;margin:10px 0 2px;color:var(--muted)}.why{margin:4px 0;font-size:13px}';
+const CSS = '.part.bad{border-color:var(--bad);background:var(--badbg)}.part.bad small{color:var(--badT)}.spot{margin-top:6px}.spot .tile{min-width:0}' +
+  '.bars.often .bar{grid-template-columns:minmax(90px,200px) minmax(40px,1fr) 180px}.bars.often .bar b{font-size:13px;font-weight:500;overflow-wrap:anywhere}.bars.often .bar em{font-style:normal;font-size:12px;color:var(--muted)}.bars.often .bar .track i{background:var(--bad)}' +
+  'ol.when{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--line)}ol.when li{position:relative;padding:3px 0 7px}ol.when li::before{content:"";position:absolute;left:-20px;top:9px;width:10px;height:10px;border-radius:50%;background:var(--panel);border:2px solid var(--aff)}ol.when li.fix::before{border-color:var(--bad)}ol.when small{color:var(--muted);margin-right:8px}' +
+  'details.more{margin-top:26px}details.more summary{cursor:pointer;color:var(--pick)}details.more .map svg{max-width:100%;height:auto}details.more ul{font-size:13px}' +
+  '@media(max-width:600px){.bars.often .bar{grid-template-columns:minmax(0,1fr) minmax(30px,80px)}.bars.often .bar em{grid-column:1/-1}}';
+const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-/** The page: the card, the lines that flagged it, the picture, and each flagged part's files and last ships. */
-export function troublePageHtml({ card = null, why = [], mermaid = '', parts = [], names = {} }) {
+/** The page, in the change page's look: the card; the app's parts with the flagged ones red; for each, its files that keep coming
+ * back as bars (by their plain titles: titles, file -> words) and its last changes as a short timeline; the picture, the lines that
+ * flagged it and the file names folded under it. all: every part of the app, to show the rest quiet. */
+export function troublePageHtml({ card = null, why = [], mermaid = '', parts = [], names = {}, titles = {}, all = [] }) {
   const svg = mermaid ? diagramSvg(mermaid) : null;
-  const name = (p) => partName(p, names);
-  const body = '<header><h1>Where this card lands</h1>' + (card ? '<div><b>#' + esc(card.number) + '</b> ' + esc(card.title) + (card.url ? ' <a href="' + esc(card.url) + '" target="_blank" rel="noopener">open the card</a>' : '') + '</div>' : '') +
-    why.map((l) => '<div class="why">' + esc(l) + '</div>').join('') + '<div class="legend quiet"><span>red: where this card lands, a part the records flag</span><span>an arrow: that part needs the one it points to</span></div></header>' +
-    (svg ? '<div class="map">' + svg + '</div>' : '') +
-    '<div class="parts">' + parts.map((p) => '<section class="part"><h2>' + esc(name(p.part)) + ' <small>' + esc(p.part) + '</small></h2>' +
-      '<h3>Files changed most there (of the last ' + esc(p.of) + ' ships)</h3>' +
-      (p.files.length ? '<table>' + p.files.map((f) => '<tr><td>' + esc(f.file) + '</td><td class="n">' + esc(f.ships) + ' ships' + (f.back ? ', ' + esc(f.back) + ' repairs right after a feature' : '') + '</td></tr>').join('') + '</table>' : '<div class="quiet">no file stands out: the changes spread over the part</div>') +
-      '<h3>The last ships there</h3>' + (p.ships.length ? '<ul>' + p.ships.map((s) => '<li>' + esc(s.at) + ' ' + esc(s.tag) + ': ' + esc(s.subject) + '</li>').join('') + '</ul>' : '<div class="quiet">none yet</div>') + '</section>').join('') + '</div>';
-  return shell('Trouble spots', CSS, body);
+  const name = (p) => partName(p, names), title = (f) => cap(titles[f] || f.slice(f.lastIndexOf('/') + 1).replace(/(?<=.)\.\w+$/, ''));
+  const flagged = new Set(parts.map((p) => p.part)), rest = [...new Set(all)].filter((p) => !flagged.has(p));
+  const room = Math.max(1, 7 - parts.length), quiet = rest.length <= room ? rest : rest.slice(0, room - 1), more = rest.length - quiet.length;
+  let h = '<main class="brief"><div class="eyebrow">' + (card ? '#' + esc(card.number) + ' · ' + esc(card.title) + (card.url ? ' · <a href="' + esc(card.url) + '" target="_blank" rel="noopener">open the card</a>' : '') : 'A card') + '</div>' +
+    '<h1>' + (parts.length === 1 ? 'This card lands where the code keeps changing' : 'This card lands on ' + parts.length + ' parts where the code keeps changing') + '</h1><p class="from">Read from the records of what shipped</p>' +
+    '<h2>Where it lands<span class="legend2"><i style="background:var(--bad)"></i>a part that keeps changing</span></h2><div class="parts">' +
+    parts.map((p) => { return '<div class="part bad"><b>' + esc(name(p.part)) + '</b><small>' + (p.files.length ? p.files.length + (p.files.length === 1 ? ' file comes' : ' files come') + ' back often' : 'changed often') + '</small></div>'; }).join('') +
+    quiet.map((p) => '<div class="part"><b>' + esc(name(p)) + '</b><small>quiet</small></div>').join('') + (more ? '<div class="part"><b>' + more + ' more parts</b><small>quiet</small></div>' : '') + '</div>';
+  for (const p of parts) {
+    const top = Math.max(1, ...p.files.map((f) => f.ships));
+    h += '<h2>' + esc(name(p.part)) + '</h2><div class="tiles spot">' +
+      '<section class="tile wide"><h3>Files that keep coming back, of the last ' + esc(p.of) + ' changes</h3>' + (p.files.length ? '<div class="bars often">' + p.files.map((f) => '<div class="bar"><b>' + esc(title(f.file)) + '</b><span class="track"><i style="width:' + Math.max(4, Math.round((f.ships / top) * 100)) + '%"></i></span><em>' + esc(f.ships) + ' changes' + (f.back ? ', ' + esc(f.back) + (f.back === 1 ? ' repair' : ' repairs') + ' right after' : '') + '</em></div>').join('') + '</div>' : '<p class="quiet">No file stands out: the changes spread over the part.</p>') + '</section>' +
+      '<section class="tile"><h3>The last changes there</h3>' + (p.ships.length ? '<ol class="when">' + p.ships.map((s) => '<li' + (/\b(fix(es|ed)?|repairs?|repaired|bugs?)\b/i.test(s.subject) ? ' class="fix"' : '') + '><small>' + esc(s.at) + '</small>' + esc(s.subject || s.tag) + '</li>').join('') + '</ol>' : '<p class="quiet">None yet.</p>') + '</section></div>';
+  }
+  if (svg) h += '<details class="more"><summary>The app\'s parts and the links between them</summary><div class="map">' + svg + '</div><p class="from">Red: where this card lands. An arrow: that part needs the one it points to.</p></details>';
+  if (why.length || parts.some((p) => p.files.length)) h += '<details class="more"><summary>Why the board flagged it, and the file names</summary><ul>' + why.map((l) => '<li>' + esc(l) + '</li>').join('') +
+    parts.flatMap((p) => p.files.map((f) => '<li>' + esc(title(f.file)) + ': ' + esc(f.file) + '</li>')).join('') + '</ul></details>';
+  return shell('Where this card lands', BRIEF_CSS + CHANGE_CSS + CSS, h + '</main>');
 }

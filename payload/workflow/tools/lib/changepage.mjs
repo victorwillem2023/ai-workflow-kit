@@ -184,7 +184,7 @@ export const BRIEF_CSS = 'main.brief{max-width:1080px;margin:0 auto;padding:26px
   'footer.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;border-top:1px solid var(--line);margin-top:30px;padding-top:14px;color:var(--muted)}main.brief a{color:var(--pick)}.back{font-size:13px;color:var(--pick);margin-left:12px}';
 
 // the change page's own blocks: the tiles, the line a request goes, the parts strip, what to look at; a step's rows and its chain
-const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px}' +
+export const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.tile{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:14px 16px}' +
   '.tile h3{margin:0 0 8px;font-size:13px;color:var(--muted);font-weight:600}.tile h3 b{color:var(--chgT);font-weight:600}.tile .was{color:var(--muted);margin:0;font-size:13.5px}.tile .down{color:var(--muted);margin:4px 0}.tile .now{margin:0;font-size:15.5px;font-weight:650}' +
   '.lineBox{overflow-x:auto}ol.line{display:flex;list-style:none;margin:0;padding:4px 0 2px}ol.line li{flex:1 1 0;min-width:110px;text-align:center;position:relative;padding:0 6px}' +
   'ol.line li+li::before{content:"";position:absolute;top:9px;right:50%;width:100%;height:2px;background:var(--line);z-index:0}ol.line a,ol.line span.s{color:var(--text);text-decoration:none;display:block;position:relative;z-index:1}ol.line b{font-size:13.5px;font-weight:600}' +

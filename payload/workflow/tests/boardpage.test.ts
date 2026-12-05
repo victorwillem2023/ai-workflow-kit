@@ -27,14 +27,15 @@ describe('the board page', () => {
     card(9, 'Made along the way', ['to sort'], 'Backlog', 'Depends on: #3'),
   ];
   const plan = { limit: 3, count: 1, free: 2, sessions: [[2], [3]], after: [{ card: 5, by: 1, place: 'src/web', running: true }, { card: 7, by: 3, needs: true }, { card: 9, by: 3, needs: true }] };
-  it('puts each card in its column, a session with its command, what waits with why, the goal marked, and an arrow for "waits for"', () => {
+  it('puts each card in its column, a session with its command, what waits with why in plain words, the goal marked, and an arrow for "waits for"', () => {
     const d = boardColumns({ ranked: [all[1], all[2], all[4], all[5]], all, plan, goal: [3, 4], types: ['feature', 'bug', 'ui'], repo: 'me/app' })!;
     assert.deepEqual(d.columns.map((c) => c.title), ['In progress', 'Start now', 'Waits', 'Later']);
     assert.deepEqual(d.columns[0].groups[0].cards, [1]);
     assert.deepEqual(d.columns[1].groups.map((g) => [g.command, g.cards]), [['/work 2', [2]], ['/work 3', [3]]]);
     assert.deepEqual(d.columns[2].groups[0].cards, [5, 4]);
-    assert.match(String(d.cards[5].why), /#5 after #1 \(in progress\), both change src\/web/);
-    assert.equal(d.cards[4].why, '#4 needs #3 first');
+    assert.equal(d.cards[5].why, 'After #1 (in progress): both change the same part of the app', 'in plain words on the page');
+    assert.match(String(d.cards[5].full), /#5 after #1 \(in progress\), both change src\/web/, 'the folder kept for a hover');
+    assert.equal(d.cards[4].why, 'Needs #3 first');
     assert.deepEqual(d.columns[3].groups[0].cards, [6]);
     assert.deepEqual([d.cards[3].goal, d.cards[4].goal, d.cards[2].goal], [true, true, false]);
     assert.deepEqual([d.cards[3].size, d.cards[3].type, d.cards[6].size], ['medium', 'feature', null]);
@@ -45,6 +46,9 @@ describe('the board page', () => {
     assert.deepEqual(free.columns[2].groups[0].cards, [4, 8], 'with no goal: every card still to start, never one still to sort');
     const html = boardPageHtml({ ...d, goal: 'Invoices', start: '/work 2 3', offers: ['one session: #2 + #6'], notes: ['could not place #6'] });
     assert.match(html, /class="offers quiet"><li>could not place #6/);
+    assert.match(html, /<h2><b class="n">2<\/b>Start now<\/h2>/, 'each column counted first');
+    assert.match(html, /<div class="group" title="\/work 2"><h3><span>Session 1<\/span><\/h3>/, 'a session\'s command in a hover, not on the page');
+    assert.match(html, /<div class="why" title="#5 after #1 \(in progress\), both change src\/web">After #1/);
     assert.ok(!html.includes('Dark mode <script>'), 'a title is text, never markup');
     assert.match(html, /Dark mode &lt;script&gt;/);
     assert.match(html, /href="https:\/\/github\.com\/me\/app\/issues\/4"/);
@@ -55,6 +59,11 @@ describe('the board page', () => {
     const d = boardColumns({ ranked: [all[1]], all: [all[1], ...many], startable: ['Backlog'], plan: { limit: 2, count: 0, free: 2, sessions: [[2]], after: [] }, later: 12 })!;
     assert.equal(d.columns[2].groups[0].cards.length, 12);
     assert.match(d.columns[2].sub, /12 of 20 shown/);
+    assert.equal(d.columns[2].n, 20, 'the count says every card, not the ones shown');
+    const later = boardColumns({ ranked: many.map((c) => ({ ...c, body: '' })), all: many.map((c) => ({ ...c, body: '' })), startable: ['Backlog'], plan: null, later: 12 })!;
+    assert.deepEqual([later.columns[3].n, later.columns[3].groups[0].cards.length], [20, 12]);
+    assert.match(later.columns[3].sub, /best first \(12 of 20 shown\)/);
+    assert.match(boardPageHtml(later), /<h2><b class="n">20<\/b>Later<\/h2>/, 'the page counts them all too');
   });
   it('makes no page when nothing is in progress and nothing can start', () => {
     assert.equal(boardColumns({ ranked: [], all: [{ ...card(9, 'Done'), state: 'closed', column: 'Done' }], plan: null }), null);
