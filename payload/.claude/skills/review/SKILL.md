@@ -14,11 +14,9 @@ Work in the session folder `../{{PREFIX}}-<topic>`.
 
 1. `workflow/specs/<topic>.md`.
 2. **The changed files**: `git diff $(git merge-base main HEAD) --stat`, then the diff of the files that matter (not the
-   generated ones). Always from the merge-base, never `git diff main`: once main has moved, that shows other features' changes
-   backwards.
-3. **The new files**: `git ls-files --others --exclude-standard` lists the files git does not know yet, which no diff shows. A
-   new feature is mostly new files, so read each one that matters, whole (never `git add` them to see them: a later
-   `--catch-up` would refuse).
+   generated ones). Always from the merge-base, never `git diff main`: once main moves, it shows other features' changes backwards.
+3. **The new files**: `git ls-files --others --exclude-standard` (no diff shows them): read each one that
+   matters, whole (never `git add` them to see them: a later `--catch-up` would refuse).
 4. **Beside it**: `node workflow/scripts/session.mjs --beside <topic>`: what the sessions changing the same files decide there.
 5. **As built**: `npm run picture -- <topic> --built --no-open`: a red link, or a part the spec does not name, is a finding.
 
@@ -33,8 +31,9 @@ Security trigger, answer the first three groups only.
 - **Does it contradict a session beside it?** A rule this change decides otherwise than a session `--beside` names is a finding, unless the spec's "Beside:" line says the owner chose it.
 - **Were tests bent to pass?** List every existing test whose expectation changed
   (`git diff $(git merge-base main HEAD) -- tests`), and whether the spec meant that change.
-- **Would each new test fail for the mistake it is named for?** A test that asserts nothing, repeats the code's own sum, or
-  fakes the app's own code is a finding (`workflow/guides/TESTING.md`).
+- **Would each new test fail for the mistake it is named for?** A test that asserts nothing, repeats the code's own sum,
+  fakes the app's own code, pins a whole sentence or the code's shape, or a new small file beside its feature's test file is
+  a finding (`workflow/guides/TESTING.md`).
 
 **Does it move toward the end state?** The spec's "End state:" line says what the best version is.
 - **Two ways of doing one thing**: a second path beside an old one for the same job, a special case (`if` this kind, else the

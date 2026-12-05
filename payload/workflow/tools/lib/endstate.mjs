@@ -59,10 +59,10 @@ export function phoneLineProblems(specs, phone) {
 
 // the sections whose items each name a test, and where one ends ("Map ends it moves" closes the failures)
 const ITEM_SECTIONS = ['What the user sees', 'When it fails'];
-// the name after "Test:" (as the template writes it), quotes off: none when empty, the template's <placeholder>, or only a word
-// for no name yet ("TBD", "none yet", "?")
+// the name after "Test:" (as the template writes it), quotes off: none when empty, a <placeholder> ("walk <name>" too), or only a
+// word for no name yet ("TBD", "none yet", "?", a bare "walk")
 const testName = (text) => /\bTests?:\s*(.*)$/i.exec(text)?.[1].trim().replace(/^["'`]|["'`.]+$/g, '').trim() ?? '';
-const named = (text) => { const n = testName(text); return Boolean(n) && !n.startsWith('<') && !/^(?:none|tbd|todo|later|n\/a|\?+)(?:\s+yet)?$/i.test(n); };
+const named = (text) => { const n = testName(text); return Boolean(n) && !n.startsWith('<') && !/<name>/i.test(n) && !/^(?:none|tbd|todo|later|n\/a|walk|\?+)(?:\s+yet)?$/i.test(n); };
 // the template's answer when nothing changes or can fail: "nothing", "- None.", "Nothing changes on screen", "Nothing can fail: ..."
 const NOTHING = /^(?:(?:[-*]|\d+\.)\s*)?["'`]?(?:nothing|none|no change)(?:\W*$|:\s|\s+(?:changes on screen|can fail|on screen)\b)/i;
 
@@ -97,12 +97,12 @@ export function itemTestProblems(specs) {
     const sections = ITEM_SECTIONS.map((s) => sectionOf(text, s));
     const bare = sections.flatMap((s) => s.bullets).filter((b) => !named(b.text));
     const prose = ITEM_SECTIONS.filter((_, i) => sections[i].prose && !sections[i].bullets.length);
-    const says = [...bare.map((b) => `workflow/specs/${name}:${b.line}: "${b.text.replace(/^[-*\d.]+\s*/, '').slice(0, 60)}" names no test: end it with Test: "<the test that fails without it>"`),
-      ...prose.map((t) => `workflow/specs/${name}: "${t}" is a paragraph: write each item as a bullet ending with Test: "<the test that fails without it>"`)];
+    const says = [...bare.map((b) => `workflow/specs/${name}:${b.line}: "${b.text.replace(/^[-*\d.]+\s*/, '').slice(0, 60)}" names no test: end it with Test: "<the test that fails without it>", Test: walk <name> or Test: owner tries it`),
+      ...prose.map((t) => `workflow/specs/${name}: "${t}" is a paragraph: write each item as a bullet ending with its Test:`)];
     if (!says.length) continue;
     const any = sections.some((x) => x.bullets.some((b) => named(b.text)));
     if (any) fails.push(...says);
-    else advice.push(`advice: workflow/specs/${name}: its items name no test: end each item of "What the user sees" and "When it fails" with Test: "<the test that fails without it>" (the spec template)`);
+    else advice.push(`advice: workflow/specs/${name}: its items name no test: end each item of "What the user sees" and "When it fails" with its Test: (/spec, Tests)`);
   }
   return { fails, advice };
 }

@@ -11,8 +11,8 @@ way. `/spec` reads it for a card with a screen, `/ui` in its build stage, `/revi
 | **Empty** | what this place is for and the one action that fills it ("No rides yet. Plan your first ride") | an empty table with headers, or "No data" |
 | **Error** | what went wrong in the person's words, whether it is their doing, and what they can do now (try again, change the input, come back later) | a code, a stack trace, "Something went wrong" with no next step |
 | **Full** | the data, with what to do with it | — |
-The spec names all four for every screen it adds or changes; the board shows them (the template has them); a screen test checks
-each (`workflow/guides/TESTING.md`, *The levels*). A part that waits on data (a list, a chart) has the same four, on its own.
+The spec names all four for every screen it adds or changes; the board shows them (the template has them); the owner tries each
+(`workflow/guides/TESTING.md`, *The levels*). A part that waits on data (a list, a chart) has the same four, on its own.
 
 ## State: one place for each piece
 - **Where it lives**: data from the server is the server's (fetched, cached, refreshed; never copied into a second store by hand);

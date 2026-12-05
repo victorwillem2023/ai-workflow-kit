@@ -13,7 +13,8 @@ The owner wants to understand and steer the project, not just receive features. 
 - **The stack is decided**: `docs/STACK.md` says what the app is built with and why. A new library or service is the owner's
   decision first: propose it in the plan with the reason, and add its line there in the same commit.
 - **Plan before code** for anything bigger than a small fix, and wait for the owner (`/work <n>`; the skills hold the steps).
-- **Anchor with Tests**: No behaviour change in `src/core` without a test whose name says what the app now does. Write the test first.
+- **Anchor with Tests**: No behaviour change in `src/core` without a test whose name says what the app now does. Write the test first,
+  in its feature's test file; it checks a fact, never a whole sentence. Code shape is a gate setting, never a test.
 - **Docs in the same commit**: the guide part and `README.md` when a feature changes (or in one `/docs catch-up` pass, when the phase line under
   *Code structure* says they wait); `docs/ARCHITECTURE.md` when the layers or flow change; `docs/code/<folder>.md` when a part moves. A doc with a `<!-- covers: ... -->` line fails the gate when its
   files change and it does not; generated parts: `npm run map`.
@@ -71,12 +72,12 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
    (pass-through lines are not counted; `size.allowance` gives a few a card): the gate says so if one grows.
 2. Split by responsibility, not to hit a number: 300 lines is a sign to look, 400 the gate's limit for a new file. A split
    makes a module two callers could use, or the code stays in the file.
-3. A function over about 60 lines is split into named steps. A file opens with a comment saying what it does (the file map is built from it).
-4. A file takes what it needs as arguments or a small context; it does not import the big class or the whole store.
+3. A function over about 60 lines is split into named steps. A file opens with a comment saying what it does (the file map reads it).
+4. A file takes what it needs as arguments or a small context, never the big class or the whole store.
 5. Touching a baselined file for a feature: first move the part you touch into its own file (same commit), or write the feature in a new file and leave only a call in the old one.
 6. A split or refactor the end state needs is planned, never worked around: in the feature's own commit when it fits the card,
    else a refactor card of its own, done first (the feature's card depends on it), with no behaviour change and the same test
-   results before and after. A card that moves a rule into one place (rule 13) is one of those.
+   results before and after, and no new test. A card that moves a rule into one place (rule 13) is one of those.
 <!-- /kit:code-structure -->
 
 <!-- kit:changing-code -->
@@ -86,8 +87,7 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
    kind gets its own type; changing the interface is its own card).
    That is about shapes, never about rules: a rule (how a total is worked out, what counts as valid) is not copied, see 11 to 14.
 9. A failing test is information. Change a test's expectation only for an intended behaviour change, naming the test and why; never just to pass.
-   A test that fails with nothing changed under it is flaky: report it with its output, never run it again hoping for green
-   (the gate lists flaky tests by itself).
+   A test that fails with nothing changed under it is flaky: report it with its output, never run it again hoping for green.
 10. Anything else you notice goes in the report, not the commit.
 <!-- /kit:changing-code -->
 
@@ -122,7 +122,7 @@ legal sentence from memory, only from the source the spec names; a missing sourc
 signs off (`npm run signoff`): never run it, never write `docs/company/SIGNOFFS.md`.
 
 ## Reading the code cheaply
-Every token read is paid for again on every later turn of the chat, so read by the part, never whole.
+Read by the part, never whole: each token read is paid again every turn.
 - `docs/MAP.md` is the file map (generated: `npm run map` after adding or renaming a file). Never read it whole:
   `npm run map -- --find <word>` or `npm run map -- --uses <path>`, then open the file.
 - **Before editing in a folder, read its `CLAUDE.md`** (its rules; Claude Code loads it, other agents must read it). Where things
@@ -131,7 +131,7 @@ Every token read is paid for again on every later turn of the chat, so read by t
 <!-- generated: bigdocs -->
 <!-- /generated -->
 - `head -5` before opening a file (each opens with what it does), `grep -n` the function, read only that range. Large files: <list>.
-- `npm test` and the gate print only failures; ask for the full output (`npm run test:full`) only when a failure is unclear.
+- `npm test` and the gate print only failures; `npm run test:full` only when a failure is unclear.
 
 ## Never read
 `node_modules/`, `dist/`, `package-lock.json`, `.env` (only `.env.example`), `tests/**/results/`, `docs/design/*.html` (look at
@@ -169,11 +169,11 @@ style rules, the feedback rounds and the done checklist.
 
 ## Git and sessions
 - `main` on <remote url>. For live runs use the owner's server at `http://127.0.0.1:<main port>`.
-- No session notes in the repo (no PROGRESS.md or NEXT-SESSION.md): keep this file current.
+- No session notes in the repo (PROGRESS.md, NEXT-SESSION.md): keep this file current.
 - **One session, one folder, one branch, one port**: `node workflow/scripts/session.mjs <topic> --card <n>` makes `../{{PREFIX}}-<topic>` (with an orchestrator: the folder it prints);
   work only there and say the folder and URL in your first reply (the rest: *Commits and sessions*).
 - **The main folder stays on `main`.** Never `git checkout` another branch in it. Found it on another branch, uncommitted files
-  in it or a branch you don't know: that is someone else's work. Leave it and tell the owner.
+  in it or a branch you don't know: someone else's work. Leave it and tell the owner.
 - **Shared files** (`README.md`, `docs/GUIDE.md`, `docs/guide/`, <other files every feature touches>): edit only your own
   feature's lines, small. A rebase conflict keeps both sides' changes, never drops the other's; in a test file too (each
   session adds its own cases). Code is held by the session changing it: `session.mjs` refuses a second one on it.

@@ -128,15 +128,15 @@ On the owner's yes, move the card to *Ready* (`/spec` does this itself).
 *In progress* needs no room.
 
 - **With a spec**: `/build <topic>`, in the new chat. Steps 3 to 5 then happen there.
-- **A small bug**: `node workflow/scripts/session.mjs <topic> --card <n>` (it moves the card to *In progress*). In that folder, write the failing test, run it and see it
-  fail, make the fix, and run `npm run gate`, fixing what it names, until it passes. An `outgrew:` line: stop, say in five
+- **A small bug**: `node workflow/scripts/session.mjs <topic> --card <n>` (it moves the card to *In progress*). In that folder, write the failing test (a row in the file that
+  holds its feature, never a new file per bug), run it and see it fail, make the fix, and run `npm run gate`, fixing what it names, until it passes. An `outgrew:` line: stop, say in five
   lines what the fix became (what the user sees, the end state, what it removed) and wait for a yes; no spec after the fact. A test that fails with nothing changed
   under it is flaky: report it with its output, and never run the gate again hoping it turns green.
 - **Several bugs at once** (`/work bugs`, or `/work 12 14 15` when all are bugs): the open `bug` cards (`gh issue list --repo
   <board.repo> --label bug --state open --json number`) go in one session only where `npm run board -- --together <n,m,...>`
   puts them there (one place, at most three), offered for a yes; the others get their own.
   - One session: topic `bugs-<date>`, with `--card 12,14,15`.
-  - Each bug first becomes one failing test row: a case in the test file that already holds its kind, never a test file per bug.
+  - Each bug first becomes its failing test row, as above.
   - Then the fixes, one gate, and one commit that closes every card.
   - In a prototype, a bug that breaks no core flow is not fixed. The core flows are the app map's ends; with no app map, what
     the owner named first in `docs/PRODUCT.md`. Mark it weak on the map, or leave its card in Backlog, and say so in one line.

@@ -40,13 +40,14 @@ describe('each item of a spec names the test that fails without it', () => {
     assert.deepEqual(fails(items('- A rest week shows in grey. Test: "shows a rest week in grey"\n- Its days are\n  empty. Test: "a rest week has no runs"', 'nothing')), []);
     assert.deepEqual(fails(items('- A rest week shows in grey. Test: todo items hide when done', '- Nothing can fail: it only reads')), [], 'a real name may start with "todo"');
     assert.deepEqual(fails(items('- A. Test: "a"', '"nothing"')), [], 'the template\'s answer with its quotes');
+    assert.deepEqual(fails(items('- A. Test: "a"\n- It shows on the plan. Test: walk plan-a-loop\n- It is grey. Test: owner tries it', 'nothing')), [], 'a screen item checked by a walk or by the owner');
     assert.deepEqual(fails(items('- A. Test: "a"', '| What goes wrong | Code | Test |\n|---|---|---|\n| past week | PAST | refuses a past week |')), [], 'a table is no paragraph');
   });
   it('refuses each item with no test, with its line: none at all, a placeholder or a word for no name yet', () => {
     assert.deepEqual(fails(items('- A rest week shows in grey. Test: "shows a rest week in grey"\n- The total drops', '- None of the past weeks can be edited: code PAST')), [
-      'workflow/specs/a.md:7: "The total drops" names no test: end it with Test: "<the test that fails without it>"',
-      'workflow/specs/a.md:10: "None of the past weeks can be edited: code PAST" names no test: end it with Test: "<the test that fails without it>"']);
-    for (const filler of ['"<the test that fails without it>"', 'TBD', 'none yet', '?', '"todo"']) assert.equal(fails(items('- A. Test: "a"', `- B. Test: ${filler}`)).length, 1, filler);
+      'workflow/specs/a.md:7: "The total drops" names no test: end it with Test: "<the test that fails without it>", Test: walk <name> or Test: owner tries it',
+      'workflow/specs/a.md:10: "None of the past weeks can be edited: code PAST" names no test: end it with Test: "<the test that fails without it>", Test: walk <name> or Test: owner tries it']);
+    for (const filler of ['"<the test that fails without it>"', 'TBD', 'none yet', '?', '"todo"', 'walk <name>', 'walk']) assert.equal(fails(items('- A. Test: "a"', `- B. Test: ${filler}`)).length, 1, filler);
     assert.equal(fails(items('- A. Tests: "a", "b"', '- B. test: "b"')).length, 0, '"Tests:" with several, and a small t, name tests too');
     assert.equal(fails(items('- A. Test: "a"', '- Nothing is saved when the network drops, code OFFLINE')).length, 1, 'a failure that starts with "Nothing" is an item');
   });

@@ -132,8 +132,9 @@ in every section in short, plain English. When the card is only partly done, the
     line says "guide and app map: the next `/docs catch-up`".
   - `docs/ARCHITECTURE.md` for a new rule always goes here.
   - Never `docs/MAP.md` or `docs/README.md`: they are generated at `--finish`.
-- **Tests**: each item of what the user sees and when it fails ends with `Test: "<name>"`, the test that fails without it, named as what the app now does. Behaviour in `src/core` or `src/pipeline` needs one. Which level each
-  test belongs to, and the tests a route, a bug or a query always brings: `workflow/guides/TESTING.md`, *What every change needs*.
+- **Tests**: each item of what the user sees and when it fails ends with `Test:`: a test's name (what the app now does) where
+  a rule decides (a total, a limit, a choice, a refusal; in `src/core`, `src/pipeline` or a route) and for a bug; else
+  `Test: walk <name>` on a critical path, `Test: owner tries it` otherwise (`workflow/guides/TESTING.md`).
 - **Security**: any new endpoint, file reader or outbound fetch gets its limits listed and a `security-review` before finish.
   A new endpoint follows `workflow/guides/API.md` (schema, errors, paging, limits, who may call it). A new outside host goes
   in `security.egress`, once the owner says yes to what data goes there.

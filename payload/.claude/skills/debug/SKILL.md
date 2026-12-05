@@ -37,8 +37,8 @@ would tell the possible causes apart, and check that first.
 
 ## 4. Show it with a test
 
-A failing test named for what the app should do ("refuses a race date in the past with that reason"), with the values from
-step 1, run so that it fails for the reason found. When a test cannot reach it (a timing, or an outside service), say why,
+A failing test named for what the app should do ("refuses a race date in the past with that reason"), in its feature's test
+file, with the values from step 1, run so that it fails for the reason found. When a test cannot reach it (a timing, or an outside service), say why,
 and how it was shown instead.
 
 **A page that gets slow or heavy** (with the ui module), before any script of your own:

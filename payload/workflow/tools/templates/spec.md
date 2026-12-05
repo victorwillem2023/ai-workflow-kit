@@ -15,8 +15,8 @@ Owner approval: <not yet | approved on YYYY-MM-DD>
 Session: `node workflow/scripts/session.mjs <topic>` (folder `../{{PREFIX}}-<topic>`)
 
 ## What the user sees
-Plain words, one bullet per thing that changes on screen or in the results, each ending with the test that fails without it.
-No file names here. `- A rest week shows in grey. Test: "shows a rest week in grey"`
+Plain words, one bullet per thing that changes on screen or in the results, each ending with how it is checked.
+No file names here. `- A rest week holds no run. Test: "plans no run in a rest week"`, `- It shows in grey. Test: owner tries it`
 
 ## The rule and who shares it
 A fix, or a change to a rule every feature keeps to: the rule in one line, its row in `docs/ARCHITECTURE.md` (*Rules and where
@@ -27,7 +27,7 @@ to add to `docs/ARCHITECTURE.md`, *Rules and where each lives* (the rule in a se
 
 ## When it fails
 One bullet per thing that can go wrong (bad input, a service down, a missing record): what the person sees, its error code,
-and `Test: "<the test that fails without it>"`. A change where nothing can fail: "nothing".
+and its `Test:`. A change where nothing can fail: "nothing".
 
 Map ends it moves (with the app map): <the ends by their words, and how each moves: gap to built, a new end, a weak one fixed;
 or "none">
@@ -46,7 +46,7 @@ One sign we can see after it ships (people use it weekly, an error goes away, a 
 we look, and when. `/ship` puts it on the card, so the look-back is not forgotten. "Nothing to measure" is fine for a fix.
 
 ## Tests (written first)
-Each test named above, and the file it goes in; then any other, as a name that says what the app now does.
+Each test named above, in the file that holds its feature (never a file per card); then any other.
 For `src/core` / `src/pipeline` a behaviour change needs one. Hostile input: add a test for each refused case.
 
 ## Docs that change

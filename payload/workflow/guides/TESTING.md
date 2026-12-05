@@ -18,7 +18,7 @@ real mistake and for nothing else. Three questions decide whether one is worth w
 | **Edge tests** | the code that talks to one outside service does what the core expects of it | a fake of that service, or a recorded answer | a few per service: the good answer, the bad one, the slow one | milliseconds |
 | **Data tests** | queries, constraints and migrations do what they say | a real database of the same kind as production (below) | one per query that has a rule in it, one per constraint that matters | tens of milliseconds |
 | **Route tests** | a request gets the right answer: status, shape, who is refused | the app started in the test, called in memory, fakes behind it | per route: one good call, each refusal | tens of milliseconds |
-| **Screen tests** | a screen shows the right thing for a state, and an action does what it says | the component with made-up data, in a DOM made for tests | per screen: the states (empty, loading, error, full) and each action | tens of milliseconds |
+| **Screen tests** | what a DOM can check (a label, an announced error, the keyboard) and a choice a screen makes itself | the component with made-up data, in a DOM made for tests | few: what a screen shows is a walk's or the owner's | tens of milliseconds |
 | **Browser tests** | the few paths the product cannot live without work end to end | a real browser against a running app | a handful: sign in, the main thing the app does, paying | seconds each |
 
 The shape is wide at the top of the table and narrow at the bottom. A rule is tested where it lives, once. A higher level
@@ -29,11 +29,14 @@ the rule tests check every way a total can be bad.
 - The framework, the library or the language: that a router routes or a schema library validates.
 - A line that only passes a value on.
 - How the code does it: which function was called, in what order, how many times. Test what came out.
-- Text that changes often, character by character. Test that the fact is on the screen, with the number it should have.
+- Words: a test checks the fact (the number, the unit, the day), never a whole sentence of what a screen says.
+- How the code is cut: file size, imports, how files are split, set-up order. Those are gate rules in the settings
+  (`npm run config -- size`), never a test. A refactor proves itself by the same tests passing before and after, none new.
 
 ## Names and shape
 - The name is what the app now does, in the present tense, from the user's side: "caps an upload at 20 MB",
   "shows the plan in kilometres for a metric user".
+- **A new test joins the file that holds its kind**, named after the feature or rule (`climbs.test.ts`), never a card.
 - One behaviour per test. Three parts, in this order, with a blank line between: the situation, the action, what is expected.
 - **Several inputs, one behaviour: one test over a list of cases**, each with its own words. The gate's *copies* check fails
   two tests that are the same body with other values.
@@ -75,11 +78,11 @@ as tests/security/routes.example.ts (a good call, signed out, someone else's thi
 | The change | The tests it brings |
 |---|---|
 | A new or changed rule | a rule test per case the rule tells apart, the edges on both sides |
-| A bug | first a test that fails for the bug's reason, then the fix; the test stays |
+| A bug | first a test that fails for the bug's reason, a row in the feature's test file, then the fix; it stays |
 | A new route | the good call; each refusal: signed out, another user's id, bad input, too big (`workflow/guides/PERMISSIONS.md`) |
 | Anything that reads outside input | a test per hostile input, named for what is refused ("refuses", "rejects", "caps") |
 | A new query with a rule in it (a filter, a total, "only your own") | a data test with rows on both sides of the rule |
-| A new screen or state | a screen test per state |
+| A new screen or state | its DOM checks (`workflow/guides/SCREENS.md`); what it shows: a smoke walk on a critical path, else the owner |
 
 ## Tests that fail sometimes
 A test that fails one run in twenty hides the day it fails for a real reason. It is fixed or deleted the day it is seen,
@@ -91,12 +94,9 @@ never run again until it passes and never marked "skip". The usual causes, in th
 
 The gate sees them for you: a file that failed and then passes with the same code under it is flaky by definition, and every
 gate run lists it (`flaky:` lines, with what failed and the card to make) until it has passed ten times in a row, in any
-session, with no failure between: one pass proves nothing, a flaky test passes most of the time. The saved failure also shows a false alarm at a
-glance: one that names a missing command or package says the computer changed, not the code. A second attempt after a failure
-runs only the files that failed. A changed test that waits a fixed time (`setTimeout(r, 20)`, `sleep(50)`) gets the *waits*
+session, with no failure between. A changed test that waits a fixed time (`setTimeout(r, 20)`, `sleep(50)`) gets the *waits*
 check (advice in a prototype, fails from pilot): wait for the thing itself through one shared helper (a `waitFor` or `settle`
-in the tests' helper file, never a private copy per test file), or use the fake clock. Several sessions running their gates
-at once share the computer's cores, so a busy machine does not turn a slow wait into a failure.
+in the tests' helper file, never a private copy per test file), or use the fake clock.
 
 ## Speed
 The whole suite has a time budget (`testSeconds` in `workflow/config/gate.json`); the gate says when it is passed. A slow suite
@@ -118,4 +118,3 @@ with `--same`, which fails when anything moved.
 - **Measured, not checked**: how much of the code the tests run (`npm run coverage`: the share of lines, and the files with the
   most lines no test runs; `/retro` shows it monthly). A file a test imports but hardly runs shows up there, where the
   *untested* check calls it tested. It is a pointer to where a test pays, never a number to chase.
-- A changed expectation is only right when the behaviour was meant to change, and the spec says so.
