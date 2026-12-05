@@ -169,8 +169,7 @@ export async function handover(topic) {
   if (card) await moveAndSay(card, 'Waiting for your check', `Built in session "${topic}": ready for your check`);
   else console.log(`No card is kept with "${topic}" (started without --card): move it to "Waiting for your check" by hand.`);
   changePage(topic);
-  const line = await thirdRound(topic, card);
-  if (line) console.log(line);
+  for (const line of await chatLines(topic, card)) console.log(line);
 }
 
 /** The change page made and opened; its verdict, where it opened and a missing brief in a line each. Never fails the hand-over: a project
@@ -185,18 +184,20 @@ function changePage(topic) {
   console.log(said.length ? said.join('\n') : 'page: the change page could not be made (npm run picture -- ' + topic + ' --built in the session folder says why)');
 }
 
-/** After the second send-back (rounds counted from the chats, lib/chatwork.mjs), once: the line that asks whether the approach is wrong. */
-export async function thirdRound(topic, card) {
+/**
+ * What the card's chats say at the hand-over (lib/chatwork.mjs): after the second send-back, once, the line that asks whether
+ * the approach is wrong; and in a long chat, that a send-back is fixed in a fresh one.
+ */
+export async function chatLines(topic, card) {
   try {
     // loaded only here: reading the chats is the hand-over's last step, and a project without these files still hands over
     const { featureChats, sessionStart } = await import('../tools/lib/featurechats.mjs');
-    const { thirdRoundLine } = await import('../tools/lib/chatwork.mjs');
+    const { freshChatLine, thirdRoundLine } = await import('../tools/lib/chatwork.mjs');
     const started = sessionStart(main, topic);
-    // said once per session: a hand-over run again (after a clash) does not say it twice
-    if (gitQuiet(main, 'config', '--get', `branch.${topic}.thirdround`)) return null;
-    const { rounds } = featureChats(main, { topic, dir: folderOf(topic), cards: eachCard(card).map(Number), prefix: PREFIX, since: started ? new Date(started) : null });
-    const line = thirdRoundLine(rounds);
-    if (line) gitQuiet(main, 'config', `branch.${topic}.thirdround`, 'said');
-    return line;
-  } catch { return null; /* the chats cannot be read: no line */ }
+    const { rounds, chatTurns } = featureChats(main, { topic, dir: folderOf(topic), cards: eachCard(card).map(Number), prefix: PREFIX, since: started ? new Date(started) : null });
+    // the third round said once per session: a hand-over run again (after a clash) does not say it twice
+    const third = gitQuiet(main, 'config', '--get', `branch.${topic}.thirdround`) ? null : thirdRoundLine(rounds);
+    if (third) gitQuiet(main, 'config', `branch.${topic}.thirdround`, 'said');
+    return [third, freshChatLine(topic, chatTurns)].filter(Boolean);
+  } catch { return []; /* the chats cannot be read: no line */ }
 }

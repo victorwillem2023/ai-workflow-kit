@@ -7,7 +7,7 @@ import { chatWork } from '../../workflow/tools/lib/chatwork.mjs';
 import { rankCards, scoreCard } from '../../workflow/tools/lib/rank.mjs';
 import { hotspots } from '../../workflow/tools/lib/hotspots.mjs';
 import { trendLines } from '../../workflow/tools/lib/shipped.mjs';
-import { thirdRoundLine } from '../../workflow/tools/lib/chatwork.mjs';
+import { freshChatLine, LONG_TURNS, thirdRoundLine } from '../../workflow/tools/lib/chatwork.mjs';
 
 const rec = (topic: string, effort: string | null, lines: number, more: Record<string, unknown> = {}) => ({ at: '2026-11-01T10:00:00.000Z', topic, cards: [], subject: '', started: null, days: null,
   files: ['src/a.ts'], lines, effort, areas: [] as string[], type: null, tokens: null, rounds: null, review: null, hard: [] as { file: string; why: string }[], ...more });
@@ -66,6 +66,17 @@ describe('what the builder notes at /ship', () => {
 });
 
 describe('what the records say together', () => {
+  it('says the tokens of a label from the new input (fresh and written to the cache) and output, not the cached re-reads; the totals only while no record has parts', () => {
+    const chats = (e: string, fresh: number, cached: number, written = 0) => ({ ...rec('t', e, 10), measure: 'chats', tokens: fresh + cached + written, tokenParts: { cached, fresh, written, output: 0 }, turns: 3 });
+    const c = calibrate([chats('small', 1000, 90_000), chats('small', 3000, 10_000), { ...rec('old', 'small', 10), measure: 'chats', tokens: 5_000_000 }]);
+    assert.deepEqual([c.by.small.tokens, c.by.small.tokensIn], [2000, 'new'], 'a record with only a total is left out');
+    assert.equal(calibrate([chats('small', 5, 90_000, 8000), chats('small', 5, 90_000, 4000)]).by.small.tokens, 6005, 'in Claude Code the new input is mostly what was written to the cache');
+    const before = [90_000, 95_000, 100_000, 105_000, 110_000].map((tokens, i) => ({ ...rec(`old${i}`, 'small', 10), measure: 'chats', tokens }));
+    const old = calibrate(before);
+    assert.deepEqual([old.by.small.tokens, old.by.small.tokensIn], [100_000, 'all'], 'records kept before the parts still say their total');
+    assert.match(tookLines(before).join('\n'), /100 k tokens in all/);
+    assert.equal(shipRecord({ topic: 't', tokens: 9, tokenParts: { cached: 5, fresh: 2, written: 1, output: 1 }, turns: 4 }).turns, 4);
+  });
   const records = [...many('small', [80, 100, 120, 90, 110]), ...many('medium', [300, 340, 280, 360, 320]), ...many('large', [900, 1000])];
   it('measures a medium card in small ones once both have five shipped cards; a label with fewer keeps its usual cost', () => {
     const c = calibrate(records);
@@ -189,6 +200,9 @@ describe('what the chats say about one feature', () => {
     const chat = [said(1, '<command-name>/work</command-name>\n<command-args>12</command-args>'), answer(2, 'a'), answer(3, 'b', [{ command: 'node workflow/scripts/session.mjs wind --card 12' }]),
       answer(4, 'c', [{ command: "cd 'C:/x/app-wind-rules' && npm run gate" }]), answer(5, 'd')];
     assert.equal(chatWork([{ lines: chat }], opts).tokens, 220);
+    const parts = [answer(2, 'a'), { ...answer(3, 'b'), message: { id: 'b', usage: { input_tokens: 5, output_tokens: 50, cache_creation_input_tokens: 300, cache_read_input_tokens: 4000 }, content: [] } }];
+    const w = chatWork([{ lines: [chat[0], ...parts] }], opts);
+    assert.deepEqual([w.tokens, w.tokenParts, w.turns], [4465, { cached: 4000, fresh: 105, written: 300, output: 60 }, 2], 'the total keeps its parts, and each answer is a turn');
     const word = [answer(1, 'a', [{ command: 'node workflow/scripts/session.mjs --finish app-sky --subject "wind again"' }]), answer(2, 'b', [{ command: 'node workflow/scripts/session.mjs --serve sky\ngit log --grep wind' }])];
     assert.equal(chatWork([{ lines: word }], { ...opts, cards: [] }).tokens, null, 'the topic as a word after the command is not the topic');
     const elsewhere = [said(1, 'hello'), answer(2, 'a'), answer(3, 'b', [{ command: 'npm run gate' }])];
@@ -205,6 +219,7 @@ describe('what the chats say about one feature', () => {
     const review = [{ ...answer(11, 'r', [{ name: 'Agent', prompt: 'Follow .claude/skills/review/SKILL.md for wind' }]), isSidechain: true }];
     const w = chatWork([{ lines: review, side: true }, { lines: chat }], opts);
     assert.deepEqual([w.rounds, w.tokens, w.reviewed], [2, 770, true]);
+    assert.deepEqual([w.turns, w.chatTurns], [7, 6], 'the chat that re-reads is the main one: the answers of a subagent are not its turns');
   });
   it('feedback in a later chat counts, with a screenshot too; a command that only reads, a file named like a folder and /ship do not', () => {
     const built = [answer(1, 'a', [{ command: 'node workflow/scripts/session.mjs wind --card 12' }]), answer(2, 'b', [{ command: 'node workflow/scripts/session.mjs --handover wind' }])];
@@ -214,6 +229,17 @@ describe('what the chats say about one feature', () => {
       said(14, '<command-message>ship</command-message>\n<command-name>/ship</command-name>\n<command-args>wind</command-args>'), answer(15, 'f', [{ name: 'Edit', file_path: 'C:/x/app-wind/src/lint.ts' }])];
     const w = chatWork([{ lines: later.map((l) => ({ ...l, sessionId: 's2' })) }, { lines: built }], { ...opts, others: ['app-sky'] });
     assert.equal(w.rounds, 1);
+    assert.equal(w.chatTurns, (w.turns ?? 0) - 2, 'a fix in a fresh chat counts that chat, not the long one before it');
+  });
+  it("a chat's length is all it re-reads: other cards in it count, what came before its compaction does not", () => {
+    const other = [said(1, '<command-name>/work</command-name>\n<command-args>99</command-args>'), answer(2, 'x1'), answer(3, 'x2'), answer(4, 'x3')];
+    const ours = [said(5, '<command-name>/work</command-name>\n<command-args>12</command-args>'), answer(6, 'a'), answer(7, 'b')];
+    const w = chatWork([{ lines: [...other, ...ours] }], opts);
+    assert.deepEqual([w.turns, w.chatTurns], [2, 5]);
+    const compacted = [...other, { type: 'user', isCompactSummary: true, sessionId: 's1', timestamp: at(4), message: { content: 'This session is being continued from a previous conversation.' } }, ...ours];
+    assert.equal(chatWork([{ lines: compacted }], opts).chatTurns, 2);
+    const inline = [...ours, { ...answer(8, 'sub1'), isSidechain: true }, { ...answer(9, 'sub2'), isSidechain: true }];
+    assert.equal(chatWork([{ lines: inline }], opts).chatTurns, 2, "a subagent's answers kept in the chat's own file are not its length");
   });
   it('a change the builder subagent makes counts, and so does an answer whose first line names nothing', () => {
     const main = [answer(1, 'a', [{ command: 'node workflow/scripts/session.mjs wind --card 12' }]), answer(2, 'b', [{ command: 'node workflow/scripts/session.mjs --handover wind' }]),
@@ -292,5 +318,12 @@ describe('the third round', () => {
     assert.equal(thirdRoundLine(1), null);
     assert.match(thirdRoundLine(3) ?? '', /^third round/, 'a hand-over run only after the third send-back still says it');
     assert.equal(thirdRoundLine(null), null);
+  });
+  it('tells a long chat to fix a send-back in a fresh one, from the session command; a short chat goes on here', () => {
+    const line = freshChatLine('maps', LONG_TURNS) ?? '';
+    assert.match(line, /^long chat: \d+ answers/);
+    assert.match(line, /session\.mjs --chat "Feedback round on maps, .*step 6/, 'the prompt names the topic and the round');
+    assert.equal(freshChatLine('maps', LONG_TURNS - 1), null);
+    assert.equal(freshChatLine('maps', null), null, 'chats that cannot be read say nothing');
   });
 });

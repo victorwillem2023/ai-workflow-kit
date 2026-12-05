@@ -4,6 +4,7 @@
 //   npm run anatomy -- --flow <name>   one flow in full, each finding with its file and line (what /anatomy reads)
 //   npm run anatomy -- --flow <name> --page   writes docs/anatomy/<flow>.md's skeleton when it has none (its files and findings; the jobs are the agent's)
 //   npm run anatomy -- --short <flow | file | area>   the short round of a step back: the flow's page, what keeps coming back, the last five ships
+//   npm run anatomy -- --kept <part>   the owner kept the shape: the step back stays quiet there until a new repair
 //   npm run anatomy -- --seams         the seams to propose: each kind the code asks about in three or more shared steps that no seam names yet
 //   npm run anatomy -- --json          the same as data
 // Flows: the `seams` in workflow/config/code.json (lib/seams.mjs) and `anatomy.flows`, ({ "<flow>": { "files": ["<glob>"], "values": ["<kind>"], "flags": ["<property>"] } }), else the app
@@ -16,6 +17,7 @@ import { codeFiles, flowsFor, flowsOf } from './lib/flows.mjs';
 import { comingBack } from './lib/shipped.mjs';
 import { countPatterns } from './lib/ratchet.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
+import { addShortRound } from './lib/stepskip.mjs';
 import { anatomyTable, codeKinds, comparisons, fixesPerFlow, flagsOf, flowDetail, pageSkeleton, pageStates, scoreFlows, shortLines, slug } from './lib/anatomy.mjs';
 import { lookAlikes, repeatedRules } from './lib/likeness.mjs';
 import { proposeSeams } from './lib/seams.mjs';
@@ -30,6 +32,16 @@ namePathsInOutput();
 const argv = process.argv.slice(2);
 const value = (flag) => (argv.includes(flag) ? argv[argv.indexOf(flag) + 1] : undefined);
 const config = readConfig();
+
+// the owner kept the shape after the short round (A): the step back stays quiet on the part it named (an area or a file) until
+// a new repair touches it (lib/stepskip.mjs quietParts); picking the reshape (B) keeps it, so the fix waits for that card
+if (argv.includes('--kept')) {
+  const part = String(value('--kept') ?? '').trim();
+  if (!part || part.startsWith('--')) { console.error('anatomy: --kept <the part the step back named>'); process.exit(1); }
+  if (!addShortRound(root, { part })) { console.error('anatomy: --kept needs a git repository to keep it in (its common folder): nothing kept, the step back still asks'); process.exit(1); }
+  console.log(`anatomy: the shape of ${part} is kept; the step back stays quiet there until a new bug or code health fix lands there`);
+  process.exit(0);
+}
 
 // the short round reads no code: the flows, the page and the records are enough, so it answers at once
 if (argv.includes('--short')) {

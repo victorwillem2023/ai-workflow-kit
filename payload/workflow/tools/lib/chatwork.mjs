@@ -31,7 +31,11 @@ const said = (call) => JSON.stringify(call.input ?? {});
  * `rounds`: after the first `--handover <topic>`, each message of the owner that the builder answered with a change to a code
  * file in the folder (docs left out), until the owner says done; null when no hand-over ran.
  * `reviewed`: a fresh review was started on it (a subagent told to follow .claude/skills/review/SKILL.md).
+ * `tokenParts`: { cached, fresh, written, output }, the total's parts: cached re-reads cost about a tenth of fresh input, so
+ * fresh + output says what a chat really cost; `turns`: the answers counted (null, as tokens, when no chat was found).
  */
+const PARTS = ['cached', 'fresh', 'written', 'output'];
+
 export function chatWork(chats, { topic, folder, others = [], prefix = null, dir = null, cards = [], since = null, until = null }) {
   // the topic in the session.mjs command itself: up to its end (a quote, &&, ;, | or a new line, written \n in a call's JSON)
   const own = new RegExp(`${esc(folder)}(?![\\w.-])|session\\.mjs\\b(?:(?!\\\\n)[^"&;|])*?\\s'?${esc(topic)}'?(?![\\w./-])`);
@@ -45,8 +49,9 @@ export function chatWork(chats, { topic, folder, others = [], prefix = null, dir
   const sameDir = (p) => dir && String(p ?? '').replace(/\\/g, '/').replace(/\/$/, '').toLowerCase() === String(dir).replace(/\\/g, '/').replace(/\/$/, '').toLowerCase();
   const otherNamed = (text) => Boolean(other?.test(text));
   const within = (at) => !at || ((!since || new Date(at) >= since) && (!until || new Date(at) <= until));
-  const answers = new Map();
-  let loose = 0;
+  const answers = new Map(); // a message id -> its parts: one answer can be written over several lines
+  const length = new Map(); // a main chat (sessionId) -> the ids of every answer it re-reads: all of it, since its last compaction
+  const loose = [];
   let rounds = null;
   let reviewed = false;
   const timeline = new Map(); // sessionId -> [[at, ours]] each time it changed, for its subagents
@@ -62,6 +67,10 @@ export function chatWork(chats, { topic, folder, others = [], prefix = null, dir
     const parent = chat.side ? (timeline.get(first?.sessionId) ?? []).filter(([at]) => !first?.timestamp || at <= first.timestamp).at(-1) : null;
     let ours = Boolean(parent?.[1]);
     for (const line of lines) {
+      if (!chat.side && line?.sessionId && !line.isSidechain) {
+        if (line.isCompactSummary || line.subtype === 'compact_boundary') length.set(line.sessionId, new Set());
+        else if (line.type === 'assistant' && line.message?.usage) length.set(line.sessionId, (length.get(line.sessionId) ?? new Set()).add(line.message.id ?? line.uuid));
+      }
       const text = typedText(line);
       // a command opened for this feature starts it; one opened for another card ends it
       // (a command with no arguments, a bare /ship, leaves it as it was)
@@ -77,8 +86,9 @@ export function chatWork(chats, { topic, folder, others = [], prefix = null, dir
       if (line?.sessionId) touches.add(line.sessionId);
       const u = line?.type === 'assistant' ? line.message?.usage : null;
       if (u) {
-        const n = (u.input_tokens ?? 0) + (u.output_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0);
-        if (line.message.id) answers.set(line.message.id, n); else loose += n;
+        const n = { cached: u.cache_read_input_tokens ?? 0, fresh: u.input_tokens ?? 0, written: u.cache_creation_input_tokens ?? 0, output: u.output_tokens ?? 0,
+          session: chat.side ? null : (line.sessionId ?? null), at: line.timestamp ?? '' };
+        if (line.message.id) answers.set(line.message.id, n); else loose.push(n);
       }
       for (const call of calls) if (/^(Task|Agent)$/.test(call.name) && /skills[\\/]review[\\/]SKILL\.md/.test(String(call.input?.prompt ?? ''))) reviewed = true;
       for (const call of calls) {
@@ -98,9 +108,20 @@ export function chatWork(chats, { topic, folder, others = [], prefix = null, dir
     else if (what === 'heard' && touches.has(session)) waiting = true;
     else if (what === 'edit' && waiting) { rounds += 1; waiting = false; }
   }
-  const tokens = loose + [...answers.values()].reduce((s, n) => s + n, 0);
-  return { tokens: tokens || null, tokensWhy: tokens ? null : `no chat${since ? ` since ${since.toISOString().slice(0, 10)}` : ''} names its folder (${folder}), its topic in a session.mjs command or its cards in /work, /build or /ship`, rounds, reviewed };
+  const all = [...loose, ...answers.values()];
+  const tokenParts = Object.fromEntries(PARTS.map((k) => [k, all.reduce((s, n) => s + n[k], 0)]));
+  const tokens = PARTS.reduce((s, k) => s + tokenParts[k], 0);
+  // the length of the main chat that worked on it last, all of it (other cards too) since its last compaction: what each of its
+  // turns re-reads (a subagent's, or an earlier chat's, do not count)
+  const last = all.filter((n) => n.session).reduce((a, n) => (!a || n.at >= a.at ? n : a), null);
+  const chatTurns = last ? (length.get(last.session)?.size ?? null) : null;
+  return { tokens: tokens || null, tokenParts: tokens ? tokenParts : null, turns: tokens ? all.length : null, chatTurns, tokensWhy: tokens ? null : `no chat${since ? ` since ${since.toISOString().slice(0, 10)}` : ''} names its folder (${folder}), its topic in a session.mjs command or its cards in /work, /build or /ship`, rounds, reviewed };
 }
+
+/** A card's chat this long (its answers, `chatTurns` from chatWork) re-read so much each turn that a fix costs less in a fresh chat. */
+export const LONG_TURNS = 150;
+/** The hand-over's line for a card whose chats are long: a send-back is fixed in a fresh chat (session.mjs --chat), not here. null otherwise. */
+export const freshChatLine = (topic, turns) => (turns >= LONG_TURNS ? `long chat: ${turns} answers in this chat. When the owner sends it back, take the round in a fresh chat, not here: node workflow/scripts/session.mjs --chat "Feedback round on ${topic}, built in its session folder (.claude/skills/build/SKILL.md step 6, then step 5; change it in this chat, even if a subagent built it): <the owner's words>"; say so in one line and stop` : null);
 
 /** The hand-over's line from the second send-back on (session-live.mjs says it once): the third round asks whether the approach is wrong. null otherwise. */
 export const thirdRoundLine = (rounds) => (rounds >= 2 ? 'third round on this card: is the approach wrong? Offer the other design or a spike before another fix (once, as a choice: try-it.md, *After the check*)' : null);

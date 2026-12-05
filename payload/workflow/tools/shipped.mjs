@@ -63,7 +63,7 @@ if (argv.includes('--record')) {
     topic, cards, subject: value('--subject') ?? '', started, numstat: git(dir, 'diff', '--numstat', '--no-renames', MAIN, 'HEAD'),
     added: git(dir, 'diff', '--name-only', '--no-renames', '--diff-filter=A', MAIN, 'HEAD'),
     ...(await labelsOf(cards, config.board)), areas: config.board?.labels?.areas ?? [], types: config.board?.types ?? [],
-    ...(({ tokens, tokensWhy, rounds }) => ({ tokens, tokensWhy, rounds }))(chats),
+    ...(({ tokens, tokenParts, turns, tokensWhy, rounds }) => ({ tokens, tokenParts, turns, tokensWhy, rounds }))(chats),
     // the kit the project had when it shipped: what cards cost is compared across kit updates (lib/shipped.mjs, kitLine)
     kit: (() => { try { return /^version=(\S+)/m.exec(readFileSync(join(main, 'workflow', 'record'), 'utf8'))?.[1] ?? null; } catch { return null; } })(),
     gate: shipTimeOf(dir),

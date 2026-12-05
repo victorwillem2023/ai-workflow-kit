@@ -59,7 +59,7 @@ import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
 import { codeHotspots, recentFixes, shippedRecords } from './lib/codestate.mjs';
 import { backLine, fixStreaks, scatterLine, streakLine } from './lib/hotspots.mjs';
-import { addSkip, readSkips, recentSkips } from './lib/stepskip.mjs';
+import { addSkip, partKey, quietParts, readSeen, readSkips } from './lib/stepskip.mjs';
 import { readLevels } from './lib/levels.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
 import { codeTest } from './lib/lang.mjs';
@@ -487,7 +487,7 @@ function anatomyNote(config) {
  * twice right after features changed it, or a card that took a third round with the owner (comingBack). The shape is wrong
  * there, not the details. --show says it under a card on that part (its area, or a file it names), before its plan.
  */
-function stepBacks(config, all) {
+function stepBacks(config, all, { quiet = true } = {}) {
   if (config.board.fixStreak === false) return []; // the owner turned the step back off
   const areas = config.board.labels?.areas ?? [];
   const closed = all.filter((c) => c.state === 'closed' && c.labels.includes('bug'))
@@ -504,6 +504,12 @@ function stepBacks(config, all) {
     ...back.files.filter((f) => f.back >= 2 && fresh(f.lastAt)).map((f) => ({ part: f.file, what: backLine(f) })),
     ...back.rounds.filter((r) => fresh(r.at)).map((r) => ({ part: r.part, what: `${r.ship} was sent back ${r.rounds} times in ${r.part}` })),
   ];
+  // a part the owner skipped, or whose shape was kept after the short round, stays quiet until a new repair (a bug or code health ship, a closed bug
+  // card) touches it (lib/stepskip.mjs); --show still finds it, to say a card's own skip
+  if (quiet) {
+    const still = quietParts(readSeen(root), [...shippedRecords(root), ...closed.map((c) => ({ at: c.at, type: 'bug', areas: c.area ? [c.area] : [], cards: [c.card] }))], { health: config.board.health ?? HEALTH });
+    found.splice(0, found.length, ...found.filter((f) => !still.has(partKey(f.part))));
+  }
   if (!found.length) return [];
   // in a prototype the short round (/anatomy step 0): ten lines, two ways on; after it, the full round
   let prototype = true;
@@ -513,18 +519,15 @@ function stepBacks(config, all) {
   // a stop: no further fix there until the reshape is done, unless the owner skips it for a card with a reason (lib/stepskip.mjs)
   return found.map((f) => ({ ...f, line: `step back: ${f.what}: ${round(f.part)}; no further fix there until that reshape is done` }));
 }
-const stepBack = (config, all) => {
-  // a part the owner skipped for a card lately: said, so --next and --show agree (lib/stepskip.mjs)
-  const skips = recentSkips(readSkips(root), { days: 14 });
-  return stepBacks(config, all).slice(0, 1).map((f) => { const s = skips.find((x) => x.part === f.part); return s ? `${f.line} (skipped for #${s.card} by the owner: "${s.reason}")` : f.line; });
-};
+// a skipped part is quiet, so a step back --next says is due again: no skip note (lib/stepskip.mjs)
+const stepBack = (config, all) => stepBacks(config, all).slice(0, 1).map((f) => f.line);
 /** The step back that falls on this card (its area, or a file it names), or null. */
-function stepBackOf(config, c) {
+function stepBackOf(config, c, opts = {}) {
   const area = String((config.board.labels?.areas ?? []).find((a) => c.labels.includes(a)) ?? '').replace(/^area:\s*/i, '');
   const named = filesNamed(`${c.title}\n${c.body ?? ''}`);
   let cards = [];
   try { cards = listCards(config.board, run); } catch { /* no board list: the records alone */ }
-  return stepBacks(config, cards).find((f) => f.part === area || named.includes(f.part)) ?? null;
+  return stepBacks(config, cards, opts).find((f) => f.part === area || named.includes(f.part)) ?? null;
 }
 
 /**
@@ -750,11 +753,12 @@ async function main() {
     const reason = String(argv[argv.indexOf('--skip-step-back') + 2] ?? '').trim();
     if (!reason || reason.startsWith('--')) throw new BoardError('--skip-step-back needs the owner\'s reason: --skip-step-back <number> "<why the fix goes before the reshape>".');
     let part = null;
-    try { part = stepBackOf(config, readCard(board, run, number))?.part ?? null; } catch { /* the records cannot be read: no step back to skip */ }
+    // the step back that is showing; else one found while its part is quiet: a better reason, or a second card
+    try { const c = readCard(board, run, number); part = (stepBackOf(config, c) ?? stepBackOf(config, c, { quiet: false }))?.part ?? null; } catch { /* the records cannot be read: no step back to skip */ }
     if (!part) throw new BoardError(`no step back falls on #${number} now (npm run board -- --show ${number}): nothing to skip`);
     commentCard(board, run, number, `Step back skipped by the owner: ${reason}`);
     addSkip(root, { card: number, part, reason });
-    console.log(`board: #${number}: the step back is skipped for this card, the reason kept on it ("${reason}"); npm run health counts it`);
+    console.log(`board: #${number}: the step back is skipped, the reason kept on the card ("${reason}"); ${part} stays quiet until a new bug or code health fix lands there; npm run health counts it`);
   } else if (argv.includes('--block')) {
     const number = cardNumber(value('--block'));
     blockCard(board, run, number, argv[argv.indexOf('--block') + 2]);
@@ -780,9 +784,13 @@ async function main() {
     let back = null, hit = null;
     // (a code health card is that step back itself, as it gets no code: line)
     if (!c.labels.includes(config.board.health ?? HEALTH)) try {
-      hit = stepBackOf(config, c);
-      const skip = hit && readSkips(root).findLast((s) => s.card === c.number && s.part === hit.part);
-      back = !hit ? null : skip ? `step back skipped by the owner on ${skip.at.slice(0, 10)}: "${skip.reason}" (the fix goes on; the reshape stays due)` : `${hit.line} (the owner can skip it for this card with a reason: npm run board -- --skip-step-back ${c.number} "<why>")`;
+      // the step back that is due on this card first (a skip a repair has overtaken is not said); else this card's own skip of a
+      // part now quiet (lib/stepskip.mjs)
+      const live = stepBackOf(config, c);
+      const quiet = live ? null : stepBackOf(config, c, { quiet: false });
+      const skip = quiet && readSkips(root).findLast((s) => s.card === c.number && partKey(s.part) === partKey(quiet.part));
+      hit = live ?? (skip ? quiet : null);
+      back = !hit ? null : skip ? `step back skipped by the owner on ${skip.at.slice(0, 10)}: "${skip.reason}" (the fix goes on; the reshape stays due)` : `${hit.line} (the owner can skip it with a reason, which quiets the part until a new repair there: npm run board -- --skip-step-back ${c.number} "<why>")`;
     } catch { /* no records: the card without the line */ }
     const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +

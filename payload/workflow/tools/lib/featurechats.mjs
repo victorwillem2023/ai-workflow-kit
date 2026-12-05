@@ -15,7 +15,7 @@ export function sessionStart(main, topic) {
 }
 
 /**
- * What the chats that worked on a feature say (lib/chatwork.mjs): { tokens, tokensWhy, rounds, reviewed }. `main`: the main
+ * What the chats that worked on a feature say (lib/chatwork.mjs): { tokens, tokenParts, turns, chatTurns, tokensWhy, rounds, reviewed }. `main`: the main
  * folder; `dir`: the session folder; `since`: when it started (a Date; 30 days back without one).
  */
 export function featureChats(main, { topic, dir, cards = [], prefix, since = null }) {

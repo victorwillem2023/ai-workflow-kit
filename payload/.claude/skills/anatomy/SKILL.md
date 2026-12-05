@@ -13,11 +13,11 @@ and say what it should be; the owner decides; the cards do it. Nothing in the co
 
 ## 0. The short round (`short`: the step back in a prototype)
 
-`npm run anatomy -- --short <part>` (the flow, file or area the `step back:` line named): the flow's page, the files that keep
+`npm run anatomy -- --short <part>` (the part the `step back:` line named): the flow's page, the files that keep
 coming back, the last five ships. Read nothing more. Answer in at most ten lines, in the words of the round's chat (step 4): what keeps
 breaking, with one example; which job has no home or two, in a sentence (its files on one line); A keep the shape, and what it keeps costing
-(the repairs printed); B reshape first, and what that takes (about how many cards). Ask which (AskUserQuestion). Make one card only for the reshape picked (step 4's way); keep makes none.
-Then stop: the full round below is for when the owner asks for it.
+(the repairs printed); B reshape first, and what that takes (about how many cards). Ask which (AskUserQuestion). Make one card only for the reshape picked (step 4's way); keep: `npm run anatomy -- --kept <part>`.
+Then stop: the full round below only when asked.
 
 ## 1. Which flow
 

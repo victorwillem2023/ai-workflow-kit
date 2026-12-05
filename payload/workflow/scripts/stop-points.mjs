@@ -167,6 +167,20 @@ export function editVerdict(main, file, { ignored = false, mainEdits = false } =
   return `Refused: ${rel} is code in the main folder. Code is written only in a session folder (\`node workflow/scripts/session.mjs <topic>\`, then every path under ../<prefix>-<topic>); the main folder takes docs and settings only. If you are building in this chat, write the same file under the session folder instead. (workflow/scripts/stop-points.mjs; a project that edits code here sets "session": { "mainEdits": true } in workflow/config/sessions.json)`;
 }
 
+const unescaped = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+/**
+ * The owner's words in a project thread's message the platform relays: Claude Code marks the turn the person's (`origin: human`)
+ * and the project's (`projectsUserTurn`), fields a tool's output cannot write, and the server's <wake> envelope holds the owner's
+ * message as the trigger from the principal. Only those messages count: not one shown for context, the project assistant's,
+ * another member's, or a session's <relay> note about what the owner said. null when there is none.
+ */
+function relayedWords(entry, text) {
+  if (entry.origin?.kind !== 'human' || entry.projectsUserTurn !== true || !/^\s*<wake\b/.test(text)) return null;
+  const own = [...text.matchAll(/<message\b([^>]*)>([\s\S]*?)<\/message>/g)]
+    .filter(([, attrs]) => /\btrigger="true"/.test(attrs) && /\bfrom="human"/.test(attrs) && /\btrust="principal"/.test(attrs));
+  return own.length ? own.map(([, , body]) => unescaped(body)).join('\n') : null;
+}
+
 /** The text a person typed, from one line of Claude Code's transcript; null for anything else (a tool's result, the harness's own). */
 export function typedText(entry) {
   if (entry?.type !== 'user' || entry.message?.role !== 'user') return null;
@@ -177,6 +191,7 @@ export function typedText(entry) {
   const c = entry.message.content;
   if (Array.isArray(c) && c.some((b) => b?.type === 'tool_result')) return null;
   const text = typeof c === 'string' ? c : Array.isArray(c) ? c.filter((b) => b?.type === 'text').map((b) => b.text ?? '').join('\n') : '';
+  if (/^\s*<(?:wake|relay)\b/.test(text)) return relayedWords(entry, text);
   // a slash command the person typed is recorded as its name and arguments: what they typed was "/name args"
   const name = /<command-name>\/?([\w:-]+)<\/command-name>/.exec(text)?.[1];
   if (name) return `/${name} ${/<command-args>([\s\S]*?)<\/command-args>/.exec(text)?.[1] ?? ''}`.trim();

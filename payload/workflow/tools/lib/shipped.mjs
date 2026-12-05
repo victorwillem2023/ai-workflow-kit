@@ -19,6 +19,15 @@ const EFFORTS = ['small', 'medium', 'large'];
 // files a script writes: they say nothing about the size of the work
 export const GENERATED = /(^|\/)(package-lock\.json|pnpm-lock\.yaml|yarn\.lock|Cargo\.lock|go\.sum|uv\.lock)$|^docs\/(MAP|README)\.md$/;
 
+/** A ship's own work in tokens: what was new (fresh input, what was written to the cache: file reads, tool results) and the
+ * output (its tokenParts); the cached re-reads cost about a tenth and are left out. */
+/** A label's typical tokens: { tokens, tokensIn: 'new' } from the records with parts, else 'all' from the totals kept before them. */
+const tokensOf = (mine) => {
+  const work = mine.map(workTokens).filter((n) => n != null);
+  const all = mine.filter((r) => r.measure === 'chats' && r.tokens).map((r) => r.tokens);
+  return work.length ? { tokens: Math.round(median(work)), tokensIn: 'new' } : all.length ? { tokens: Math.round(median(all)), tokensIn: 'all' } : { tokens: null, tokensIn: null };
+};
+export const workTokens = (r) => (r.measure === 'chats' && r.tokenParts ? r.tokenParts.fresh + r.tokenParts.written + r.tokenParts.output : null);
 const median = (list) => { const s = [...list].sort((a, b) => a - b); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : 0; };
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
 const round1 = (n) => Math.round(n * 10) / 10;
@@ -39,7 +48,7 @@ export function parseNumstat(text) {
  * `kit`: the kit version the project had then (workflow/record), so what cards cost can be compared across kit updates.
  * `labels`: the labels of its cards together; the effort is the biggest of them (cards built as one are as big as the biggest).
  */
-export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', added = null, labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null, sizedFrom = null, gate = null }) {
+export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', added = null, labels = [], areas = [], types = [], tokens = null, tokenParts = null, turns = null, tokensWhy = null, rounds = null, kit = null, sizedFrom = null, gate = null }) {
   const changed = parseNumstat(numstat);
   const efforts = labels.map((l) => /^effort:\s*(\w+)/i.exec(l)?.[1]?.toLowerCase()).filter((e) => EFFORTS.includes(e));
   const begun = started ? new Date(started) : null;
@@ -54,7 +63,7 @@ export function shipRecord({ topic, cards = [], subject = '', at = new Date(), s
     // the effort before the card was sized for its area: the area's measure compares with it, or it would drift back to 1
     ...(sizedFrom && EFFORTS.includes(sizedFrom) && sizedFrom !== EFFORTS.findLast((e) => efforts.includes(e)) ? { sizedFrom } : {}),
     areas: areas.filter((a) => labels.includes(a)), type: types.find((t) => labels.includes(t)) ?? null,
-    tokens: tokens || null, ...(tokens ? {} : tokensWhy ? { tokensWhy } : {}), measure: 'chats', kit: kit || null, rounds: rounds ?? null, review: null, hard: [],
+    tokens: tokens || null, ...(tokens && tokenParts ? { tokenParts, turns } : {}), ...(tokens ? {} : tokensWhy ? { tokensWhy } : {}), measure: 'chats', kit: kit || null, rounds: rounds ?? null, review: null, hard: [],
     // how long its gate:ship took (lib/shippass.mjs shipTimeOf): where the time of a ship goes, the whole suite or not
     ...(gate ? { gate } : {}),
   };
@@ -127,7 +136,7 @@ export function calibrate(records, { min = 5 } = {}) {
     const mine = records.filter((r) => (r.effort ?? 'none') === e);
     const known = (k) => mine.map((r) => r[k]).filter((v) => v != null);
     if (mine.length) by[e] = { n: mine.length, lines: Math.round(median(mine.map((r) => r.lines))), files: Math.round(median(mine.map((r) => r.files.length))),
-      rounds: known('rounds').length ? median(known('rounds')) : null, days: known('days').length ? median(known('days')) : null, tokens: (() => { const t = mine.filter((r) => r.measure === 'chats' && r.tokens).map((r) => r.tokens); return t.length ? Math.round(median(t)) : null; })() };
+      rounds: known('rounds').length ? median(known('rounds')) : null, days: known('days').length ? median(known('days')) : null, ...tokensOf(mine) };
   }
   const enough = (e) => (by[e]?.n ?? 0) >= min && by[e].lines > 0;
   let cost = null;
@@ -308,7 +317,7 @@ export function tookLines(all, { since = null, min = 5 } = {}) {
   for (const e of [...EFFORTS, 'none']) {
     const b = c.by[e];
     if (!b) continue;
-    out.push(`  ${e === 'none' ? 'no effort label' : e} (${b.n}): typically ${plural(b.lines, 'line')} changed in ${plural(b.files, 'file')}${b.days != null ? `, ${plural(b.days, 'day')}` : ''}${b.rounds != null ? `, ${plural(b.rounds, 'round')} with you` : ''}${b.tokens ? `, ${Math.round(b.tokens / 1000)} k tokens` : ''}`);
+    out.push(`  ${e === 'none' ? 'no effort label' : e} (${b.n}): typically ${plural(b.lines, 'line')} changed in ${plural(b.files, 'file')}${b.days != null ? `, ${plural(b.days, 'day')}` : ''}${b.rounds != null ? `, ${plural(b.rounds, 'round')} with you` : ''}${b.tokens ? `, ${Math.round(b.tokens / 1000)} k tokens ${b.tokensIn === 'all' ? 'in all (cached re-reads too: kept before the parts were)' : 'new (new input and output, cached re-reads left out)'}` : ''}`);
   }
   if (c.cost) out.push(`  measured: a medium card is ${c.cost.medium} small ones and a large one ${c.cost.large} (the ranking counts effort with these; a label with fewer than ${min} cards keeps the usual 2 and 4)`);
   else out.push(`  the ranking still counts a medium card as 2 small ones and a large as 4: it measures them once small and one other label have ${min} shipped cards each`);
@@ -355,7 +364,7 @@ export function trendLines(records, { now = new Date(), cards = null, days = 14 
   }
   for (const e of [...EFFORTS, 'none']) {
     const tok = ships.map((s) => { const x = s.filter((r) => (r.effort ?? 'none') === e && r.measure === 'chats' && r.tokens).map((r) => r.tokens); return x.length ? median(x) : null; });
-    out.push(...row(`tokens per ${e === 'none' ? 'unlabelled' : e} card`, tok, (n) => `${Math.round(n / 1000)} k`));
+    out.push(...row(`tokens in all per ${e === 'none' ? 'unlabelled' : e} card`, tok, (n) => `${Math.round(n / 1000)} k`));
   }
   out.push(...row('came back (repairs on files a feature changed in the 7 days before)', ships.map((s) => (s.length ? s.filter((r) => REPAIR(r) && backOnOf(r, records).length).length : null)), String));
   return out;

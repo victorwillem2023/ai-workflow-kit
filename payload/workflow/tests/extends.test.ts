@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { extendsProblems } from '../../workflow/tools/lib/extends.mjs';
-import { parseSkips, recentSkips, skipOf } from '../../workflow/tools/lib/stepskip.mjs';
+import { parseSeen, parseSkips, partKey, quietParts, recentSkips, skipOf } from '../../workflow/tools/lib/stepskip.mjs';
 
 const seams = [{ name: 'sport', values: ['road', 'gravel'] }, { name: 'trip' }, { name: 'trip-type', values: ['day'] }];
 const spec = (lines: string, on = '2026-12-01') => `# Spec: x\n${lines}\nOwner approval: approved on ${on}\n`;
@@ -48,5 +48,44 @@ describe('skipping a step back', () => {
     assert.equal(skipOf(skips, 4)?.reason, 'demo again');
     assert.equal(skipOf(skips, 9), null);
     assert.deepEqual(recentSkips(skips, { days: 14, now: new Date('2026-11-28') }).map((s) => s.reason), ['demo again']);
+  });
+  // the records: a part the owner let go (a skip) or looked at (the short round), and the ships after it
+  const seen = parseSeen([JSON.stringify({ at: '2026-11-10T10:00:00Z', card: 4, part: 'Routing', reason: 'demo first' }),
+    JSON.stringify({ at: '2026-11-12T10:00:00Z', part: 'src/core/geo.ts', short: true }), JSON.stringify({ at: '2026-11-13T10:00:00Z', card: 5 })].join('\n'));
+  const ship = (at: string, type: string | null, o: { areas?: string[]; files?: string[] } = {}) => ({ at, type, areas: o.areas ?? [], files: o.files ?? [] });
+  it('stays quiet on a part after a skip or a shape kept after the short round, while no repair touches it', () => {
+    assert.deepEqual(seen.map((s) => s.part), ['Routing', 'src/core/geo.ts'], 'a line with no part says nothing');
+    const later = [ship('2026-11-14T00:00:00Z', 'feature', { areas: ['area: Routing'], files: ['src/core/geo.ts'] }), ship('2026-11-15T00:00:00Z', 'bug', { areas: ['area: UI'] })];
+    assert.deepEqual([...quietParts(seen, later)].sort(), ['routing', 'src/core/geo.ts'], 'a feature there, or a bug elsewhere, is no news');
+  });
+  it('names a part one way, case and slashes aside, as the step back and the short round write it', () => {
+    assert.equal(partKey('area: Routing'), partKey('routing'));
+    assert.equal(partKey('src\\core\\geo.ts'), 'src/core/geo.ts');
+    const typed = parseSeen(JSON.stringify({ at: '2026-11-12T10:00:00Z', part: 'src\\core\\geo.ts', short: true }));
+    assert.ok(quietParts(typed, []).has(partKey('src/core/geo.ts')));
+  });
+  it('speaks again once a bug or code health ship touches the part after the skip', () => {
+    const before = ship('2026-11-09T00:00:00Z', 'bug', { areas: ['area: Routing'] });
+    const bug = { ...ship('2026-11-16T00:00:00Z', 'bug', { areas: ['area: Routing'] }), cards: [8] };
+    const health = (at: string, topic: string) => ({ ...ship(at, 'feature', { areas: ['area: Code health'], files: ['src/core/geo.ts'] }), topic });
+    assert.deepEqual([...quietParts(seen, [before])].sort(), ['routing', 'src/core/geo.ts'], 'a repair before the skip is what was skipped');
+    assert.deepEqual([...quietParts(seen, [bug])], ['src/core/geo.ts']);
+    // a bug card closed on the board, shipped or not, as the step back reads it: { at, type: 'bug', areas, cards }
+    assert.deepEqual([...quietParts(seen, [{ at: '2026-11-16T00:00:00Z', type: 'bug', areas: ['area: routing'], cards: [8] }])], ['src/core/geo.ts']);
+    // a kept shape names no card: the first repair after it is the card at hand, the second is news
+    assert.deepEqual([...quietParts(seen, [bug, health('2026-11-17T00:00:00Z', 'tidy-geo')])], ['src/core/geo.ts']);
+    assert.deepEqual([...quietParts(seen, [bug, health('2026-11-17T00:00:00Z', 'tidy-geo'), health('2026-11-18T00:00:00Z', 'geo-again')])], []);
+  });
+  it('the card the skip was for is no news when it ships or closes, even twice over', () => {
+    const own = { ...ship('2026-11-16T00:00:00Z', 'bug', { areas: ['area: Routing'] }), cards: [4] };
+    const closed = { at: '2026-11-16T01:00:00Z', type: 'bug', areas: ['area: Routing'], cards: [4] };
+    assert.ok(quietParts(seen, [own, closed]).has('routing'));
+    assert.ok(quietParts(seen, [{ ...own, cards: [4, 9] }]).has('routing'), 'shipped together with another card, it is still that card');
+  });
+  it("a code health ship is the project's own health label", () => {
+    const tidy = { ...ship('2026-11-16T00:00:00Z', 'feature', { areas: ['area: Refactor'], files: ['src/core/geo.ts'] }), topic: 'a' };
+    const again = { ...tidy, at: '2026-11-17T00:00:00Z', topic: 'b' };
+    assert.ok(quietParts(seen, [tidy, again]).has('src/core/geo.ts'), 'not the default label');
+    assert.ok(!quietParts(seen, [tidy, again], { health: 'area: Refactor' }).has('src/core/geo.ts'));
   });
 });
