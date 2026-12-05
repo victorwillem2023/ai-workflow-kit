@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.85.0**: **`/ui look`: a new project finds its Look with the owner in rounds.** At most five rounds, one board and one
+  question each: three looks from the subject's own world on the same first screen; nudges (calmer or louder, warmer or
+  cooler, rounder or sharper, more air or denser, or your own words); a proof on a list, a form, an empty state and an error,
+  light and dark. On your yes it writes the tokens, the Look section, the first components and a taste line per round.
+  `/setup` offers it before the first screen; a `/ui` card in a project without a Look offers it first. After updating:
+  nothing to do.
 - **4.84.0**: **/ui draws from the project's Look.** A new project's `docs/STYLE.md` starts with a *Look* section and ends with
   *Taste lines*. `/ui` stage 1 reads `drawing.md`: everything the card touches stays on the board, a six-line plan in the
   header, variants that differ in idea, full content, the pictures checked for the machine look, and on the pick the Look filled
