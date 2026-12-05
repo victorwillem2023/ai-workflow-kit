@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.61.0**: **how big a change really is is drawn.** Its files counted by kind (app code, tests, test data, docs), the
+  ones not text too. After updating: nothing to do.
 - **4.60.0**: **who a yes-or-no function takes is drawn.** Its two answers side by side with their cases, the one the change
   moved marked. A case in code words takes a `Name:` line (`Name: isBike | Bike rides`). After updating: nothing to do.
 - **4.59.0**: **which one a function picks is drawn as boxes.** Each outcome side by side with when it is picked, the new one
