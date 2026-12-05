@@ -595,7 +595,7 @@ const steps = [
     return found.length ? { ok: false, out: found.join('\n') } : { ok: true };
   }],
   ...appSteps({ config, changed, all: wholeSuite, run, matches: matchesAny }), // several apps: each one's own (lib/apps.mjs)
-  ...dueChecks(config.checks, changed, wholeSuite).map(({ check, due, why }) => [check.name, () => {
+  ...dueChecks(config.checks, changed, wholeSuite, flag('--ship')).map(({ check, due, why }) => [check.name, () => {
     if (!due) return { ok: true, note: why };
     // `setup` (installing a browser, say) runs on GitHub only; on your own computer it is installed once by hand
     if (check.setup && process.env.CI) { const s = run(check.setup); if (!s.ok) return s; }

@@ -116,6 +116,10 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   (`performance.speed.walks`, smoke walks with a name per step; `--walks` for only them): each step on slow 4G with a slowed phone
   and on fast 4G, with what it downloaded and the numbers before, against the built app `performance.speed.serve` starts.
   Advice in a prototype, a failure from pilot on.
+- **starts** (a `checks` entry when the server, screens or build change, and at every gate:ship): `npm run starts` opens the first
+  page on the dev server and the built app (`npm start`), and fails on a file that errors or never loads, a console error or an
+  empty main screen (`starts.see`). From pilot on, the critical walks (`"critical": true`) run on both. A route claiming a whole
+  folder that `src/web` also has fails first. In every phase.
 - **image** (when there is a `Dockerfile`): every base pinned to a version (no bare name, no `:latest`); the image that runs
   has a `USER` that is not root (or a `:nonroot` base) and copies only what runs, never `COPY . .` or a whole earlier stage;
   no `ARG`/`ENV` named like a secret (they stay in the image's history: `RUN --mount=type=secret` instead); no `ADD` from a URL;
@@ -146,7 +150,8 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   surfaces, the *spec* check refuses an approved spec with an empty "On the phone:" line.
 - **your own checks** (`checks` in the config), after the tests, each a command that must pass:
   `{ "name": "e2e", "command": "npx playwright test", "when": ["src/web/**"], "all": true, "setup": "npx playwright install --with-deps chromium" }`.
-  `when`: only when a changed file matches; `all`: only with `--all` (slow ones); `setup`: run first, on GitHub only. The kit sets
+  `when`: only when a changed file matches; `all`: only with `--all` (slow ones); `setup`: run first, on GitHub only; `ship`: at every
+  gate:ship, whatever changed. The kit sets
   two per language: `unused` (dead code and libraries nothing uses) and `audit` (libraries with a known security problem).
 - **dependencies** (advice, when `docs/STACK.md` exists): a library a change adds to `package.json`, `Cargo.toml`, `pyproject.toml`
   or `go.mod` that `docs/STACK.md` does not name gets an `advice:` line.

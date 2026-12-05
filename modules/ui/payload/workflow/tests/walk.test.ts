@@ -10,6 +10,8 @@ describe('walking a screen before it is handed over', () => {
     assert.deepEqual([w.path, w.width, w.steps.length], ['/', 1280, 3]);
     assert.equal(readWalk('{ "path": "/plans", "width": 400, "steps": [ { "see": "Plans" } ] }').width, 400);
     assert.equal(readWalk('{ "open": "open the plan page", "steps": [ { "see": "Plans" } ] }').open, 'open the plan page');
+    assert.equal(readWalk('{ "critical": true, "steps": [ { "see": "Plans" } ] }').critical, true, 'a path a person cannot do without');
+    assert.equal(readWalk('{ "steps": [ { "see": "Plans" } ] }').critical, undefined);
   });
   it('says in one sentence what is wrong with a walk file', () => {
     assert.throws(() => readWalk('{', 'plan'), /tests\/smoke\/plan\.json is not JSON/);

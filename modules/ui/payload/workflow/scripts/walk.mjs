@@ -12,6 +12,8 @@
 // one). Any step may have a "name" in the owner's words ("swipe to the next card"): the speed check times each step on a slow and
 // a fast phone network until the "see" or "gone" after it is true (a swipe from the moment the finger lifts), so a timed step
 // says what shows when it is done (workflow/tools/speed.mjs, `performance.speed.walks`). "open" names the first one.
+// "critical": true marks a path a person cannot do without: from pilot on the gate walks it on the dev server and the built app
+// (workflow/tools/starts.mjs). A file the page loads that fails, or an error in the console, fails a walk too (lib/pagewatch.mjs).
 // "type" and "click" name what a person sees: a field by its label, placeholder or name, a button or link by its text; "css:<selector>"
 // when there is no such word. "see" and "gone" wait up to 5 seconds ("within": ms). An error the page throws fails the walk too.
 // Off in a prototype (workflow/levels.json): screens still change every day there; from pilot on a walk is part of the hand-over
@@ -20,6 +22,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { watchPage } from '../tools/lib/pagewatch.mjs';
 
 export const DIR = 'tests/smoke';
 const KINDS = ['go', 'type', 'click', 'press', 'swipe', 'see', 'gone'];
@@ -36,7 +39,7 @@ export function readWalk(text, name = 'walk') {
     if (kind[0] === 'type' && typeof s.text !== 'string') throw new Error(`${DIR}/${name}.json, step ${i + 1}: "type" names the field, "text" is what to type.`);
     if (kind[0] === 'swipe' && !SWIPES.includes(s.swipe)) throw new Error(`${DIR}/${name}.json, step ${i + 1}: "swipe" is one of ${SWIPES.join(', ')}, not "${s.swipe}".`);
   });
-  return { path: w.path ?? '/', width: Number(w.width) || 1280, steps: w.steps, ...(typeof w.open === 'string' ? { open: w.open } : {}) };
+  return { path: w.path ?? '/', width: Number(w.width) || 1280, steps: w.steps, ...(typeof w.open === 'string' ? { open: w.open } : {}), ...(w.critical === true ? { critical: true } : {}) };
 }
 
 /** A step in the owner's words, for the one line a failure prints. */
@@ -165,8 +168,10 @@ async function main(argv) {
   let failed = 0;
   for (const [name, w] of walks) {
     const b = await openBrowser({ width: w.width });
+    let watch;
     try {
-      const why = await walk(b, base, w).catch((e) => `stopped: ${e.message}`);
+      watch = await watchPage(b);
+      const why = (await walk(b, base, w).catch((e) => `stopped: ${e.message}`)) || watch.problems()[0];
       if (!why) continue;
       failed++;
       const shot = join(tmpdir(), `walk-${name}.png`);

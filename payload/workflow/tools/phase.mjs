@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { FILE, PHASES, readLevels } from './lib/levels.mjs';
 import { PAYMENT, fitPhase, missingFor, phaseLines } from './lib/phase.mjs';
 import { isProductionEnv } from './lib/production.mjs';
+import { hasWeb, surfacesOf } from './lib/surfaces.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
 const root = git('rev-parse', '--show-toplevel');
@@ -48,6 +49,8 @@ function gather() {
     drill: /^\| Last restore drill \| \d{4}-\d{2}-\d{2}/m.test(read('docs/run/RECOVERY.md') ?? ''),
     rollback: Boolean(d.rollback || envs.some(([n, e]) => isProductionEnv(n) && e?.rollback)),
     monitoring: existsSync('docs/run/MONITORING.md'), runDocs: existsSync('docs/run'),
+    walkable: hasWeb(surfacesOf(config).names) && existsSync('workflow/scripts/walk.mjs'),
+    criticalWalk: existsSync('tests/smoke') && readdirSync('tests/smoke').some((f) => f.endsWith('.json') && /"critical"\s*:\s*true/.test(read(join('tests/smoke', f)) ?? '')),
   };
   return { facts, has };
 }

@@ -62,6 +62,13 @@ describe('what a phase still needs, and the production deploy', () => {
     assert.deepEqual(missingFor('production', { ...all, drill: false, rollback: false }).map((m) => m.id), ['backups', 'rollback']);
     assert.deepEqual(missingFor('prototype', {}), [], 'a prototype needs nothing');
   });
+  it('asks a project with web pages for a critical walk from pilot on, and no other project', () => {
+    const ready = { errorsSeen: true, securityDoc: true };
+    assert.deepEqual(missingFor('pilot', { ...ready, walkable: true }).map((m) => m.id), ['walks']);
+    assert.deepEqual(missingFor('pilot', { ...ready, walkable: true, criticalWalk: true }), []);
+    assert.deepEqual(missingFor('pilot', ready), [], 'no web pages or no walks: it does not apply');
+    assert.deepEqual(missingFor('prototype', { walkable: true }), []);
+  });
   it('a production deploy goes only in the production phase', () => {
     assert.equal(deployRefusal('production'), null);
     assert.match(deployRefusal('pilot') ?? '', /^Refused: this is a production deploy and the phase is pilot/);

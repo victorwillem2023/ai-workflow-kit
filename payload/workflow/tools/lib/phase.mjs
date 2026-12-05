@@ -67,14 +67,16 @@ export function needsFor(phase, has) {
     ['privacy', ['pilot', 'production'], has.personal && !has.privacyDoc, 'what personal data is kept, why and where (docs/company/PRIVACY.md)'],
     ['errors', ['pilot', 'production'], !has.errorsSeen, 'errors you get to see: the logger and docs/PRODUCTION.md (the production module) or docs/run/MONITORING.md'],
     ['security', ['pilot', 'production'], !has.securityDoc, 'what is protected and what is open (docs/SECURITY.md, the security module)'],
+    ['walks', ['pilot', 'production'], !has.criticalWalk, 'a walk through each path people cannot do without, marked "critical": true (tests/smoke/<name>.json): the gate then walks them on the dev server and the built app'],
     ['backups', ['production'], !has.drill, 'backups that were restored once: a restore drill on record (npm run drill, docs/run/RECOVERY.md)'],
     ['rollback', ['production'], !has.rollback, 'a way back: deploy.rollback (or the production environment\'s) in workflow/config.json'],
     ['monitoring', ['production'], !has.monitoring, 'who hears about it when it breaks, and how (docs/run/MONITORING.md)'],
     ['scan', ['production'], !has.secops, 'the weekly security scan (.github/workflows/secops.yml, /secops)'],
     ['run', ['production'], !has.runDocs, 'where and how it runs (docs/run/, /launch)'],
   ];
-  // the privacy page is a need only for a project that keeps personal data: without any, it is not "done", it does not apply
-  return need.filter(([id, phases]) => phases.includes(phase) && (id !== 'privacy' || has.personal))
+  // the privacy page is a need only for a project that keeps personal data: without any, it is not "done", it does not apply;
+  // critical walks only for one with web pages and the walks of the ui module
+  return need.filter(([id, phases]) => phases.includes(phase) && (id !== 'privacy' || has.personal) && (id !== 'walks' || has.walkable))
     .map(([id, , missing, what]) => ({ id, what, done: !missing }));
 }
 

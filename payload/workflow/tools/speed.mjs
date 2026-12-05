@@ -17,15 +17,15 @@
 //   node workflow/tools/speed.mjs [--no-build] [--update] [--url <address>]   (--update: today's numbers are the baseline again;
 //   --url: time a running app instead of the build, its pages by their paths)
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
-import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { createServer as createNetServer } from 'node:net';
 import { cpus } from 'node:os';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import { buildApp } from './lib/buildapp.mjs';
+import { answers, startApp } from './lib/startapp.mjs';
 import { builtPages, pageRoots, startupFiles } from './lib/perfbudget.mjs';
 import { LINES, median, speedVerdict, timedSteps, walkVerdict } from './lib/speed.mjs';
 import { hasWeb, surfacesOf } from './lib/surfaces.mjs';
@@ -221,40 +221,12 @@ async function throttle(b, line) {
  * folder's running dev server (a guide only: a dev server is not what people get). { base, stop, note } or null.
  */
 async function walkServer(speedCfg, given) {
-  const answers = async (url) => { try { await fetch(url, { signal: AbortSignal.timeout(3000) }); return true; } catch { return false; } };
   if (given) return { base: given, stop: () => {}, note: '' };
   const s = speedCfg?.serve;
-  if (s?.command) {
-    // a free port unless one is named, so two sessions can time their walks at once
-    const port = s.port ?? (await freePort());
-    // localhost, as the app may listen on it alone (::1 on some systems)
-    const base = `http://localhost:${port}`;
-    // something already on the port would be timed in the app's place
-    if (await answers(base)) throw new Error(`port ${port} is in use already, so the built app cannot start there: give "performance.speed.serve" a free "port"`);
-    // the project's own start command, from its config: a shell runs it as the owner wrote it
-    // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
-    const child = spawn(s.command, { shell: true, detached: process.platform !== 'win32', stdio: 'ignore', windowsHide: true, env: { ...process.env, PORT: String(port), ...(s.env ?? {}) } });
-    const stop = () => {
-      try {
-        if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
-        else process.kill(-child.pid, 'SIGTERM');
-      } catch { /* gone already */ }
-    };
-    let gone = false;
-    child.on('exit', () => { gone = true; });
-    for (let i = 0; i < 120 && !gone && !(await answers(base)); i++) await new Promise((r) => setTimeout(r, 500));
-    if (gone) throw new Error(`the app stopped before it answered ("performance.speed.serve": ${s.command})`);
-    if (!(await answers(base))) { stop(); throw new Error(`the app did not answer at ${base} within a minute ("performance.speed.serve": ${s.command})`); }
-    return { base, stop, note: '' };
-  }
+  if (s?.command) return { ...(await startApp(s.command, { port: s.port, env: s.env ?? {}, named: '"performance.speed.serve"' })), note: '' };
   const port = existsSync('.env') ? /^PORT=(\d+)\s*$/m.exec(readFileSync('.env', 'utf8'))?.[1] : undefined;
   if (port && (await answers(`http://127.0.0.1:${port}`))) return { base: `http://127.0.0.1:${port}`, stop: () => {}, note: ' (the dev server: a guide only; "performance.speed.serve" starts the built app)' };
   return null;
-}
-
-/** A port nothing listens on now. */
-function freePort() {
-  return new Promise((ok, fail) => { const s = createNetServer(); s.on('error', fail); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => ok(p)); }); });
 }
 
 /** Times each named step of the walks `performance.speed.walks` names (tests/smoke/<name>.json) on both lines. */

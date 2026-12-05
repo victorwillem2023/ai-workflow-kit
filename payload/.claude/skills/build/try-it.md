@@ -35,6 +35,8 @@ it is the try command alone.
 
   Give the command with `cd <session folder> &&` in front.
 - **Both** (a new screen and rules behind it): the link, and the command for the cases the screen cannot reach yet.
+- **A server or screen change** (a new route above all) ends with `npm run starts` passing in the session folder: the page opens
+  on the dev server and the built app. A walk of a path a person cannot do without gets `"critical": true`.
 
 ## 2. The message: open, try, done
 

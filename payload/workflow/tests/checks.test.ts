@@ -15,6 +15,10 @@ describe('the project\'s own checks', () => {
   it('a check marked `all` waits for --all and says so', () => {
     assert.deepEqual(dueChecks([audit], ['src/a.ts']).map((c) => [c.due, c.why]), [[false, 'only with --all']]);
     assert.equal(dueChecks([audit], [], true)[0].due, true);
+    const starts = { name: 'starts', command: 'node workflow/tools/starts.mjs', when: ['src/server/**'], ship: true };
+    assert.equal(dueChecks([starts], ['docs/a.md'])[0].due, false);
+    assert.equal(dueChecks([starts], ['docs/a.md'], false, true)[0].due, true, 'a ship check runs at gate:ship whatever changed');
+    assert.equal(dueChecks([audit], [], false, true)[0].due, false, 'gate:ship alone is not --all');
   });
 });
 
