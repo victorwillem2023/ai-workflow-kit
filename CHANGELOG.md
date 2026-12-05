@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.72.0**: **the app is checked to open, on the dev server and the built app.** `npm run starts` opens the first page both
+  ways and fails on a file that does not load, a console error or an empty screen; in the gate when the server or screens
+  change and at every gate:ship. From pilot on, walks marked `"critical": true` run there too. A server route that claims a
+  folder the page also has fails. After updating: a dev script must listen on PORT (or name its command in `starts.dev`).
 - **4.71.0**: **a small change with nothing to look at hands over without opening its page.** A bug or `effort: small`
   card whose page has nothing to look at: the page is made, not opened, and the chat says where it is. After updating: nothing to do.
 - **4.70.0**: **each figure on the change page says what changed in one plain sentence.** The headline is the card's title;
