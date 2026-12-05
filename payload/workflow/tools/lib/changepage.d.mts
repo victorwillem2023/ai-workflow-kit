@@ -29,8 +29,8 @@ export interface Step {
   sameAs?: string;
   order?: { key: string; title: string; st: string; steps: { d: number; t: string; st: string; was?: string }[]; more: number; changed: number; total: number; gone: string[]; quiet: boolean } | null;
 }
-export interface Brief { headline: string | null; from: 'brief' | 'plan' | null; wrote: boolean; stale?: boolean; cards: { title: string; before: string; now: string; files: string[]; full?: { before: string; now: string } }[]; named: { code: string; t: string }[] /* t '' when the line has no | */; whys: { file: string; t: string }[]; long: string[]; sections: Sections; seen: string[]; names: string[] }
-/** The page's top: workflow/specs/<topic>.brief.txt as the builder wrote it, else the spec's End state and "What the user sees". */
+export interface Brief { headline: string | null; from: 'brief' | 'plan' | null; wrote: boolean; stale?: boolean; cards: { title: string; before: string; now: string; files: string[]; full?: { before: string; now: string } }[]; named: { code: string; t: string }[] /* t '' when the line has no | */; whys: { file: string; t: string }[]; long: string[]; sections: Sections; names: string[] }
+/** The page's top: workflow/specs/<topic>.brief.txt as the builder wrote it, else the spec's End state as the headline (the rest is read from the code). */
 export function briefOf(text: string | null | undefined, spec: string | null | undefined): Brief;
 /** The first sentence of the comment a file opens with, from its diff lines; '' when it opens with code. */
 export function openingWords(lines: Line[] | null | undefined): string;

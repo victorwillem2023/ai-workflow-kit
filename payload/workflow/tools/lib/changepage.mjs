@@ -64,9 +64,9 @@ const CODE_NAME = /\x60[^\x60]+\x60|\b[a-z][\w-]*\.(?:[mc]?[jt]sx?|rs|py|go|css|
  * The top of the change page, as written for it: workflow/specs/<topic>.brief.txt, by the agent that built the change, before
  * the hand-over ("Headline: <what it does for the person>", then per thing people notice "Card: <title>", "Before: ...",
  * "Now: ...", and "Files: a.ts, b.ts" when the card should say whether its files were planned). Without one: the spec's
- * End state line as the headline and its "What the user sees" bullets, both written before the build. { headline, from:
+ * End state line as the headline, written before the build. { headline, from:
  * 'brief' | 'plan' | null (where the headline comes from), wrote: the builder wrote any of it, cards: [{ title, before, now, files }],
- * seen: [text], names: [code names the written lines use] }.
+ * names: [code names the written lines use] }.
  */
 export function briefOf(text, spec) {
   const cards = [], named = [], whys = [];
@@ -90,8 +90,6 @@ export function briefOf(text, spec) {
   // a line still as the template has it ("<the best version ...>") says nothing
   const said = (t) => (t && !t.startsWith('<') ? t : null);
   const end = said(/^End state:\s*(.+?)\s*$/im.exec(s)?.[1]?.split(/\s+This spec:/)[0].trim());
-  const sees = /^## What the user sees\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(s)?.[1] ?? '';
-  const seen = sees.split(/\r?\n/).filter((l) => /^\s*[-*]\s+\S/.test(l)).map((l) => l.replace(/^\s*[-*]\s+/, '').replace(/\s*Test:.*$/, '').trim()).filter((t) => said(t) && !/^none\b/i.test(t));
   const from = headline ? 'brief' : end ? 'plan' : null;
   const kept = cards.filter((c) => c.title || c.before || c.now);
   // why a file the plan did not name is in the change: its file, then one line; anywhere, beside its Step too
@@ -108,7 +106,7 @@ export function briefOf(text, spec) {
   if (cardWords > 60) long.push('the cards have ' + cardWords + ' words, at most 60: say less, or leave it to the figures');
   const written = [headline, ...kept.flatMap((c) => [c.title, c.before, c.now]), ...named.map((x) => x.t).filter(Boolean), sectionWords(sections)].join('\n');
   const any = sections.rules.length + sections.strips.length + sections.steps.length + (sections.path ? 1 : 0);
-  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0, cards: kept, named, whys, long, sections, seen, names: [...new Set(written.match(CODE_NAME) ?? [])] };
+  return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0 || named.length > 0 || whys.length > 0, cards: kept, named, whys, long, sections, names: [...new Set(written.match(CODE_NAME) ?? [])] };
 }
 
 /** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, cut to about 90 characters;
@@ -182,9 +180,9 @@ const CHANGE_CSS = '.tiles{display:grid;grid-template-columns:repeat(auto-fill,m
   '.parts{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}.part{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:var(--panel)}.part.on{border-color:var(--chg);background:var(--chgbg)}.part b{display:block;font-size:14px;margin-bottom:6px}.part small{color:var(--muted)}.part small.not{color:var(--chgT);font-weight:600}' +
   'a.fd{display:inline-block;width:13px;height:13px;border-radius:50%;margin:0 5px 2px 0;background:var(--chg)}a.fd.new{background:var(--add)}a.fd.removed{background:transparent;border:2.5px solid var(--del)}a.fd.not{box-shadow:0 0 0 1.5px var(--panel),0 0 0 3px var(--chgT)}.legend2{float:right;text-transform:none;letter-spacing:0;font-size:12.5px;color:var(--muted)}.legend2 i{display:inline-block;width:10px;height:10px;border-radius:50%;margin:0 4px 0 12px;vertical-align:-1px}' +
   'main.brief h2.look{color:var(--chgT)}.looks{border:1px solid var(--chg);border-radius:12px;background:var(--panel);overflow:hidden}.looks a.item{display:flex;align-items:center;gap:12px;padding:11px 16px;color:var(--text);text-decoration:none}.looks a.item+a.item{border-top:1px solid var(--line)}.looks .go{margin-left:auto;color:var(--muted)}' +
-  'p.why{margin:-4px 0 14px;font-size:15px}p.why::before{content:"Why: ";color:var(--muted)}.pill{flex:none;display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--chgbg);color:var(--chgT)}.pill.fault{background:var(--badbg);color:var(--badT)}.pill.test{background:var(--line);color:var(--text)}.pill.rule{background:var(--badbg);color:var(--badT)}.pill.new{background:var(--addbg);color:var(--addT)}' +
+  'p.why{margin:-4px 0 14px;font-size:15px}p.why::before{content:"Why: ";color:var(--muted)}.pill.plan{background:var(--line);color:var(--text);margin-right:4px}.pill{flex:none;display:inline-block;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:600;background:var(--chgbg);color:var(--chgT)}.pill.fault{background:var(--badbg);color:var(--badT)}.pill.test{background:var(--line);color:var(--text)}.pill.rule{background:var(--badbg);color:var(--badT)}.pill.new{background:var(--addbg);color:var(--addT)}' +
   '.tile.wide{grid-column:span 2}@media (max-width:560px){.tile.wide{grid-column:auto}}.tl{display:grid;grid-template-columns:1fr 1.2fr 1fr;align-items:center;row-gap:2px;margin:10px 0 4px}.tl .v{text-align:center;color:var(--text);font-size:18px}.tl .ticks{display:flex;gap:9px;border-bottom:1px solid var(--line);padding-bottom:2px}.tl .ticks i{width:2px;height:14px;background:var(--text)}.tl .pause{height:2px;background:var(--chgT);align-self:end;margin-bottom:2px}.tl .run{height:9px;border-radius:5px;background:var(--add)}.tlw{display:grid;grid-template-columns:1fr 1.2fr 1fr;font-size:12px;color:var(--muted)}.tlw span:nth-child(2){text-align:center}.tlw span:last-child{text-align:right}' +
-  '.bars.sizes .bar{grid-template-columns:minmax(64px,110px) minmax(30px,1fr) 30px minmax(0,auto)}@media (max-width:560px){.bars.sizes .bar{grid-template-columns:minmax(64px,96px) minmax(30px,1fr) 30px}.bars.sizes .bar em{grid-column:1/-1;margin-top:-4px}}.bars.sizes .bar b{font-size:14px;text-align:right}.bars.sizes .bar em{font-style:normal;font-size:12px;color:var(--muted)}' +
+  '.bars.sizes .bar{grid-template-columns:minmax(64px,110px) minmax(30px,1fr) 30px 128px}@media (max-width:560px){.bars.sizes .bar{grid-template-columns:minmax(64px,96px) minmax(30px,1fr) 30px}.bars.sizes .bar em{grid-column:1/-1;margin-top:-4px}}.bars.sizes .bar b{font-size:14px;text-align:right}.bars.sizes .bar em{font-style:normal;font-size:12px;color:var(--muted)}' +
   '.takes{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:stretch;margin-top:8px}.takes .side{border:1px solid var(--line);border-radius:8px;padding:8px 10px}.takes .side small{color:var(--muted);display:block;margin-bottom:6px}.takes .arrow{align-self:center;color:var(--muted)}.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:13px}.chip.new,.chip.moved{border:1.5px solid var(--add);font-weight:600}.chip.gone{text-decoration:line-through;color:var(--muted)}.chip.gone em{text-decoration:none;color:var(--muted)}.chip em{font-style:normal;font-weight:400;font-size:11.5px;color:var(--addT)}' +
   '.picks{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.pick{flex:1 1 120px;border:1px solid var(--line);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}.pick b{font-size:15px;overflow-wrap:anywhere}.pick small{color:var(--muted)}.pick.fresh{border:1.5px solid var(--add)}.pick em{font-style:normal;font-size:11.5px;color:var(--addT);font-weight:600}' +
   'ul.stops{list-style:none;margin:0;padding:0}ul.stops li{padding:3px 0;color:var(--muted)}ul.stops li.fresh{color:var(--text);font-weight:600}ul.stops i{font-style:normal;color:var(--muted);margin-right:8px}ul.stops small{color:var(--addT);font-weight:400;margin-left:6px}' +
@@ -304,22 +302,23 @@ export function figureHtml(f) {
  * much of the app, what to look at, and the way to every file and the code (#details). Every figure is drawn from the code;
  * what the builder wrote is marked as theirs. */
 function briefHtml(d) {
-  const b = d.brief ?? { headline: null, from: null, cards: [], seen: [], names: [] };
+  const b = d.brief ?? { headline: null, from: null, cards: [], names: [] };
   const name = new Map(d.parts.map((p) => [p.part, p.name]));
   const app = d.nodes.filter((n) => n.app && n.kind !== 'affected');
   const from = (t) => (t ? '<p class="from">' + t + '</p>' : '');
   const STALE = 'Written by the agent that built it, before its last change: it may be out of date.';
   let h = '<main class="brief" id="brief"><div class="eyebrow">' + esc(d.topic) + '</div>' +
-    '<h1>' + esc(b.headline ?? 'What ' + d.topic + ' changes') + '</h1>' +
-    from(b.from === 'brief' ? (b.stale ? STALE : "the builder's words") : b.from === 'plan' ? 'From the plan, written before the build' : '') +
+    '<h1>' + esc(b.headline ? cap(b.headline) : 'What ' + d.topic + ' changes') + '</h1>' +
+    // without a brief: the plan's end state, marked as the plan's, and the rest read from the code
+    (!b.wrote ? '<p class="from">' + (b.from === 'plan' ? '<span class="pill plan">From the plan</span> ' : '') + 'No brief was written. This is read from the code.</p>' :
+      from(b.from === 'brief' ? (b.stale ? STALE : "the builder's words") : b.from === 'plan' ? 'From the plan, written before the build' : '')) +
     (b.names.length ? '<p class="warn">The written lines use names from the code (' + esc(b.names.join(', ')) + '): this page is meant to be read without them.</p>' : '');
-  // what is different: the builder's cards as tiles, Before small over Now; else what the plan said people would see
+  // what is different: the figures, then the builder's cards as tiles, Before small over Now (no sentences from the plan)
   const isNot = (c) => c.files.some((f) => app.some((n) => n.unplanned && (n.path === f || n.path.endsWith('/' + f))));
   // at most six figures, then how big it really is
   const figs = [...(d.figures ?? []).slice(0, 6), ...(d.size ? [d.size] : [])];
   if (figs.length || b.cards.length) h += '<h2>What is different</h2><div class="tiles">' + figs.map(figureHtml).join('') + b.cards.map((c) => '<section class="tile"><h3>' + esc(c.title) + (isNot(c) ? ' <b>· not planned</b>' : '') + '</h3>' +
     (c.before ? '<p class="was">' + esc(c.before) + '</p><div class="down">↓</div>' : '') + (c.now ? '<p class="now">' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + (b.cards.length ? from((b.stale ? STALE : "The builder's words") + (figs.length ? ': the tiles without a tick' : '')) : '');
-  if (!b.cards.length && b.seen.length) h += '<h2>What the plan said people would see</h2><ul class="list">' + b.seen.map((t) => '<li>' + inline(t) + '</li>').join('') + '</ul>' + from('From the plan, written before the build');
   // where it goes: a line with a dot per stop, orange changed, green new, grey as before
   const way = stopsOf(d);
   if (way) h += '<h2>Where it goes</h2><div class="box lineBox"><ol class="line">' + way.stops.map((s) => '<li>' + (s.id ? '<a href="#step=' + encodeURIComponent(s.id) + '">' : '<span class="s">') +

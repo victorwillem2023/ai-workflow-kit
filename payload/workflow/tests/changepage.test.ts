@@ -121,6 +121,12 @@ describe('the change page', () => {
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 1;\n');
     put(dir, 'workflow/specs/tidy.md', 'End state: the basket and the receipt agree. This spec: is it\n## What the user sees\n- Both say 54. Test: "same total"\n## Files that change\n- `src/core/total.ts`: the total\n');
     put(dir, 'workflow/specs/tidy.review.txt', '1. The total is off (src/core/total.ts:2).\n');
+    // without a brief: the plan's end state as the headline, marked, and no sentences from the plan
+    put(dir, 'workflow/specs/tidy.brief.txt', '');
+    picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    const bare = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
+    assert.match(bare, /<h1>The basket and the receipt agree\.<\/h1><p class="from"><span class="pill plan">From the plan<\/span> No brief was written\. This is read from the code\.<\/p>/);
+    assert.doesNotMatch(bare, /What the plan said|Both say 54/);
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
     const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
@@ -214,7 +220,8 @@ describe('the change page', () => {
     assert.deepEqual(briefOf('Headline: ' + 'word '.repeat(16) + '\nCard: A\nNow: ' + 'b '.repeat(6) + '\n'.repeat(1) + ('Card: C\nBefore: one two three four five six\nNow: one two three four five six\n').repeat(5), null).long.map((l) => l.split(/ ha(?:s|ve) /)[0]), ['Headline:', 'the cards'], 'a long headline and too many words in all');
     assert.deepEqual(briefOf('Now: It loads early.\nheadline:  Maps load early. \n', '').cards, [{ title: '', before: '', now: 'It loads early.', files: [] }]);
     const none = briefOf(null, 'End state: <the best version>. This spec: is it\n## What the user sees\n- none\n');
-    assert.deepEqual([none.headline, none.from, none.seen], [null, null, []], 'a line as the template left it says nothing');
+    assert.deepEqual([none.headline, none.from], [null, null], 'a line as the template left it says nothing');
+    assert.equal(briefOf('Name: PAID_ITEMS | You pay for\n', null).wrote, true, 'a brief of Name: lines only is a brief');
     assert.deepEqual(briefOf('Headline: Uses `x`, WARM_WAIT_MS and warm-map.ts', null).names, ['`x`', 'WARM_WAIT_MS', 'warm-map.ts']);
     assert.equal(openingWords([['+', '#!/usr/bin/env node'], ['+', '/**'], ['+', ' * Loading the map early. Once it stays.'], ['+', ' */']]), 'Loading the map early');
     assert.equal(openingWords([['+', 'import x;'], ['+', '// later']]), '', 'a file that opens with code says nothing');
