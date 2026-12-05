@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.70.0**: **each figure on the change page says what changed in one plain sentence.** The headline is the card's title;
+  each figure's title is one fixed sentence from `workflow/names.json`; each "To look at" line ends in what to check; a
+  figure with a missing name is drawn with "Name needed". After updating: add the names the next hand-over asks for.
 - **4.69.0**: **each name on the change page is short and written once for the project.** `workflow/names.json` names a file,
   a part, a setting or a yes-or-no function in at most four words; the hand-over lists the ones the first page lacks.
   After updating: add the names the next hand-over asks for (a brief's `Name:` lines go there too).
