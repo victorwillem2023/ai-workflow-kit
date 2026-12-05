@@ -53,10 +53,10 @@ Put every card of the page in exactly one group:
 Show the page per group, every card named, a few words each with what you propose and why:
 
 > **UI, page 1 of 3.**
-> Close (built or replaced): #12 dark mode (shipped in March), #40 the old export button (the PDF export replaced it).
-> Merge: #31 into #18, both "remember my last search".
-> Complete as guessed: #22 value high (users asked twice), #25 effort small, #27 area Maps.
-> Fine as they are: 6.
+> I'd close #12 dark mode, which shipped in March, and #40 the old export button, since the PDF export replaced it.
+> #31 and #18 both ask to "remember my last search", so I'd merge #31 into #18.
+> I'd fill in the rest as guessed: #22 is high value (users asked twice), #25 is small, and #27 belongs under Maps.
+> The other 6 are fine as they are.
 > Needed from you: untick what you disagree with.
 
 Then ask

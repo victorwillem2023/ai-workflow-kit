@@ -64,7 +64,7 @@ On "details" only: the edge cases with what each gives (the spec's cases and the
 printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`).
 
 Before sending: write the change page in plain words, `workflow/specs/<topic>.brief.txt` (form: tools README,
-*picture*; a `Step:` per changed app file, a `Why:` per file the plan did not name; `Open:` and `Try:` repeat *Open* and *Try this* (not its last step: the page adds it); six words a card value, ten a step; a `brief: too long` line: shorten it, the page never cuts; each `names:` line: add the name to `workflow/names.json`, four words at most, and commit it with the change), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
+*picture*; a `Step:` per changed app file, a `Why:` per file the plan did not name; `Open:` and `Try:` repeat *Open* and *Try this* (not its last step: the page adds it); six words a card value, ten a step; a `brief: too long` line: shorten it, the page never cuts; each `names:` line: add the name to `workflow/names.json`, four words at most, said like a noun that can start a sentence ("Map around the start", not "Map loaded round start"), and commit it with the change), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
 clash, rerun; the card goes to *Waiting for your check*; a Watch `verdict:` goes in the message; so does `page: not opened`, with its path).
 
 ### Feedback that comes from the orchestrator

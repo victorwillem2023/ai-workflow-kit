@@ -65,12 +65,10 @@ Propose, in this order, each with a title, what it changes, and `Depends on: #<n
 shape first" choice, and go on the page afterwards (step 5); the chat says:
 
 > **Bookings keep breaking: 9 fixes in four weeks.**
-> Now: the booking page says the room is free on Friday, and the confirmation then says it is taken. A fix to one misses
-> the other.
-> Why: "is the room free?" is decided in two places, and the shared price step asks "is this a group booking?".
-> After: one place decides it, and both pages ask it (`src/core/rooms.ts`).
-> Cards: 1. a check that records today's answers; 2. move the rule to its one place, same answers; 3. group bookings
-> priced there too. Nothing anyone sees changes until card 3.
+> The booking page can say a room is free on Friday while the confirmation then says it is taken, and a fix to one keeps
+> missing the other. That's because "is the room free?" is decided in two places. I'd move it to one place
+> (`src/core/rooms.ts`) that both pages ask, in three cards: first a check that records today's answers, then the move
+> itself with the same answers, then group bookings priced there too. Nobody sees a change until the third card.
 > Needed from you: make these three cards (my pick), show the shape first, change something, or stop?
 
 Then ask (AskUserQuestion): make the cards, show the shape first, change something, or stop. The shape first: the

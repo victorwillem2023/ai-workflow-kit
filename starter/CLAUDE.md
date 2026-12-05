@@ -157,6 +157,8 @@ style rules, the feedback rounds and the done checklist.
   goes on a page or comes on "details". Not written: what is fine or went as planned (a check they asked for that found nothing: one line), what
   a script of the kit missed (a card or a note, not their read), a command (yours to run on a yes; they see one only to type it). The kit's own words (a seam, a step back, the end state, the gate,
   a spec line like "Extends:") stay in the files: say what they mean in this app (`workflow/guides/WORDS.md`).
+  It reads like a colleague talking, not a form: whole sentences joined by "because" and "so", no "Now:/Why:/Fix:" labels
+  before fragments, no arrows; read it aloud before sending (`workflow/guides/WORDS.md`, *How a report reads*).
 - **A shape is a picture**, not a list (parts, steps, a path): a Mermaid flowchart in the doc, drawn by GitHub;
   one idea, at most 12 boxes, a few plain words a box (the gate's docs check counts them).
 - Commit messages: a subject that says what changed for the user ("Area: what changed, and what else"), then the why.

@@ -172,9 +172,9 @@ export function planPageHtml({ topic, headline = null, verdict = null, line = []
     const room = Math.max(1, 7 - parts.length), named = untouched.length <= room ? untouched : untouched.slice(0, room - 1), rest = untouched.length - named.length;
     h += '<h2>How much of the app<span class="legend2"><i style="background:var(--chg)"></i>a changed file<i style="background:var(--add)"></i>a new file</span></h2><div class="parts">' +
       parts.map((p) => '<div class="part on"><b>' + esc(p.name) + '</b>' + p.files.map((f) => '<a class="fd ' + f.st + '" title="' + esc(f.title) + '"></a>').join('') + '</div>').join('') +
-      named.map((n) => '<div class="part"><b>' + esc(n) + '</b><small>untouched</small></div>').join('') + (rest ? '<div class="part"><b>' + rest + ' more parts</b><small>untouched</small></div>' : '') + '</div>';
+      named.map((n) => '<div class="part"><b>' + esc(n) + '</b><small>unchanged</small></div>').join('') + (rest ? '<div class="part"><b>' + rest + ' more parts</b><small>unchanged</small></div>' : '') + '</div>';
   }
-  if (looks.length) h += '<h2 class="look">' + looks.length + ' to look at</h2><div class="looks">' + looks.map((l) => '<a class="item"><span class="pill ' + (l.cls ?? '') + '">' + esc(l.pill) + '</span><span>' + esc(l.text) + '</span></a>').join('') + '</div>';
+  if (looks.length) h += '<h2 class="look">Worth checking</h2><div class="looks">' + looks.map((l) => '<a class="item"><span class="pill ' + (l.cls ?? '') + '">' + esc(l.pill) + '</span><span>' + esc(l.text) + '</span></a>').join('') + '</div>';
   if (mermaid) h += '<details class="more"><summary>The parts and the links between them</summary><figure>' + svg(mermaid) + '</figure>' + (inside ? '<h3>' + esc(inside.title) + '</h3><figure>' + svg(inside.mermaid) + '</figure>' : '') + '<p class="from">An arrow: that part needs the one it points to. Orange: changes. Green: new. Red: breaks one of the project\'s rules.</p></details>';
   if (files.length) h += '<details class="more"><summary>The files (' + files.length + ')</summary><ul class="files">' + files.map((f) => '<li><i class="fd ' + f.st + '"></i>' + esc(cap(f.title)) + ' <small>' + esc(f.path) + '</small></li>').join('') + '</ul></details>';
   return shell('Plan: ' + topic, BRIEF_CSS + CHANGE_CSS + 'details.more{margin-top:26px}details.more summary{cursor:pointer;color:var(--pick)}details.more figure{overflow-x:auto}ul.files{list-style:none;padding:0}ul.files li{padding:4px 0}ul.files small{color:var(--muted);margin-left:6px}i.fd{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:8px;background:var(--chg)}i.fd.new{background:var(--add)}i.fd.removed{background:transparent;border:2px solid var(--del)}p.say .pill{margin-right:4px}', h + '</main>');
@@ -183,7 +183,7 @@ export function planPageHtml({ topic, headline = null, verdict = null, line = []
 
 /** The look the pages share (the change page's brief, the board page): one column, a plain headline, labels, rounded boxes. */
 export const BRIEF_CSS = 'main.brief{max-width:1080px;margin:0 auto;padding:26px 24px 40px}.eyebrow{color:var(--muted);font-size:13px}main.brief h1{font-size:30px;line-height:1.2;margin:6px 0 4px}' +
-  '.from{color:var(--muted);font-size:11.5px;margin:2px 0 0}.warn{color:var(--chgT);font-size:13px;margin:6px 0}main.brief h2{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}' +
+  '.from{color:var(--muted);font-size:11.5px;margin:2px 0 0}.lede{font-size:15.5px;line-height:1.55;margin:8px 0 16px;max-width:64ch}.warn{color:var(--chgT);font-size:13px;margin:6px 0}main.brief h2{font-size:12.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:30px 0 10px}' +
   '.box{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:16px 18px}.box.vWatch{border-color:var(--chg);background:#c2740014}.box .word{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}.box.vWatch .word{color:var(--chgT)}.box.vFits .word{color:var(--addT)}' +
   '.box .say{font-size:16px;margin:4px 0 8px}.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chip{border-radius:999px;padding:2px 10px;font-size:13px;border:1px solid var(--line)}.chip.on{background:var(--chg);border-color:var(--chg);color:#fff}' +
   '.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}.card h3{margin:0 0 10px;font-size:17px;display:flex;justify-content:space-between;gap:8px}.card h3 small{color:var(--chgT);font-size:12px;font-weight:600}' +
@@ -211,7 +211,7 @@ export const CHANGE_CSS = '.box.tryit{border-color:var(--pick)}.box.tryit .open{
   'ul.stops{list-style:none;margin:0;padding:0}ul.stops li{padding:3px 0;color:var(--muted)}ul.stops li.fresh{color:var(--text);font-weight:600}ul.stops i{font-style:normal;color:var(--muted);margin-right:8px}ul.stops small{color:var(--addT);font-weight:400;margin-left:6px}' +
   '.batch{display:flex;flex-wrap:wrap;gap:3px;align-items:center;max-width:440px;margin-top:8px}.batch i{width:11px;height:11px;border-radius:2px;background:var(--add)}.batch i.o{background:none;border:1px solid var(--line);box-sizing:border-box}.batch b{color:var(--muted);font-weight:400;margin:0 3px}' +
   'svg.range{width:100%;max-width:420px;display:block;margin-top:6px}svg.range .ax{fill:none;stroke:var(--line)}svg.range .ln{fill:none;stroke:var(--add);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}svg.range circle{fill:var(--add);stroke:var(--panel);stroke-width:2}svg.range text{fill:var(--text);font-size:11.5px;font-weight:600}svg.range text.q{fill:var(--muted);font-weight:400}' +
-  'p.more{margin-top:26px}.fig .big{font-size:26px;font-weight:700;line-height:1.1}.fig .newtag{color:var(--addT);font-weight:600}.fig .read{color:var(--addT);font-size:12px;margin:10px 0 0}.bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:46px 1fr auto;gap:8px;align-items:center}.bar small{color:var(--muted)}.bar .track{height:10px;border-radius:0 4px 4px 0;background:var(--line)}.bar .track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--aff)}.bar.now .track i{background:var(--chg)}.bar b{font-size:14px}.bar.now b{font-size:16px}' +
+  'p.more{margin-top:26px}.fig .big{font-size:26px;font-weight:700;line-height:1.1}.fig .newtag{color:var(--addT);font-weight:600}.bars{display:grid;gap:6px}.bar{display:grid;grid-template-columns:46px 1fr auto;gap:8px;align-items:center}.bar small{color:var(--muted)}.bar .track{height:10px;border-radius:0 4px 4px 0;background:var(--line)}.bar .track i{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--aff)}.bar.now .track i{background:var(--chg)}.bar b{font-size:14px}.bar.now b{font-size:16px}' +
   '.stops{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:18px}.stops a,.stops span{border-radius:999px;padding:3px 11px;font-size:13px;text-decoration:none;border:1px solid var(--line);color:var(--muted);background:var(--panel)}.stops .changed{border-color:var(--chg);background:var(--chgbg);color:var(--chgT)}.stops .new{border-color:var(--add);border-style:dashed;background:var(--addbg);color:var(--addT)}.stops .on{background:var(--chgT);border-color:var(--chgT);color:var(--panel);font-weight:600}.stops a.home{border:0;background:none;color:var(--pick);text-decoration:underline;padding-left:0}' +
   '.count{color:var(--muted);margin:0 0 18px}.rows{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}.row{display:grid;grid-template-columns:28px 1fr 24px 1fr;gap:10px;align-items:center;padding:10px 16px}.row+.row{border-top:1px solid var(--line)}' +
   '.row.same{color:var(--muted);font-size:13.5px;padding:8px 16px}.row.same .t,.row.wide .t{grid-column:2/5}.row .n{width:24px;height:24px;border-radius:50%;background:var(--chgT);color:var(--panel);font-size:12px;font-weight:700;text-align:center;line-height:24px}.row.new .n{background:var(--addT)}' +
@@ -256,23 +256,24 @@ export function looksOf(d) {
   const out = [];
   const notIn = app.filter((n) => n.unplanned);
   // a few files one line each; many, one line per part
-  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: titleOf(d, n) + ' was not in the plan: check why it changed', href: '#step=' + encodeURIComponent(n.id), id: n.id });
-  else for (const [p, ns] of notIn.reduce((m, n) => m.set(n.part, [...(m.get(n.part) ?? []), n]), new Map())) out.push({ pill: 'Not planned', cls: 'not', text: ns.length + ' files in ' + (name.get(p) ?? p) + ' were not in the plan: check why they changed', href: '#details=' + encodeURIComponent(ns[0].id), id: null });
+  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: titleOf(d, n) + ' changed, but the plan did not mention it, so check why', href: '#step=' + encodeURIComponent(n.id), id: n.id });
+  else for (const [p, ns] of notIn.reduce((m, n) => m.set(n.part, [...(m.get(n.part) ?? []), n]), new Map())) out.push({ pill: 'Not planned', cls: 'not', text: ns.length + ' files in ' + (name.get(p) ?? p) + ' changed, but the plan did not mention them, so check why', href: '#details=' + encodeURIComponent(ns[0].id), id: null });
   for (const f of d.findings) { const w = findingWords(f.text); out.push({ pill: w.pill, cls: w.pill === 'Fault' ? 'fault' : 'test', text: w.text, href: f.id ? '#details=' + encodeURIComponent(f.id) + (f.line ? '@' + f.line : '') : '#details', id: f.id ?? null }); }
   for (const l of d.links.filter((x) => x.bad)) out.push({ pill: 'Breaks a rule', cls: 'rule', text: cap(l.bad.why || l.bad.rule), href: '#details=' + encodeURIComponent(l.from), id: l.from });
-  for (const n of d.nodes) for (const m of d.steps?.[n.id]?.moved ?? []) if (m.changed.length) out.push({ pill: 'Moved and changed', cls: 'not', text: cap(m.from) + ' moved to ' + titleOf(d, n) + ' and changed: check the change was meant', href: '#step=' + encodeURIComponent(n.id), id: n.id });
+  for (const n of d.nodes) for (const m of d.steps?.[n.id]?.moved ?? []) if (m.changed.length) out.push({ pill: 'Moved and changed', cls: 'not', text: cap(m.from) + ' moved to ' + titleOf(d, n) + ' and changed on the way, so check that was meant', href: '#step=' + encodeURIComponent(n.id), id: n.id });
   // the verdict's warnings no line above says already (a new link between parts, a new part, a file that changes often)
   const v = d.verdict;
   if (v?.word === 'Watch' && !/plan did not name|rule of the project forbids/.test(v.text)) {
     const often = /^the file (\S+) changed (\d+) times/i.exec(v.text), n = often && app.find((x) => x.path.endsWith('/' + often[1]) || x.path === often[1]);
-    out.push(often ? { pill: 'Often changed', cls: 'not', text: (n ? titleOf(d, n) : 'One file') + ' changes a lot (' + often[2] + ' times in 3 months): check it still does one job', href: n ? '#step=' + encodeURIComponent(n.id) : '#details', id: n?.id ?? null }
+    out.push(often ? { pill: 'Often changed', cls: 'not', text: (n ? titleOf(d, n) : 'One file') + ' has changed ' + often[2] + ' times in 3 months, so check it still does one job', href: n ? '#step=' + encodeURIComponent(n.id) : '#details', id: n?.id ?? null }
       : { pill: 'Watch', cls: 'not', text: cap(v.text), href: '#details', id: null });
   }
   return out;
 }
 
 /** A value the change moved, as a figure: two bars (before, now) for a number that moved, one big value for a new one, the
- * old one struck for a text or a yes/no. Every number is read from the code (lib/figures.mjs); only the title may be the builder's. */
+ * old one struck for a text or a yes/no. Every number is read from the code (lib/figures.mjs); the title is the project's name for it (workflow/names.json, or a
+ * brief's Name: line, which goes there), so it is not marked as the builder's. */
 export function figureHtml(f) {
   const num = typeof f.now === 'number' && (f.was === undefined || typeof f.was === 'number');
   let body;
@@ -320,8 +321,7 @@ export function figureHtml(f) {
   } else body = '<p class="was"><s>' + esc(sayValue(f.was, f.unit)) + '</s></p><div class="down">↓</div><p class="now">' + esc(sayValue(f.now, f.unit)) + '</p>';
   return '<section class="tile fig' + (f.shape || ['range', 'picks', 'takes', 'size'].includes(f.kind) ? ' wide' : '') + '"><h3>' + esc(f.title) + '</h3>' + body +
     // why it changed: the builder's words, behind a click
-    (f.why ? '<details class="whyf"><summary>Why it changed</summary><p>' + esc(f.why) + '</p></details>' : '') +
-    '<p class="read">✓ read from the code' + (f.by === 'brief' ? " · title: the builder's" : '') + (f.why ? " · why: the builder's" : '') + '</p></section>';
+    (f.why ? '<details class="whyf"><summary>Why it changed, in the agent\'s words</summary><p>' + esc(f.why) + '</p></details>' : '') + '</section>';
 }
 
 /** Try it, before saying done: where to open it, the builder's Try: steps with what should appear (three at most; the hand-over
@@ -330,57 +330,78 @@ function tryHtml(b) {
   const steps = b.tries ?? [];
   const open = b.open ? (/^https?:\/\//i.test(b.open) ? '<a href="' + esc(b.open) + '" target="_blank" rel="noopener">' + esc(b.open) + '</a>' : '<code>' + esc(b.open) + '</code>') : '';
   let h = '<h2>Try it</h2><div class="box tryit">' + (open ? '<p class="open"><b>Open</b> ' + open + '</p>' : '');
-  if (!steps.length) return h + '<p class="quiet">No steps to try were written. Ask for two or three before you say done.</p></div>';
+  // no steps: the opening paragraph says so; only where to open it, if the agent said
+  if (!steps.length) return open ? h + '</div>' : '';
   return h + '<ol class="try">' + steps.map((s) => '<li><span>' + esc(cap(s.do)) + '</span>' + (s.see ? ' <b>' + esc(cap(s.see)) + '</b>' : '') + '</li>').join('') +
-    '<li class="own"><span>With your own values</span> <b>Does it do what you expect?</b></li></ol><p class="from">the builder\'s words</p></div>';
+    '<li class="own"><span>Then try it with your own values</span> <b>Does it do what you expect?</b></li></ol><p class="from">Steps written by the agent that built it</p></div>';
 }
 
-/** The brief, the page's first level, in this order and nothing else: the headline, how to try it, what is different, where a request goes, how
- * much of the app, what to look at, and the way to every file and the code (#details). Every figure is drawn from the code;
- * what the builder wrote is marked as theirs. */
+/** A list said as people say it: "a", "a and b", "a, b and c". */
+const said = (xs) => (xs.length < 2 ? xs.join('') : xs.slice(0, -1).join(', ') + ' and ' + xs.at(-1));
+
+/** The opening paragraph under the headline, in whole sentences made from what the page shows: where in the app the change
+ * sits, whether anything needs a look, whether there are steps to try, and where the words on the page come from. It
+ * repeats no figure: those follow it. */
+export function ledeOf({ touched = [], still = 0, looks = 0, tries = 0, wrote = true, from = null, stale = false }) {
+  const out = [];
+  // mid-sentence only a leading "The", "A" or "Our" starts small ("the app's rules"); any other name keeps its capital
+  const low = (t) => t.replace(/^(The|A|An|Our|Your) /, (w) => w.toLowerCase());
+  if (touched.length) out.push('This change touches ' + said(touched.map(low)) + (still ? ', and leaves the other ' + (still === 1 ? 'part' : still + ' parts') + ' of the app as ' + (still === 1 ? 'it was' : 'they were') : '') + '.');
+  out.push(!looks ? 'Nothing in it needs a special look.' : (looks === 1 ? 'One thing is worth checking' : looks + ' things are worth checking') + ', at the bottom of the page.');
+  if (!tries) out.push('There are no steps to try yet, so ask the agent for two or three before you call it done.');
+  if (!wrote) out.push('The agent wrote no summary, so this page was put together from ' + (from === 'card' ? 'the card and the code' : from === 'plan' ? 'the plan and the code' : 'the code alone') + '.');
+  else if (stale) out.push('The agent wrote its summary before its last change, so parts of it may be out of date.');
+  if (wrote && from === 'card') out.push('The headline is the card\'s title.');
+  return out.join(' ');
+}
+
+/** The brief, the page's first level, in this order and nothing else: the headline and its opening paragraph, how to try it,
+ * what is different, where a request goes, where in the app, what is worth a look, and the way to every file and the code
+ * (#details). Every figure is drawn from the code; the builder's own cards and steps are said to be theirs. */
 function briefHtml(d) {
   const b = d.brief ?? { headline: null, from: null, cards: [], names: [] };
   const name = new Map(d.parts.map((p) => [p.part, p.name]));
   const app = d.nodes.filter((n) => n.app && n.kind !== 'affected');
   const from = (t) => (t ? '<p class="from">' + t + '</p>' : '');
-  const STALE = 'Written by the agent that built it, before its last change: it may be out of date.';
-  let h = '<main class="brief" id="brief"><div class="eyebrow">' + esc(d.topic) + '</div>' +
-    '<h1>' + esc(b.headline ? cap(b.headline) : 'What ' + d.topic + ' changes') + '</h1>' +
-    // without a brief: the card's title, else the plan's end state, each marked as such; with neither, the session's name, said
-    (!b.wrote ? '<p class="from">' + (b.from === 'card' ? '<span class="pill plan">The card</span> ' : b.from === 'plan' ? '<span class="pill plan">From the plan</span> ' : b.headline ? '' : '<span class="pill plan">No card or plan names this change</span> ') + 'No brief was written. This is read from the code.</p>' :
-      from(b.from === 'brief' ? (b.stale ? STALE : "the builder's words") : b.from === 'card' ? 'The card' : b.from === 'plan' ? 'From the plan, written before the build' : '')) +
-    (b.names.length ? '<p class="warn">The written lines use names from the code (' + esc(b.names.join(', ')) + '): this page is meant to be read without them.</p>' : '');
-  h += tryHtml(b);
-  // what is different: the figures, then the builder's cards as tiles, Before small over Now (no sentences from the plan)
-  const isNot = (c) => c.files.some((f) => app.some((n) => n.unplanned && (n.path === f || n.path.endsWith('/' + f))));
-  // at most six figures, then how big it really is
-  const figs = [...(d.figures ?? []).slice(0, 6), ...(d.size ? [d.size] : [])];
-  if (figs.length || b.cards.length) h += '<h2>What is different</h2><div class="tiles">' + figs.map(figureHtml).join('') + b.cards.map((c) => '<section class="tile"><h3>' + esc(c.title) + (isNot(c) ? ' <b>· not planned</b>' : '') + '</h3>' +
-    (c.before ? '<p class="was">' + esc(c.before) + '</p><div class="down">↓</div>' : '') + (c.now ? '<p class="now">' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + (b.cards.length ? from((b.stale ? STALE.replace(/\.$/, '') : "The builder's words") + (figs.length ? ': the tiles without a tick' : '')) : '');
-  // where it goes: a line with a dot per stop, orange changed, green new, grey as before
-  const way = stopsOf(d);
-  if (way) h += '<h2>Where it goes</h2><div class="box lineBox"><ol class="line">' + way.stops.map((s) => '<li>' + (s.id ? '<a href="#step=' + encodeURIComponent(s.id) + '">' : '<span class="s">') +
-    '<i class="dot ' + s.st + '"></i><b>' + esc(cap(s.title)) + '</b>' + (s.id ? '</a>' : '</span>') + '</li>').join('') + '</ol>' +
-    from(way.by === 'brief' ? "The builder's names, coloured from the code" : 'Read from the code') + '</div>';
-  // how much of the app: its parts, the touched ones filled with a dot per file; the rest untouched
+  // where in the app: its parts, the touched ones first
   const listed = d.appPartNames ?? d.parts.filter((p) => d.nodes.some((n) => n.part === p.part && (n.app || n.kind === 'affected')));
   const order = [...d.parts.filter((p) => listed.some((x) => x.part === p.part)), ...listed.filter((x) => !d.parts.some((p) => p.part === x.part))];
   const touched = order.filter((p) => app.some((n) => n.part === p.part)), still = order.filter((p) => !touched.includes(p));
   // parts of the change only outside the listed ones (a file under the roots the gate does not read) still show
   for (const p of new Set(app.map((n) => n.part))) if (!touched.some((x) => x.part === p)) touched.push({ part: p, name: name.get(p) ?? p });
+  const looks = looksOf(d);
+  const lede = ledeOf({ touched: touched.map((p) => p.name), still: still.length, looks: looks.length, tries: (b.tries ?? []).length, wrote: !!b.wrote, from: b.from, stale: b.stale });
+  let h = '<main class="brief" id="brief"><div class="eyebrow">' + esc(d.topic) + '</div>' +
+    '<h1>' + esc(b.headline ? cap(b.headline) : 'What ' + d.topic + ' changes') + '</h1>' +
+    '<p class="lede">' + esc(lede) + '</p>' +
+    (b.names.length ? '<p class="warn">Some of the agent\'s lines use names from the code (' + esc(b.names.join(', ')) + '): ask for them in plain words.</p>' : '');
+  h += tryHtml(b);
+  // what is different: the figures, then the builder's cards as tiles, Before small over Now (no sentences from the plan)
+  const isNot = (c) => c.files.some((f) => app.some((n) => n.unplanned && (n.path === f || n.path.endsWith('/' + f))));
+  // at most six figures, then how big it really is
+  const figs = [...(d.figures ?? []).slice(0, 6), ...(d.size ? [d.size] : [])];
+  // one line under the tiles says where they come from, instead of a stamp on each
+  const source = (figs.length ? 'Every number here was read from the code.' : '') + (b.cards.length ? (figs.length ? ' The tiles without a figure are' : 'These tiles are') + ' the agent\'s own words' + (b.stale ? ', written before its last change.' : '.') : '');
+  if (figs.length || b.cards.length) h += '<h2>What is different</h2><div class="tiles">' + figs.map(figureHtml).join('') + b.cards.map((c) => '<section class="tile"><h3>' + esc(c.title) + (isNot(c) ? ' <b>· not planned</b>' : '') + '</h3>' +
+    (c.before ? '<p class="was">' + esc(c.before) + '</p><div class="down">↓</div>' : '') + (c.now ? '<p class="now">' + esc(c.now) + '</p>' : '') + '</section>').join('') + '</div>' + from(source.trim());
+  // where it goes: a line with a dot per stop, orange changed, green new, grey as before
+  const way = stopsOf(d);
+  if (way) h += '<h2>Where it goes</h2><div class="box lineBox"><ol class="line">' + way.stops.map((s) => '<li>' + (s.id ? '<a href="#step=' + encodeURIComponent(s.id) + '">' : '<span class="s">') +
+    '<i class="dot ' + s.st + '"></i><b>' + esc(cap(s.title)) + '</b>' + (s.id ? '</a>' : '</span>') + '</li>').join('') + '</ol>' +
+    from(way.by === 'brief' ? 'The stops are named by the agent; their colours come from the code.' : 'Read from the code.') + '</div>';
+  // where in the app: its parts, the touched ones filled with a dot per file; the rest unchanged
   if (touched.length) {
     const box = (p) => { const ns = app.filter((n) => n.part === p.part), not = ns.filter((n) => n.unplanned).length;
       return '<div class="part on"><b>' + esc(p.name) + '</b>' + ns.map((n) => '<a class="fd ' + stOf(n) + (n.unplanned ? ' not' : '') + '" href="#step=' + encodeURIComponent(n.id) + '" title="' + esc(titleOf(d, n)) + (n.unplanned ? ' (not planned)' : '') + '"></a>').join('') +
         (not ? '<br><small class="not">' + not + ' not planned</small>' : '') + '</div>'; };
-    // many untouched parts: named up to the row's end, the rest counted
+    // many unchanged parts: named up to the row's end, the rest counted
     const room = Math.max(1, 7 - touched.length), named = still.length <= room ? still : still.slice(0, room - 1), rest = still.length - named.length;
-    h += '<h2>How much of the app<span class="legend2"><i style="background:var(--chg)"></i>a changed file<i style="background:var(--add)"></i>a new file' + (app.some((n) => n.unplanned) ? '<i style="box-shadow:0 0 0 2px var(--chgT)"></i>not planned' : '') + '</span></h2><div class="parts">' +
-      touched.map(box).join('') + named.map((p) => '<div class="part"><b>' + esc(p.name) + '</b><small>untouched</small></div>').join('') +
-      (rest ? '<div class="part"><b>' + rest + ' more ' + (rest === 1 ? 'part' : 'parts') + '</b><small>untouched</small></div>' : '') + '</div>';
+    h += '<h2>Where in the app<span class="legend2"><i style="background:var(--chg)"></i>a changed file<i style="background:var(--add)"></i>a new file' + (app.some((n) => n.unplanned) ? '<i style="box-shadow:0 0 0 2px var(--chgT)"></i>not planned' : '') + '</span></h2><div class="parts">' +
+      touched.map(box).join('') + named.map((p) => '<div class="part"><b>' + esc(p.name) + '</b><small>unchanged</small></div>').join('') +
+      (rest ? '<div class="part"><b>' + rest + ' more ' + (rest === 1 ? 'part' : 'parts') + '</b><small>unchanged</small></div>' : '') + '</div>';
   }
-  // to look at: one line each; nothing to look at, no block
-  const looks = looksOf(d);
-  if (looks.length) h += '<h2 class="look">' + looks.length + ' to look at</h2><div class="looks">' + looks.map((x) => '<a class="item" href="' + x.href + '"><span class="pill ' + x.cls + '">' + esc(x.pill) + '</span><span>' + esc(x.text) + '</span><span class="go">›</span></a>').join('') + '</div>';
+  // worth a look: one line each; nothing to look at, no block
+  if (looks.length) h += '<h2 class="look">Worth checking</h2><div class="looks">' + looks.map((x) => '<a class="item" href="' + x.href + '"><span class="pill ' + x.cls + '">' + esc(x.pill) + '</span><span>' + esc(x.text) + '</span><span class="go">›</span></a>').join('') + '</div>';
   return h + '<p class="more"><a href="#details">Files and code</a></p></main>';
 }
 

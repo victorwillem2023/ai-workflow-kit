@@ -68,30 +68,29 @@ line is an offer of its own: cards that go in one session, one after another, or
 
 The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
-**How the plan reads**: the owner reads it in half a minute and answers in a word: at most 120 words, a sentence a line, no kit words (`workflow/guides/WORDS.md`). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
+**How the plan reads**: the owner reads it in half a minute and answers in a word: at most 120 words, in whole sentences that run on like a colleague explaining it, no labels in front of fragments and no kit words (`workflow/guides/WORDS.md`, *How a report reads*). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
 several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
 line above the card's.
-Then per card these lines, *Where* and *Later* only when they have something to show:
-1. **Now**: what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a
-   workflow card: what the owner runs into).
-2. **After**: the same example once it is built, and that a test checks it.
-3. **How**: the cause as far as it is known, and the fix, in the owner's words. A rule decided in two
-   places: both, how they differ, and the one place it moves to. The only words in code: the file where the rule lives; with a `flow:` line, the step of that flow it changes.
-4. **Size**, and the other way with your pick.
-5. **Where**: what `npm run picture -- <topic>` prints after `line:` (no spec: `--files a,b`), as it is; none, no line. Its page opens itself.
-6. **Later**: when its `verdict:` says Watch, what that means later with a simple example. Fits, or no part of the app
-   changed: no line.
+Then per card a short paragraph that says, in this order and in sentences (no "Now:" or "How:" labels):
+1. what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a workflow card:
+   what the owner runs into);
+2. the same example once it is built, and that a test checks it;
+3. the cause as far as it is known, and the fix, in the owner's words, joined by "because" and "so". A rule decided in two
+   places: both, how they differ, and the one place it moves to. The only words in code: the file where the rule lives;
+   with a `flow:` line, the step of that flow it changes;
+4. its size, and the other way with your pick ("I'd do the first, because ...");
+5. only when `npm run picture -- <topic>` says Watch: what that means later, with a simple example. The parts it reaches
+   are on the page that opens itself; the chat does not repeat them.
 
 Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
 or a letter. What is fine or holds nothing back (nothing from outside, a card it needs that is built) is not written.
 Commands, paths, lists, the test's steps and numbers from the code go in the spec, or come on "details".
 
 > **#42: the receipt shows a different total than the basket** (small bug)
-> Now: 3 shirts with the "3 for 2" deal cost 54 euros in the basket, but 81 on the receipt.
-> After: both say 54, and a test checks it.
-> How: the receipt adds up the prices itself and misses the deal; it will use the basket's total, in basket.ts.
-> Small. Other way: teach the receipt the deal too, but the next deal breaks it again. I'd do the first.
-> Where: Screens → [The app's rules: basket] → Saved data
+> Three shirts on the "3 for 2" deal cost 54 euros in the basket but 81 on the receipt. That happens because the receipt
+> adds up the prices itself and never sees the deal. I'd have it use the basket's total (in basket.ts), so both say 54,
+> and add a test that checks it. It's a small fix. We could also teach the receipt the deal, but the next deal would
+> break it again, so I'd go with the first.
 > Needed from you: a yes to this fix.
 
 Every plan picks the end state over a step, as `/spec` says. A way the card names is the owner's first thought: say a
@@ -103,7 +102,7 @@ the best known way: `workflow/guides/SCREENS.md`, *Feel*.
   after this spec" line says whether the card is only partly done (then `/ship` finishes with `--partial`).
 - **The light route**, for a `feature` or `workflow` card too small to need a spec: `npm run levels -- --needs spec <its
   effort>` says no, and it adds no endpoint, screen, outside host or sensitive file. No spec file: the plan as above, in the
-  chat, its Where line naming the files. On the yes, go on as for a small bug (step 3).
+  chat; `npm run picture -- <topic> --files a,b` (the files it changes) draws its page. On the yes, go on as for a small bug (step 3).
 - **`bug`**: the plan as above: the failing test that will show it is its proof (the test's name says what
   the app should do). A fix that reaches several areas or a shared type: run `/spec <n>` instead.
 - **`ui`**: run `/ui <n>` and follow it instead of steps 2 to 5 here. It draws the board and stops for the owner's pick, then

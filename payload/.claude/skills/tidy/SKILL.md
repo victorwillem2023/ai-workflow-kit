@@ -73,7 +73,8 @@ One goal for the coming days, with a finish line, and the rest waits: the owner 
      (the sorting is done, not written). Else stop.
 
      > **Goal: fix the open booking bugs. 9 of 10 are fixed.**
-     > Left: #269, a booking "near the station" finds no room. It waits: the station list is switched off.
+     > The one left is #269: a booking "near the station" finds no room, and it can't move because the station list is
+     > switched off.
      > Needed from you: 1. #269: switch the station list on and build it (my pick), or close it and tell users it is not
      > there yet? 2. The goal is done when every booking bug is fixed or written down as a known limit: yes?
    - **Otherwise** it prints the goals to pick from (with the app map), each with its count and what is left. Without the app

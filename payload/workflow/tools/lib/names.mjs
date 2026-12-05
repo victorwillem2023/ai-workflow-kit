@@ -1,5 +1,7 @@
 // The project's names for the pages the owner reads (workflow/names.json): a file, a part (its folder), a setting or a
 // yes-or-no function to the words the owner reads for it, at most four, no brackets and no comma.
+// A name is said like a noun, because the page puts it at the start of a sentence ("Map around the start now goes from
+// 3 km to 10 km"): "Map around the start", not a caption like "Map loaded round start".
 //   { "src/web/controller/warm-map.ts": "The map warmer", "src/service": "Planning service",
 //     "WARM_WAIT_MS": "Pause before loading", "isBike": "Bike rides" }
 // The builder adds the ones a hand-over asks for (picture.mjs --built lists them); they stay, so the next change reuses

@@ -167,24 +167,28 @@ describe('the values a change moved', () => {
 });
 
 describe('a figure\'s title is one fixed sentence', () => {
-  const names: Record<string, string> = { WARM_WAIT_MS: 'Pause before loading', CHUNK: 'Map squares per batch', warmRadiusM: 'Map loaded round start', 'warmRadiusM.km': 'Route length', ownTakes: 'Our own router', bike: 'the bike profile', isEmpty: 'Saved routes' };
+  const names: Record<string, string> = { WARM_WAIT_MS: 'Pause before loading', CHUNK: 'Map squares per batch', warmRadiusM: 'Map loaded round start', 'warmRadiusM.km': 'Route length', ownTakes: 'Our own router', bike: 'the bike profile', isEmpty: 'Saved routes', isBike: 'Bike rides' };
   const nameOf = (k: string) => names[k] ?? null;
   it('says each kind of figure in its own pattern, from the names and the values', () => {
-    assert.equal(figureSentence({ name: 'WARM_WAIT_MS', was: 1500, now: 600, unit: 'ms' }, nameOf, null), 'Pause before loading: 0.6 s, was 1.5 s');
-    assert.equal(figureSentence({ name: 'CHUNK', now: 24, unit: '', shape: { kind: 'batch', of: 'cells' } }, nameOf, null), 'Map squares per batch: 24 at a time, new');
-    assert.equal(figureSentence({ name: 'WARM_WAIT_MS', now: 600, unit: 'ms', shape: { kind: 'wait', again: true } }, nameOf, 'The map warmer'), 'The map warmer waits 0.6 s after the last change, new');
-    assert.equal(figureSentence({ kind: 'range', fn: 'warmRadiusM', input: 'warmRadiusM.km', min: 3000, max: 10000, unit: 'm' }, nameOf, null), 'Map loaded round start: 3 km to 10 km, by route length');
+    assert.equal(figureSentence({ name: 'WARM_WAIT_MS', was: 1500, now: 600, unit: 'ms' }, nameOf, null), 'Pause before loading went from 1.5 s to 0.6 s');
+    assert.equal(figureSentence({ name: 'CHUNK', now: 24, unit: '', shape: { kind: 'batch', of: 'cells' } }, nameOf, null), 'Map squares per batch is now 24 at a time');
+    assert.equal(figureSentence({ name: 'WARM_WAIT_MS', now: 600, unit: 'ms', shape: { kind: 'wait', again: true } }, nameOf, 'The map warmer'), 'The map warmer now waits 0.6 s after the last input');
+    assert.equal(figureSentence({ kind: 'range', fn: 'warmRadiusM', input: 'warmRadiusM.km', min: 3000, max: 10000, unit: 'm' }, nameOf, null), 'Map loaded round start now goes from 3 km to 10 km, depending on route length');
     assert.equal(figureSentence({ kind: 'takes', key: 'ownTakes', sides: { yes: [{ t: 'Bike rides', st: 'moved' }], no: [{ t: 'trip', st: 'same' }] } }, nameOf, null), 'Bike rides now go to our own router');
-    assert.equal(figureSentence({ kind: 'picks', key: 'profileFor', options: [{ v: '"bike"', when: 'a ride', fresh: true }, { v: '"foot"', when: '', fresh: false }] }, nameOf, null), 'A ride gets the bike profile');
-    assert.equal(figureSentence({ kind: 'stops', key: 'isEmpty', stops: [{ t: 'nothing is saved', fresh: true }] }, nameOf, null), 'Saved routes does nothing when nothing is saved');
-    assert.equal(figureSentence({ kind: 'stops', key: 'isEmpty', stops: [{ t: 'the list is empty', fresh: false }, { t: 'it is offline', fresh: false }] }, nameOf, null), 'Saved routes does nothing when the list is empty or it is offline');
-    assert.equal(figureSentence({ kind: 'range', fn: 'warmRadiusM', input: 'warmRadiusM.km', min: 3000, max: 10000, k: 200, unit: 'm', was: { min: 3000, max: 10000, k: 100 } }, nameOf, null), 'Map loaded round start: 3 km to 10 km, by route length, now growing faster');
-    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: '"bike"', when: 'isBike says so', fresh: true }] }, nameOf, null), 'Name needed says so gets the bike profile', 'a code name inside a case is the gap');
+    assert.equal(figureSentence({ kind: 'picks', key: 'profileFor', options: [{ v: '"bike"', when: 'a ride', fresh: true }, { v: '"foot"', when: '', fresh: false }] }, nameOf, null), 'A ride now gets the bike profile');
+    assert.equal(figureSentence({ kind: 'stops', key: 'isEmpty', stops: [{ t: 'nothing is saved', fresh: true }] }, nameOf, null), 'Saved routes now do nothing when nothing is saved');
+    assert.equal(figureSentence({ kind: 'stops', key: 'isEmpty', stops: [{ t: 'the list is empty', fresh: false }, { t: 'it is offline', fresh: false }] }, nameOf, null), 'Saved routes do nothing when the list is empty or it is offline');
+    assert.equal(figureSentence({ kind: 'range', fn: 'warmRadiusM', input: 'warmRadiusM.km', min: 3000, max: 10000, k: 200, unit: 'm', was: { min: 3000, max: 10000, k: 100 } }, nameOf, null), 'Map loaded round start now goes from 3 km to 10 km, depending on route length, and grows faster with it than before');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: '"bike"', when: 'isHike says so', fresh: true }] }, nameOf, null), 'Name needed says so now gets the bike profile', 'a code name inside a case is the gap');
+  });
+  it('agrees with a name of many things, and says a value that was none', () => {
+    assert.equal(figureSentence({ name: 'isBike', now: 2, unit: '' }, nameOf, null), 'Bike rides are now 2');
+    assert.equal(figureSentence({ name: 'WARM_WAIT_MS', was: null, now: 600, unit: 'ms' }, nameOf, null), 'Pause before loading went from none to 0.6 s');
   });
   it('says the gap where a name is missing, never the code', () => {
-    assert.equal(figureSentence({ name: 'WARM_MAX_M', was: 5000, now: 10000, unit: 'm' }, nameOf, null), 'Name needed: 10 km, was 5 km');
-    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: '"mtb"', when: 'off road', fresh: true }] }, nameOf, null), 'Off road gets name needed');
-    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'BIKE_PROFILE', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride gets name needed', 'a bare code value too');
-    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'Bike rides', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride gets Bike rides', 'words stay words');
+    assert.equal(figureSentence({ name: 'WARM_MAX_M', was: 5000, now: 10000, unit: 'm' }, nameOf, null), 'Name needed went from 5 km to 10 km');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: '"mtb"', when: 'off road', fresh: true }] }, nameOf, null), 'Off road now gets name needed');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'BIKE_PROFILE', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride now gets name needed', 'a bare code value too');
+    assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'Bike rides', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride now gets Bike rides', 'words stay words');
   });
 });

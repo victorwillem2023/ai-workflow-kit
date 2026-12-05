@@ -61,9 +61,9 @@ The cheapest way to get most of the value, the full version, and what you would 
 (`docs/company/ROADMAP.md`). The tables stay above; the verdict reads:
 
 > **Live tracking for coaches: about 3 medium cards, a week of work.**
-> Money: from €38 to €61 a month now, about €190 at 10 times the users (the map tiles).
-> It brings: location data, so a privacy line and a sign-off.
-> Cheaper: share a finished ride instead of a live one: one small card, no new cost, most of the value.
+> It would take the bill from €38 to €61 a month now, and to about €190 at ten times the users, mostly for map tiles. It
+> also means storing location data, so it needs a privacy line and a sign-off. Sharing a finished ride instead of a live
+> one gets most of the value for one small card and no new cost.
 > Needed from you: shape the cheap version first (my pick), or plan the full one?
 
  Offer the next step:

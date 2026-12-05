@@ -16,7 +16,7 @@
     "payload/.claude/skills/arch/SKILL.md": 1479,
     "payload/.claude/skills/build/several.md": 3697,
     "payload/.claude/skills/build/SKILL.md": 8966,
-    "payload/.claude/skills/build/try-it.md": 9480,
+    "payload/.claude/skills/build/try-it.md": 9481,
     "payload/.claude/skills/check/SKILL.md": 1697,
     "payload/.claude/skills/debug/SKILL.md": 4474,
     "payload/.claude/skills/docs/SKILL.md": 3683,
@@ -59,10 +59,10 @@
     "payload/workflow/guides/TESTING.md": 10335,
     "payload/workflow/guides/TOKENS.md": 6792,
     "payload/workflow/guides/TOOLS.md": 10725,
-    "payload/workflow/guides/WORDS.md": 2289,
+    "payload/workflow/guides/WORDS.md": 4097,
     "payload/workflow/guides/WORKFLOW.md": 15345,
     "payload/workflow/tools/README.md": 81355,
-    "starter/CLAUDE.md": 16087,
+    "starter/CLAUDE.md": 16524,
     "starter/src/core/CLAUDE.md": 625
   },
   "reasons": {
@@ -92,9 +92,9 @@
     "payload/workflow/guides/SCREENS.md": "4.23.0: one state for the computer and the phone: the plan says what the phone shows, so no view is built twice",
     "payload/workflow/guides/TESTING.md": "4.16.0: measuring before and after with npm run measure",
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
-    "payload/workflow/guides/WORDS.md": "4.34.0: design ideas explained with a simple example from the app, as the owner asked",
+    "payload/workflow/guides/WORDS.md": "4.73.0: How a report reads: reports must read as sentences, not forms; the owner's top complaint",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
     "payload/workflow/tools/README.md": "4.38.0: the move command (4.38) and the circles check now naming folder loops: both are what the gate does, read when it fails",
-    "starter/CLAUDE.md": "4.33.0: kit words stay out of what the owner reads (+197; the rest from 4.30-4.33 was never recorded)"
+    "starter/CLAUDE.md": "4.73.0: One rule that what the owner reads runs as sentences, pointing to WORDS.md"
   }
 }

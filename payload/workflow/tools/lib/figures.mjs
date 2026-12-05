@@ -538,19 +538,23 @@ export function figureSentence(f, nameOf, fileName) {
   const plain = (t) => (CODE_VALUE.test(String(t ?? '').trim()) ? nameOf(String(t).trim()) || NEED.toLowerCase()
     : String(t ?? '').replace(/"([^"]*)"/g, (_, x) => nameOf(x) || NEED.toLowerCase()).replace(/[\w$]+(?:\.[\w$]+)*/g, (w) => (CODE_VALUE.test(w) ? nameOf(w) || NEED.toLowerCase() : w)));
   const v = (x) => sayValue(x, f.unit);
-  const tail = f.was === undefined ? ', new' : typeof f.was === 'object' ? '' : ', was ' + v(f.was);
+  // a sentence a person would say: what it is, then what it does now; what it was comes after, as "instead of"
+  // (a value that was null moved from none; a name that ends in s is many things: "Bike rides are", "Saved routes do")
+  const fresh = f.was === undefined, moved = !fresh && (f.was === null || typeof f.was !== 'object');
+  // (not -ss, -us, -is: "Order status is", "Search radius is"; a few plurals with no s)
+  const many = (t) => { const w = String(t ?? '').trim().toLowerCase(); return (/[^siu]s$/.test(w) && !/(?:ss)$/.test(w)) || /(?:^|\s)(?:people|children|men|women|data)$/.test(w); }, wasSaid = f.was === null ? 'none' : v(f.was);
   if (f.kind === 'size') return f.title;
   if (f.kind === 'range') {
     // was: the limits before when they moved; only the slope moved: whether it now grows faster or slower
-    const was = !f.was ? '' : f.was.min !== f.min || f.was.max !== f.max ? ', was ' + v(f.was.min) + ' to ' + v(f.was.max) : f.was.k !== f.k ? ', now growing ' + (f.k > f.was.k ? 'faster' : 'slower') : '';
-    return nm(f.rangeKey ?? f.fn) + ': ' + v(f.min) + ' to ' + v(f.max) + ', by ' + low(nm(f.input)) + was;
+    const was = !f.was ? '' : f.was.min !== f.min || f.was.max !== f.max ? ', instead of ' + v(f.was.min) + ' to ' + v(f.was.max) : f.was.k !== f.k ? ', and grows ' + (f.k > f.was.k ? 'faster' : 'slower') + ' with it than before' : '';
+    return nm(f.rangeKey ?? f.fn) + (many(nm(f.rangeKey ?? f.fn)) ? ' now go from ' : ' now goes from ') + v(f.min) + ' to ' + v(f.max) + ', depending on ' + low(nm(f.input)) + was;
   }
   if (f.kind === 'stops') {
     // the new cases (else all of them): one or two said, more counted
-    const c = (f.stops.some((s) => s.fresh) ? f.stops.filter((s) => s.fresh) : f.stops).map((s) => plain(s.t));
-    return nm(f.key) + ' does nothing when ' + (c.length <= 2 ? c.join(' or ') : c[0] + ', and in ' + (c.length - 1) + ' more cases');
+    const anyNew = f.stops.some((s) => s.fresh), c = (anyNew ? f.stops.filter((s) => s.fresh) : f.stops).map((s) => plain(s.t));
+    return nm(f.key) + (anyNew ? ' now ' : ' ') + (many(nm(f.key)) ? 'do' : 'does') + ' nothing when ' + (c.length <= 2 ? c.join(' or ') : c[0] + ', and in ' + (c.length - 1) + ' other cases');
   }
-  if (f.kind === 'picks') { const o = f.options.find((x) => x.fresh) ?? f.options[0]; return (o.when ? plain(o.when).replace(/^./, (x) => x.toUpperCase()) : 'Anything else') + ' gets ' + plain(o.v); }
+  if (f.kind === 'picks') { const o = f.options.find((x) => x.fresh) ?? f.options[0]; return (o.when ? plain(o.when).replace(/^./, (x) => x.toUpperCase()) : 'Anything else') + (o.fresh ? ' now gets ' : ' gets ') + plain(o.v); }
   if (f.kind === 'takes') {
     // the cases the change moved or added: to the side that says yes they now go to it; to no, they no longer do
     for (const side of ['yes', 'no']) {
@@ -559,7 +563,8 @@ export function figureSentence(f, nameOf, fileName) {
     }
     return nm(f.key);
   }
-  if (f.shape?.kind === 'wait') return (fileName || NEED) + ' waits ' + v(f.now) + ' after ' + (f.shape.again ? 'the last change' : 'it starts') + tail;
-  if (f.shape?.kind === 'batch') return nm(f.name) + ': ' + v(f.now) + ' at a time' + tail;
-  return nm(f.name) + ': ' + v(f.now) + tail;
+  const instead = moved ? ', instead of ' + wasSaid : '', is = (t) => (many(t) ? ' are now ' : ' is now ');
+  if (f.shape?.kind === 'wait') return (fileName || NEED) + ' now waits ' + v(f.now) + (f.shape.again ? ' after the last input' : ' before it runs') + instead;
+  if (f.shape?.kind === 'batch') return nm(f.name) + (moved ? ' went from ' + wasSaid + ' to ' + v(f.now) + ' at a time' : is(nm(f.name)) + v(f.now) + ' at a time');
+  return nm(f.name) + (moved ? ' went from ' + wasSaid + ' to ' + v(f.now) : is(nm(f.name)) + v(f.now));
 }

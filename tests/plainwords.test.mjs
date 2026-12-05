@@ -6,7 +6,8 @@ import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = join(import.meta.dirname, '..');
-const words = readFileSync(join(root, 'payload/workflow/guides/WORDS.md'), 'utf8')
+// the first table only: the one after it shows how a report reads, not kit words
+const words = readFileSync(join(root, 'payload/workflow/guides/WORDS.md'), 'utf8').split('## How a report reads')[0]
   .split('\n')
   .filter((l) => l.startsWith('| ') && !l.startsWith('| Kit word') && !l.startsWith('| ---'))
   .map((l) => l.split('|')[1].trim());
@@ -60,5 +61,16 @@ for (const { file, lines } of all) {
     assert.deepEqual(long, [], 'a line of at most 30 words: the rest comes on "details"');
     const used = words.filter((w) => new RegExp(`(^|[^\\w])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(s)?([^\\w]|$)`, 'i').test(text));
     assert.deepEqual(used, [], `kit words in a sample answer: say what they mean (payload/workflow/guides/WORDS.md)`);
+  });
+}
+
+// A sample answer reads like a person talking, not a form (WORDS.md, *How a report reads*): no labels in front of
+// fragments ("Now:", "Why:", "Fix:") but the last line's ask, and no arrows.
+const LABEL = /^(?:\*\*)?[A-Z][a-z]+(?: [a-z]+){0,2}(?::\*\*|\*\*:|:) /;
+for (const { file, lines } of all) {
+  test(`${file}: "${lines[0].slice(0, 40)}" reads like sentences, not a form`, () => {
+    const labelled = lines.filter((l, i) => !(i === 0 && /^\*\*.*\*\*/.test(l)) && LABEL.test(l) && !l.startsWith('Needed from you:') && !/^(?:Open|Try this|Not in this card|Goal):/.test(l));
+    assert.deepEqual(labelled, [], 'a line that starts with a label: say it as a sentence');
+    assert.ok(!lines.some((l) => /→|->/.test(l)), 'no arrows: say where it goes in words, or leave it to the page');
   });
 }
