@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.67.1**: **a prompt sent to a new chat on Windows arrives as typed.** `/work 864` no longer reaches Orca as
+  `C:/Program Files/Git/work 864` (Git Bash makes a leading / into a path). After updating: nothing to do.
 - **4.67.0**: **the change page says how to try the change.** A *Try it* box under the headline: where to open it, up to three steps
   with what should appear, then your own values. `Open:` and `Try:` lines in the brief. After updating: nothing to do.
 - **4.66.0**: **a figure can say why it changed, behind a click.** `Why: <code name> | <one line>` in the brief; "Where it goes" also for
