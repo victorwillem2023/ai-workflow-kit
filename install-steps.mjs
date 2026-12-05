@@ -58,8 +58,12 @@ export function writeScripts({ kit, target, prefix, lang, langs, modules, absent
   Object.assign(scripts, langs[lang].scripts ?? {});
   for (const m of modules) if (existsSync(join(kit, 'modules', m, 'package-scripts.json'))) Object.assign(scripts, JSON.parse(readFileSync(join(kit, 'modules', m, 'package-scripts.json'), 'utf8')));
   for (const name of absentScripts) delete scripts[name];
+  // the kit's own tests run on tsx, which only a TypeScript project installs
+  if (lang !== 'ts') delete scripts['test:kit'];
   // the minimal profile: only the checks' own scripts
   if (gateOnly) for (const name of Object.keys(scripts)) if (!MINIMAL_SCRIPTS.includes(name)) delete scripts[name];
+  // (which ships no workflow/tests: the whole suite's npm run test:kit says so, where a pattern matching nothing may fail)
+  if (gateOnly && scripts['test:kit']) scripts['test:kit'] = 'echo the minimal profile has no kit tests';
   const own = { ...(pkg.scripts ?? {}) };
   if (/no test specified/.test(own.test ?? '')) delete own.test;
   // a script an older kit wrote for a tool it no longer ships: removed while it is still the kit's own line

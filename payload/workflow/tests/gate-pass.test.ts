@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from '../../workflow/tools/lib/shippass.mjs';
+import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, shipTimeOf, treeOf, untrackedInputs } from '../../workflow/tools/lib/shippass.mjs';
 import { switchToWork } from '../../workflow/tools/lib/size.mjs';
 
 const dirs: string[] = [];
@@ -54,6 +54,17 @@ describe('what the gate remembers', () => {
     assert.deepEqual(shipPassAdvice(d), ['review: due (900 lines in 12 files; the label says small)']);
     recordShipPass(d, tree);
     assert.deepEqual(shipPassAdvice(d), []);
+  });
+  it('gate:ship keeps how long it took beside its pass, for the ship record; not once another pass is on other files', () => {
+    const { d } = repo();
+    assert.equal(shipTimeOf(d), null, 'no pass yet');
+    const tree = treeOf(d), gate = { seconds: 41.5, tests: 30.2, files: 12, whole: false };
+    recordShipPass(d, tree);
+    recordShipTime(d, tree, gate);
+    assert.deepEqual(shipTimeOf(d), gate);
+    writeFileSync(join(d, 'b.txt'), 'two\n');
+    recordShipPass(d, treeOf(d));
+    assert.equal(shipTimeOf(d), null);
   });
 });
 

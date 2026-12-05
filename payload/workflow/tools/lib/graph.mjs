@@ -270,12 +270,20 @@ export function affectedTests(graph, changed, { isTest, ignore = [], isCode = (f
   for (const file of changed) {
     if (matchesAny(file, ignore)) continue;
     if (graph.files.has(file)) { queue.push(file); continue; }
+    // `naming` (testsNaming in the config) for files the graph cannot follow: a list is the tests that cover them
+    // ({ "src/router/**": ["tests/router-leg.test.ts"] } for Rust code), every one of which must still be there, else unknown
+    const named = Object.entries(naming).find(([glob]) => matchesAny(file, [glob]))?.[1];
+    if (Array.isArray(named)) {
+      if (named.length && named.every((t) => graph.files.has(t) && isTest(t))) named.forEach((t) => tests.add(t));
+      else all = true;
+      continue;
+    }
     if (isCode(file)) { all = true; continue; }
-    // a non-code file: the tests that name it (readFileSync of styles.css), else unknown. `naming` (testsNaming in the
-    // config) says which word stands for a group of files: { "src/web/css/**": "css-parts.mjs" } for a stylesheet in parts
-    const name = Object.entries(naming).find(([glob]) => matchesAny(file, [glob]))?.[1] ?? posix.basename(file);
-    const named = [...graph.files].filter(([f, text]) => isTest(f) && text.includes(name)).map(([f]) => f);
-    if (named.length) named.forEach((f) => tests.add(f));
+    // a non-code file: the tests that name it (readFileSync of styles.css), else unknown. A word in `naming` stands for a group
+    // of files: { "src/web/css/**": "css-parts.mjs" } for a stylesheet in parts
+    const name = named ?? posix.basename(file);
+    const readers = [...graph.files].filter(([f, text]) => isTest(f) && text.includes(name)).map(([f]) => f);
+    if (readers.length) readers.forEach((f) => tests.add(f));
     else all = true;
   }
   const seen = new Map(queue.map((f) => [f, 0]));

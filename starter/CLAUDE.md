@@ -45,7 +45,7 @@ The owner wants to understand and steer the project, not just receive features. 
 
 ## Commands
 ```sh
-npm test             # all tests, offline; prints only failures and a total (GitHub runs them all after every push)
+npm test             # the project's tests, offline; prints only failures and a total (test:kit: the kit's own, TypeScript)
 npm run typecheck    # must be clean
 npm run gate         # the checks and only the tests your change reaches; run it while building (a test that passed with the same code is skipped)
 npm run gate:ship    # what /ship runs before --finish: the phase in workflow/levels.json says how much (workflow/tools/README.md, *What it checks*)

@@ -1,11 +1,11 @@
-export interface ShipRecord { at: string; topic: string; cards: number[]; subject: string; started: string | null; days: number | null; files: string[]; added?: string[]; lines: number; effort: string | null; sizedFrom?: string; areas: string[]; type: string | null; tokens: number | null; tokensWhy?: string; measure?: string; kit?: string | null; rounds: number | null; roundsNoted?: boolean; review: Record<string, number> | null; others?: string[]; hard: { file: string; why: string }[] }
+export interface ShipRecord { at: string; topic: string; cards: number[]; subject: string; started: string | null; days: number | null; files: string[]; added?: string[]; lines: number; effort: string | null; sizedFrom?: string; areas: string[]; type: string | null; tokens: number | null; tokensWhy?: string; measure?: string; kit?: string | null; gate?: { seconds: number; tests: number; files: number; whole: boolean }; rounds: number | null; roundsNoted?: boolean; review: Record<string, number> | null; others?: string[]; hard: { file: string; why: string }[] }
 export interface Measured { n: number; by: Record<string, { n: number; lines: number; files: number; rounds: number | null; days: number | null; tokens: number | null }>; cost: { small: number; medium: number; large: number; measured: string[] } | null; areas: Record<string, number>; outliers: ShipRecord[] }
 export const FILE: string;
 export const FINDINGS: string[];
 /** the files a script writes (lock files, the file map): no change of the person's own */
 export const GENERATED: RegExp;
 export function parseNumstat(text: string): { file: string; lines: number }[];
-export function shipRecord(input: { topic: string; cards?: (number | string)[]; subject?: string; at?: Date | string; started?: Date | string | null; numstat?: string; added?: string | null; labels?: string[]; areas?: string[]; types?: string[]; tokens?: number | null; tokensWhy?: string | null; rounds?: number | null; kit?: string | null; sizedFrom?: string | null }): ShipRecord;
+export function shipRecord(input: { topic: string; cards?: (number | string)[]; subject?: string; at?: Date | string; started?: Date | string | null; numstat?: string; added?: string | null; labels?: string[]; areas?: string[]; types?: string[]; tokens?: number | null; tokensWhy?: string | null; rounds?: number | null; kit?: string | null; sizedFrom?: string | null; gate?: { seconds: number; tests: number; files: number; whole: boolean } | null }): ShipRecord;
 export function parseRecords(text: string | null | undefined): ShipRecord[];
 export function recordsText(records: ShipRecord[]): string;
 export function addRecord(records: ShipRecord[], record: ShipRecord): ShipRecord[];

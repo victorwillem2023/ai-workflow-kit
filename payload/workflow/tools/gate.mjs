@@ -39,7 +39,7 @@ import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { folderCycles, groupKey, importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
-import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
+import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
@@ -630,6 +630,7 @@ function runSteps(steps) {
     const t = Date.now();
     const r = fn();
     const secs = ((Date.now() - t) / 1000).toFixed(1);
+    stepSeconds[name] = Number(secs);
     if (!r.ok && level === 'advise') {
       // whose it is: the changed files its output names, or none (then it was there before this change)
       const touched = changed.filter((f) => (r.out ?? '').includes(f));
@@ -648,6 +649,7 @@ function runSteps(steps) {
   if (flag('--ship')) console.log(`ship: phase ${levels.phase}, so ${wholeSuite ? 'the whole suite ran' : 'the tests this change reaches ran (the whole suite runs on GitHub after the push)'}`);
 }
 const started = Date.now();
+const stepSeconds = {}; // each step's seconds, kept with the gate:ship pass (lib/shippass.mjs recordShipTime)
 runSteps(steps);
 // green: --finish and the next gate:ship know these files passed (a write that fails only costs a run)
 if (flag('--ship') && !process.env.CI && ALLOW.verdict?.allowed.length) recordAllowance();
@@ -726,6 +728,13 @@ const ruleLines = changed.includes('docs/ARCHITECTURE.md') && existsSync('docs/A
 for (const line of [...flakyNow(testPaths), ...(config.scope === 'fail' ? [] : scopeLines()), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines(), ...sizeLines()]) { console.log(line); said.push(line); }
 // recorded after every line is said, so a run that is skipped says them all again (the review: and outgrew: lines too)
 // (after the allowance is written: the pass is on the files as they are now, so --finish does not check them again)
-if (shipTree) { try { recordShipPass('.', ALLOW.wrote ? treeOf('.') : shipTree, said); } catch { /* not recorded */ } }
+if (shipTree) {
+  try {
+    const tree = ALLOW.wrote ? treeOf('.') : shipTree;
+    recordShipPass('.', tree, said);
+    const files = plan.mode === 'suite' ? [...graph.files.keys()].filter(isTest).length : plan.files.length;
+    recordShipTime('.', tree, { seconds: Math.round((Date.now() - started) / 100) / 10, tests: Object.entries(stepSeconds).filter(([n]) => n === 'tests' || n.startsWith('tests ')).reduce((t, [, s]) => t + s, 0), files, whole: plan.whole || plan.mode === 'suite' });
+  } catch { /* not recorded */ }
+}
 if (quickKey) { try { recordGatePass('.', quickKey, said); } catch { /* not recorded */ } }
 console.log(`gate passed in ${((Date.now() - started) / 1000).toFixed(1)}s, ${changed.length} changed files`);

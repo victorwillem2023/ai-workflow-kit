@@ -39,7 +39,7 @@ export function parseNumstat(text) {
  * `kit`: the kit version the project had then (workflow/record), so what cards cost can be compared across kit updates.
  * `labels`: the labels of its cards together; the effort is the biggest of them (cards built as one are as big as the biggest).
  */
-export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', added = null, labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null, sizedFrom = null }) {
+export function shipRecord({ topic, cards = [], subject = '', at = new Date(), started = null, numstat = '', added = null, labels = [], areas = [], types = [], tokens = null, tokensWhy = null, rounds = null, kit = null, sizedFrom = null, gate = null }) {
   const changed = parseNumstat(numstat);
   const efforts = labels.map((l) => /^effort:\s*(\w+)/i.exec(l)?.[1]?.toLowerCase()).filter((e) => EFFORTS.includes(e));
   const begun = started ? new Date(started) : null;
@@ -55,6 +55,8 @@ export function shipRecord({ topic, cards = [], subject = '', at = new Date(), s
     ...(sizedFrom && EFFORTS.includes(sizedFrom) && sizedFrom !== EFFORTS.findLast((e) => efforts.includes(e)) ? { sizedFrom } : {}),
     areas: areas.filter((a) => labels.includes(a)), type: types.find((t) => labels.includes(t)) ?? null,
     tokens: tokens || null, ...(tokens ? {} : tokensWhy ? { tokensWhy } : {}), measure: 'chats', kit: kit || null, rounds: rounds ?? null, review: null, hard: [],
+    // how long its gate:ship took (lib/shippass.mjs shipTimeOf): where the time of a ship goes, the whole suite or not
+    ...(gate ? { gate } : {}),
   };
 }
 

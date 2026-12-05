@@ -165,6 +165,11 @@ describe('what a card cost under each kit version', async () => {
     assert.equal(shipRecord({ topic: 'a', kit: '4.7.0' }).kit, '4.7.0');
     assert.equal(shipRecord({ topic: 'a' }).kit, null);
   });
+  it('keeps how long its gate:ship took, when it is known', () => {
+    const gate = { seconds: 252, tests: 240, files: 547, whole: true };
+    assert.deepEqual(shipRecord({ topic: 'a', gate }).gate, gate);
+    assert.equal('gate' in shipRecord({ topic: 'a' }), false);
+  });
   it('says nothing until two kit versions have three cards of one size with a token count, then one line', () => {
     const on = (kit: string, tokens: number[], measure: string | null = 'chats') => tokens.map((t, i) => rec(`${kit}-${i}`, 'small', 40, { kit, tokens: t, measure }));
     assert.equal(kitLine([...on('4.6.0', [300_000, 310_000, 320_000]), ...on('4.7.0', [200_000, 210_000])]), null);

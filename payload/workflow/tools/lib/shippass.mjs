@@ -28,6 +28,14 @@ export function treeOf(dir) {
 export const recordShipPass = (dir, tree = treeOf(dir), said = []) => writeFileSync(passFile(dir), `${[tree, ...said].join('\n')}\n`);
 const shipPass = (dir) => { const f = passFile(dir); return existsSync(f) ? readFileSync(f, 'utf8').split('\n').map((l) => l.trimEnd()) : []; };
 
+// how long that pass took, beside it: { seconds, tests (the tests step's seconds), files (test files picked), whole (the whole
+// suite) }, which shipped.mjs --record keeps with the feature; only while the pass is the same files
+const timeFile = (dir) => resolve(dir, git(dir, ['rev-parse', '--git-path', 'workflow-ship-time']));
+export const recordShipTime = (dir, tree, gate) => writeFileSync(timeFile(dir), JSON.stringify({ tree, ...gate }));
+/** How long the gate:ship that passed on `dir`'s files took, or null. */
+export function shipTimeOf(dir) {
+  try { const { tree, ...gate } = JSON.parse(readFileSync(timeFile(dir), 'utf8')); return tree && tree === shipPassOf(dir) ? gate : null; } catch { return null; }
+}
 /** The tree gate:ship last passed on in `dir`, or null. */
 export const shipPassOf = (dir) => shipPass(dir)[0] || null;
 /** What that pass said (its review: line among them), said again when gate:ship is not run again. */

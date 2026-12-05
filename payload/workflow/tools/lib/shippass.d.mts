@@ -1,6 +1,8 @@
 export function treeOf(dir: string): string;
 export function recordShipPass(dir: string, tree?: string, said?: string[]): void;
 export function shipPassOf(dir: string): string | null;
+export function recordShipTime(dir: string, tree: string, gate: { seconds: number; tests: number; files: number; whole: boolean }): void;
+export function shipTimeOf(dir: string): { seconds: number; tests: number; files: number; whole: boolean } | null;
 export function recordGatePass(dir: string, key: string, advice?: string[]): void;
 export function gatePassOf(dir: string): string | null;
 export function gatePassAdvice(dir: string): string[];

@@ -25,5 +25,5 @@ export function buildGraph(files: Map<string, string>, others?: string[], opts?:
 export function affectedTests(
   graph: Graph,
   changed: string[],
-  opts: { isTest: (file: string) => boolean; ignore?: string[]; isCode?: (file: string) => boolean; naming?: Record<string, string>; depth?: number },
+  opts: { isTest: (file: string) => boolean; ignore?: string[]; isCode?: (file: string) => boolean; naming?: Record<string, string | string[]>; depth?: number },
 ): { tests: string[]; all: boolean };

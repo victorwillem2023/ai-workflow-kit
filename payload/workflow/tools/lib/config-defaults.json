@@ -4,10 +4,10 @@
   "roots": ["src", "tests", "scripts", "tools", "workflow"],
   "skipFiles": [],
   "tests": "{tests,workflow/tests}/**/*.test.ts",
-  "ignoreChanged": ["docs/**", "**/*.md", ".claude/**", "workflow/specs/**", ".gitignore", "workflow/config/**", "workflow/levels.json", "workflow/tools/baseline.json"],
+  "ignoreChanged": ["docs/**", "**/*.md", ".claude/**", "workflow/specs/**", ".gitignore", "workflow/config/**", "workflow/levels.json", "workflow/tools/*baseline.json", "workflow/names.json"],
   "commands": {
     "typecheck": "npm run typecheck",
-    "testAll": "npm test",
+    "testAll": "npm test && npm run test:kit",
     "testFiles": "node --disable-warning=ExperimentalWarning --import tsx --import ./workflow/tools/lib/testnet.mjs --test --test-reporter=./workflow/tools/lib/quiet-reporter.mjs"
   },
   "map": { "out": "docs/MAP.md", "folders": ["src/**"] },
@@ -54,7 +54,7 @@
     { "name": "lint", "command": "npx --no-install biome check --no-errors-on-unmatched .", "when": ["src/**", "tests/**", "biome.json"] },
     { "name": "leaks", "command": "node workflow/tools/leaks.mjs", "all": true },
     { "name": "unused", "command": "node workflow/tools/unused.mjs", "all": true },
-    { "name": "audit", "command": "npm audit --audit-level=high --omit=dev", "all": true },
+    { "name": "audit", "command": "npm audit --audit-level=high --omit=dev", "when": ["package.json", "package-lock.json"] },
     { "name": "infra", "command": "node workflow/tools/infracheck.mjs", "when": ["deploy/helm/**", "infra/**"] },
     { "name": "page weight", "command": "node workflow/tools/perfbudget.mjs", "when": ["src/web/**", "package.json", "vite.config.*", "next.config.*"] },
     { "name": "speed", "command": "node workflow/tools/speed.mjs", "when": ["src/web/**", "package.json", "vite.config.*", "next.config.*"] },

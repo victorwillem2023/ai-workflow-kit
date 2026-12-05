@@ -11,7 +11,7 @@ section (`grep -n '^## '` lists them), never whole. The flow runs in Claude Code
 |---|---|
 | `npm run gate` | layer rules, file size, doc references, typecheck, then only the tests the change can reach. A pass is recorded: the same files, base, flags and `.env` again stop at once (`--fresh` runs it). An advised step says whose it is; in a prototype, advice on untouched files is one count |
 | `npm run gate:all` | the same with the whole suite |
-| `npm run test:one -- <file>` | one test file through the quiet reporter, as `npm test` prints (React act() warnings counted, not printed) |
+| `npm run test:one -- <file>` | one test file, as quietly as `npm test` (the project's tests; `test:kit`: the kit's) |
 | `npm run gate -- --fresh` | the picked tests even when they passed before with the same code (skipped otherwise) |
 | `npm run gate:ship` | what `/ship` runs before `--finish`: the whole suite in the pilot and production phases, the tests the change reaches in a prototype (`workflow/levels.json`). A pass is recorded: a second run on the same files stops at once, and `--finish` checks only what changed since (`--fresh` runs it anyway). Its `review:` line says whether a fresh review is due (`lib/reviewdue.mjs`: from `process.reviewAt` in `workflow/levels.json`, 800 lines or 25 files in a prototype, the label, a file that keeps coming back, the security triggers, a sensitive file); in a session with no spec, every gate says `outgrew:` past that size or after a deleted source file or dependency |
 | `npm run gate -- --only <files>` | one builder of several (work packages): the type errors in these files only, and the tests that reach them; the neighbours' errors are counted and left |
@@ -153,7 +153,7 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   surfaces, the *spec* check refuses an approved spec with an empty "On the phone:" line.
 - **your own checks** (`checks` in the config), after the tests, each a command that must pass:
   `{ "name": "e2e", "command": "npx playwright test", "when": ["src/web/**"], "all": true, "setup": "npx playwright install --with-deps chromium" }`.
-  `when`: only when a changed file matches; `all`: only with `--all` (slow ones); `setup`: run first, on GitHub only; `ship`: at every
+  `when`: only when a changed file matches; `all`: only with `--all`; `setup`: run first, on GitHub only; `ship`: at every
   gate:ship, whatever changed. The kit sets
   two per language: `unused` (dead code and libraries nothing uses) and `audit` (libraries with a known security problem).
 - **dependencies** (advice, when `docs/STACK.md` exists): a library a change adds to `package.json`, `Cargo.toml`, `pyproject.toml`
@@ -174,8 +174,8 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   A command that cannot run on this computer prints `quality skipped: <why>` (the AI cases with no API key): the gate shows it as
   skipped, never as a pass, and the stored score stays.
 - **requests** (with the map module): `docs/flow/requests.js` must be what the request pages say now (`node docs/flow/build-requests.mjs`).
-- **testsNaming** (optional): a changed file that is not code picks the tests that name it; `{ "src/web/css/**": "css-parts.mjs" }`
-  makes every file under that folder pick the tests that name that word instead.
+- **testsNaming** (optional): `{ "src/web/css/**": "css-parts.mjs" }` makes a changed file there pick the tests that name that
+  word (else its own name); a list `{ "src/router/**": ["tests/leg.test.ts"] }` covers code the graph cannot read (Rust).
 - **map**: everything `npm run map` makes must be what it would write now; a stale one fails the gate. That is `docs/MAP.md`;
   `docs/run/INFRA-MAP.md` once there are infrastructure files (one row per OpenTofu resource and module and per Kubernetes object:
   kind, name, place, size; `map.k8s` lists the manifest globs); and the generated blocks in the docs, the parts made from the
@@ -195,7 +195,7 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   A changed file the gate doesn't understand (`package.json`, an unknown data file) runs the whole suite.
   Docs and the paths in `ignoreChanged` are skipped.
 
-Changes to a file many things import (a shared types file, say) still run most tests: that is the measure of how coupled it is.
+A change to a file many things import (shared types) still runs most tests: that measures how coupled it is.
 
 ## Several apps in one repository
 A repository with a folder per app (`apps/web`, `apps/api`) and shared code beside them (`packages/rules`): each app under `apps` in
@@ -258,7 +258,7 @@ default is `"chain"`.
 (the test, everything it imports, the lockfile, the tsconfigs, the config and any changed file the import graph cannot follow) is
 skipped, and the tests line says how many. Not for the whole suite (`--all`, `--ship` in pilot and production) unless
 `"cache": "all"` in `workflow/levels.json` says so (the files still to run then go in batches of 300); never on GitHub;
-`--fresh` runs them anyway. Changing `workflow/levels.json`, the baseline or a spec runs neither the whole suite nor the kit's
+`--fresh` runs them anyway. Changing `workflow/levels.json`, a baseline, the names, a spec or `gate.json`/`rules.json` runs neither the whole suite nor the kit's
 tests (`ignoreChanged`, and `KIT_SETTINGS` in `lib/testplan.mjs`). The record is `.git/workflow-tests-passed.json`, this checkout's own,
 kept file by file also after a failed run (the reporter names the failed files; `lib/testrun.mjs`), so a second attempt runs only
 what failed.

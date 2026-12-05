@@ -86,6 +86,12 @@ describe('affected tests', () => {
     const r = affectedTests(graph, ['config/mystery.dat'], { isTest });
     assert.equal(r.all, true);
   });
+  it('code the graph cannot read runs the tests testsNaming lists for it, or everything when one of them is gone', () => {
+    const naming = { 'src/router/**': ['tests/b.test.ts', 'tests/lonely.test.ts'] };
+    assert.deepEqual(affectedTests(graph, ['src/router/leg.rs'], { isTest, naming }), { tests: ['tests/b.test.ts', 'tests/lonely.test.ts'], all: false });
+    assert.equal(affectedTests(graph, ['src/router/leg.rs'], { isTest }).all, true, 'not mapped: everything');
+    assert.equal(affectedTests(graph, ['src/router/leg.rs'], { isTest, naming: { 'src/router/**': ['tests/gone.test.ts'] } }).all, true);
+  });
   it('changes that cannot affect code (docs) select nothing', () => {
     const r = affectedTests(graph, ['docs/GUIDE.md'], { isTest, ignore: ['docs/**'] });
     assert.deepEqual(r.tests, []);

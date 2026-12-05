@@ -220,8 +220,8 @@ describe('migrations', () => {
     assert.deepEqual(due('2.8.5', 'before').map((s) => s.version), ['2.9.0', '2.9.3', '4.33.0', '4.49.0']);
     assert.deepEqual(due('2.9.1', 'before').map((s) => s.version), ['2.9.3', '4.33.0', '4.49.0'], 'a project at 2.9.1 still gets the correction');
     assert.deepEqual(due('2.9.3', 'before').map((s) => s.version), ['4.33.0', '4.49.0'], 'a project at 2.9.3 has its docs where they belong');
-    assert.deepEqual(due(null, 'config').map((s) => s.version), ['2.9.7', '3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0']);
-    assert.deepEqual(due('3.2.1', 'config').map((s) => s.version), ['3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0'], 'a project at 3.2.1 gets the knip.json and notes fix');
+    assert.deepEqual(due(null, 'config').map((s) => s.version), ['2.9.7', '3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0']);
+    assert.deepEqual(due('3.2.1', 'config').map((s) => s.version), ['3.3.0', '3.4.0', '3.4.3', '4.0.3', '4.2.0', '4.3.0', '4.3.0', '4.4.0', '4.30.0', '4.77.0'], 'a project at 3.2.1 gets the knip.json and notes fix');
     const versions = STEPS.map((s) => s.version);
     assert.deepEqual(versions, [...versions].sort((a, b) => (older(a, b) ? -1 : older(b, a) ? 1 : 0)), 'STEPS are oldest first');
     for (const s of STEPS) assert.ok(['before', 'claude', 'config'].includes(s.phase) && s.what && typeof s.run === 'function', `${s.version} has a phase, a what and a run`);
@@ -282,6 +282,59 @@ describe('the audit checks what ships (4.0.3)', () => {
     writeFileSync(join(d, 'workflow/config.json'), '{ "checks": [{ "name": "audit", "command": "npm audit --audit-level=critical" }] }\n');
     assert.deepEqual(step.run({ target: d }).said, [], "the project's own stays");
     rmSync(d, { recursive: true, force: true });
+  });
+});
+
+describe('the gate stops wasting time (4.77.0)', () => {
+  it("the kit's test scripts, ignore list and audit check change once; the project's own stay, and the report says so", async () => {
+    const { default: step, OLD_SCRIPTS, NEW_SCRIPTS, OLD_AUDIT, NEW_AUDIT } = await import('../migrations/4.77.0-gate-wastes-less.mjs');
+    const own = 'node --test "{tests,workflow/tests}/**/*.test.ts" --my-flag';
+    const d = folder({
+      'package.json': JSON.stringify({ scripts: { test: OLD_SCRIPTS.test, 'test:full': own } }, null, 2),
+      'workflow/config.json': JSON.stringify({ ignoreChanged: ['docs/**', 'src/gen/**'], checks: [OLD_AUDIT, { name: 'lint', command: 'x' }], commands: { testAll: 'npm test' } }, null, 2),
+    });
+    const said = step.run({ target: d }).said;
+    const pkg = JSON.parse(readFileSync(join(d, 'package.json'), 'utf8')), cfg = JSON.parse(readFileSync(join(d, 'workflow/config.json'), 'utf8'));
+    assert.deepEqual(pkg.scripts, { test: NEW_SCRIPTS.test, 'test:full': own });
+    assert.match(said.join('\n'), /test:full left as you wrote it/);
+    assert.deepEqual(cfg.ignoreChanged, ['docs/**', 'src/gen/**', 'workflow/tools/*baseline.json', 'workflow/names.json']);
+    assert.deepEqual(cfg.checks, [NEW_AUDIT, { name: 'lint', command: 'x' }]);
+    assert.equal(cfg.commands.testAll, 'npm test && npm run test:kit', 'the whole suite holds the kit\'s tests too');
+    const again = readFileSync(join(d, 'workflow/config.json'), 'utf8');
+    step.run({ target: d });
+    assert.equal(readFileSync(join(d, 'workflow/config.json'), 'utf8'), again, 'once');
+    rmSync(d, { recursive: true, force: true });
+  });
+  it("a project on workflow/config/ arrives with the new defaults: told what they do, and an own test script keeps npm test as the suite", async () => {
+    const { default: step, NEW_AUDIT, NEW_ALL } = await import('../migrations/4.77.0-gate-wastes-less.mjs');
+    const { DEFAULTS } = await import('../payload/workflow/tools/lib/config.mjs');
+    const d = folder({
+      'package.json': JSON.stringify({ scripts: { test: 'vitest run' } }, null, 2),
+      'workflow/config.json': JSON.stringify({ ...DEFAULTS, commands: { ...DEFAULTS.commands, testAll: NEW_ALL } }, null, 2),
+    });
+    const said = step.run({ target: d }).said.join('\n');
+    assert.match(said, /audit check runs when package.json/);
+    assert.match(said, /on ignoreChanged/);
+    assert.equal(JSON.parse(readFileSync(join(d, 'workflow/config.json'), 'utf8')).commands.testAll, 'npm test');
+    assert.ok(DEFAULTS.checks.some((c) => JSON.stringify(c) === JSON.stringify(NEW_AUDIT)));
+    rmSync(d, { recursive: true, force: true });
+  });
+  it("the kit's own ignore list, as an older kit wrote it, becomes the new one, which the defaults then hold", async () => {
+    const { withIgnored } = await import('../migrations/4.77.0-gate-wastes-less.mjs');
+    const { DEFAULTS } = await import('../payload/workflow/tools/lib/config.mjs');
+    const old = ['docs/**', '**/*.md', '.claude/**', 'workflow/specs/**', '.gitignore', 'workflow/config.json', 'workflow/levels.json', 'workflow/tools/baseline.json'];
+    assert.deepEqual(withIgnored(old), DEFAULTS.ignoreChanged);
+    assert.equal(withIgnored(DEFAULTS.ignoreChanged), null);
+    assert.equal(withIgnored(undefined), null);
+  });
+  it("the kit's defaults leave the audit to dependency changes and npm test to the project's own tests", async () => {
+    const { NEW_SCRIPTS, NEW_AUDIT, NEW_ALL } = await import('../migrations/4.77.0-gate-wastes-less.mjs');
+    const { DEFAULTS } = await import('../payload/workflow/tools/lib/config.mjs');
+    const scripts = JSON.parse(readFileSync(join(kit, 'starter', 'package-scripts.json'), 'utf8'));
+    assert.deepEqual([scripts.test, scripts['test:full']], [NEW_SCRIPTS.test, NEW_SCRIPTS['test:full']]);
+    assert.match(scripts['test:kit'], /"workflow\/tests\/\*\*\/\*\.test\.ts"$/);
+    assert.deepEqual(DEFAULTS.checks.find((c) => c.name === 'audit'), NEW_AUDIT);
+    assert.equal(DEFAULTS.commands.testAll, NEW_ALL);
   });
 });
 
@@ -385,12 +438,12 @@ describe('tests never reach the network (4.2.0)', () => {
     assert.deepEqual(step.run({ target: d }).said, [], "the project's own stays");
     rmSync(d, { recursive: true, force: true });
   });
-  it('the starter writes the guarded commands, the same the migration makes', async () => {
+  it('the starter writes the guarded commands, the same the migrations make (4.77.0 takes what this one wrote)', async () => {
     const { OLD_TESTS, guarded } = await import('../migrations/4.2.0-tests-offline.mjs');
-    const scripts = JSON.parse(readFileSync(new URL('../starter/package-scripts.json', import.meta.url), 'utf8'));
+    const { OLD_SCRIPTS } = await import('../migrations/4.77.0-gate-wastes-less.mjs');
     const config = JSON.parse(readFileSync(new URL('../starter/workflow/config.json', import.meta.url), 'utf8'));
-    assert.equal(scripts.test, guarded(OLD_TESTS[0]));
-    assert.equal(scripts['test:full'], guarded(OLD_TESTS[1]));
+    assert.equal(OLD_SCRIPTS.test, guarded(OLD_TESTS[0]));
+    assert.equal(OLD_SCRIPTS['test:full'], guarded(OLD_TESTS[1]));
     assert.equal(config.commands.testFiles, guarded(OLD_TESTS[2]));
   });
 });

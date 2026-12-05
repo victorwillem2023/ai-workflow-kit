@@ -27,6 +27,7 @@ import { needs, readLevels, FILE as LEVELS } from './lib/levels.mjs';
 import { over } from './lib/reviewdue.mjs';
 import { MAIN } from './lib/branch.mjs';
 import { readConfig } from './lib/config.mjs';
+import { shipTimeOf } from './lib/shippass.mjs';
 
 const git = (cwd, ...a) => { try { return execFileSync('git', a, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }).trim(); } catch { return ''; } };
 const root = git(process.cwd(), 'rev-parse', '--show-toplevel');
@@ -65,6 +66,7 @@ if (argv.includes('--record')) {
     ...(({ tokens, tokensWhy, rounds }) => ({ tokens, tokensWhy, rounds }))(chats),
     // the kit the project had when it shipped: what cards cost is compared across kit updates (lib/shipped.mjs, kitLine)
     kit: (() => { try { return /^version=(\S+)/m.exec(readFileSync(join(main, 'workflow', 'record'), 'utf8'))?.[1] ?? null; } catch { return null; } })(),
+    gate: shipTimeOf(dir),
   });
   const records = addRecord(shippedRecords(main), record);
   save(records);

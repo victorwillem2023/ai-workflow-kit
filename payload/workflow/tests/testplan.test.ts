@@ -22,9 +22,13 @@ describe('which tests the gate runs', () => {
     assert.equal(testPlan({ ...base, whole: true, forced: true }).mode, 'suite', '--kit, the kit\'s self-test');
   });
   it('the owner\'s settings under workflow/ are not machinery: the kit\'s tests stay skipped', () => {
-    for (const changed of [['workflow/levels.json'], ['workflow/tools/baseline.json'], ['workflow/specs/x.md']]) {
+    for (const changed of [['workflow/levels.json'], ['workflow/tools/baseline.json'], ['workflow/specs/x.md'], ['workflow/tools/unused-baseline.json'],
+      ['workflow/names.json'], ['workflow/config/gate.json'], ['workflow/config/rules.json'], ['workflow/tools/speed-baseline.json']]) {
       assert.notEqual(testPlan({ ...base, whole: true, changed }).mode, 'suite', changed[0]);
     }
+  });
+  it('the session tests copy the other settings into their repos: a change there is still machinery', () => {
+    for (const changed of [['workflow/config/sessions.json'], ['workflow/config/board.json'], ['workflow/config/project.json'], ['workflow/config/security.json']]) assert.equal(testPlan({ ...base, whole: true, changed }).mode, 'suite', changed[0]);
   });
   it('an unknown file runs the app\'s tests, not the whole suite with the kit\'s', () => {
     const p = testPlan({ ...base, unknown: true, changed: ['public/logo.png'] });
