@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.78.0**: **a chat's cost is seen and kept down.** Each ship record keeps its tokens' parts (cached re-reads, fresh
+  input, written to the cache, output) and its turns; `npm run shipped` says a label's typical tokens as the new ones (new input
+  and output, the cached re-reads left out; records from before say their total). The step back stays quiet on a part once the
+  owner skipped it or kept its shape after the short round (`npm run anatomy -- --kept <part>`), until a new bug or code health
+  fix lands there. A hand-over from a chat of 150 answers or more says to take the next feedback round in a fresh chat
+  (`session.mjs --chat`). The stop-point hook reads the owner's word in a project thread's message the platform relays (the
+  transcript marks it as the person's and the project's), never a session's note about it. After updating: nothing to do.
 - **4.77.1**: **a server route the project knows takes exact addresses passes the app-starts check, with why.** A route under
   a folder the page also has still fails, but one whose handler hands every other address back can be named in
   `workflow/config/gate.json`: `"starts": { "exact": { "src/server/app.ts": { "/map/": "<why>" } } }`. The failure line shows the
