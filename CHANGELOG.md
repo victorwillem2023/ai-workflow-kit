@@ -2,6 +2,8 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.62.0**: **the brief is shorter and says why a file was not planned.** Six words a card value, ten a step, said when longer; a
+  `Why: <file> | <one line>` per file the plan did not name. After updating: nothing to do.
 - **4.61.0**: **how big a change really is is drawn.** Its files counted by kind (app code, tests, test data, docs), the
   ones not text too. After updating: nothing to do.
 - **4.60.0**: **who a yes-or-no function takes is drawn.** Its two answers side by side with their cases, the one the change
