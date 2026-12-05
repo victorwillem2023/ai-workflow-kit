@@ -12,7 +12,7 @@ export function planPageHtml(input: { topic: string; verdict?: Verdict | null; i
 export interface ChangeNode { id: string; path: string; part: string; kind: 'added' | 'changed' | 'removed' | 'affected'; added: number; removed: number; app?: boolean; unplanned?: boolean; what?: string; lines: Line[] | null }
 export interface ChangeData {
   topic: string; verdict?: Verdict | null; brief?: Brief; appParts?: number; appPartNames?: { part: string; name: string }[]; planned?: boolean; reader?: boolean;
-  steps?: Record<string, Step>; path?: { title: string; id: string | null; changed: boolean; added: boolean; removed: boolean }[] | null; way?: { title: string; id: string | null; changed: boolean }[] | null; totals?: { files: number; added: number; removed: number }; skipped?: number;
+  steps?: Record<string, Step>; path?: { title: string; id: string | null; changed: boolean; added: boolean; removed: boolean }[] | null; way?: { title: string; id: string | null; changed: boolean }[] | null; totals?: { files: number; added: number; removed: number }; skipped?: number; size?: import('./figures.mjs').Size | null;
   parts?: { part: string; name: string }[]; nodes?: ChangeNode[]; links?: { from: string; to: string; bad: { rule: string; why?: string } | null }[];
   findings?: { n: number; text: string; id: string | null; line: number | null }[];
   figures?: ((import('./figures.mjs').Pair | (import('./figures.mjs').Range & { kind: 'range'; name: string; inputWords: string })) & { title: string; by?: 'brief' | 'code' })[];

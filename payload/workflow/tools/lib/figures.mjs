@@ -499,3 +499,20 @@ export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null
   figures.sort((a, b) => Number(!a.kind && !a.shape) - Number(!b.kind && !b.shape) || Number(a.was === undefined) - Number(b.was === undefined));
   return { figures, notes };
 }
+
+/** How big a change really is: its files counted by kind, app code first, from git's numstat rows ({ path, added, removed,
+ * binary }); null when it is small (20 files or fewer) with no binary file in it, which needs no figure. Tests are code in a
+ * test place, test data anything else there or a binary beside them; a file a tool writes (a lock file) is its own kind. */
+export function sizeOf(rows, { isApp, isTest, isCode, isMade }) {
+  if (rows.length <= 20 && !rows.some((r) => r.binary)) return null;
+  const testPlace = (f) => isTest(f) || /(^|\/)(tests?|__tests__|spec|fixtures?|testdata)\//.test(f) || /[._-](test|spec)s?\.[^./]+$/.test(f);
+  // app code as the rest of the page counts it first, so a file is never app code there and a test here
+  const kindOf = (r) => isMade(r.path) ? 'made' : !r.binary && isApp(r.path) ? 'app' : testPlace(r.path) ? (!r.binary && isCode(r.path) ? 'tests' : 'data') : /\.(md|mdx|txt|rst)$/i.test(r.path) || /^docs?\//.test(r.path) ? 'docs' : 'other';
+  const words = { app: 'app code', tests: 'tests', data: 'test data', docs: 'docs', made: 'written by a tool', other: 'the rest' };
+  const groups = Object.keys(words).map((k) => {
+    const of = rows.filter((r) => kindOf(r) === k);
+    return { k, label: words[k], files: of.length, lines: of.reduce((s, r) => s + (r.binary ? 0 : r.added + r.removed), 0), binary: of.filter((r) => r.binary).length };
+  }).filter((g) => g.files);
+  const app = groups.find((g) => g.k === 'app')?.files ?? 0;
+  return { kind: 'size', id: '', name: 'files', title: rows.length + ' files, ' + (app ? app + ' of them app code' : 'none of them app code'), by: 'code', groups };
+}

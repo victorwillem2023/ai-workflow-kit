@@ -31,7 +31,7 @@ import { MAIN } from './lib/branch.mjs';
 import { fileNamed, stepWords } from './lib/briefsteps.mjs';
 import { briefOf, changePageHtml, findingsOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
 import { loadParser, projectWords, readable, readFunctions } from './lib/codereader.mjs';
-import { figuresOf, sayValue, settingsOf } from './lib/figures.mjs';
+import { figuresOf, sayValue, settingsOf, sizeOf } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
@@ -324,10 +324,13 @@ function changeData() {
   const fnsOf = parser ? (path, t) => (t == null || !readable(path) ? null : readFunctions(parser, path, t, words ?? {}) ?? null) : null;
   const { figures, notes } = figuresOf({ texts, brief, lookup, fnsOf });
   for (const n of notes) console.log(n);
+  // how big it really is: every file of the change by kind, the binary and generated ones too
+  const size = sizeOf(rows.map(([a, d, f]) => ({ path: f, added: Number(a) || 0, removed: Number(d) || 0, binary: a === '-' })), { isApp: ownFile, isTest, isCode, isMade: (f) => GENERATED.test(f) });
+  if (args.includes('--figures') && size) console.log('size (no Name: needed, its title is its count): ' + size.title + ' · ' + size.groups.map((g) => g.label + ' ' + g.files).join(', '));
   if (args.includes('--figures')) for (const f of figures) console.log('figures: ' + f.name + ' (' + nodes.find((x) => x.id === f.id).path + '): ' + (f.kind === 'takes' ? 'takes: ' + Object.entries(f.sides).map(([k, cs]) => k + ' ' + cs.map((c) => c.t + (c.st === 'same' ? '' : ' (' + c.st + ')')).join(', ')).join('; ') : f.kind === 'picks' ? 'picks ' + f.options.map((o) => o.v + (o.when ? ' when ' + o.when : ' otherwise') + (o.fresh ? ' (new)' : '')).join('; ') : f.kind === 'stops' ? 'does nothing when ' + f.stops.map((s) => s.t + (s.fresh ? ' (new)' : '')).join('; ') : f.kind === 'range' ? 'a range, ' + sayValue(f.min, f.unit) + ' up to ' + sayValue(f.max, f.unit) : (f.was === undefined ? 'new, ' : sayValue(f.was, f.unit) + ' → ') + sayValue(f.now, f.unit)) + ' · ' + f.title);
   // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
   const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
   const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);
   return changePageHtml({ topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : null, appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
-    skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
+    size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings });
 }

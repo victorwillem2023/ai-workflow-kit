@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
-import { figuresOf, figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, stopsOf, takesOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
+import { figuresOf, figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, sizeOf, stopsOf, takesOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
 import { loadParser, readFunctions } from '../../workflow/tools/lib/codereader.mjs';
 
 const parse = await loadParser(process.cwd());
@@ -142,6 +142,17 @@ describe('the values a change moved', () => {
     assert.deepEqual([part.figures.filter((f) => f.kind === 'takes').length, part.notes.length], [0, 1], 'a case named only in part is not drawn, and asks');
     for (const [miss, a, b] of [['a yes first can overrule', "export function t(req: Ask): boolean {\n  if (req.vip) return true;\n  if (req.trip) return false;\n  return true;\n}\n", "export function t(req: Ask): boolean {\n  if (req.vip) return true;\n  if (req.trip || req.night) return false;\n  return true;\n}\n"], ['an if that does more', now, now.replace('if (req.trip || ', 'if (req.trip) {\n    log(req);\n    return false;\n  }\n  if (')], ['a loop changed', now, now.replace('leg.km > 50', 'leg.km > 60')], ['the same cases', now, now.replace('return true;', '// all checked\n  return true;')], ['no yes-or-no at the end', now.replace('return true;', 'return go(req);'), now.replace('return true;', 'return go(req);').replace('req.trip || ', '')], ['a new function', null, now]] as const)
       assert.deepEqual(takesOf([{ id: 'f', was: fns(a), now: fns(b) }]), [], miss);
+  });
+  it('counts how big a change really is, by kind of file', () => {
+    const is = { isApp: (f: string) => f.startsWith('src/') && !f.includes('/tests/'), isTest: (f: string) => f.startsWith('tests/'), isCode: (f: string) => /\.ts$/.test(f), isMade: (f: string) => f === 'package-lock.json' };
+    const row = (path: string, binary = false) => ({ path, added: binary ? 0 : 3, removed: binary ? 0 : 1, binary });
+    assert.equal(sizeOf([row('src/a.ts'), row('tests/a.test.ts')], is), null, 'a small change with nothing binary needs no figure');
+    const s = sizeOf([row('src/a.ts'), row('src/b.ts'), row('tests/a.test.ts'), row('tests/fixtures/x.bin', true), row('src/router/tests/fixtures/y.json'), row('README.md'), row('src/api/spec/routes.ts'), row('package-lock.json'), row('assets/logo.png', true)], is)!;
+    assert.equal(s.title, '9 files, 3 of them app code', 'app code as the page counts it, even in a spec folder');
+    assert.deepEqual(s.groups.map((g) => [g.label, g.files, g.lines, g.binary]), [['app code', 3, 12, 0], ['tests', 1, 4, 0], ['test data', 2, 4, 1], ['docs', 1, 4, 0], ['written by a tool', 1, 4, 0], ['the rest', 1, 0, 1]]);
+    const big = sizeOf(Array.from({ length: 21 }, (_, i) => row('docs/p' + i + '.md')), is)!;
+    assert.deepEqual([big.title, big.groups.length], ['21 files, none of them app code', 1], 'over 20 files');
+    assert.match(figureHtml(s as never), /class="bars sizes"><div class="bar now"><small>app code<\/small>.*<b>3<\/b><em>12 lines<\/em>.*<small>test data<\/small>.*<em>4 lines, 1 not text<\/em>.*<small>the rest<\/small>.*<em>not text<\/em>/);
   });
   it('says the numbers a card states that no moved value holds', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1500;', now: 'const WAIT_MS = 600;' }]);
