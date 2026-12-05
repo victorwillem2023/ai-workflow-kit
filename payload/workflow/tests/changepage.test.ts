@@ -101,7 +101,7 @@ describe('the change page', () => {
     const html = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
     assert.match(html, /<p class="open"><b>Open<\/b> <a href="http:\/\/127\.0\.0\.1:5174\/basket"/);
     assert.match(html, /<ol class="try"><li><span>Three items<\/span> <b>&quot;54&quot; shows<\/b><\/li><li><span>An empty basket<\/span> <b>0 | not 3<\/b><\/li><li><span>Two<\/span> <b>2<\/b><\/li><li class="own"><span>With your own values<\/span>/, 'read after a Step: too; three steps at most, the owner\'s own values last');
-    assert.match(r.stdout, /^brief: too long, shown cut: Try: 4 lines, at most 3/m, 'a fourth step is said');
+    assert.match(r.stdout, /^brief: too long, shorten it and hand over again: Try: 4 lines, at most 3/m, 'a fourth step is said');
   });
   it('makes no page when nothing changed against main, and says so in one line', () => {
     const dir = project();
@@ -248,8 +248,8 @@ describe('the change page', () => {
   });
   it('reads a brief and a file\'s opening words by fixed rules', () => {
     const lim = briefOf('Headline: Maps load early.\nCard: How long a route takes to plan now\nBefore: slow\nNow: fast\nWhy: cache.ts | the map is kept so a second ask is quick\nWhy: lone.ts\nPath: You ask > It plans\nStep: a.ts\n1: Reads the map and the bike profile and the turns that are forbidden here | Before, it read only the map\n', null);
-    assert.deepEqual([lim.cards[0].title, lim.whys, lim.sections.steps[0].rows[0].t], ['How long a route takes to…', [{ file: 'cache.ts', t: 'the map is kept so a second ask is quick' }], 'Reads the map and the bike profile and the turns…'], 'a title cut at six words, a step at ten; a Why: with no line is not read');
-    assert.deepEqual(lim.long.map((l) => l.split(' has ')[0]), ['Card:', 'a step'], 'what is cut is said');
+    assert.deepEqual([lim.cards[0].title, lim.whys, lim.sections.steps[0].rows[0].t], ['How long a route takes to plan now', [{ file: 'cache.ts', t: 'the map is kept so a second ask is quick' }], 'Reads the map and the bike profile and the turns that are forbidden here'], 'a title over six words, a step over ten: kept whole (never cut); a Why: with no line is not read');
+    assert.deepEqual(lim.long.map((l) => l.split(' has ')[0]), ['Card:', 'a step'], 'what is too long is said');
     assert.deepEqual(briefOf('Headline: ' + 'word '.repeat(16) + '\nCard: A\nNow: ' + 'b '.repeat(6) + '\n'.repeat(1) + ('Card: C\nBefore: one two three four five six\nNow: one two three four five six\n').repeat(5), null).long.map((l) => l.split(/ ha(?:s|ve) /)[0]), ['Headline:', 'the cards'], 'a long headline and too many words in all');
     assert.deepEqual(briefOf('Now: It loads early.\nheadline:  Maps load early. \n', '').cards, [{ title: '', before: '', now: 'It loads early.', files: [] }]);
     const none = briefOf(null, 'End state: <the best version>. This spec: is it\n## What the user sees\n- none\n');
@@ -263,7 +263,8 @@ describe('the change page', () => {
     assert.deepEqual(briefOf('Card: Totals\nNow: 54\nCard:\nNow: works on iPhone, with Node.js\n', null).cards.map((c) => c.now), ['54', 'works on iPhone, with Node.js']);
     assert.deepEqual(briefOf('Headline: Works on your iPhone and macOS, with Node.js', null).names, [], 'product words are no code names');
     assert.equal(briefOf('Card: Totals\nNow: 54\n', 'End state: they agree.').wrote, true, 'cards with no headline are still written');
-    assert.equal(openingWords([['+', '// ' + 'x'.repeat(120)]]).length, 89, 'a long word is cut too');
+    assert.equal(openingWords([['+', '// Which phase the facts fit (no I/O here; the script reads them).']]), 'Which phase the facts fit', 'a bracket the sentence leaves open goes');
+    assert.equal(openingWords([['+', '// ' + 'x'.repeat(120)]]), '', 'a sentence over 90 characters is left out, never cut');
     assert.deepEqual(findingWords('A ride cached as a walk is still shown (src/data/cache.ts:8). (missing) It keeps the old key.'), { text: 'A ride cached as a walk is still shown.', pill: 'Fault' });
     assert.deepEqual(findingWords('the test buys without a voucher (tests/basket.test.ts). (tests)'), { text: 'The test buys without a voucher.', pill: 'No test' }, 'a finding tagged (tests) is a missing test');
   });

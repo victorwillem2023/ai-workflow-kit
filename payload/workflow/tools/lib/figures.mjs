@@ -279,9 +279,9 @@ export function stopsOf(files) {
   const out = [], before = files.flatMap((f) => f.was ?? []);
   // a stop the old code had anywhere in the change, at any depth, is no new one (code that moved, or was split out)
   const anywhere = new Set(before.flatMap((x) => x.steps).map((s) => STOP.exec(s.t)?.[1]).filter(Boolean));
-  // words the owner can read: short, no code left in them (brackets, "number" for an index), no one-letter names
+  // words the owner can read: short, no code left in them (brackets, "number" for an index, "that value"), no one-letter names
   const SHORT = new Set(['a', 'an', 'is', 'or', 'no', 'at', 'of', 'in', 'to', 'by', 'on', 'it', 'up', 'km', 'kg', 'ms', 'id', 'ok']);
-  const plain = (t) => t.length <= 40 && !/[()[\]{}]| number |"/.test(t) && !(t.match(/[a-z]+/gi) ?? []).some((w) => w.length <= 2 && !SHORT.has(w.toLowerCase()));
+  const plain = (t) => t.length <= 40 && !/[()[\]{}]| number |that value|"/.test(t) && !(t.match(/[a-z]+/gi) ?? []).some((w) => w.length <= 2 && !SHORT.has(w.toLowerCase()));
   for (const f of files) {
     for (const fn of f.now ?? []) {
       // its old self: in its own file, else one of that name another file of the change had (code that moved)

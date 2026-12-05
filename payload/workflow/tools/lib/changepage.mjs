@@ -104,14 +104,13 @@ export function briefOf(text, spec) {
     tries.push(bar < 0 ? { do: m[2], see: '' } : { do: m[2].slice(0, bar).trim(), see: m[2].slice(bar + 1).trim() });
   }
   // the word limits (a card's title and values six words each, a step's sentence and its before ten): longer is said at the
-  // hand-over and shown cut
+  // hand-over, to be shortened, and never shown cut
   const long = [], words = (t) => (t.match(/\S+/g) ?? []).length;
-  const cut = (t, n, what) => { if (words(t) <= n) return t; long.push(what + ' has ' + words(t) + ' words, at most ' + n + ': "' + t + '"'); return t.match(/\S+/g).slice(0, n).join(' ') + '…'; };
+  const cut = (t, n, what) => { if (words(t) > n) long.push(what + ' has ' + words(t) + ' words, at most ' + n + ': "' + t + '"'); return t; };
   if (headline && words(headline) > 15) long.push('Headline: has ' + words(headline) + ' words, at most 15 (one sentence)');
-  // (a value cut keeps its whole text in full, for the check of its numbers)
-  for (const c of kept) { const full = { before: c.before, now: c.now }; c.title = cut(c.title, 6, 'Card:'); c.before = cut(c.before, 6, 'Before:'); c.now = cut(c.now, 6, 'Now:'); if (c.before !== full.before || c.now !== full.now) c.full = full; }
-  for (const st of sections.steps) for (const r of st.rows) { r.t = cut(r.t, 10, 'a step'); r.before = cut(r.before, 10, "a step's before"); }
-  for (const t of tries) { t.do = cut(t.do, 14, 'Try:'); t.see = cut(t.see, 10, "Try:'s what should appear"); }
+  for (const c of kept) { cut(c.title, 6, 'Card:'); cut(c.before, 6, 'Before:'); cut(c.now, 6, 'Now:'); }
+  for (const st of sections.steps) for (const r of st.rows) { cut(r.t, 10, 'a step'); cut(r.before, 10, "a step's before"); }
+  for (const t of tries) { cut(t.do, 14, 'Try:'); cut(t.see, 10, "Try:'s what should appear"); }
   if (tries.length > 3) long.push('Try: ' + tries.length + ' lines, at most 3: the page shows the first three');
   const cardWords = kept.reduce((n, c) => n + words(c.title) + words(c.before) + words(c.now), 0);
   if (cardWords > 60) long.push('the cards have ' + cardWords + ' words, at most 60: say less, or leave it to the figures');
@@ -120,8 +119,9 @@ export function briefOf(text, spec) {
   return { headline: headline ?? end, from, wrote: !!headline || kept.length > 0 || any > 0 || named.length > 0 || whys.length > 0 || tries.length > 0 || !!open, cards: kept, named, whys, tries: tries.slice(0, 3), open, long, sections, names: [...new Set(written.match(CODE_NAME) ?? [])] };
 }
 
-/** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, cut to about 90 characters;
- * '' when it opens with code. A removed file is read as it was. */
+/** What a file says it is for, from its diff lines: the first sentence of the comment it opens with, at most 90 characters;
+ * '' when it opens with code or the sentence is longer (never cut: a cut sentence reads worse than none). A removed file is
+ * read as it was. */
 export function openingWords(lines) {
   const all = lines ?? [];
   const kept = all.some(([s]) => s !== '-') ? all.filter(([s]) => s !== '-') : all;
@@ -138,9 +138,8 @@ export function openingWords(lines) {
     else if (out.length) break;
   }
   // a bracket with a card number, a code name or a path in it is for the code's readers, not the owner's
-  const first = out.join(' ').split(/(?<=[.;:!?])\s|\s—\s/)[0].replace(/\s*\([^()]*(?:#\d|\x60|\/|\.(?:[mc]?[jt]sx?|rs|py|go|css|html|json|md|sql|ya?ml)\b)[^()]*\)/g, '').replace(/\x60([^\x60]*)\x60/g, '$1').replace(/[.:;]$/, '').trim();
-  const cut = first.lastIndexOf(' ', 88);
-  return first.length <= 90 ? first : first.slice(0, cut > 40 ? cut : 88) + '…';
+  const first = out.join(' ').split(/(?<=[.;:!?])\s|\s—\s/)[0].replace(/\s*\([^()]*(?:#\d|\x60|\/|\.(?:[mc]?[jt]sx?|rs|py|go|css|html|json|md|sql|ya?ml)\b)[^()]*\)/g, '').replace(/\x60([^\x60]*)\x60/g, '$1').replace(/\s*\([^()]*$/, '').replace(/[.:;]$/, '').trim();
+  return first.length <= 90 ? first : '';
 }
 
 const CSS = ':root{color-scheme:light dark;--bg:#fbfbfa;--panel:#fff;--line:#e3e2de;--text:#1f1f1d;--muted:#5f5e5a;--add:#009b7d;--chg:#c27400;--del:#6a4ce2;--aff:#8a8a8a;--addbg:#dcf4ee;--chgbg:#fbefdc;--delbg:#ece8fb;--addT:#0a6e58;--chgT:#8a5200;--delT:#5638c4;--bad:#dc3c3d;--badbg:#fbe4e4;--badT:#9b1c1c;--pick:#2563eb}' +
@@ -220,7 +219,7 @@ export const CHANGE_CSS = '.box.tryit{border-color:var(--pick)}.box.tryit .open{
   'a.row.fault{background:var(--badbg);color:var(--badT);text-decoration:none}a.row.fault .t{grid-column:2/5;display:flex;gap:10px;align-items:center}.row .pill.fault{background:var(--panel)}' +
   '.chain{display:flex;align-items:center;gap:10px;overflow-x:auto}.chain .col{flex:1 1 0;min-width:150px}.chain .col>small{display:block;color:var(--muted);font-size:12px;font-weight:600;margin-bottom:4px}.chain .arr{color:var(--muted)}' +
   '.chain .nb{display:block;border:1.5px solid var(--line);border-radius:8px;padding:7px 11px;margin:4px 0;color:var(--text);text-decoration:none;font-size:13.5px}.chain .nb.changed{border-color:var(--chg);background:var(--chgbg)}.chain .nb.new{border-color:var(--add);border-style:dashed;background:var(--addbg)}.chain .nb.me{border:2px solid var(--text);font-weight:600}' +
-  '.aside{border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px;margin-top:8px}' +
+  '.aside{border:1.5px dashed var(--line);border-radius:8px;padding:8px 12px;margin-top:8px}a.aside{display:block}a.aside,a.row{color:var(--pick);text-decoration:none}' +
   '.closer{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.pick{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:8px 0}.pick>div{border:1.5px solid var(--line);border-radius:8px;padding:8px 12px}.pick>div:first-child{border-color:var(--add);background:var(--addbg)}.pick small{display:block;color:var(--muted)}.chip.mt.changed{background:var(--chgbg);border-color:var(--chg);font-weight:600}';
 
 const cap = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -257,9 +256,7 @@ export function looksOf(d) {
   const out = [];
   const notIn = app.filter((n) => n.unplanned);
   // a few files one line each; many, one line per part
-  // (its title to its first comma, ten words at most: the step page says it all)
-  const brief1 = (t) => { const w = String(t).split(/[,;(]/)[0].trim().split(/\s+/); return w.slice(0, 10).join(' ') + (w.length > 10 || /[,;(]/.test(t) ? '…' : ''); };
-  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: brief1(titleOf(d, n)), href: '#step=' + encodeURIComponent(n.id), id: n.id });
+  if (notIn.length <= 4) for (const n of notIn) out.push({ pill: 'Not planned', cls: 'not', text: titleOf(d, n), href: '#step=' + encodeURIComponent(n.id), id: n.id });
   else for (const [p, ns] of notIn.reduce((m, n) => m.set(n.part, [...(m.get(n.part) ?? []), n]), new Map())) out.push({ pill: 'Not planned', cls: 'not', text: ns.length + ' files in ' + (name.get(p) ?? p), href: '#details=' + encodeURIComponent(ns[0].id), id: null });
   for (const f of d.findings) { const w = findingWords(f.text); out.push({ pill: w.pill, cls: w.pill === 'Fault' ? 'fault' : 'test', text: w.text, href: f.id ? '#details=' + encodeURIComponent(f.id) + (f.line ? '@' + f.line : '') : '#details', id: f.id ?? null }); }
   for (const l of d.links.filter((x) => x.bad)) out.push({ pill: 'Breaks a rule', cls: 'rule', text: cap(l.bad.why || l.bad.rule), href: '#details=' + encodeURIComponent(l.from), id: l.from });
@@ -605,16 +602,18 @@ function client(D) {
     const box = el('div', 'rows'); let k = 0;
     const allNew = n.kind === 'added';
     for (const r of rows) {
+      // a line that sums up the steps not shown ("7 more steps, as before"): no number, a link to the code when it has one
+      if (r.sum) { const row = r.href ? link(r.href, null, 'row same wide') : el('div', 'row same wide'); row.append(el('span'), el('span', 't', r.sum)); box.append(row); continue; }
       k++;
       const st = r.st === 'new' || r.st === 'changed' || r.st === 'gone' ? r.st : 'same';
       const row = el('div', 'row ' + (st === 'gone' ? 'changed gone' : allNew ? 'new' : st));
       if (r.d) row.style.paddingLeft = (16 + r.d * 22) + 'px';
-      if (st === 'same' || allNew) {
-        row.classList.add('wide'); row.append(el('span', allNew ? 'n' : null, allNew ? String(k) : ''));
-        const t = el('span', 't', (allNew ? '' : k + ' · ') + r.now); if (r.note) t.append(el('small', null, r.note)); row.append(t);
+      if (st === 'same' || allNew || st === 'new') {
+        row.classList.add('wide'); row.append(el('span', allNew || st === 'new' ? 'n' : null, allNew || st === 'new' ? String(k) : ''));
+        const t = el('span', 't', (allNew || st === 'new' ? '' : k + ' · ') + r.now); if (r.note || (st === 'new' && !allNew)) t.append(el('small', null, r.note || 'new')); row.append(t);
       } else {
         row.append(el('span', 'n', String(k)));
-        const was = st === 'new' ? 'Nothing' : r.was;
+        const was = r.was;
         if (was) { row.append(el('span', 'was', was), el('span', 'arr', '→')); const t = el('span', 'now', r.now); if (r.note) t.append(el('small', null, r.note)); row.append(t); }
         else { row.classList.add('wide'); const t = el('span', 't now', r.now); t.append(el('small', null, r.note || 'changed')); row.append(t); }
       }
@@ -622,18 +621,22 @@ function client(D) {
     }
     return box;
   }
-  // a step's rows from what the builder wrote (lib/briefsteps.mjs), marked from the code; else the code's own steps
+  // a step's rows: only the ones that changed, in the builder's words (lib/briefsteps.mjs), marked from the code; the steps as
+  // before one line in all, and what changed that no sentence says a count with a link to the code. The code reader's own
+  // sentences never show here: code read aloud is still code.
   function stepRows(s, n) {
-    const w = s.written, o = s.order;
+    const w = s.written;
+    if (!w) return [];
     const before = (t) => cap(String(t || '').replace(/^before,?\s*/i, ''));
-    if (w) return [
-      ...w.rows.map((r) => ({ st: r.st, now: r.t, was: before(r.before), note: r.st ? '' : 'not checked against the code' })),
-      ...w.unsaid.map((u) => ({ st: u.st, now: u.t, note: "in the code's own words: no sentence above says it" })),
-      ...w.gone.map((g) => ({ st: 'gone', was: g, now: 'No longer' })),
-      ...w.outside.map((x) => ({ st: x.st === 'removed' ? 'gone' : x.st === 'new' ? 'new' : 'changed', now: cap(x.t), was: '', note: 'elsewhere in this file' })),
+    const same = w.rows.filter((r) => r.st === 'same').length;
+    const unsaid = w.unsaid.length + w.gone.length + w.outside.filter((x) => x.by !== 'agent').length;
+    const code = '#details=' + encodeURIComponent(n.id);
+    return [
+      ...w.rows.filter((r) => r.st !== 'same').map((r) => ({ st: r.st, now: r.t, was: before(r.before), note: r.st ? '' : 'not checked against the code' })),
+      ...w.outside.filter((x) => x.by === 'agent').map((x) => ({ st: x.st === 'removed' ? 'gone' : x.st === 'new' ? 'new' : 'changed', now: cap(x.t), was: '', note: 'elsewhere in this file' })),
+      ...(unsaid ? [{ sum: unsaid + (unsaid === 1 ? ' more change' : ' more changes') + ' no sentence describes: see the code', href: code }] : []),
+      ...(same ? [{ sum: same + (same === 1 ? ' more step, as before' : ' more steps, as before') }] : []),
     ];
-    if (o) return [...o.steps.slice(0, 40).map((x) => ({ st: o.st === 'new' ? 'new' : x.st, now: x.t, was: x.was || '', d: x.d })), ...(o.more ? [{ st: 'same', now: 'and ' + o.more + ' more steps: read the code' }] : []), ...o.gone.map((g) => ({ st: 'gone', was: g, now: 'No longer' }))];
-    return [];
   }
   function closerOf(w) {
     if (!w || !w.closer.length) return;
@@ -681,11 +684,15 @@ function client(D) {
     if (box.children.length) stepBox.append(box);
     const other = (s.moved || []).length + (s.fns || []).length + (s.movedOut || []).length;
     if (!w && !o && !(D.reader && !s.unread && other)) stepBox.append(el('p', 'from', !D.reader ? 'Its steps are not read aloud: this project has no code reader yet.' : s.unread ? 'The code reader could not read this file: read the code.' : /[.](m|c)?[jt]sx?$/.test(n.path) ? 'No function in it changed: what changed is outside them (settings, types, the order of things).' : 'Its steps are read aloud for JavaScript and TypeScript files only.'));
-    else if (!w) stepBox.append(el('p', 'from', 'Read from the code by fixed rules: nothing here is written by the agent.'));
-    // its other functions that changed, came or went, and where its code went or came from
-    if (!w) for (const f of (s.fns || []).filter((x) => (!o || x.key !== o.key) && x.st !== 'moved')) stepBox.append(el('div', 'aside', cap({ new: 'new', changed: 'changed', movedChanged: 'moved and changed', removed: 'gone' }[f.st] || f.st) + ': ' + cap(f.title) + (f.from ? ' (from ' + f.from + ')' : '')));
+    else if (!w) stepBox.append(el('p', 'from', 'The builder did not describe these steps: the code shows them.'));
+    // its other functions that changed, came or went, counted (their names are the code's), and where its code went or came from
+    if (!w) {
+      const by = {}; for (const f of (s.fns || []).filter((x) => (!o || x.key !== o.key) && x.st !== 'moved')) by[f.st] = (by[f.st] || 0) + 1;
+      const said = [['new', 'new'], ['changed', 'changed'], ['movedChanged', 'moved and changed'], ['removed', 'removed']].filter(([k]) => by[k]).map(([k, t], i) => by[k] + ' ' + t + (i ? '' : by[k] === 1 ? ' helper' : ' helpers'));
+      if (said.length) stepBox.append(link('#details=' + encodeURIComponent(n.id), cap(said.join(', ')) + ': see the code', 'aside'));
+    }
     for (const m of s.movedOut || []) stepBox.append(el('div', 'aside', m.n + (m.n === 1 ? ' function' : ' functions') + ' moved from here to ' + m.to + '.'));
-    for (const m of s.moved || []) stepBox.append(el('div', 'aside', (m.same ? m.same + ' moved here unchanged from ' + m.from + '. ' : '') + (m.changed.length ? m.changed.length + ' moved here from ' + m.from + ' and changed: ' + m.changed.join('; ') + '.' : '')));
+    for (const m of s.moved || []) stepBox.append(el('div', 'aside', (m.same ? m.same + ' moved here unchanged from ' + m.from + '. ' : '') + (m.changed.length ? m.changed.length + ' moved here from ' + m.from + ' and changed.' : '')));
     closerOf(w);
     // the chain: who sees it, who asks it, this step, what it uses
     const short = (t) => { const a = t.split(' (')[0]; return a.length > 42 && a.indexOf(', ') > 12 ? a.slice(0, a.indexOf(', ')) : a; };

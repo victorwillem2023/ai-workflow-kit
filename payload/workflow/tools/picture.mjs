@@ -202,9 +202,9 @@ for (const f of pic.facts) console.log('  ' + f);
 /** The plan's page in the change page's look (lib/changepage.mjs planPageHtml): each file by the words the spec gives it (or its
  * opening comment, or its name), the parts with a dot per file, the way a request goes, and what to look at. */
 // the picture's line ("Screens → [The app's rules: own router] → Saved data") as stops: a part in brackets is one the change
-// touches, its steps after the colon (six words)
+// touches, its steps after the colon
 function lineStops(line) {
-  return String(line ?? '').split(' → ').filter(Boolean).map((s) => { const m = /^\[(.+?)(?::\s*(.+))?\]$/.exec(s); const sub = m?.[2]?.split(/\s+/); return m ? { title: m[1], sub: sub ? sub.slice(0, 6).join(' ') + (sub.length > 6 ? '…' : '') : '', st: 'changed' } : { title: s, sub: '', st: 'same' }; });
+  return String(line ?? '').split(' → ').filter(Boolean).map((s) => { const m = /^\[(.+?)(?::\s*(.+))?\]$/.exec(s); const sub = m?.[2]?.split(/\s+/); return m ? { title: m[1], sub: sub ? sub.join(' ') : '', st: 'changed' } : { title: s, sub: '', st: 'same' }; });
 }
 
 function planData() {
@@ -221,7 +221,9 @@ function planData() {
     const l = section.split(/\r?\n/).find((x) => /^\s*[-*]\s/.test(x) && names(x));
     if (!l || (l.match(/\x60[^\x60]+\x60/g) ?? []).length > 1) return null;
     const w = /\x60[^\x60]+\x60\s*[:—–-]\s*(.+)$/.exec(l)?.[1]?.trim();
-    return w && !/^(changes?|changed|new|edited|deleted|removed|updated|added)\.?$/i.test(w) ? w.split(/\s+/).slice(0, 8).join(' ') + (w.split(/\s+/).length > 8 ? '…' : '') : null;
+    // eight words at most, or its first part up to a comma or a dash when that fits; longer is not cut but left for the next words
+    const first = w?.split(/\s*(?:[,;(]|\s[—–-]\s)/)[0];
+    return w && !/^(changes?|changed|new|edited|deleted|removed|updated|added)\.?$/i.test(w) ? [w, first].find((x) => x && x.split(/\s+/).length <= 8) ?? null : null;
   };
   const opening = (f) => { const t = read(f); return t ? openingWords(t.split('\n').map((l) => ['+', l])) : null; };
   const titleOf = (f) => specWords(f) || opening(f) || f.slice(f.lastIndexOf('/') + 1);
@@ -294,7 +296,7 @@ function changeData() {
   if (brief.stale) console.log('brief: written before the last change to the build: still true? (workflow/specs/' + topic + '.brief.txt)');
   if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
   if (brief.names.length) console.log('brief: names from the code in its lines: ' + brief.names.join(', '));
-  for (const l of brief.long) console.log('brief: too long, shown cut: ' + l);
+  for (const l of brief.long) console.log('brief: too long, shorten it and hand over again: ' + l);
   // each changed file as a step: read aloud against before, where its code went, what leans on it; the way a request goes
   const reading = nodes.filter((n) => n.kind !== 'affected' && n.app && readable(n.path));
   if (reading.length && !parser) console.log('steps: not read aloud: the project has no code reader (npm i -D @babel/parser)');
@@ -320,7 +322,9 @@ function changeData() {
   // every changed file of the app opens a page in words: one with none is said, so the builder writes it
   const unwritten = ownPaths.filter((f) => !written.has(f) && !sameAs.has(f));
   if (brief.wrote && unwritten.length) console.log('brief: no Step: for ' + unwritten.join(', ') + ' (its dot opens no page in words)');
-  const titleOf = (f) => { if (!titles.has(f)) titles.set(f, openingWords((read(f) ?? raw('show', base + ':' + f)).split('\n').slice(0, 60).map((l) => ['+', l])) || 'a file in ' + partName(partOf(f), partNames).toLowerCase()); return titles.get(f); };
+  // no opening sentence that fits: the part's name and a number ("Screens, file 3"), plain about the gap rather than a cut sentence
+  const nth = new Map();
+  const titleOf = (f) => { if (!titles.has(f)) titles.set(f, openingWords((read(f) ?? raw('show', base + ':' + f)).split('\n').slice(0, 60).map((l) => ['+', l])) || (() => { const p = partName(partOf(f), partNames); nth.set(p, (nth.get(p) ?? 0) + 1); return p + ', file ' + nth.get(p); })()); return titles.get(f); };
   const screen = (f) => partName(partOf(f), partNames) === 'Screens' || /^(web|ui|client|frontend|pages|components|screens|views)$/.test(partOf(f).split('/').pop());
   // a link to a step only for a file this change changed: a file only linked to it has no step
   const stepIds = new Set(nodes.filter((x) => x.kind !== 'affected' && x.app).map((x) => x.id));
@@ -372,7 +376,7 @@ function changeData() {
   };
   // where a function now does nothing, read aloud by the code reader (none without one, or for a file it does not read)
   const fnsOf = parser ? (path, t) => (t == null || !readable(path) ? null : readFunctions(parser, path, t, words ?? {}) ?? null) : null;
-  const { figures, notes } = figuresOf({ texts, brief: { ...brief, cards: brief.cards.map((c) => ({ ...c, ...c.full })) }, lookup, fnsOf });
+  const { figures, notes } = figuresOf({ texts, brief, lookup, fnsOf });
   for (const n of notes) console.log(n);
   // why a figure changed, behind a click on it: the builder's Why: line that names its function or value (Why: ownTakes | ...);
   // only the first six are drawn (lib/changepage.mjs), so a Why: for a later one is said

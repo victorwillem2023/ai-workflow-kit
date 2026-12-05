@@ -281,7 +281,7 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
 
   // the picture in one line of text, for the chat: Screens → Server → [Route building: ways up] → Saved data
   const two = (xs) => xs.slice(0, 2);
-  const listed = (xs) => (xs.length > 3 ? xs.slice(0, 3).join(', ') + ' …' : xs.join(', '));
+  const listed = (xs) => (xs.length > 3 ? xs.slice(0, 3).join(', ') + ' and ' + (xs.length - 3) + ' more' : xs.join(', '));
   const line = [...two(shown.filter((p) => side.get(p) < 0)).map(nameOf), ...touched.map((p) => '[' + nameOf(p) + (p === zoom && marked.length ? ': ' + listed(marked) : '') + ']'), ...two(shown.filter((p) => side.get(p) > 0)).map(nameOf)].join(' → ');
 
   // the facts the owner judges it by, in plain words: what it adds, what it changes, what breaks a rule and why that matters

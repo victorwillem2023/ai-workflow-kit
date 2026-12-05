@@ -3,6 +3,8 @@
 // 1. colours: changed, new and gone, light and dark, through the charts guide's validator (scripts/dataviz);
 // 2. words: the page's text (first page and step pages, not the code) for words that read like code: joined names
 //    (warmRadiusM, WARM_MAX_M, warm_max), code words (length, null, undefined), one-letter names, code signs (=>, ===);
+//    the code read aloud ("Works out", "Gives back", braces, a call after a colon), a text cut with "…", and a step page
+//    with more than 8 lines of steps;
 // 3. fit: anything wider than the box it sits in.
 // The page is the sample in scripts/pagecheck/ drawn by today's kit, or the pages given (as picture.mjs made them).
 // Words and fit need Chrome (CHROME=<path> when it is not found); --shots keeps a picture of each view.
@@ -56,13 +58,17 @@ if (!pages.length) {
 const chrome = [process.env.CHROME, 'C:/Program Files/Google/Chrome/Application/chrome.exe', 'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser'].find((p) => p && existsSync(p));
 // the view on show: the first page or a step (never the code, #details), read as the owner sees it
 const PROBE = '<script>setTimeout(() => { const views = [...document.body.children].filter((e) => !/SCRIPT|PRE/.test(e.tagName) && e.id !== "details" && e.offsetHeight > 0);' +
-  ' const out = { text: views.map((v) => v.innerText).join("\\n"), wide: [] };' +
+  ' const out = { text: views.map((v) => v.innerText).join("\\n"), wide: [], rows: document.querySelectorAll("#step:not(.hide) .rows .row:not(.fault)").length };' +
   ' for (const e of views.flatMap((v) => [...v.querySelectorAll("*")])) { const s = getComputedStyle(e); if (e.offsetParent === null || /auto|scroll/.test(s.overflowX) || e.tagName === "svg" || e.closest("svg")) continue;' +
   ' const p = e.parentElement, r = e.getBoundingClientRect(), q = p.getBoundingClientRect(); if ((r.right > q.right + 2 && !/auto|scroll|hidden/.test(getComputedStyle(p).overflowX)) || e.scrollWidth > e.clientWidth + 2) out.wide.push((e.className || e.tagName) + ": " + (e.innerText || "").slice(0, 50)); }' +
   ' const pre = document.createElement("pre"); pre.id = "__probe"; pre.textContent = JSON.stringify(out); document.body.append(pre); }, 400);</script>';
 // a word that reads like code, in text the owner reads (a value in quotes is the value as written, left alone)
 const CODE_WORDS = new Set(['length', 'null', 'undefined', 'nan', 'true', 'false', 'async', 'await', 'const', 'args', 'params', 'impl', 'func', 'fn', 'obj', 'arr', 'str', 'idx', 'ctx', 'cfg', 'tmp']);
 const OK_SHORT = new Set(['a', 'i', 'an', 'is', 'or', 'no', 'at', 'of', 'in', 'to', 'by', 'on', 'it', 'up', 'km', 'kg', 'ms', 'id', 'ok', 'if', 'as', 'be', 'do', 'go', 'we', 'he', 'me', 'my', 'so', 'us', 'vs', 'am', 'pm', 'h', 's', 'm', 'x']);
+// the code reader's sentences (lib/codereader.mjs) and a cut text: neither may reach the owner (only the code view has them)
+export function readAloud(text) {
+  return String(text).split('\n').filter((l) => /\bWorks out [\w ]+: |\b[Gg]ives back .+ when .+, else |[{}]|:\s+[a-z][\w.]*\(|[\w.,;)]…/.test(l)).map((l) => l.trim().slice(0, 90));
+}
 export function codeLike(text) {
   const out = [];
   for (const line of String(text).split('\n')) {
@@ -96,6 +102,8 @@ else for (const page of pages) {
     if (!m) { found.push(where + ': the page did not draw'); continue; }
     const probe = JSON.parse(m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
     for (const h of codeLike(probe.text)) found.push('words: ' + where + ': ' + h.words.join(', ') + ' in "' + h.line + '"');
+    for (const l of readAloud(probe.text)) found.push('words: ' + where + ': code read aloud or cut: "' + l + '"');
+    if (probe.rows > 8) found.push('words: ' + where + ': ' + probe.rows + ' lines of steps, at most 8');
     for (const w of probe.wide.slice(0, 5)) found.push('fit: ' + where + ': wider than its box: ' + w);
     if (shots) { mkdirSync(shots, { recursive: true }); try { run(['--screenshot=' + join(shots, (name + (view ? '-' + decodeURIComponent(view).replace(/[^\w.-]+/g, '_') : '')) + '.png'), '--window-size=1280,1400']); } catch { found.push(where + ': Chrome made no picture'); } }
   }
