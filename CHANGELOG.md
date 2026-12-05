@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.81.0**: **fewer tests that count more.** A spec names a test only where a rule decides something (a total, a
+  limit, a choice, a refusal) and for each bug; any other item of what the user sees ends with `Test: walk <name>` on a
+  critical path, else `Test: owner tries it`. A test checks a fact (the number, the unit, the day), never a whole sentence
+  of what a screen says; how the code is cut (file size, imports, splits, set-up order) is a gate setting, never a test, and a
+  refactor adds no test. A new test, a bug's too, goes into the file that already holds its feature, named after the feature,
+  never a card; `/review` counts a whole-sentence test, a code-shape test or a new small file beside its feature's as a
+  finding. The spec check refuses a bare `walk <name>`. After updating: nothing to do (specs already approved still pass).
 - **4.80.0**: **less to keep up to date.** The docs check now catches a path written short (`core/geo.ts`, starting with a
   folder of the repo) that no file ends with any more, and a path under any of the project's own `roots`. A row of *Rules and
   where each lives* is the rule in a sentence, its home and its test: who uses it is `npm run map -- --uses`, never written by
