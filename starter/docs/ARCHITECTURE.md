@@ -30,9 +30,8 @@ every flow shares does not ask which flow it is in: what differs lives in the fl
 A rule is something every feature must keep to (how a total is worked out, what counts as valid input, who may see what). Each
 has one home. Before a fix, find the rule here and change it in its home (`CLAUDE.md`, *Fix it where the rule lives*). The last
 column is honest about copies that exist: each is work to do, not a pattern to follow.
-A row stays short: its home, the check that holds it, and who keeps to it as a folder or a pattern (`src/web/**/*.tsx`), never a
-list of files. A list grows with every feature, nobody reads it, and every agent pays for it; the gate gives an advice line
-when a cell grows past about 200 characters.
+A row stays short: the rule in a sentence, its home file and its test. Who uses it comes from the imports
+(`npm run map -- --uses <file>`), a constant stays in the code. A cell past 200 characters fails the gate, unless it was there before.
 
 Rules every kind of a seam keeps are each one test over every kind, in `tests/contracts/` (its opening line is the rule;
 the gate fails when a kind is neither checked nor skipped with a reason). Written by `npm run map`:
@@ -42,9 +41,9 @@ _No contract tests yet: a rule every kind of a seam keeps is one test in `tests/
 
 The kinds of case a rule can be shared by: <the kinds this app has, for example: a new item, an edit, an import; signed in, guest>
 
-| Rule | Its home | Its check | Who keeps to it | Copies today |
-|---|---|---|---|---|
-| <the rule, in plain words> | <the file, and the function> | <the test or gate check that fails when it is broken> | <a folder or a pattern, never a list> | <none, or where the copy is> |
+| Rule | Its home | Its test | Copies today |
+|---|---|---|---|
+| <the rule, in one sentence> | <the file, and the function> | <the test that fails when it breaks, or `no test: <why>`> | <none, or where the copy is> |
 
 ## Where state lives
 <memory, browser storage, database, files; who writes and who reads>

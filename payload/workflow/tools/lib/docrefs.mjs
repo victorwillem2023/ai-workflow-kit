@@ -1,10 +1,31 @@
-// Docs that name something that is gone: a repo path in backticks (src/, config/, tests/, scripts/, tools/, docs/)
-// or an `npm run <name>` with no such script. Pure: the caller says what exists. Bare names (service.ts) are not checked.
-const PATH = /^(?:src|config|tests|scripts|tools|docs)\/\S*$/;
+// Docs that name something that is gone: a repo path in backticks (src/, config/, tests/, scripts/, tools/, docs/ and the
+// project's `roots`, never the kit's workflow/), a short path whose first folder is one of the repo's (`core/geo.ts`,
+// written from src/: gone when no `tracked` path ends with it), or an `npm run <name>` with no such script. Pure: the caller says what exists. Bare names
+// (service.ts) are not checked.
+const ROOTS = ['src', 'config', 'tests', 'scripts', 'tools', 'docs'];
+const KIT = 'workflow';
+const SHORT = /^[\w.-]+\/(?:[\w.-]+\/)*(?:[\w-]+\.\w+)?$/;
 const NPM = /\bnpm run ([A-Za-z0-9:_.-]+)/g;
 
-export function findStaleRefs(docs, exists, npmScripts) {
+/** The ways the tracked paths end ("core/geo.ts", "src/core/geo.ts", a folder's "core/") and the names of their folders. */
+function endingsOf(tracked) {
+  const ends = new Set(), folders = new Set();
+  for (const f of tracked) {
+    const parts = String(f).split('/');
+    parts.slice(0, -1).forEach((d) => folders.add(d));
+    for (let i = 0; i < parts.length; i++) {
+      ends.add(parts.slice(i).join('/'));
+      for (let j = i + 1; j < parts.length; j++) ends.add(`${parts.slice(i, j).join('/')}/`);
+    }
+  }
+  return { ends, folders };
+}
+
+export function findStaleRefs(docs, exists, npmScripts, { roots = [], tracked = null } = {}) {
   const scripts = new Set(npmScripts);
+  // workflow/ is the kit's: its docs name guides a module may not bring, so it is not checked
+  const rooted = new Set([...ROOTS, ...roots.map((r) => String(r).replace(/\/$/, ''))].filter((r) => r !== KIT));
+  const known = tracked ? endingsOf(tracked) : null;
   const out = [];
   for (const [doc, text] of docs) {
     let fenced = false;
@@ -18,9 +39,12 @@ export function findStaleRefs(docs, exists, npmScripts) {
       for (const m of raw.matchAll(/`([^`]+)`/g)) {
         const span = m[1].trim();
         npm(span);
-        if (!PATH.test(span) || /[*<>{}]/.test(span)) continue;
+        if (!span.includes('/') || /[*<>{}\s]/.test(span)) continue;
         const path = span.replace(/(?::\d+(?:-\d+)?|#L\d+.*)$/, '');
-        if (!exists(path)) add(path);
+        const first = path.split('/')[0];
+        if (rooted.has(first)) { if (!exists(path)) add(path); }
+        // (a dot folder, .github/, is a root's own: a file a module may not bring is no short path)
+        else if (known && SHORT.test(path) && !first.startsWith('.') && first !== KIT && known.folders.has(first) && !known.ends.has(path)) add(path);
       }
     });
   }

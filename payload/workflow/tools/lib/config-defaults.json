@@ -110,7 +110,7 @@
     "project": 0,
     "field": "Status",
     "columns": ["Backlog", "Needs a board or decision", "Ready", "In progress", "Waiting for your check", "Blocked", "Done"],
-    "types": ["ui", "feature", "bug", "workflow", "spike"],
+    "types": ["ui", "feature", "bug", "refactor", "workflow", "spike"],
     "labels": {
       "areas": ["area: UI", "area: Backend", "area: Workflow and docs", "area: Code health"],
       "value": ["value: high", "value: medium", "value: low"],

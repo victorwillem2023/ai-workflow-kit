@@ -73,9 +73,9 @@ shape first" choice, and go on the page afterwards (step 5); the chat says:
 
 Then ask (AskUserQuestion): make the cards, show the shape first, change something, or stop. The shape first: the
 jobs, their homes and marks as a table in the chat, then ask again without that choice. Only
-on yes: each card with `npm run board -- --add "<title>" --label <type> --body-file <file>` (the owner just said yes, so never
-`--unsorted`; refactors in the code health area when the board has it), and the dependencies with
-`npm run board -- --depends <n> <m>`, so the order lives on the board, never only in a chat or a memory.
+on yes: each card with `npm run board -- --add "<title>" --label refactor --body-file <file>` (never `--unsorted`:
+the owner said yes; `workflow` if `--labels` lacks `refactor`; code health area if there), and the dependencies with
+`npm run board -- --depends <n> <m>`, so the order lives on the board, not in a chat.
 
 ## 5. Write the page
 

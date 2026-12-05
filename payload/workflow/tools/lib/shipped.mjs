@@ -214,6 +214,8 @@ export function smallAreas(records, { min = 4, last = 12 } = {}) {
 // a repair: a bug card (a code health card is the reshape a step back asks for, not the part coming back)
 const REPAIR = (r) => r.type === 'bug';
 const FEATURE = (r) => r.type === 'feature' || r.type === 'ui';
+// code moved or reshaped: a refactor card, or one from before that type was typed workflow in the code health area
+const RESHAPE = (r) => r.type === 'refactor' || (r.type === 'workflow' && (r.areas ?? []).some((a) => /code health/i.test(a)));
 // the app's own code: no docs, no tests (a test fixed with the code says nothing about the code's shape)
 const SOURCE = (f) => !/\.md$/i.test(f) && !/^docs\//.test(f) && !/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.\w+$/.test(f);
 const tags = (rs) => rs.map((r) => (r.cards?.length ? r.cards.map((c) => `#${c}`).join('+') : r.topic));
@@ -357,6 +359,7 @@ export function trendLines(records, { now = new Date(), cards = null, days = 14 
   const out = [`The last ${days} days against the ${days} before (${ships[0].length} ships, was ${ships[1].length}):`];
   out.push(...row('rounds with you per card', ships.map((s) => mean(s.filter((r) => r.rounds != null).map((r) => r.rounds))), one));
   out.push(...row('ships that are bugs', ships.map((s) => (s.length ? s.filter(REPAIR).length / s.length : null)), pct));
+  out.push(...row('ships that move or reshape code', ships.map((s) => (s.length ? s.filter(RESHAPE).length / s.length : null)), pct));
   if (cards) {
     const opened = [0, 1].map((k) => cards.filter((c) => c.createdAt && inSpan(c.createdAt, k)).length);
     const closed = [0, 1].map((k) => cards.filter((c) => c.closedAt && inSpan(c.closedAt, k)).length);

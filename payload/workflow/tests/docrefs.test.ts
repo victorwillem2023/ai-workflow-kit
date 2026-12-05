@@ -37,6 +37,18 @@ describe('doc references', () => {
     const fresh = newStaleRefs(stale, ['a.md|src/old.ts']);
     assert.deepEqual(fresh.map((s) => s.ref), ['src/newer.ts']);
   });
+  it('a path under a root the project names is checked; one under the kit\'s workflow/ is not (a guide a module may not bring)', () => {
+    const d = docs({ 'a.md': '`app/old.py` `app/new.py` `workflow/guides/API.md`' });
+    const stale = findStaleRefs(d, has('app/new.py'), [], { roots: ['app', 'workflow'], tracked: ['app/new.py', 'workflow/x.md'] });
+    assert.deepEqual(stale.map((s) => s.ref), ['app/old.py']);
+  });
+  it('a short path from a folder of the repo is gone when no tracked path ends with it; one from no such folder is left alone', () => {
+    const tracked = ['src/core/bike/busy-rule.ts', 'src/pipeline/generate/loops/hunts.ts', 'dist-not/x.ts'];
+    tracked.push('.github/workflows/gate.yml');
+    const d = docs({ 'docs/code/bike.md': '`core/busy-rule.ts` `bike/busy-rule.ts` `generate/loops/` `generate/hunts.ts` `dist/server.mjs` `github.com/a/b` `.github/workflows/release.yml`' });
+    const stale = findStaleRefs(d, () => false, [], { tracked });
+    assert.deepEqual(stale.map((s) => s.ref), ['core/busy-rule.ts', 'generate/hunts.ts']);
+  });
 });
 
 describe('comments that name a gone path', () => {

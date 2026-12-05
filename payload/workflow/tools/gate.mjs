@@ -39,7 +39,7 @@ import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { folderCycles, groupKey, importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
-import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRuleCells } from './lib/rulerows.mjs';
+import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
@@ -157,14 +157,22 @@ const contracts = config.seams?.length && config.tests ? contractsOf(graph, conf
 const readText = (f) => (existsSync(f) && statSync(f).size < 2_000_000 ? readFileSync(f, 'utf8') : null);
 const naming = config.naming ? namingProblems(config.naming, git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => f && existsSync(f)), files, matchesAny, readText) : null;
 
-const docFiles = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n')
-  .filter((f) => f && matchesAny(f, config.docs.include) && !matchesAny(f, config.docs.exclude) && existsSync(f));
+// (on disk: a file deleted but not committed yet is gone for the short paths too)
+const repoFiles = git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => f && existsSync(f));
+const docFiles = repoFiles
+  .filter((f) => matchesAny(f, config.docs.include) && !matchesAny(f, config.docs.exclude) && existsSync(f));
 const docTexts = new Map(docFiles.map((f) => [f, readFileSync(f, 'utf8')]));
 const npmScripts = existsSync('package.json') ? Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {}) : [];
-const staleRefs = findStaleRefs(docTexts, (p) => existsSync(p), npmScripts);
+// a path from the roots, or a short one (`core/geo.ts`) no file of the repo ends with
+const staleRefs = findStaleRefs(docTexts, (p) => existsSync(p), npmScripts, { roots: config.roots ?? [], tracked: repoFiles });
 // comments in the code that name a path that is gone (the kit's own workflow/ files left out): kept by the same docs baseline;
 // a path is looked for from the repository's root and, in a monorepo, from the root of the app the file is in
 const appRoots = (config.apps ?? []).map((a) => a.root).filter(Boolean);
+// the rules table's rows past docs.ruleCellMax (lib/rulerows.mjs): a ratchet, the baseline keeps the long rows from before
+const ruleText = existsSync('docs/ARCHITECTURE.md') ? readFileSync('docs/ARCHITECTURE.md', 'utf8') : null;
+const ruleMax = config.docs?.ruleCellMax ?? 200;
+const ruleRows = ruleText ? longRuleRows(ruleText, ruleMax) : [];
+const newRuleRows = 'ruleRows' in baseline ? newLongRuleRows(ruleRows, baseline.ruleRows) : [];
 const staleComments = commentRefs(new Map([...files].filter(([f]) => !f.startsWith('workflow/'))), (p) => existsSync(p), appRoots);
 // a new one fails in a file this change touches, or when this change removed or moved that path; one elsewhere from before is
 // counted (an update never fails on it)
@@ -201,15 +209,17 @@ if (flag('--update-baseline')) {
   const newRules = newViolations(violations, baseline.boundaries ?? []);
   const newRefs = [...newStaleRefs(staleRefs, baseline.docs ?? []), ...freshComments()];
   const newNames = naming && 'naming' in baseline ? naming.filter((n) => !baseline.naming.includes(n.key)) : [];
-  if ((newRules.length || newRefs.length || newNames.length) && !reason) {
+  if ((newRules.length || newRefs.length || newNames.length || newRuleRows.length) && !reason) {
     console.log('baseline not written: fix these instead of accepting them (or --allow-growth "<reason>"):');
     for (const v of newRules) console.log(`  ${v.rule}: ${v.file} imports ${v.target}`);
     for (const s of newRefs) console.log(`  ${s.doc}:${s.line} names ${s.ref}, which does not exist: write it, or take the name out`);
     for (const n of newNames) console.log(`  ${n.line}`);
+    for (const r of newRuleRows) console.log(`  ${longRowLine('docs/ARCHITECTURE.md', r, ruleMax)}`);
     process.exit(1);
   }
   const next = { boundaries: violations.map((v) => v.key).sort(), sizeMeasure: 'work', sizes: upd.next, ...(baseline.allowed ? { allowed: Object.fromEntries(Object.entries(baseline.allowed).filter(([f]) => f in upd.next)) } : {}), docs: [...new Set([...staleRefs, ...staleComments].map(staleKey))].sort() };
   if (naming) next.naming = naming.map((n) => n.key).sort();
+  if (ruleText) next.ruleRows = ruleRows.reduce((o, r) => ({ ...o, [r.key]: Math.max(o[r.key] ?? 0, r.length) }), {});
   if (funcs) {
     const fu = updateSizes(funcs, baseline.functions ?? {}, reason);
     if (!fu.ok) {
@@ -535,6 +545,13 @@ const steps = [
     const out = viewsCheck(config.views, { files: all, read: readText, matches: matchesAny });
     return out.length ? { ok: false, out: out.join('\n') } : { ok: true, note: `${config.views.length} shared state${config.views.length === 1 ? '' : 's'}: every view reads every field` };
   }],
+  // the rules table (lib/rulerows.mjs): a new or grown long row fails; with docs.ruleTests every rule names its test or why none
+  ruleText && ['rules', () => {
+    const column = typeof config.docs?.ruleTests === 'string' ? config.docs.ruleTests : 'Its test';
+    const bad = [...newRuleRows.map((r) => longRowLine('docs/ARCHITECTURE.md', r, ruleMax)),
+      ...(config.docs?.ruleTests ? ruleTestProblems('docs/ARCHITECTURE.md', ruleText, (p) => existsSync(p), column) : [])];
+    return bad.length ? { ok: false, out: bad.join('\n') } : { ok: true, note: `${ruleRows.length ? `${ruleRows.length} long rows from before, none grew` : 'every row short'}${config.docs?.ruleTests ? '; every rule names its test or why none' : ''}` };
+  }],
   ['docs', () => {
     const fresh = newStaleRefs(staleRefs, baseline.docs ?? []);
     // a picture in a doc stays readable (lib/diagram.mjs): one idea, a few boxes, short labels
@@ -723,8 +740,10 @@ function effortOf(cards) {
   });
   return found.length ? found.sort((a, b) => order.indexOf(b) - order.indexOf(a))[0] : null;
 }
-// a rule row that grew into a list of files (lib/rulerows.mjs): said when the change touches the doc
-const ruleLines = changed.includes('docs/ARCHITECTURE.md') && existsSync('docs/ARCHITECTURE.md') ? longRuleCells('docs/ARCHITECTURE.md', readFileSync('docs/ARCHITECTURE.md', 'utf8'), config.docs?.ruleCellMax ?? 200) : [];
+// a long rule row from before (lib/rulerows.mjs): said when the change touches the doc
+const ruleLines = changed.includes('docs/ARCHITECTURE.md') ? ruleRows.filter((r) => !newRuleRows.includes(r)).map((r) => `advice: ${longRowLine('docs/ARCHITECTURE.md', r, ruleMax)}`) : [];
+// a baseline from before 4.80 has no rule rows yet: the ratchet starts once --update-baseline writes them
+if (ruleText && !('ruleRows' in baseline)) ruleLines.push('advice: the rules table has no baseline yet, so a long row does not fail: run node workflow/tools/gate.mjs --update-baseline to start it (--allow-growth "<why>" if it refuses over doc paths found today)');
 for (const line of [...flakyNow(testPaths), ...(config.scope === 'fail' ? [] : scopeLines()), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines(), ...sizeLines()]) { console.log(line); said.push(line); }
 // recorded after every line is said, so a run that is skipped says them all again (the review: and outgrew: lines too)
 // (after the allowance is written: the pass is on the files as they are now, so --finish does not check them again)

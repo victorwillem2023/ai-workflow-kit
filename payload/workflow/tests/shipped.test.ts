@@ -307,6 +307,11 @@ describe('the five numbers, two weeks against the two before', () => {
     assert.ok(out.includes('  cards opened for each one closed: 2 (was 1) [2 opened, 1 closed] (moved)'), 'the mark ends the line');
     assert.ok(out.includes('  came back (repairs on files a feature changed in the 7 days before): 1 (was 0) (moved)'));
   });
+  it('counts the ships that move or reshape code: a refactor card, and a workflow card in the code health area from before', () => {
+    const records = [rec(20, { type: 'feature' }), rec(5, { type: 'refactor' }), rec(4, { type: 'workflow', areas: ['area: Code health'] }),
+      rec(3, { type: 'workflow' }), rec(2, { type: 'feature' })];
+    assert.ok(trendLines(records, { now }).includes('  ships that move or reshape code: 50% (was 0%) (moved)'));
+  });
   it('says nothing with no ships in four weeks', () => {
     assert.deepEqual(trendLines([rec(60, { type: 'bug' })], { now }), []);
   });

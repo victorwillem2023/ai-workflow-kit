@@ -121,10 +121,10 @@ in every section in short, plain English. When the card is only partly done, the
   goes in the file that row names, and the spec lists the kinds of case that share the rule (CLAUDE.md, rules 11 to 14).
 - **When it fails**: for each thing that can go wrong (bad input, a service down, a missing record), the error the person
   sees, its code and its test ("refuses a race date in the past with that reason").
-- **New rules**: ask this every time and never skip the line. Does the change add a rule the code keeps from now on: who may
-  call, where writes may come from, a limit, a format every caller must use? A new endpoint, a new check on input or a new
-  permission usually does.
-  - Yes: the rule in one line and its new row, and `docs/ARCHITECTURE.md` goes under "Docs that change", so `/ship` holds the
+- **New rules**: always ask; never skip the line. Does the change add a rule the code keeps from now on: who may
+  call, where writes may come from, a limit, a format every caller must use? A new endpoint, input check or permission
+  usually does.
+  - Yes: the rule in one line and its new row (rule, home file, test), and `docs/ARCHITECTURE.md` goes under "Docs that change", so `/ship` holds the
     commit to it.
   - No: "none".
 - **Docs that change**:

@@ -162,9 +162,9 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   it stop the gate, `"off"` silences it; `scopeIgnore` lists globs to leave out). Not on main: a spec waiting there is for its session's build. Counted as named without being listed: a test
   that reaches a file the spec names and a file only such tests import, the pages a script writes (the file map, the docs
   index, the baseline, the lock files) and the owner's sign-off row.
-- **rule rows** (advice, when the change touches `docs/ARCHITECTURE.md`): a cell of *Rules and where each lives* past 200
-  characters (`docs.ruleCellMax` in the config) gets an `advice:` line: a row names its home, its check and a folder or a pattern,
-  never a list of files.
+- **rules** (`lib/rulerows.mjs`): a *Rules and where each lives* row is the rule, its home, its test. A cell past 200
+  characters (`docs.ruleCellMax`) fails unless `baseline.json` has it as long. With `docs.ruleTests` (its column), a row
+  with no test file nor `no test: <why>` fails.
 - **spec**: an approved spec in `workflow/specs/` must name its end state (the `End state:` line: the best version, and whether
   this spec is it or a step toward it). Missing, empty or still the placeholder fails; a step that names no card for the rest
   gets an `advice:` line. Its `Extends:` line names a seam of the config, `a new seam: <name>` or `none: <why>` (missing or
@@ -185,7 +185,7 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   `<!-- covers new files: src/server/** -->` (a file added, removed or renamed there). When those files change and the doc does
   not, the gate fails, unless the spec or a commit body says on purpose `Docs: no change to <doc> (<why>)`. Keeping a doc as it is
   is then a decision written down, never forgotten. The starter docs carry the first covers lines; `/setup` adds the rest.
-- **docs** (a layer rule's `why`, one sentence, is what a picture says when a change breaks it): a backticked repo path (`src/…`, `config/…`, `tests/…`, `scripts/…`, `tools/…`, `docs/…`) or an `npm run <name>` in the docs listed under `docs` in the config that no longer exists fails, with the doc, line and thing. Globs, `<placeholders>` and bare names (`service.ts`) are skipped. Known stale ones are in `baseline.json`; fixing one and re-running `--update-baseline` shortens the list. A comment in the code naming such a path that is gone fails in a file the change touches, or when the change removed or moved that path. A picture in a doc the change touches (a `mermaid` flowchart, drawn by the kit's pages with `lib/diagram.mjs` and by GitHub; a picture already there is left alone) fails past 12 boxes or with a box of more than 8 words: one idea a picture.
+- **docs** (a layer rule's `why`, one sentence, is what a picture says when a change breaks it): a backticked repo path (`src/…`, `docs/…` and the other `roots`), a short one from a folder of the repo (`core/geo.ts`: no file ends with it) or an `npm run <name>` in the `docs` of the config that is gone fails, with the doc, line and thing. Globs, `<placeholders>` and bare names (`service.ts`) are skipped. Known stale ones are in `baseline.json`. A comment in the code naming such a path that is gone fails in a file the change touches, or when the change removed or moved that path. A picture in a doc the change touches (a `mermaid` flowchart, drawn by the kit's pages with `lib/diagram.mjs` and by GitHub; a picture already there is left alone) fails past 12 boxes or with a box of more than 8 words: one idea a picture.
 - **typecheck**: the config's `commands.typecheck`. Not run for a change of only docs and settings (`ignoreChanged`), which
   cannot break a type; with `--all`, at `/ship` in a pilot or in production, and on GitHub it always runs.
 - **test time** (advice, when `testSeconds` is set): the whole suite took longer than that. `npm run health` shows how much test
@@ -478,10 +478,10 @@ answered from `npm run map -- --find` with paths and lines.
 **Columns**: Backlog, Needs a board or decision, Ready, In progress, Waiting for your check, Blocked, Done. "Set this on
 blocked, waiting for X" is `--block`; the comment keeps the reason on the card.
 
-**Type labels**: every card has exactly one of `ui`, `feature`, `bug`, `workflow`, `spike` (the config's `board.types`); an area label (`area: Backend`) comes
+**Type labels**: every card has exactly one of `ui`, `feature`, `bug`, `refactor`, `workflow`, `spike` (`board.types`); an area label (`area: Backend`) comes
 second. The type picks the route through the work: *ui* = the mockup board first, then the build, changes kept to
-`src/web`; *feature* = a plan with named tests first; *bug* = a failing test first, a plan only if large; *workflow* =
-like a feature, nothing in the app changes; *spike* = a throwaway try with a time limit and a decision note, never merged (`/spike`).
+`src/web`; *feature* = a plan with named tests first; *bug* = a failing test first, a plan only if large; *refactor*, *workflow* =
+like a feature, nothing the user sees changes; *spike* = a throwaway try with a time limit and a decision note, never merged (`/spike`).
 
 **`/work <n>`** (`.claude/skills/work/SKILL.md`) is the one entry in plain words: it reads the card, takes the route its
 type label says, plans and stops for a yes, builds in a session folder (`/build`), moves the card to *Waiting for your

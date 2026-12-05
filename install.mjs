@@ -307,7 +307,7 @@ migrate('claude');
 const sectionsDone = addModuleSections({ kit, target, modules, markFile, fill, markAbsent });
 // the gate's baseline, empty, so the docs can name it from the first day
 const basePath = join(target, 'workflow', 'tools', 'baseline.json');
-if (!existsSync(basePath)) writeFileSync(basePath, JSON.stringify({ boundaries: [], sizes: {}, docs: [] }, null, 2) + '\n');
+if (!existsSync(basePath)) writeFileSync(basePath, JSON.stringify({ boundaries: [], sizes: {}, docs: [], ruleRows: {} }, null, 2) + '\n');
 
 // starter files that are not meant to live at their own name
 // the kit's Claude Code rules and hooks go in the tracked .claude/settings.json (addClaudeRules), so a commit carries them

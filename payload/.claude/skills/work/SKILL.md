@@ -37,7 +37,7 @@ line is an offer of its own: cards that go in one session, one after another, or
 - **In *Blocked***: say the reason (the last "Blocked:" comment) and ask whether it is unblocked before going on.
 - **To sort** (it waits for the owner's yes), and nothing above stopped it: picking it is the yes. `npm run board --
   --accept <n>`, and go on.
-- **No type label, or more than one**: ask which of `ui`, `feature`, `bug`, `workflow` or `spike` it is, with your
+- **No type label, or more than one**: ask which of `ui`, `feature`, `bug`, `refactor`, `workflow` or `spike` it is, with your
   recommendation. After the owner's yes, add it: `gh issue edit <n> --repo <board.repo> --add-label <type>`. **No effort
   label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
@@ -97,10 +97,10 @@ Every plan picks the end state over a step, as `/spec` says. A way the card name
 better one you see, and the owner picks. Work on how something moves or feels (gestures, scrolling, animation, loading) starts from
 the best known way: `workflow/guides/SCREENS.md`, *Feel*.
 
-- **`feature` or `workflow`**: run `/spec <n>`, the plan with its tests named. A `workflow` card changes nothing in the app,
-  so its spec says "none" under what the user sees and names the workflow files and docs instead. The spec's "Card stays open
+- **`feature`, `refactor` or `workflow`**: run `/spec <n>`, the plan with its tests named. A `refactor` or `workflow` card
+  changes nothing the user sees: its spec says "none" there and names the files and docs instead. The spec's "Card stays open
   after this spec" line says whether the card is only partly done (then `/ship` finishes with `--partial`).
-- **The light route**, for a `feature` or `workflow` card too small to need a spec: `npm run levels -- --needs spec <its
+- **The light route**, for such a card too small to need a spec: `npm run levels -- --needs spec <its
   effort>` says no, and it adds no endpoint, screen, outside host or sensitive file. No spec file: the plan as above, in the
   chat; `npm run picture -- <topic> --files a,b` (the files it changes) draws its page. On the yes, go on as for a small bug (step 3).
 - **`bug`**: the plan as above: the failing test that will show it is its proof (the test's name says what
