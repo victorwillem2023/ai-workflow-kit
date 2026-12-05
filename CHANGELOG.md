@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.83.0**: **`npm run look -- --count` says which colours, font sizes, radii and gaps the code uses outside the style.** The
+  ui module reads the stylesheets and style attributes under `src/` against the tokens file (`ui.tokens`) and the sizes
+  `docs/STYLE.md` names, and lists the values most used outside them and the files with the most, worst first. It only reads.
+  After updating: nothing to do.
 - **4.82.1**: **a layer rule's reach skips imports only for types.** With `"reach": true`, an `import type`, an
   `export type ... from` and braces whose names are all `type` are not followed (nothing behind them is loaded), and a name from
   outside that a reached file imports only for types is not a `forbidUse` failure; the file's own imports all still count. Braces
