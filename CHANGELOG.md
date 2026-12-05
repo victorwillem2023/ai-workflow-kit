@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.69.0**: **each name on the change page is short and written once for the project.** `workflow/names.json` names a file,
+  a part, a setting or a yes-or-no function in at most four words; the hand-over lists the ones the first page lacks.
+  After updating: add the names the next hand-over asks for (a brief's `Name:` lines go there too).
 - **4.68.0**: **the change page no longer reads the code aloud or cuts a sentence.** A step page shows only the steps that
   changed, in the builder's words, the rest as one line; a brief line too long is said at the hand-over, never shown cut.
   After updating: nothing to do.
