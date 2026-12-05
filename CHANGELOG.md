@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.75.0**: **the settings live in one file per kind, holding only what you changed.** `workflow/config.json` becomes
+  `workflow/config/`: project, code, rules, gate, security, board and sessions, each saying what it answers. The kit's
+  defaults ship with the kit and reach you at each update; a file holds only your own settings, and `null` turns a default
+  off. `npm run config -- <key>` says where a setting lives. After updating: nothing to do; the update splits your
+  `workflow/config.json` once (every setting stays as it was) and lists what went where. Commit the new folder.
 - **4.74.0**: **every file, folder and much-used setting gets a plain name, kept as you work.** `npm run names` lists each
   part, folder and file of the app with no name in `workflow/names.json`, with its opening comment as a hint, and the settings
   and functions five files or more use; `/docs names` has an agent name them all. The file is kept nested like the folders,
