@@ -7,7 +7,7 @@ the code notes, the guide and architecture, setup and conventions) are in the sk
 ## When the ui module is installed
 
 - In `src/web/CLAUDE.md`, fill *New feature here* and *Rules here*, and fill `docs/code/web.md`.
-- Leave `docs/STYLE.md` for the first `/ui` board (its tokens come from there), unless the owner already has a brand: then put
+- Offer `/ui look` before the first screen (it finds the Look and the tokens with the owner), unless the owner already has a brand: then put
   its colours in the tokens file (`ui.tokens`, `src/web/styles.css` by default; set it where the project keeps them) and in
   `docs/STYLE.md`.
 

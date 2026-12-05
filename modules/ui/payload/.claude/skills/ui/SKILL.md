@@ -1,12 +1,14 @@
 ---
 name: ui
-description: Work one ui card: a board with variants A, B, C for the owner's pick, then the pick built in src/web in numbered feedback rounds.
+description: Work one ui card: a board with variants A, B, C for the owner's pick, then the pick built in src/web in numbered feedback rounds. /ui look finds the project's look in rounds.
 ---
 
 # /ui <card number>
 
 UI work has two stages, and stops twice: after the board (for the owner's pick), and after every build round (for the owner
 to try it). `/work <n>` sends a `ui` card here. Never commit before the owner says done.
+
+**`/ui look`** (no card): find the project's Look with the owner in rounds; read `look.md` (next to this file) and follow it.
 
 ## 0. Is this a ui card?
 

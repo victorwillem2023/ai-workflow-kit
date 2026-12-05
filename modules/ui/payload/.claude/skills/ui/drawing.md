@@ -6,8 +6,9 @@ Read at step 2 only; the process stays in `SKILL.md`.
 less is worse: taste decides how it looks, never what is left out.
 
 1. **Read the Look**: the *Look* section of `docs/STYLE.md` and the last ten lines of its *Taste lines* (`tail`), not the
-   other notes files. No Look, or only its placeholders: take the idea from the subject's own world and say in the plan
-   that it is a first guess.
+   other notes files. No Look, or only its placeholders: offer `/ui look` first (`look.md`) and **stop** for the answer.
+   On yes, the card waits (*Blocked*, "waiting for the Look") until `/ship look` is done; then start this step again. On
+   "draw", take the idea from the subject's own world and say in the plan that it is a first guess.
 2. **The plan**, six short lines in the board's header before any variant: voice, idea, picture (what the eye lands on
    first, second, third), colour (which one carries meaning here), type, layout on computer and phone. The idea shapes
    order, weight and words, never a literal drawing: "a trail sign" means short words and one thing in front, not
