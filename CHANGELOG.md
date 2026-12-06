@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.88.0**: **you see the tests grow faster than the app, and a clean-up has one way to go.** `npm run health` shows the
+  tests added over the last 30 days (new test files and tests, each per commit; a moved test file is no new one) and lists the
+  test files that read the source as text. `npm run retro` says in one sentence when the test lines per line of code rose over
+  the month, naming the files that grew most, and `/retro` offers a clean-up card for that area. `workflow/guides/TESTS-CLEANUP.md`
+  is the recipe: one refactor card per step with `npm run coverage` and `npm test` before and after; tests that read the source
+  become gate rules, each broken on purpose once, or go; small files merge by feature; look-alike tests become one test over
+  cases; duplicates and whole-sentence asserts go. After updating: nothing to do.
 - **4.87.0**: **the paths a person cannot do without are walked in every phase.** The walks marked `"critical": true` in
   `tests/smoke/` run in a prototype too, five at most (the rest wait for pilot, said in an advice line), on the app-starts
   check: one that fails stops the gate in every phase. A request the page makes to another computer fails the walk, naming
