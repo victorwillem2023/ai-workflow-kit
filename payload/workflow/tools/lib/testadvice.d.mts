@@ -12,3 +12,6 @@ export function testAdvice(o: {
   roots: string[];
   prototype: boolean;
 }): string[];
+export function testAndSource(config: { tests: string; code?: string[]; size?: { include?: string[] }; skipFiles?: string[] }): { isTest: (f: string) => boolean; isSource: (f: string) => boolean };
+export function sourceReaders(tests: Map<string, string>, roots: string[]): { file: string; lines: number }[];
+export function testsAdded(patch: string, isTest: (f: string) => boolean): { commits: number; files: number; tests: number };

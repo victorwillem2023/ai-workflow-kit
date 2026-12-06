@@ -101,6 +101,7 @@ in the tests' helper file, never a private copy per test file), or use the fake 
 ## Speed
 The whole suite has a time budget (`testSeconds` in `workflow/config/gate.json`); the gate says when it is passed. A slow suite
 is run less, so it protects less. Keep rule tests free of I/O, start the database once per run, and keep browser tests few.
+A suite past its budget or growing faster than the app is cleaned up by `workflow/guides/TESTS-CLEANUP.md`.
 
 ## Measuring before and after
 Some questions no test answers: did this change move the routes, the prices, the matches the real data gives? A project
@@ -116,5 +117,5 @@ with `--same`, which fails when anything moved.
 - **Not checked**: that a test asserts anything, or that it would fail for the mistake it is named for. That is `/review`'s
   job: it lists every test whose expectation changed, and reads the new tests against the spec's list.
 - **Measured, not checked**: how much of the code the tests run (`npm run coverage`: the share of lines, and the files with the
-  most lines no test runs; `/retro` shows it monthly). A file a test imports but hardly runs shows up there, where the
-  *untested* check calls it tested. It is a pointer to where a test pays, never a number to chase.
+  most lines no test runs; `/retro` shows it monthly), a file the *untested* check calls tested included. It points to where a
+  test pays, never a number to chase.

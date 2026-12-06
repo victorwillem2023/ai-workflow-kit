@@ -2,6 +2,8 @@
 // rule), a new small test file where one for the same feature is there already (join it), and, in a prototype, an assert that
 // pins a whole sentence (check the fact in it). Pure: the files come in as text, `added` is addedRanges() (likeness.mjs).
 import { posix } from 'node:path';
+import { matchesAny } from './glob.mjs';
+import { codeTest } from './lang.mjs';
 
 /** The folders the source lives in: the first part of each `untested`/`size` glob that is not a test folder (src, tools). */
 export function sourceRoots(config) {
@@ -18,8 +20,8 @@ export function sourceReads(text, lines, roots) {
   return String(text).split('\n').map((t, i) => ({ line: i + 1, text: t })).filter((l) => lines.has(l.line) && READ.test(l.text) && root.test(l.text.slice(l.text.search(READ))));
 }
 
-/** How many tests a file holds: its it(...) and test(...) calls. */
-export const testCount = (text) => (String(text).match(/(?:^|[^\w.$])(?:it|test)(?:\.(?:each\([^)]*\)|only|skip|todo))?\s*\(/g) ?? []).length;
+/** How many tests a file holds: its it(...) and test(...) calls, and Python's def test_, Go's func Test, Rust's #[test]. */
+export const testCount = (text) => (String(text).match(/(?:^|[^\w.$])(?:it|test)(?:\.(?:each\([^)]*\)|only|skip|todo))?\s*\(|^\s*(?:async\s+)?def\s+test_?\w*\s*\(|^func\s+Test\w*\s*\(|#\[(?:\w+::)?test\]/gm) ?? []).length;
 
 /**
  * A new test file with three tests or fewer while an older one tests the same thing: the older test file that imports the most
@@ -97,4 +99,41 @@ export function testAdvice({ tests, added, fresh, imports, isSource, roots, prot
     if (pinned) out.push(`advice: ${file}:${pinned.line} compares a whole sentence ("${pinned.said.slice(0, 50)}${pinned.said.length > 50 ? '...' : ''}"): check the fact in it (the number, the unit, the day), so new words do not break the test`);
   }
   return out;
+}
+
+/** The project's own test files (not the kit's, workflow/tests/) and its source files, as `npm run health` counts them. */
+export function testAndSource(config) {
+  const isCode = codeTest(config);
+  const isTest = (f) => matchesAny(f, [config.tests]) && !f.startsWith('workflow/tests/');
+  const isSource = (f) => isCode(f) && matchesAny(f, config.size?.include ?? ['src/**']) && !matchesAny(f, [config.tests, 'tools/**', ...(config.skipFiles ?? [])]);
+  return { isTest, isSource };
+}
+
+/** The test files that read a source file as text, anywhere in them: [{ file, lines }], most first. `tests`: Map path -> text. */
+export function sourceReaders(tests, roots) {
+  const out = [];
+  for (const [file, text] of tests) {
+    const n = sourceReads(text, new Set(String(text).split('\n').map((_, i) => i + 1)), roots).length;
+    if (n) out.push({ file, lines: n });
+  }
+  return out.sort((a, b) => b.lines - a.lines || a.file.localeCompare(b.file));
+}
+
+/**
+ * What the commits added to the tests, from `git log --format=commit %H -p --unified=0` over the test files: { commits (those
+ * that touched a test), files (new test files), tests (tests added less tests taken out) }. `isTest` says which paths count.
+ */
+export function testsAdded(patch, isTest) {
+  let file = null; const commits = new Set(), files = new Set(); let tests = 0, commit = null;
+  for (const line of String(patch).split('\n')) {
+    if (line.startsWith('commit ')) { commit = line.slice(7).trim(); file = null; continue; }
+    const d = /^diff --git "?a\/.+ "?b\/(.+?)"?$/.exec(line); // a path git quotes (core.quotePath) is read the same
+    if (d) { file = isTest(d[1]) ? d[1] : null; if (file) commits.add(commit); continue; }
+    if (!file) continue;
+    if (line.startsWith('new file mode')) { files.add(file); continue; }
+    if (line.startsWith('+++') || line.startsWith('---')) continue;
+    if (line.startsWith('+')) tests += testCount(line.slice(1));
+    else if (line.startsWith('-')) tests -= testCount(line.slice(1));
+  }
+  return { commits: commits.size, files: files.size, tests };
 }

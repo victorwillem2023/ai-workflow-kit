@@ -5,3 +5,4 @@ export function signsDue(
   now?: Date,
 ): { number: number; title: string; sign: string; on: string }[];
 export function signsDueInProduct(md: string | null | undefined, now?: Date): { sign: string; on: string; what: string }[];
+export function testGrowth(numstat: string | null, isTest: (f: string) => boolean, isSource: (f: string) => boolean, now: { tests: number; code: number }, days?: number): string | null;

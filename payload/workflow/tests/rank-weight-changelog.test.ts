@@ -106,7 +106,7 @@ describe('the changelog', () => {
 });
 
 describe('the retro numbers', async () => {
-  const { healthMoves, shipping } = await import('../../workflow/tools/lib/retro.mjs');
+  const { healthMoves, shipping, testGrowth } = await import('../../workflow/tools/lib/retro.mjs');
   it('counts features per week, leaving workflow commits out, and the streak up to last week', () => {
     const now = new Date('2026-11-18T12:00:00Z'); // a Wednesday, week 47
     const commits = [
@@ -122,6 +122,14 @@ describe('the retro numbers', async () => {
   it('says which known exceptions moved, and which way', () => {
     const lines = healthMoves({ sizes: { 'a.ts': 500 }, boundaries: [] }, { sizes: {}, boundaries: ['x'] }, 10, 12);
     assert.deepEqual(lines, ['big files: 1 -> 0 (better)', 'layer exceptions: 0 -> 1 (worse: a baseline grew, look at why)', 'test files: 10 -> 12']);
+  });
+  it('says in one sentence when the tests grew by more lines than the app, and names where', () => {
+    const isTest = (f: string) => f.startsWith('tests/'), isSource = (f: string) => f.startsWith('src/');
+    const numstat = (...rows: string[]) => rows.map((r) => r.replace(/ /g, '\t')).join('\n');
+    const said = testGrowth(numstat('300 20 tests/deck.test.ts', '50 0 tests/card.test.ts', '100 10 src/deck.ts', '- - src/logo.png'), isTest, isSource, { tests: 830, code: 1090 });
+    assert.match(String(said), /from 0\.50 to 0\.76 test lines per line of code \(330 lines more of tests, 90 of code\); grew most: tests\/deck\.test\.ts, tests\/card\.test\.ts\./);
+    assert.equal(testGrowth(numstat('300 0 tests/deck.test.ts', '400 0 src/deck.ts'), isTest, isSource, { tests: 600, code: 800 }), null, 'both grew at the same pace');
+    assert.equal(testGrowth(numstat('90 0 tests/deck.test.ts'), isTest, isSource, { tests: 590, code: 1000 }), null, 'too little to say');
   });
 });
 

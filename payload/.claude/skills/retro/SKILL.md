@@ -11,13 +11,14 @@ Once a week, in a fresh chat in the main folder. The numbers come from scripts; 
 ## 1. The numbers
 
 - `npm run retro`: what shipped each week for 8 weeks and the streak, the health moves since a week ago, what the shipped
-  cards took against their effort labels, the next cards.
+  cards took against their effort labels, the next cards; "the tests grew faster than the app": say so, and offer its
+  clean-up card unless `npm run board -- --search clean-up` finds one.
 - `npm run health`: the code-health numbers.
 - `npm run cost`: the week's AI use, by command. Give one line of it: the total, and the command that used most.
 - `npm run cost -- --by-kit`: pass on a line only when it ends in "% more" or "% less" (a kit update changed a command's cost).
   The same for *The last 14 days against the 14 before* in `npm run retro`: only the lines that end in "(moved)".
-- **Once a month** also `npm run coverage` (a minute): give the figure, and offer a card for the top file no test runs when
-  it holds a rule.
+- **Once a month** also `npm run coverage` (a minute): give the figure; offer a card for the top file no test runs if it
+  holds a rule.
 
 Say what they show in four lines at most: the trend, what got worse or better. No praise, no blame.
 
@@ -32,8 +33,8 @@ that names something is one thing to pass on, in plain words, with what to do ab
 - *got in the way more than once*: offer one card to clean that file up, with the builders' words as its text
   (`npm run board -- --add ... --label "area: Code health" --unsorted`), unless `npm run board -- --search "<file>"` finds one.
 
-A project that started with debt (an older codebase): say how the baseline moved, and offer one card for the riskiest untested
-file when the baseline has not shrunk for a month (`workflow/guides/TAKEOVER.md`, *3. Work the baseline down*).
+A project that started with debt (an older codebase): say how the baseline moved; offer a card for the riskiest untested
+file when it has not shrunk for a month (`workflow/guides/TAKEOVER.md`, *3. Work the baseline down*).
 
 ## 2. Ask the owner
 

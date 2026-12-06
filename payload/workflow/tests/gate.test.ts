@@ -9,7 +9,7 @@ import { allowanceUsed, byKind, isPlumbing, limitOf, namedTextFiles, plumbingIn,
 import { securityAdvice } from '../../workflow/tools/lib/securityscan.mjs';
 import { hostileAdvice } from '../../workflow/tools/lib/hostilecheck.mjs';
 import { addedRanges, reuseFindings, reuseLines } from '../../workflow/tools/lib/likeness.mjs';
-import { sourceRoots, testAdvice } from '../../workflow/tools/lib/testadvice.mjs';
+import { sourceReaders, sourceRoots, testAdvice, testsAdded } from '../../workflow/tools/lib/testadvice.mjs';
 import { countPatterns } from '../../workflow/tools/lib/ratchet.mjs';
 import { spawnSync } from 'node:child_process';
 import { changeSize, outgrewLine, reviewDue, reviewLine, securityYes } from '../../workflow/tools/lib/reviewdue.mjs';
@@ -382,6 +382,20 @@ describe('advice on the tests a change adds', () => {
       'advice: tests/boot.test.ts:2 reads the source as text: what the code looks like (which file imports which, how long a file is, a pattern that may not come back) is a gate rule (boundaries with "reach", ratchets, size in workflow/config/rules.json), not a test',
     ]);
     assert.equal(run(false).length, 2, 'the sentence only while prototyping');
+  });
+  it('lists the test files that read the source, most first, for npm run health', () => {
+    const twice = "readFileSync('src/a.ts', 'utf8');\nreadFileSync('src/b.ts', 'utf8');";
+    assert.deepEqual(sourceReaders(new Map([['tests/boot.test.ts', reads], ['tests/two.test.ts', twice], ['tests/climbs.test.ts', old]]), ['src']),
+      [{ file: 'tests/two.test.ts', lines: 2 }, { file: 'tests/boot.test.ts', lines: 1 }]);
+  });
+  it('counts the new test files and the tests the commits added, less the ones taken out, and only the project\'s own', () => {
+    const patch = ['commit a1', 'diff --git a/tests/climbs.test.ts b/tests/climbs.test.ts', 'new file mode 100644', '--- /dev/null', '+++ b/tests/climbs.test.ts', "+it('a', () => {});", "+test('b', () => {});",
+      'commit b2', 'diff --git a/tests/old.test.ts b/tests/old.test.ts', 'deleted file mode 100644', "-it('c', () => {});",
+      'diff --git a/workflow/tests/gate.test.ts b/workflow/tests/gate.test.ts', "+it('kit', () => {});",
+      'commit c3', 'diff --git a/tests/a.test.ts b/tests/phone.test.ts', 'similarity index 90%', 'rename from tests/a.test.ts', "+it('d', () => {});",
+      'diff --git "a/tests/caf\\303\\251_test.py" "b/tests/caf\\303\\251_test.py"', 'new file mode 100644', '+def test_menu():', '+async def test_bill():',
+      'diff --git a/tests/route.rs b/tests/route.rs', '+#[test]', '+#[tokio::test]'].join('\n');
+    assert.deepEqual(testsAdded(patch, (f: string) => !f.startsWith('workflow/')), { commits: 3, files: 2, tests: 6 }, 'a rename is no new file; Python and Rust tests count');
   });
 });
 

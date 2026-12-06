@@ -19,6 +19,7 @@ import { codeHotspots } from './lib/codestate.mjs';
 import { hotspotLines } from './lib/hotspots.mjs';
 import { readConfig } from './lib/config.mjs';
 import { namePathsInOutput } from './lib/names.mjs';
+import { sourceReaders, sourceRoots, testAndSource, testsAdded } from './lib/testadvice.mjs';
 
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
@@ -78,6 +79,18 @@ const tests = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
 const codeLines = [...files.values()].reduce((n, t) => n + lineCount(t), 0);
 const testLines = tests.reduce((n, [, l]) => n + l, 0);
 row('test files', `${tests.length}, ${testLines} lines (${codeLines ? (testLines / codeLines).toFixed(1) : 0} per line of code)${tests.length ? `; biggest: ${tests.slice(0, 3).map(([f, l]) => `${f} ${l}`).join(', ')}` : ''}`);
+// how fast the tests grow (the last 30 days of commits), and the tests that read the source as text: a clean-up's first list
+const { isTest } = testAndSource(config);
+const gitText = (...args) => { try { return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 512 << 20, stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; } };
+const commits = Number(gitText('rev-list', '--count', '--no-merges', '--since=30.days', 'HEAD').trim()) || 0;
+if (commits) {
+  // a moved or merged test file is a rename, not a new file; test folders and test-named files of every language the kit installs
+  const a = testsAdded(gitText('-c', 'core.quotePath=false', 'log', '--no-merges', '--since=30.days', '--format=commit %H', '-p', '-M', '--unified=0', '--',
+    ':(glob)**/*.test.*', ':(glob)**/*.spec.*', ':(glob)**/*_test.*', ':(glob)**/test_*.py', ':(glob)**/tests/**'), isTest);
+  row('tests added (last 30 days)', `${commits} commits: ${a.files} new test files (${(a.files / commits).toFixed(1)} a commit), ${a.tests >= 0 ? `${a.tests} tests more` : `${-a.tests} tests fewer`} (${(a.tests / commits).toFixed(1)} a commit)`);
+}
+const readers = sourceReaders(new Map(tests.map(([f]) => [f, readFileSync(f, 'utf8')])), sourceRoots(config));
+row('tests that read the source as text', readers.length ? `${readers.length}: ${readers.slice(0, 8).map((r) => r.file).join(', ')}${readers.length > 8 ? `, and ${readers.length - 8} more` : ''} (a clean-up starts here: workflow/guides/TESTS-CLEANUP.md)` : 0);
 row('import circles / untested files', `${(baseline.cycles ?? []).length} / ${(baseline.untested ?? []).length} in the baseline`);
 row('layer exceptions in the baseline', (baseline.boundaries ?? []).length);
 row('stale doc references in the baseline', (baseline.docs ?? []).length);

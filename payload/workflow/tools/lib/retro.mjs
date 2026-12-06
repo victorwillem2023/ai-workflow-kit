@@ -72,3 +72,24 @@ export function signsDueInProduct(md, now = new Date()) {
     .map((m) => ({ sign: m[2], on: m[1], what: m[3] ?? '' }))
     .sort((a, b) => a.on.localeCompare(b.on));
 }
+
+/**
+ * The tests against the app's code over a period, from `git diff --numstat --no-renames <then> HEAD` and the lines there are now
+ * (`now`: { tests, code }): one plain sentence when the tests grew by 100 lines or more and the test lines per line of code
+ * rose by a twentieth or more, else null. `isTest` and `isSource` say which paths count.
+ */
+export function testGrowth(numstat, isTest, isSource, now, days = 30) {
+  let tests = 0, code = 0; const grew = new Map();
+  for (const line of String(numstat).split('\n')) {
+    const [add, del, file] = line.split('\t');
+    if (!file || !/^\d+$/.test(add) || !/^\d+$/.test(del)) continue;
+    const net = Number(add) - Number(del);
+    if (isTest(file)) { tests += net; grew.set(file, net); } else if (isSource(file)) code += net;
+  }
+  const was = { tests: now.tests - tests, code: now.code - code };
+  if (tests < 100 || was.code <= 0 || now.code <= 0) return null;
+  const then = was.tests / was.code, ratio = now.tests / now.code;
+  if (ratio < then * 1.05) return null;
+  const top = [...grew].filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([f]) => f);
+  return `In ${days} days the tests grew faster than the app: from ${then.toFixed(2)} to ${ratio.toFixed(2)} test lines per line of code (${tests} lines more of tests, ${code} of code); grew most: ${top.join(', ')}. Offer a clean-up card for that area (workflow/guides/TESTS-CLEANUP.md).`;
+}
