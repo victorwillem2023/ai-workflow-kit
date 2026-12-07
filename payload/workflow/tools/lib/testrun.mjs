@@ -66,7 +66,8 @@ export function withLock(lock, fn) {
 
 /**
  * Runs the picked tests. `ctx`: { config, plan, graph, changed, levels, isTest, run, readIf, paths, fresh }.
- * Returns { r: { ok, out, note }, seconds (the whole suite's time, or 0) }.
+ * Returns { r: { ok, out, note }, seconds (the project's whole suite's time, the kit's own tests left out, or 0), kitSeconds,
+ * crowded (how many other gates ran tests at the same time, as far as seen at its start and end) }.
  */
 export function runTests(ctx) {
   const { config, plan, graph, changed, levels, isTest, run, readIf, paths } = ctx;
@@ -87,34 +88,47 @@ export function runTests(ctx) {
   // (testAll is the project's own suite: the kit's tests, when due, by their own script)
   const kitToo = plan.kit && /"test:kit"\s*:/.test(readIf('package.json') ?? '') ? ' && npm run test:kit' : '';
   const { run: files, skipped } = skipping ? splitByCache(candidates, keys, record.passed) : { run: candidates, skipped: [] };
-  if (skipping && !files.length && !kitToo) return { r: { ok: true, note: `${plan.note}; all ${skipped.length} passed before with the same code (--fresh runs them)` }, seconds: 0 };
+  if (skipping && !files.length && !kitToo) return { r: { ok: true, note: `${plan.note}; all ${skipped.length} passed before with the same code (--fresh runs them)` }, seconds: 0, kitSeconds: 0, crowded: 0 };
 
   const results = join(tmpdir(), `workflow-tests-${process.pid}.json`);
   rmSync(results, { force: true });
   const option = concurrencyOption(config.commands);
-  const load = option ? noteRun(paths.gates) : { others: 0, done: () => {} };
+  // every gate notes itself while its tests run (also one whose runner takes no cap): a time taken beside another is not the suite's own
+  const load = noteRun(paths.gates);
   const cap = option && load.others ? ` ${option.replace('{n}', shareOfCores(availableParallelism(), load.others))}` : '';
   const env = { WORKFLOW_TEST_RESULTS: results };
   let r = { ok: true, out: '' };
   const ran = []; // only the files whose batch really ran: one after a failing batch never does, so it is neither passed nor failed
+  let ownEnd = 0;
+  let kitSeconds = 0;
+  let crowded = load.others;
   try {
     // a runner that takes no file list (Go: `go test ./...`, testPicking false) runs its whole suite; else the files go in batches
     // of 300 (a command line holds no more), each batch's files side by side, stopping at the first that fails
-    if (!skipping && (plan.mode === 'suite' || config.testPicking === false)) { r = run(`${config.commands.testAll}${kitToo}`, undefined, env); ran.push(...files); }
+    if (!skipping && (plan.mode === 'suite' || config.testPicking === false)) { r = run(config.commands.testAll, undefined, env); ran.push(...files); }
     else {
       for (let i = 0; i < files.length && r.ok; i += 300) {
         const batch = files.slice(i, i + 300);
         r = run(`${config.commands.testFiles}${cap} ${batch.join(' ')}`, undefined, env);
         ran.push(...batch);
       }
-      if (r.ok && kitToo) r = run('npm run test:kit', undefined, env);
+    }
+    // the project's own tests end here: only their time is held against testSeconds, the kit's is said beside it
+    ownEnd = Date.now();
+    crowded = Math.max(crowded, load.othersNow());
+    if (r.ok && kitToo) {
+      r = run('npm run test:kit', undefined, env);
+      kitSeconds = (Date.now() - ownEnd) / 1000;
     }
   } finally { load.done(); }
-  const seconds = whole && !skipped.length ? (Date.now() - t0) / 1000 : 0;
+  const seconds = whole && !skipped.length ? (ownEnd - t0) / 1000 : 0;
 
+  const secs = (s) => `${Math.round(s)} s`;
   const notes = [kitToo ? `${plan.note}, and the kit's own (npm run test:kit)` : plan.note];
+  if (seconds && kitSeconds) notes.push(`the project's tests ${secs(seconds)}, the kit's ${secs(kitSeconds)}`);
   if (skipped.length) notes.push(`${skipped.length} passed before with the same code`);
   if (cap) notes.push(`${load.others} other gate${load.others === 1 ? '' : 's'} running tests, so${cap}`);
+  else if (crowded) notes.push(`${crowded} other gate${crowded === 1 ? '' : 's'} ran tests at the same time`);
   if (keep) {
     const said = readJson(results);
     rmSync(results, { force: true });
@@ -125,5 +139,17 @@ export function runTests(ctx) {
     if (flaky.length) notes.push(`FLAKY ${flaky.map((x) => x.file).join(', ')}: failed before with this same code, passed now (listed below)`);
     if (!r.ok && failed?.length) r = { ...r, out: `${r.out}\nfailed: ${failed.join(', ')}. A test that fails with no change under it is flaky: report it with its output, never run it again hoping for green (a second run that passes puts it on the flaky list)` };
   }
-  return { r: { ...r, note: notes.join('; ') }, seconds };
+  return { r: { ...r, note: notes.join('; ') }, seconds, kitSeconds, crowded };
+}
+
+/**
+ * What the gate says of the project's whole suite against its budget (`testSeconds`): nothing within it; over it an advice line
+ * (a slow machine is not a broken change); over it while `crowded` other gates ran tests too, a line that says so instead, since
+ * that time is not the suite's own.
+ */
+export function testTimeLines(seconds, budget, crowded) {
+  if (!budget || !seconds || seconds <= budget) return [];
+  const s = Math.round(seconds);
+  if (crowded) return [`test time: the project's tests took ${s} s while ${crowded} other gate${crowded === 1 ? '' : 's'} ran tests on this computer, so it is not held against the budget of ${budget} s`];
+  return [`advice: the project's tests took ${s} s, the budget is ${budget} s: make the slow ones faster or merge tests that check the same thing (npm run health)`];
 }

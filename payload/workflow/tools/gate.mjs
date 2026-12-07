@@ -26,7 +26,7 @@ import { errorRuleFindings, notRead } from './lib/errorrules.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { buildGraph, affectedTests, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
-import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
+import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests, testTimeLines } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
 import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
 import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
@@ -414,7 +414,8 @@ if (flag('--list')) {
   process.exit(0);
 }
 
-let suiteSeconds = 0;
+let suiteSeconds = 0; // the project's own suite, the kit's tests left out (lib/testrun.mjs)
+let suiteCrowded = 0; // other gates that ran tests at the same time: then the time is not the suite's own
 const testPaths = recordPaths(gitOk); // what passed here, the flaky list, the gates running tests now (lib/testrun.mjs)
 const tail = (text) => text.trim().split('\n').slice(-config.failTailLines).join('\n');
 function run(cmd, cwd, env) {
@@ -632,8 +633,8 @@ const steps = [
   }],
   ['tests', () => {
     if (plan.mode === 'none') return { ok: true, note: plan.note };
-    const { r, seconds } = runTests({ config, plan, graph, changed, levels, isTest, run, readIf, paths: testPaths, fresh: flag('--fresh') });
-    if (seconds) suiteSeconds = seconds;
+    const { r, seconds, crowded } = runTests({ config, plan, graph, changed, levels, isTest, run, readIf, paths: testPaths, fresh: flag('--fresh') });
+    if (seconds) { suiteSeconds = seconds; suiteCrowded = crowded; }
     return r;
   }],
   // a test line this change adds that waits a fixed time holds on an idle computer and fails on a busy one (lib/waits.mjs); the
@@ -667,8 +668,8 @@ const steps = [
   }],
 ].filter(Boolean);
 
-// the whole suite over its time budget (`testSeconds`): advice only, because a slow machine is not a broken change
-const slowLines = () => (config.testSeconds && suiteSeconds > config.testSeconds ? [`advice: the tests took ${Math.round(suiteSeconds)} s, the budget is ${config.testSeconds} s: make the slow ones faster or merge tests that check the same thing (npm run health)`] : []);
+// the project's whole suite over its time budget (`testSeconds`): advice only (lib/testrun.mjs testTimeLines)
+const slowLines = () => testTimeLines(suiteSeconds, config.testSeconds, suiteCrowded);
 /**
  * Runs the steps at the levels the owner set (workflow/levels.json: lib/levels.mjs): `off` is skipped and said, `advise` says what
  * it found and goes on, `fail` stops the gate. A levels file with a problem fails before anything runs. Ends with what is loosened.

@@ -22,22 +22,30 @@ function alive(pid) {
   try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
 }
 
+/** The gates other than this one with a note in `dir` whose process still runs; the notes of gone ones are removed. */
+function othersIn(dir) {
+  let others = 0;
+  for (const name of readdirSync(dir)) {
+    const pid = Number(name);
+    if (!pid || pid === process.pid) continue;
+    if (alive(pid)) others++;
+    else rmSync(join(dir, name), { force: true });
+  }
+  return others;
+}
+
 /**
- * Notes this gate in `dir` while its tests run: { others (gates running tests now), done() }. Notes of gates that are gone are
- * removed. Never throws: a folder it cannot write only means it runs as if alone.
+ * Notes this gate in `dir` while its tests run: { others (gates running tests now), othersNow() (counted again: one that
+ * started meanwhile), done() }. Never throws: a folder it cannot write only means it runs as if alone.
  */
 export function noteRun(dir) {
   const mine = join(dir, `${process.pid}`);
   let others = 0;
   try {
     mkdirSync(dir, { recursive: true });
-    for (const name of readdirSync(dir)) {
-      const pid = Number(name);
-      if (!pid || pid === process.pid) continue;
-      if (alive(pid)) others++;
-      else rmSync(join(dir, name), { force: true });
-    }
+    others = othersIn(dir);
     writeFileSync(mine, '');
   } catch { /* runs as if alone */ }
-  return { others, done: () => { try { rmSync(mine, { force: true }); } catch { /* gone already */ } } };
+  const othersNow = () => { try { return othersIn(dir); } catch { return 0; } };
+  return { others, othersNow, done: () => { try { rmSync(mine, { force: true }); } catch { /* gone already */ } } };
 }
