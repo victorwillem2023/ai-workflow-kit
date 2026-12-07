@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.88.1**: **the test time budget is held against your own tests only.** `testSeconds` is compared with the time of the
+  project's own tests: after a kit update the kit's own tests run after them with their own time on the gate's tests line
+  ("the project's tests 78 s, the kit's 112 s"), and no longer count against the budget. A run while another session's gate ran
+  tests on the same computer says so ("test time: ... so it is not held against the budget") instead of giving advice. After
+  updating: nothing to do.
 - **4.88.0**: **you see the tests grow faster than the app, and a clean-up has one way to go.** `npm run health` shows the
   tests added over the last 30 days (new test files and tests, each per commit; a moved test file is no new one) and lists the
   test files that read the source as text. `npm run retro` says in one sentence when the test lines per line of code rose over
