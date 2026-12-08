@@ -17,3 +17,18 @@ function mainBranch() {
 /** The main branch's name, and its copy on origin. */
 export const MAIN = mainBranch();
 export const ORIGIN_MAIN = `origin/${MAIN}`;
+
+/**
+ * Where this change starts (`git(...args)` gives git's answer, null when it fails). On a branch: where it left main, the local
+ * one or GitHub's copy, whichever is newer, so neither finished work waiting on the local main for a push nor what others pushed
+ * since is counted as this change. On main itself: where it left GitHub's copy, so the change is what is not pushed yet.
+ * Each falls back to the other; null when neither is there.
+ */
+export function changeBase(git, { main = MAIN, origin = `origin/${main}` } = {}) {
+  const fromOrigin = git('merge-base', 'HEAD', origin);
+  if (git('rev-parse', '--abbrev-ref', 'HEAD') === main) return fromOrigin ?? git('merge-base', 'HEAD', main);
+  const fromMain = git('merge-base', 'HEAD', main);
+  if (!fromMain || !fromOrigin) return fromMain ?? fromOrigin;
+  // the newer one: the one the other comes before (git says so with no output, '' and not null)
+  return git('merge-base', '--is-ancestor', fromOrigin, fromMain) !== null ? fromMain : fromOrigin;
+}

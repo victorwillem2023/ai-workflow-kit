@@ -44,5 +44,6 @@ describe('a note that points at a card done already', () => {
     assert.doesNotMatch(stoppedLines(n, { now, done: [] })[0], /careful/);
     assert.deepEqual(staleCards('next: #590', [590, 1]), [590]);
     assert.deepEqual(staleCards('Shipped #607, next: #590', [607, 590]), [590], 'a comma before what comes next');
+    assert.deepEqual(staleCards('next: o/engine#5, then #6', [5, 6]), [6], 'a card in another repo is not this board\'s #5');
   });
 });

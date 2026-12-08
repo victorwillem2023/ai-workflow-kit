@@ -31,7 +31,8 @@ export function staleCards(text, done = []) {
   const s = String(text ?? '');
   // finished from the word until a ; or . or the word that starts what comes next ("Shipped #607, next: #590")
   const finished = /\b(shipped|done|finished|closed|merged|built)\b(?:(?!\b(?:next|then|after that|todo)\b)[^;.])*$/i;
-  const ahead = [...s.matchAll(/#(\d+)/g)].filter((m) => !finished.test(s.slice(Math.max(0, m.index - 60), m.index)));
+  // this board's cards only: "owner/repo#5" is a card in another repo (a moved one: board --move-to)
+  const ahead = [...s.matchAll(/(?<![\w.-]\/[\w.-]*)#(\d+)/g)].filter((m) => !finished.test(s.slice(Math.max(0, m.index - 60), m.index)));
   return [...new Set(ahead.map((m) => Number(m[1])))].filter((n) => done.includes(n));
 }
 

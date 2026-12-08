@@ -36,6 +36,18 @@ describe('the card graph', () => {
     assert.match(renderTree([card(9, 'y', 'Depends on: o/r#852')]), /#9 y \(waits on another repo: o\/r#852\)/);
     assert.deepEqual(waitingCards([card(9, 'y', 'Depends on: o/r#852')]).elsewhere, [{ number: 9, on: ['o/r#852'] }]);
   });
+  it('a card waiting on another repo is not offered until that card is closed there', () => {
+    const cards = [card(3, 'x', '', [], 'Done', 'closed'), { ...card(9, 'y', 'Depends on: #3, o/engine#6'), waitsElsewhere: ['o/engine#6'] }];
+    assert.deepEqual(rankCards(cards).map((c) => c.number), [], '#3 is done, o/engine#6 is not');
+    assert.deepEqual(waitingCards(cards).elsewhere, [{ number: 9, on: ['o/engine#6'] }]);
+    assert.deepEqual(freshlyUnlocked(cards, { now: Date.now() }).map((u) => u.card.number), [], 'not "unlocked" while it waits there');
+    const closedThere = [cards[0], { ...cards[1], waitsElsewhere: [] }];
+    assert.deepEqual(rankCards(closedThere).map((c) => c.number), [9], 'offered once it is closed there');
+    assert.deepEqual(rankCards([card(9, 'y', 'Depends on: o/engine#6')]).map((c) => c.number), [], 'not looked at: it waits');
+    const now = Date.parse('2026-12-08T12:00:00Z');
+    const later = [{ ...card(3, 'x', '', [], 'Done', 'closed'), closedAt: '2026-11-01T00:00:00Z' }, { ...card(9, 'y', 'Depends on: #3, o/engine#6'), waitsElsewhere: [], closedElsewhere: { 'o/engine#6': '2026-12-07T00:00:00Z' } }];
+    assert.deepEqual(freshlyUnlocked(later, { now }).map((u) => u.by), [['o/engine#6']], 'unlocked when the card there closes, long after its own');
+  });
   it('keeps the cards in other repos on the line when --depends adds or takes off one of this board\'s', () => {
     assert.equal(addDepends('Depends on: o/r#852', [2]), 'Depends on: #2, o/r#852');
     assert.equal(removeDepends('T.\n\nDepends on: #2, o/r#852\n', [2]), 'T.\n\nDepends on: o/r#852\n');

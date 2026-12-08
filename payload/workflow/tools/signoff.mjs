@@ -23,7 +23,7 @@ import { createInterface } from 'node:readline/promises';
 import { randomInt, createPublicKey } from 'node:crypto';
 import { matchesAny } from './lib/glob.mjs';
 import { CHECKLIST, SIGNERS, SIGNOFFS, deadPaths, fingerprint, makeKey, publicOf, parseSigners, sensitiveFiles, signerRow, signoffRow, signoffVerdict } from './lib/signoff.mjs';
-import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
+import { changeBase, MAIN } from './lib/branch.mjs';
 import { readConfig } from './lib/config.mjs';
 
 const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
@@ -48,7 +48,7 @@ if (args.includes('--show-key')) {
 function listOnly() {
   const paths = config.sensitive?.paths ?? [];
   if (!paths.length) { console.log('signoff: no sensitive.paths in workflow/config/security.json, so nothing needs a sign-off'); process.exit(0); }
-  const from = args.includes('--base') ? args[args.indexOf('--base') + 1] : git('merge-base', 'HEAD', ORIGIN_MAIN) ?? git('merge-base', 'HEAD', MAIN) ?? 'HEAD';
+  const from = args.includes('--base') ? args[args.indexOf('--base') + 1] : changeBase(git) ?? 'HEAD';
   const changed = [...(git('diff', '--name-only', from) ?? '').split('\n'), ...(git('ls-files', '--others', '--exclude-standard') ?? '').split('\n')].filter(Boolean);
   const all = [...(git('ls-files', '--cached', '--others', '--exclude-standard') ?? '').split('\n'), ...changed].filter(Boolean);
   const dead = deadPaths(paths, all, matchesAny);
@@ -118,7 +118,7 @@ await recordPublicKey();
 // who may sign is read where the gate reads it (lib/policy.mjs): the list on main (where the branch left it, and the local main
 // itself), and this folder's own copy. A session folder made before the signer went onto main has an older copy, and going by
 // that one alone refused a signer the gate would trust.
-const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : git('merge-base', 'HEAD', ORIGIN_MAIN) ?? git('merge-base', 'HEAD', MAIN) ?? 'HEAD';
+const base = args.includes('--base') ? args[args.indexOf('--base') + 1] : changeBase(git) ?? 'HEAD'; // where the gate starts too
 const onMain = [git('show', `${base}:${SIGNERS}`), git('show', `${MAIN}:${SIGNERS}`)].filter(Boolean).join('\n');
 const isSigner = (key) => [onMain, read(SIGNERS)].some((text) => parseSigners(text).some((s) => s.key === key));
 if (!isSigner(myKey())) stop(`your key is not in ${SIGNERS}, here or on ${MAIN}: a signer adds you with --add-signer (npm run signoff -- --show-key prints it)`);

@@ -22,11 +22,11 @@ export const BUILT = ['Waiting for your check'];
 
 /** For each open card, the open cards it waits for, split: `on` built ones it can start on top of, `waits` the ones not built yet. */
 function split(cards, built) {
-  const { waitsFor, unlocks, unlocked } = cardGraph(cards);
+  const { waitsFor, unlocks, unlocked, elsewhere } = cardGraph(cards);
   const column = new Map(cards.map((c) => [c.number, c.column]));
   const parts = new Map([...waitsFor].map(([n, deps]) => [n, {
     on: deps.filter((d) => built.includes(column.get(d))), waits: deps.filter((d) => !built.includes(column.get(d))) }]));
-  return { parts, unlocks, unlocked };
+  return { parts, unlocks, unlocked, elsewhere };
 }
 
 /** The word after "<group>: " on a card ("value: high" -> "high"). */
@@ -55,9 +55,9 @@ export function scoreCard(card, firstVersion, measured = null) {
  *  first-version cards, then by worth: a card's own value for its effort plus that of every card it unlocks (unlocking a card of
  *  little value is worth little; unlocking a valuable one is worth as much as doing it). Ties: Ready, then older. */
 export function rankCards(cards, { firstVersion, columns = STARTABLE, built = BUILT, measured = null } = {}) {
-  const { parts, unlocks, unlocked } = split(cards, built);
+  const { parts, unlocks, unlocked, elsewhere } = split(cards, built);
   const byNo = new Map(cards.map((c) => [c.number, c]));
-  return cards.filter((c) => c.state === 'open' && columns.includes(c.column) && !c.labels.includes(TO_SORT) && !(parts.get(c.number)?.waits ?? []).length)
+  return cards.filter((c) => c.state === 'open' && columns.includes(c.column) && !c.labels.includes(TO_SORT) && !(parts.get(c.number)?.waits ?? []).length && !elsewhere.has(c.number))
     .map((c) => {
       const s = scoreCard(c, firstVersion, measured);
       const u = unlocks.get(c.number) ?? 0;

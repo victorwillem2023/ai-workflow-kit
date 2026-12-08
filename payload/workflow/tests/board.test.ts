@@ -2,7 +2,7 @@
 // Every test uses a fake `gh` runner that answers from memory and records the argument lists; no network.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { missingLabels, createCard, moveCard, rateCard, commentCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, boardCache, BoardError } from '../../workflow/tools/lib/board.mjs';
+import { listCards, missingLabels, createCard, moveCard, rateCard, commentCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, boardCache, BoardError } from '../../workflow/tools/lib/board.mjs';
 import type { Board, GhResult } from '../../workflow/tools/lib/board.mjs';
 
 const COLUMNS = ['Backlog', 'Needs a board or decision', 'Ready', 'In progress', 'Waiting for your check', 'Done'];
@@ -372,5 +372,24 @@ describe('rating a card (--rate)', () => {
   it('refuses a word or group the config does not have, naming the ones it has', () => {
     assert.throws(() => rateCard(rated, fakeGh().run, 7, 'value', 'huge'), /value is one of: high, medium, low/);
     assert.throws(() => rateCard(rated, fakeGh().run, 7, 'colour', 'red'), /Rate value, effort or feasibility/);
+  });
+});
+
+describe('a card that waits on another repo', () => {
+  it('reads that card once and counts it as waiting until it is closed there (or cannot be read)', () => {
+    const seen: string[][] = [];
+    const run = (args: string[]): GhResult => {
+      seen.push(args);
+      if (args[0] === 'issue' && args[1] === 'list') return ok([
+        { number: 9, title: 'Guide line', state: 'OPEN', labels: [], projectItems: [], body: 'Depends on: #3, o/engine#6, o/engine#7' },
+        { number: 10, title: 'Also', state: 'OPEN', labels: [], projectItems: [], body: 'Depends on: o/engine#6, o/gone#2' },
+        { number: 11, title: 'Done', state: 'CLOSED', labels: [], projectItems: [], body: 'Depends on: o/engine#8' },
+      ]);
+      if (args[0] === 'issue' && args[1] === 'view') return args[2] === '7' ? ok({ state: 'CLOSED' }) : args[2] === '6' ? ok({ state: 'OPEN' }) : { status: 1, stdout: '', stderr: 'not found' };
+      return { status: 1, stdout: '', stderr: 'unknown' };
+    };
+    const cards = listCards(board, run);
+    assert.deepEqual(cards.map((c) => [c.number, (c as { waitsElsewhere?: string[] }).waitsElsewhere]), [[9, ['o/engine#6']], [10, ['o/engine#6', 'o/gone#2']], [11, undefined]], 'o/gone#2 cannot be read: it waits');
+    assert.equal(seen.filter((a) => a[1] === 'view').length, 3, 'each card in the other repo read once; a closed card here not at all');
   });
 });

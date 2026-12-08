@@ -100,13 +100,14 @@ export function renderTree(cards) {
 export const isDone = (c) => !c || c.state !== 'open' || c.column === 'Done';
 
 /** The graph of the open cards: { waitsFor: Map<n, [open deps]>, unlocks: Map<n, count>, unknown: Map<n, [missing #]>,
- *  elsewhere: Map<n, ["owner/repo#852"]> (cards in other repos: whether they are done is not read here), loops: [[n...]] }. */
+ *  elsewhere: Map<n, ["owner/repo#852"]> (cards in other repos it still waits for: open there, or not looked at), loops: [[n...]] }. */
 export function cardGraph(cards) {
   const byNo = new Map(cards.map((c) => [c.number, c]));
   const deps = new Map(cards.map((c) => [c.number, dependsOn(c.body).filter((d) => d !== c.number)]));
   const waitsFor = new Map(), unknown = new Map(), elsewhere = new Map();
   for (const c of cards.filter((x) => !isDone(x))) {
-    const away = dependsElsewhere(c.body);
+    // the ones still open there (the board looked: waitsElsewhere), else every one named: it waits until it is closed there
+    const away = c.waitsElsewhere ?? dependsElsewhere(c.body);
     if (away.length) elsewhere.set(c.number, away);
     const ds = deps.get(c.number);
     waitsFor.set(c.number, ds.filter((d) => byNo.has(d) && !isDone(byNo.get(d))));
@@ -159,8 +160,11 @@ export function freshlyUnlocked(cards, { days = 3, now = Date.now(), startable =
   for (const c of cards) {
     if (isDone(c) || !startable.includes(c.column)) continue;
     const ds = dependsOn(c.body).map((n) => byNo.get(n)).filter(Boolean);
-    if (!ds.length || !ds.every(isDone)) continue;
-    const by = ds.filter((d) => now - doneAt(d) <= days * 86_400_000).map((d) => d.number);
+    // a card in another repo counts once the board read it closed there (closedElsewhere), with when
+    const there = Object.entries(c.closedElsewhere ?? {});
+    if ((!ds.length && !there.length) || !ds.every(isDone) || (c.waitsElsewhere ?? dependsElsewhere(c.body)).length) continue;
+    const recent = (at) => now - (Date.parse(at ?? '') || 0) <= days * 86_400_000;
+    const by = [...ds.filter((d) => now - doneAt(d) <= days * 86_400_000).map((d) => d.number), ...there.filter(([, at]) => recent(at)).map(([r]) => r)];
     if (by.length) out.push({ card: c, by });
   }
   return out.sort((a, b) => a.card.number - b.card.number);

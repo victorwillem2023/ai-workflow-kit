@@ -55,7 +55,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
 import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
-import { dependsElsewhere, freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
+import { freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
 import { ghRun } from './lib/gh.mjs';
 import { moveCards } from './lib/cardmove.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
@@ -460,7 +460,7 @@ function anatomyPlans() {
  */
 function unlockedLines(all) {
   const shippedAt = Object.fromEntries(shippedRecords(root).flatMap((r) => r.cards.map((n) => [n, r.at])));
-  return freshlyUnlocked(all, { startable: STARTABLE, shippedAt }).map(({ card, by }) => `unlocked: #${by.join(', #')} ${by.length === 1 ? 'is' : 'are'} done, so #${card.number} ${card.title} can start${dependsElsewhere(card.body).length ? ` once ${dependsElsewhere(card.body).join(', ')} in the other repo is done` : ''}${card.labels.includes(TO_SORT) ? ` (still to sort: /work ${card.number} lets it in and starts it)` : ''}`);
+  return freshlyUnlocked(all, { startable: STARTABLE, shippedAt }).map(({ card, by }) => `unlocked: ${by.map((d) => (typeof d === 'number' ? `#${d}` : d)).join(', ')} ${by.length === 1 ? 'is' : 'are'} done, so #${card.number} ${card.title} can start${card.labels.includes(TO_SORT) ? ` (still to sort: /work ${card.number} lets it in and starts it)` : ''}`);
 }
 
 /** The stopping note (board --stopped "<text>") and, asked of git now, the finished features not pushed (lib/stopped.mjs). */
@@ -821,8 +821,8 @@ async function main() {
     // the graph first: cards that wait for an open card are not offered, but said, with what they wait for
     const { waiting: held, loops, elsewhere: away } = waitingCards(all, { columns: board.columns.filter((c) => STARTABLE.includes(c)) });
     if (held.length) console.log(`(waiting for other cards: ${held.map((c) => `#${c.number} for ${c.waitsFor.map((d) => `#${d}`).join(', ')}`).join('; ')}; the tree: npm run board -- --graph)`);
-    // a card in another repo is never read here (it may be done there): said, so the owner checks it before starting
-    if (away.length) console.log(`(waits on another repo: ${away.map((c) => `#${c.number} on ${c.on.join(', ')}`).join('; ')}; check those are done before starting)`);
+    // a card waiting on one in another repo that is still open there (lib/board.mjs reads it): not offered, said
+    if (away.length) console.log(`(waiting on another repo until it is closed there: ${away.map((c) => `#${c.number} for ${c.on.join(', ')}`).join('; ')})`);
     for (const l of loops) console.log(`(LOOP: ${l.map((x) => `#${x}`).join(' -> ')} -> #${l[0]} wait for each other, so none can start)`);
     const noEdges = all.filter((c) => c.state === 'open' && c.column).every((c) => !c.body);
     if (noEdges && ranked.length > 1) console.log('(no card says what it depends on: a card that needs another first gets "Depends on: #n" (npm run board -- --depends <n> <m>), or the order can start one too early)');
@@ -948,7 +948,14 @@ async function main() {
     for (const c of r.cards) console.log(`${go ? `moved: #${c.number} -> ${to}#${c.to}` : `to move: #${c.number}`} ${c.title} (${c.column}${c.was && c.was !== c.column ? `: that board has no ${c.was}` : ''})`);
     for (const s of r.skipped) console.log(`left: #${s.number}, ${s.why}`);
     if (!go) console.log(r.cards.length ? `board: ${r.cards.length} card${r.cards.length === 1 ? '' : 's'} to ${to}'s board ${r.board}, each in the column of the same name; the "Depends on" lines on both boards are rewritten, the old cards closed with where they went and taken off this board. On the owner's yes: the same command with --go` : 'board: nothing to move');
-    else console.log(`board: ${r.cards.length} moved; links rewritten on ${r.relinked.length} card${r.relinked.length === 1 ? '' : 's'}${r.relinked.length ? ` (${r.relinked.join(', ')})` : ''}; their comments stay on the old cards`);
+    // the stopping note names a card by its number: a moved one by where it is now
+    const noteFile = commonFile(STOPPED_FILE);
+    const note = readJson(noteFile);
+    if (go && note?.text) {
+      const text = r.cards.reduce((t, c) => t.replace(new RegExp(`(?<![\\w/.-])#${c.number}(?!\\d)`, 'g'), `${to}#${c.to}`), note.text);
+      if (text !== note.text) writeFileSync(noteFile, JSON.stringify({ ...note, text }, null, 2) + '\n');
+    }
+    if (go) console.log(`board: ${r.cards.length} moved; links rewritten on ${r.relinked.length} card${r.relinked.length === 1 ? '' : 's'}${r.relinked.length ? ` (${r.relinked.join(', ')})` : ''}; their comments stay on the old cards`);
   } else if (argv.includes('--close')) {
     const number = cardNumber(value('--close'));
     closeCard(board, run, number, argv[argv.indexOf('--close') + 2]);

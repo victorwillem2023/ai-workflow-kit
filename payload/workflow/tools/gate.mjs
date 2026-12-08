@@ -14,7 +14,7 @@
 //   (the gate also fails when docs/MAP.md is out of date: run npm run map; when an OpenCode command is missing or stale: npm run harness;
 //   or when a doc names a missing file or npm script)
 //   --advice      only print the advice lines (security-review, hostile-input test, SQL built from a value, a route with no refusal test, a missing push guard) (a full run prints them at the end; they never fail the gate)
-//   --base <ref>  compare with this commit instead of the merge-base with origin/main
+//   --base <ref>  compare with this commit instead of where the branch left main (lib/branch.mjs changeBase)
 //   --only <files> one builder of several: the type errors in these files only, and the tests that reach them (lib/only.mjs)
 //   --ship        what /ship runs (the phase says how much); a pass is recorded, and a second --ship on the same files stops at once
 // Project settings live in workflow/config/; nothing here knows about the project.
@@ -53,7 +53,7 @@ import { nodeOutOfStep, tofuUnpinned, unpinnedTools } from './lib/versions.mjs';
 import { namingProblems } from './lib/naming.mjs';
 import { policySteps, dataAdvice } from './lib/policy.mjs';
 import { dueChecks, missingPartners } from './lib/checks.mjs';
-import { secretsIn, envFiles } from './lib/secrets.mjs'; import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
+import { secretsIn, envFiles } from './lib/secrets.mjs'; import { changeBase, MAIN } from './lib/branch.mjs';
 import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels } from './lib/levels.mjs';
 import { appsOf, onPhone, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
 import { configFrom, isConfigFile, readConfig } from './lib/config.mjs';
@@ -90,7 +90,8 @@ if (shipTree && !flag('--fresh') && shipPassOf('.') === shipTree && shipPassAdvi
   console.log('gate:ship passed on exactly these files already: not run again (a change, or --fresh, runs it)');
   process.exit(0);
 }
-const base = baseArg ?? gitOk('merge-base', 'HEAD', ORIGIN_MAIN) ?? gitOk('merge-base', 'HEAD', MAIN) ?? (gitOk('rev-parse', '--verify', 'HEAD') ? 'HEAD' : '4b825dc642cb6eb9a060e54bf8d69288fbee4904');
+// a session folder from where it left the local main, main itself from where it left GitHub's copy (lib/branch.mjs changeBase)
+const base = baseArg ?? changeBase(gitOk) ?? (gitOk('rev-parse', '--verify', 'HEAD') ? 'HEAD' : '4b825dc642cb6eb9a060e54bf8d69288fbee4904');
 // the plain gate on exactly the files, base, flags and .env it passed on before tells nothing new either; nor after gate:ship passed
 // on those files (it runs more). Said, and not run again: a session ran it six times, the same files four of them
 const quickKey = !flag('--ship') && !process.env.CI ? (() => {

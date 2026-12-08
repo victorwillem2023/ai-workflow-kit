@@ -274,14 +274,38 @@ export function searchCards(board, run, words) {
 /** Every card (open and closed, at most 1000): number, title, state (lower case), labels, column, and when it was made and last
  *  changed, for the worksheet, the ranking and the triage. `wholeText`: the card's whole text (the stage check reads it). */
 export function listCards(board, run, { wholeText = false } = {}) {
-  return ghJson(run, 'reading the cards', ['issue', 'list', '--repo', board.repo, '--state', 'all', '--limit', '1000',
+  return withElsewhere(run, ghJson(run, 'reading the cards', ['issue', 'list', '--repo', board.repo, '--state', 'all', '--limit', '1000',
     '--json', 'number,title,state,labels,projectItems,createdAt,updatedAt,closedAt,body'])
     .map((c) => ({ number: c.number, title: c.title, state: String(c.state).toLowerCase(), labels: (c.labels ?? []).map((l) => l.name),
       column: (c.projectItems ?? []).find((p) => p.status?.name)?.status.name ?? null, createdAt: c.createdAt ?? null, updatedAt: c.updatedAt ?? null, closedAt: c.closedAt ?? null,
       // otherwise only the "Depends on: #n" lines are kept from the text (lib/cardgraph.mjs), not the whole body
       // (and its "Touches" line: what it changes, for today's plan, lib/today.mjs; and its "Sized up for its area" line, for the ranking)
       // (a card that names this repo in a dependency, "owner/repo#852", means its own board's #852: ownRefs)
-      body: wholeText ? (ownRefs(c.body, board.repo) ?? '') : [dependsOnLines(ownRefs(c.body, board.repo)), /^\W*touches\W*[:.].*$/im.exec(String(c.body ?? ''))?.[0] ?? '', /^\W*sized (?:up|down) for its area\b.*$/im.exec(String(c.body ?? ''))?.[0] ?? ''].filter(Boolean).join('\n') }));
+      body: wholeText ? (ownRefs(c.body, board.repo) ?? '') : [dependsOnLines(ownRefs(c.body, board.repo)), /^\W*touches\W*[:.].*$/im.exec(String(c.body ?? ''))?.[0] ?? '', /^\W*sized (?:up|down) for its area\b.*$/im.exec(String(c.body ?? ''))?.[0] ?? ''].filter(Boolean).join('\n') })));
+}
+
+/**
+ * Each open card's dependencies on cards in other repos that are still open there (`waitsElsewhere`: "owner/repo#6") and when
+ * the others closed (`closedElsewhere`: { "owner/repo#5": closedAt }): such a
+ * card waits until that one is closed, as it would for one of its own (lib/cardgraph.mjs). One look per card named; one
+ * that cannot be read (no access, gone) counts as open, said in `why`.
+ */
+function withElsewhere(run, cards) {
+  const state = new Map();
+  for (const c of cards.filter((x) => x.state === 'open')) {
+    const refs = dependsElsewhere(c.body);
+    if (!refs.length) continue;
+    for (const ref of refs) if (!state.has(ref)) {
+      const [repo, n] = ref.split('#');
+      let s = { state: 'unknown', closedAt: null };
+      try { const v = JSON.parse(gh(run, `reading ${ref}`, ['issue', 'view', n, '--repo', repo, '--json', 'state,closedAt'])); s = { state: String(v.state).toLowerCase(), closedAt: v.closedAt ?? null }; } catch { /* unread: waits */ }
+      state.set(ref, s);
+    }
+    c.waitsElsewhere = refs.filter((r) => state.get(r).state !== 'closed');
+    // when each closed there, so --next can say the card is unlocked once the last of them is
+    c.closedElsewhere = Object.fromEntries(refs.filter((r) => state.get(r).state === 'closed').map((r) => [r, state.get(r).closedAt]));
+  }
+  return cards;
 }
 
 /** Closes card #number with the reason as its last comment (a duplicate, out of date, won't do: the owner said so). */
