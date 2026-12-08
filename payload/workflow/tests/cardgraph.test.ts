@@ -1,7 +1,7 @@
 // Which cards need which (lib/cardgraph.mjs) and the order it gives (lib/rank.mjs): the graph first, then value for the effort.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDepends, cardGraph, dependsElsewhere, dependsOn, freshlyUnlocked, ownRefs, ownRefsOnLines, removeDepends, renderTree } from '../../workflow/tools/lib/cardgraph.mjs';
+import { addDepends, cardGraph, dependsElsewhere, dependsOn, freshlyUnlocked, needsLine, ownRefs, ownRefsOnLines, removeDepends, renderTree } from '../../workflow/tools/lib/cardgraph.mjs';
 import { rankCards, topTie, waitingCards } from '../../workflow/tools/lib/rank.mjs';
 
 const card = (number: number, title: string, deps = '', labels: string[] = [], column = 'Backlog', state = 'open') =>
@@ -17,6 +17,12 @@ const board = [
 ];
 
 describe('the card graph', () => {
+  it('says under a card what it still needs first, so /work reads no tree', () => {
+    assert.equal(needsLine([]), null, 'no line for a card that depends on nothing');
+    assert.equal(needsLine([card(1, 'Rules', '', [], 'In progress'), card(3, 'Store', '', [], 'Done')]), 'needs first: #1 Rules (In progress)');
+    assert.equal(needsLine([card(3, 'Store', '', [], 'Backlog', 'closed')]), 'needs first: nothing open (#3 done)');
+    assert.equal(needsLine([card(3, 'Store'), { number: 9999, missing: true }], ['acme/api#852']), 'needs first: #3 Store (Backlog); #9999 (could not be read); acme/api#852 (another repo: look there)', 'a card that cannot be read, or lives elsewhere, is said');
+  });
   it('reads the dependency lines, in the ways people write them', () => {
     assert.deepEqual(dependsOn('Some text.\n\nDepends on: #3, #1\n- After: #7\n**Blocked by:** #9 and #9'), [1, 3, 7, 9]);
     assert.deepEqual(dependsOn('This card is about #4 and nothing else.'), [], 'a number in the text is not a dependency');

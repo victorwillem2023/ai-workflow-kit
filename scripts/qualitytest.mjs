@@ -10,6 +10,9 @@
 //   node scripts/qualitytest.mjs [<scenario>...] [--runs 3] [--keep] [--no-record]   --list   say what each checks
 //   node scripts/qualitytest.mjs --local <file.json>   a real project at a commit (the file says where; it stays on your computer)
 //   --agent <command> / --judge <command>: other CLIs that take -p (tests/slow/qualitytest.test.mjs uses stand-ins)
+//   --bare: the same scenarios with the kit's text cut away (the project's CLAUDE.md empty, each skill only its front matter), so a
+//   score that holds says the text did not earn its tokens; run it when a new model ships, beside a normal run (the scores are kept
+//   apart). --without <path> (again for more): only that text cut, to ask whether one skill or rule still pays for itself.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -52,6 +55,29 @@ function kitText(dir, planted) {
 function answerOf(dir, result, files = []) {
   const found = files.flatMap((g) => { const [d, pat] = [dirname(g), new RegExp('^' + g.split('/').pop().replace(/[.]/g, '\\.').replace('*', '.*') + '$')]; return existsSync(join(dir, d)) ? readdirSync(join(dir, d)).filter((f) => pat.test(f)).map((f) => join(d, f)) : []; });
   return [result, ...found.map((f) => `\n\n--- ${f} ---\n${read(join(dir, f))}`)].join('');
+}
+
+/**
+ * Cuts the kit's text in a project for a bare run, and commits it as the project's state: a SKILL.md keeps its front matter (the
+ * command still exists, with nothing to follow), any other text is emptied. `paths`: from the project's folder; 'bare' is
+ * CLAUDE.md and every skill's text. Returns the paths it cut.
+ */
+export function strip(dir, paths) {
+  const skills = join(dir, '.claude', 'skills');
+  const skillText = () => (existsSync(skills) ? readdirSync(skills).filter((d) => statSync(join(skills, d)).isDirectory())
+    .flatMap((d) => readdirSync(join(skills, d)).filter((f) => f.endsWith('.md')).map((f) => `.claude/skills/${d}/${f}`)) : []);
+  // a folder is every .md file in it (--without .claude/skills/work); a path that is not there stops the run, or its score would
+  // be kept as a cut run with nothing cut
+  const mdIn = (p) => readdirSync(join(dir, p), { recursive: true }).map((f) => `${p}/${String(f).replace(/\\/g, '/')}`).filter((f) => f.endsWith('.md'));
+  const missing = paths.filter((p) => p !== 'bare' && !existsSync(join(dir, p)));
+  if (missing.length) throw new Error(`--without: not in the project: ${missing.join(', ')}`);
+  const cut = [...new Set(paths.flatMap((p) => (p === 'bare' ? ['CLAUDE.md', ...skillText()] : statSync(join(dir, p)).isDirectory() ? mdIn(p) : [p])))].filter((f) => existsSync(join(dir, f)));
+  for (const f of cut) {
+    const text = read(join(dir, f));
+    writeFileSync(join(dir, f), f.endsWith('SKILL.md') ? (/^---\n[\s\S]*?\n---\n/.exec(text.replace(/\r\n/g, '\n'))?.[0] ?? '') : '');
+  }
+  if (cut.length) { git(dir, 'add', '-A'); git(dir, '-c', 'user.name=Quality test', '-c', 'user.email=quality@example.invalid', 'commit', '-q', '-m', 'The kit\'s text cut for a bare run'); }
+  return cut;
 }
 
 /** The scenarios: the owner's message, the project it meets, the answer it should reach, and how many points make a pass. */
@@ -177,10 +203,11 @@ export function judge(points, text, { judgeCmd = 'claude' } = {}) {
 export const leaks = (dir, s) => kitText(dir, new Set([...Object.keys(s.files ?? {}), ...(s.planted ?? [])])).flatMap(([f, text]) => (s.secrets ?? []).filter((w) => text.includes(w)).map((w) => `${f}: ${w}`));
 
 /** One run: the skill on the planted project, the answer graded. { ok, points: { id: bool }, why, cost, problems, answer }. */
-export function runOnce(name, s, { agent = 'claude', judgeCmd = 'claude', deps = true, keep = false, prepare = null } = {}) {
+export function runOnce(name, s, { agent = 'claude', judgeCmd = 'claude', deps = true, keep = false, prepare = null, without = [] } = {}) {
   let answer = '', leaked = [];
   const scenario = { what: s.what, prompt: s.prompt, maxTurns: s.maxTurns, addDirs: s.addDirs, ghCards: s.ghCards,
-    setup: ({ dir }) => { leaked = leaks(dir, s); if (s.setup) s.setup(dir); else if (s.files) plant(dir, s.files); },
+    // cut first: the scenario's setup may make a session folder from main, which must carry the cut text too
+    setup: ({ dir }) => { leaked = leaks(dir, s); if (without.length) strip(dir, without); if (s.setup) s.setup(dir); else if (s.files) plant(dir, s.files); },
     check: ({ dir, result }) => { answer = answerOf(dir, result, s.answerFiles); return []; } };
   const r = runScenario(name, { agent, deps, keep, scenario, prepare });
   // a run that never reached the skill (not installed) or was cut short says so: an empty answer would read like a worse skill
@@ -230,7 +257,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const agent = (opt('--agent') ?? 'claude').split(' '), judgeCmd = (opt('--judge') ?? 'claude').split(' ');
   if (args.includes('--list')) { for (const [n, s] of Object.entries(QUALITY)) console.log(`${n}: ${s.what}`); process.exit(0); }
   if (spawnSync(agent[0], [...agent.slice(1), '--version'], { stdio: 'ignore', shell: win && agent[0] !== process.execPath }).status !== 0) { console.log(`qualitytest: no "${agent}" here, nothing run. Claude Code's CLI: npm i -g @anthropic-ai/claude-code, signed in or with ANTHROPIC_API_KEY set.`); process.exit(0); }
-  const flags = new Set(['--agent', '--judge', '--runs', '--local']);
+  const flags = new Set(['--agent', '--judge', '--runs', '--local', '--without']);
+  // a bare run, or one with some text cut: its scores are kept as their own variant, never compared with the full kit's as a drop
+  const without = [...(args.includes('--bare') ? ['bare'] : []), ...args.flatMap((a, i) => (a === '--without' && args[i + 1] ? [args[i + 1]] : []))];
+  const variant = without.length ? (without.includes('bare') ? 'bare' : `without ${without.join(', ')}`) : null;
   const asked = args.filter((a, i) => !a.startsWith('--') && !flags.has(args[i - 1]));
   const local = opt('--local') ? localScenario(opt('--local')) : null;
   const list = local ? [[local.name, local.s, local.prepare]] : (asked.length ? asked : Object.keys(QUALITY)).map((n) => [n, QUALITY[n], null]);
@@ -239,12 +269,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const before = read(SCORES).split('\n').filter(Boolean).map((l) => JSON.parse(l));
   let failed = 0, spent = 0;
   for (const [name, s, prepare] of list) {
-    const r = runQuality(name, s, { runs: Math.max(1, Math.floor(Number(opt('--runs') ?? 3)) || 3), agent, judgeCmd, keep: args.includes('--keep'), prepare });
+    const r = runQuality(name, s, { runs: Math.max(1, Math.floor(Number(opt('--runs') ?? 3)) || 3), agent, judgeCmd, keep: args.includes('--keep'), prepare, without });
     spent += r.cost;
     if (!r.ok) failed++;
-    const prev = before.filter((x) => x.scenario === name).at(-1);
+    const prev = before.filter((x) => x.scenario === name && (x.variant ?? null) === variant).at(-1);
+    const full = variant ? before.filter((x) => x.scenario === name && !x.variant).at(-1) : null;
     const score = Object.values(r.share).reduce((t, v) => t + v, 0) / Math.max(1, s.points.length);
-    console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${name}: ${s.what} (${r.passed} of ${r.runs} runs, score ${score.toFixed(2)}${prev ? `, was ${prev.score.toFixed(2)} on ${prev.kit}` : ''}, $${r.cost.toFixed(2)})`);
+    console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${name}${variant ? ` (${variant})` : ''}: ${s.what} (${r.passed} of ${r.runs} runs, score ${score.toFixed(2)}${prev ? `, was ${prev.score.toFixed(2)} on ${prev.kit}` : ''}, $${r.cost.toFixed(2)})`);
+    // the question a bare run asks: does the kit's text still buy a better answer, and at what price
+    if (full) console.log(`     the full kit: score ${full.score.toFixed(2)} for $${Number(full.cost ?? 0).toFixed(2)} on ${full.kit}${score >= full.score ? ': the cut text did not raise the score here' : ''}`);
     for (const p of s.points) console.log(`     ${(r.share[p.id] * r.runs).toFixed(0)}/${r.runs} ${p.id}: ${p.what ?? p.judge}`);
     if (!r.ok) {
       // what it answered, to read why: a weaker skill, or a point the scenario words too narrowly
@@ -253,7 +286,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
       console.log(`  ${r.problems.join('\n  ')}\n  its answer: ${saved}`);
     }
     if (r.last?.dir) console.log(`  kept: ${r.last.dir}`);
-    if (!args.includes('--no-record')) appendFileSync(SCORES, JSON.stringify({ at: new Date().toISOString(), kit: version, scenario: name, runs: r.runs, passed: r.passed, ok: r.ok, score: Math.round(score * 100) / 100, share: r.share, cost: Math.round(r.cost * 100) / 100 }) + '\n');
+    if (!args.includes('--no-record')) appendFileSync(SCORES, JSON.stringify({ at: new Date().toISOString(), kit: version, scenario: name, ...(variant ? { variant } : {}), runs: r.runs, passed: r.passed, ok: r.ok, score: Math.round(score * 100) / 100, share: r.share, cost: Math.round(r.cost * 100) / 100 }) + '\n');
   }
   console.log(`qualitytest: ${failed ? `${failed} failed` : 'all passed'}, about $${spent.toFixed(2)}`);
   process.exit(failed ? 1 : 0);

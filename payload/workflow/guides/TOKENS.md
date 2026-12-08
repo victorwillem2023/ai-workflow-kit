@@ -61,3 +61,4 @@ an answer count far above the card's size, is where the next rule here comes fro
 
 **Did a kit update make things cost more?** `npm run cost -- --by-kit` compares one use of each command across the kit
 versions the project has had, and `npm run shipped` does it per card; both need three uses under each of two versions.
+`npm run cost -- --unused` names the skills and npm scripts nothing used in two weeks: text carried for nothing.

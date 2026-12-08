@@ -42,7 +42,7 @@
     "payload/.claude/skills/spike/SKILL.md": 3025,
     "payload/.claude/skills/sweep/SKILL.md": 4750,
     "payload/.claude/skills/tidy/SKILL.md": 9354,
-    "payload/.claude/skills/work/SKILL.md": 14796,
+    "payload/.claude/skills/work/SKILL.md": 14650,
     "payload/.claude/skills/work/together.md": 3920,
     "payload/workflow/guides/A2A.md": 1248,
     "payload/workflow/guides/AI-AGENTS.md": 7318,
@@ -66,7 +66,7 @@
     "payload/workflow/guides/WORDS.md": 4383,
     "payload/workflow/guides/WORKFLOW.md": 15345,
     "payload/workflow/tools/README.md": 87144,
-    "starter/CLAUDE.md": 16081,
+    "starter/CLAUDE.md": 16001,
     "starter/src/core/CLAUDE.md": 625
   },
   "reasons": {

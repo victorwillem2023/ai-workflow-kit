@@ -2,11 +2,12 @@
 // judge (tests/slow/fake-quality-agent.mjs, fake-judge.mjs): free and in seconds, so a real run's score can be trusted.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { judge, leaks, QUALITY, runQuality } from '../../scripts/qualitytest.mjs';
+import { judge, leaks, QUALITY, runQuality, strip } from '../../scripts/qualitytest.mjs';
 
 const node = (f) => [process.execPath, fileURLToPath(new URL(f, import.meta.url))];
 const agent = node('./fake-quality-agent.mjs'), judgeCmd = node('./fake-judge.mjs');
@@ -60,6 +61,26 @@ describe('the quality scenarios', () => {
       writeFileSync(join(dir, '.claude/skills/x/SKILL.md'), 'look for BACK_OFF');
       writeFileSync(join(dir, 'src/plan/summit-trip.ts'), 'const BACK_OFF = [];');
       assert.deepEqual(leaks(dir, QUALITY['anatomy-spread-kind']).map((l) => l.replace(/\\/g, '/')), ['.claude/skills/x/SKILL.md: BACK_OFF']);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  });
+  it('a bare run cuts the kit\'s text and keeps each command: CLAUDE.md empty, a skill only its front matter, a file it names alone', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'kit-quality-bare-'));
+    const at = (f) => readFileSync(join(dir, f), 'utf8');
+    try {
+      execFileSync('git', ['init', '-q'], { cwd: dir });
+      mkdirSync(join(dir, '.claude/skills/work'), { recursive: true });
+      writeFileSync(join(dir, 'CLAUDE.md'), '# Rules\nRead before editing.\n');
+      writeFileSync(join(dir, '.claude/skills/work/SKILL.md'), '---\nname: work\ndescription: Work a card.\n---\n\n# /work\nStep 1.\n');
+      writeFileSync(join(dir, '.claude/skills/work/together.md'), 'The rules for grouping.\n');
+      assert.deepEqual(strip(dir, ['.claude/skills/work/together.md']), ['.claude/skills/work/together.md']);
+      assert.equal(at('.claude/skills/work/together.md'), '');
+      assert.match(at('CLAUDE.md'), /Read before editing/, 'only the file named');
+      assert.throws(() => strip(dir, ['no/such.md']), /not in the project: no\/such\.md/, 'nothing cut is never kept as a cut run');
+      assert.deepEqual(strip(dir, ['.claude/skills/work']).sort(), ['.claude/skills/work/SKILL.md', '.claude/skills/work/together.md'], 'a folder is its .md files');
+      assert.deepEqual(strip(dir, ['bare']).sort(), ['.claude/skills/work/SKILL.md', '.claude/skills/work/together.md', 'CLAUDE.md']);
+      assert.equal(at('CLAUDE.md'), '');
+      assert.equal(at('.claude/skills/work/SKILL.md'), '---\nname: work\ndescription: Work a card.\n---\n', 'the command is still there');
+      assert.equal(execFileSync('git', ['status', '--porcelain'], { cwd: dir, encoding: 'utf8' }), '', 'committed as the project\'s state');
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   it('the judge sees only the checklist and the answer, and says which point each verdict is for', () => {

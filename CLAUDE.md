@@ -18,6 +18,9 @@ This file is never installed (a project's `CLAUDE.md` comes from `starter/CLAUDE
 - **A change to `/anatomy`, `/review` or `/spec`**: `npm run test:quality -- <scenario>` (`scripts/qualitytest.mjs`, costs tokens;
   `--list` names them) grades what the skill answers on a planted project; a score below the "was" it prints (that scenario's last run in
   `scripts/quality-scores.jsonl`) is a finding. Before a release, run every scenario once.
+- **When a new Claude model ships, or every six months**: `npm run test:quality -- --bare` (CLAUDE.md and the skills cut to their
+  front matter) beside a normal run. Where the bare score holds, the text no longer buys a better answer: cut it, then check the
+  cut with `--without <file>`. With it, `npm run cost -- --unused` on a project names what is carried and never used.
 
 ## A release
 `npm run typecheck` is clean first: a release that fails it breaks every project's gate after the update. Two commits: the change ("What changed for the person using the kit", then why), then "Kit X.Y.Z: ..." with `CHANGELOG.md`,

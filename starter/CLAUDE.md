@@ -33,11 +33,10 @@ The owner wants to understand and steer the project, not just receive features. 
   after: `workflow/guides/TESTING.md`, *Measuring before and after*.
 - **Settle what you can yourself**: an open point a test, a run or the code can answer is answered before you report (say what
   it showed). One left for the owner comes with the step ready and how sure you are ("the cause is shown: shall I apply the fix?").
-- After a change, report in plain language: what changed, what the test checks, then only what needs the owner: a decision as
-  a question with your recommendation, work outside the card as a proposed card. Work inside the card is finished first; what
-  is decided or changes nothing is not written. Never a bare "not sure".
-- **Talk to the owner in plain words.** What it means for the person using the app before how it works; a technical word gets a
-  few words of explanation the first time ("the gate, the checks that run before a commit"). Short sentences.
+- After a change, report as *Writing style* says: what changed, what the test checks, then only what needs the owner (a decision
+  with your recommendation, work outside the card as a proposed card). Work inside the card is finished first.
+- **Fewer turns**: commands that do not depend on each other go in one call (`a; b`), and many like edits in one script: each
+  call is a turn that re-reads the whole chat.
 <!-- /kit:how-we-work -->
 
 ## Commands
@@ -143,7 +142,8 @@ style rules, the feedback rounds and the done checklist.
 
 <!-- kit:writing-style -->
 ## Writing style
-- Text the user sees (UI, warnings, names) is short, plain English, and built from measured facts; no jargon.
+- Text the user sees (UI, warnings, names) is short, plain English, and built from measured facts; no jargon. To the owner too:
+  what it means for the person using the app before how it works, a technical word explained the first time.
 - **To the owner**, a suggestion or a question says in plain words what will happen, what they get and how long; a skill or
   command name comes after it in brackets at most ("Look back on the week, 10 minutes (/retro)"), never as the message.
 - **What the owner reads** (a plan, a finding, a report) is clear before they have to ask "so what do you suggest?": it
@@ -158,7 +158,6 @@ style rules, the feedback rounds and the done checklist.
   A file, folder or setting is said by its name in `workflow/names.json` (`npm run names -- --say <paths>`), its path only on "details".
 - **A shape is a picture**, not a list (parts, steps, a path): a Mermaid flowchart in the doc, drawn by GitHub;
   one idea, at most 12 boxes, a few plain words a box (the gate's docs check counts them).
-- Commit messages: a subject that says what changed for the user ("Area: what changed, and what else"), then the why.
 - **One feature, one session, one commit; the owner says when it is done.** Commit and `--finish` only on "finish it" /
   "commit and push"; push only when the owner says. A hook holds this (`workflow/scripts/stop-points.mjs`): a commit or push it refuses
   is a reason to stop and ask, never to find another way. How strict the gate is (`workflow/levels.json`) is the owner's: propose a

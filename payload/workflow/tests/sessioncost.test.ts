@@ -2,7 +2,7 @@
 // only from prices the project wrote down.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { answerUse, costLines, money, onePerAnswer, sumUse } from '../../workflow/tools/lib/sessioncost.mjs';
+import { answerUse, cacheShare, costLines, money, onePerAnswer, sumUse, unusedLines, usedIn } from '../../workflow/tools/lib/sessioncost.mjs';
 
 const line = (o: Record<string, unknown>) => ({ type: 'assistant', timestamp: '2026-11-16T10:00:00Z', sessionId: 's1', message: { model: 'opus', usage: { input_tokens: 10, output_tokens: 100, cache_creation_input_tokens: 1000, cache_read_input_tokens: 10000 } }, ...o });
 
@@ -35,6 +35,8 @@ describe('what the AI sessions used', () => {
     const lines = costLines(sumUse([answerUse(line({}))].filter((a) => a !== null)), { prices: { opus: { input: 1, output: 1, cacheRead: 1 } }, checked: '2026-11' });
     assert.match(lines[0], /about 0\.01 \(prices checked 2026-11\)/);
     assert.match(costLines(sumUse([]))[0], /No AI answers recorded/);
+    assert.equal(cacheShare({ input: 0, cacheWrite: 1000, cacheRead: 9000 }), '90% of the input read from the cache');
+    assert.match(costLines(sumUse([answerUse(line({}))].filter((a) => a !== null)))[0], /1 answers, 91% of the input read from the cache/);
   });
   it('compares what one use of a command took across kit versions, once each has enough uses', async () => {
     const { useByKit, kitLines } = await import('../../workflow/tools/lib/sessioncost.mjs');
@@ -55,5 +57,20 @@ describe('what the AI sessions used', () => {
     // the same answer on several lines counts once in a use
     const twice = [...['p', 'q', 'r'].flatMap((s) => [{ ...use('ship', s, '2026-10-05T10:00:00Z', 100), id: s }, { ...use('ship', s, '2026-10-05T10:00:01Z', 100), id: s }]), ...['t', 'u', 'v'].map((s) => use('ship', s, '2026-11-05T10:00:00Z', 100))];
     assert.deepEqual(useByKit(twice, periods)[0].rows.map((r) => r.median), [100, 100]);
+  });
+  it('names the skills and npm scripts nothing used: typed, loaded or run by an agent', () => {
+    const lines = [
+      { type: 'user', message: { content: '<command-name>/work</command-name><command-args>12</command-args>' } },
+      { type: 'assistant', attributionSkill: 'spec', message: { content: [{ type: 'tool_use', name: 'Bash', input: { command: 'npm run board -- --show 12; npm run -s gate && npm test' } }, { type: 'tool_use', name: 'Skill', input: { skill: 'review' } }] } },
+      { type: 'user', message: { content: [{ type: 'tool_result', content: 'npm run retro' }] } },
+    ];
+    const used = { skills: new Set<string>(), scripts: new Set<string>() };
+    for (const l of lines) { const u = usedIn(l); u.skills.forEach((x: string) => used.skills.add(x)); u.scripts.forEach((x: string) => used.scripts.add(x)); }
+    assert.deepEqual([...used.skills].sort(), ['review', 'spec', 'work']);
+    assert.deepEqual([...used.scripts].sort(), ['board', 'gate', 'test'], 'a command in a tool\'s output was not run');
+    const out = unusedLines({ skills: ['work', 'spec', 'review', 'market', 'launch'], scripts: ['board', 'gate', 'retro'], used, days: 14 });
+    assert.equal(out[1], '  skills: /launch, /market');
+    assert.equal(out[2], '  npm scripts: retro');
+    assert.equal(unusedLines({ skills: ['work'], scripts: [], used, days: 14 }).length, 3, 'no advice when everything was used');
   });
 });

@@ -340,9 +340,9 @@ export function tookLines(all, { since = null, min = 5 } = {}) {
 }
 
 /**
- * The five numbers the kit's changes are judged by, the last `days` (14) against the `days` before: rounds per card, the share
- * of ships that are bugs, cards opened against closed (`cards`: the board's, with createdAt and closedAt; left out without), tokens
- * per card by effort, and "came back". A number that moved by a fifth or more ends in "(moved)": /retro passes on only those.
+ * The numbers the kit's changes are judged by, the last `days` (14) against the `days` before: tokens per card by effort and the
+ * cache's share of the input first, then rounds per card, the share of ships that are bugs, cards opened against closed (`cards`:
+ * the board's, with createdAt and closedAt; left out without), and "came back". A number that moved by a fifth or more ends in "(moved)": /retro passes on only those.
  */
 export function trendLines(records, { now = new Date(), cards = null, days = 14 } = {}) {
   const t = now.getTime();
@@ -357,6 +357,17 @@ export function trendLines(records, { now = new Date(), cards = null, days = 14 
   const one = (n) => String(Math.round(n * 10) / 10);
   const pct = (n) => `${Math.round(n * 100)}%`;
   const out = [`The last ${days} days against the ${days} before (${ships[0].length} ships, was ${ships[1].length}):`];
+  // what a card costs comes first: the number a kit change is judged by. New tokens (fresh input, cache writes, output) where the
+  // record has its parts, else all of them; the cache's share says whether the text the chats re-read stays the same turn to turn
+  for (const e of [...EFFORTS, 'none']) {
+    const of = (s) => s.filter((r) => (r.effort ?? 'none') === e && r.measure === 'chats' && r.tokens);
+    // both spans counted the same way: new tokens only when every record of them has its parts
+    const fresh = ships.every((s) => of(s).every((r) => r.tokenParts));
+    const tok = ships.map((s) => { const x = of(s).map((r) => (fresh ? workTokens(r) : r.tokens)); return x.length ? median(x) : null; });
+    out.push(...row(`tokens ${fresh ? 'new' : 'in all'} per ${e === 'none' ? 'unlabelled' : e} card`, tok, (n) => `${Math.round(n / 1000)} k`));
+  }
+  const cacheShare = (s) => { const p = s.filter((r) => r.tokenParts); const read = p.reduce((t, r) => t + r.tokenParts.cached, 0); const all = p.reduce((t, r) => t + r.tokenParts.cached + r.tokenParts.fresh + r.tokenParts.written, 0); return all ? read / all : null; };
+  out.push(...row('input read from the cache', ships.map(cacheShare), pct));
   out.push(...row('rounds with you per card', ships.map((s) => mean(s.filter((r) => r.rounds != null).map((r) => r.rounds))), one));
   out.push(...row('ships that are bugs', ships.map((s) => (s.length ? s.filter(REPAIR).length / s.length : null)), pct));
   out.push(...row('ships that move or reshape code', ships.map((s) => (s.length ? s.filter(RESHAPE).length / s.length : null)), pct));
@@ -364,10 +375,6 @@ export function trendLines(records, { now = new Date(), cards = null, days = 14 
     const opened = [0, 1].map((k) => cards.filter((c) => c.createdAt && inSpan(c.createdAt, k)).length);
     const closed = [0, 1].map((k) => cards.filter((c) => c.closedAt && inSpan(c.closedAt, k)).length);
     out.push(...row('cards opened for each one closed', [0, 1].map((k) => (closed[k] ? opened[k] / closed[k] : null)), one, ` [${opened[0]} opened, ${closed[0]} closed]`));
-  }
-  for (const e of [...EFFORTS, 'none']) {
-    const tok = ships.map((s) => { const x = s.filter((r) => (r.effort ?? 'none') === e && r.measure === 'chats' && r.tokens).map((r) => r.tokens); return x.length ? median(x) : null; });
-    out.push(...row(`tokens in all per ${e === 'none' ? 'unlabelled' : e} card`, tok, (n) => `${Math.round(n / 1000)} k`));
   }
   out.push(...row('came back (repairs on files a feature changed in the 7 days before)', ships.map((s) => (s.length ? s.filter((r) => REPAIR(r) && backOnOf(r, records).length).length : null)), String));
   return out;

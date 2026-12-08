@@ -9,7 +9,8 @@
 //   --add "<title>" --label <type> [--label <name>]... [--body-file <file>] [--column "<column>"]   a new card (Backlog by default)
 //   --move <number> "<column>"   move a card          --block <number> "<reason>"   to Blocked, the reason as a comment
 //   --show <number>              a card's title, column, labels and text; a "code:" line when it is likely to change a file the code's state points at (lib/cardcode.mjs),
-//                                its "flow:" line, and a "feel:" line for a ui card on a gesture or motion when the app is used on a phone
+//                                its "flow:" line, a "feel:" line for a ui card on a gesture or motion when the app is used on a phone, and a
+//                                "needs first:" line with the open cards its "Depends on:" line names
 //   --search "<words>"           cards (open and closed) whose title or text has the words: number, title, column
 //   --next [n]                   the n (5) startable cards to build next: first-version cards first, then value for the effort (lib/rank.mjs),
 //                                the effort counted as what such cards really took here once enough shipped (lib/shipped.mjs); under a card a
@@ -55,7 +56,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
 import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
-import { freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
+import { dependsElsewhere, dependsOn, freshlyUnlocked, isDone, needsLine, renderTree } from './lib/cardgraph.mjs';
 import { ghRun } from './lib/gh.mjs';
 import { moveCards } from './lib/cardmove.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
@@ -792,8 +793,12 @@ async function main() {
       back = !hit ? null : skip ? `step back skipped by the owner on ${skip.at.slice(0, 10)}: "${skip.reason}" (the fix goes on; the reshape stays due)` : `${hit.line} (the owner can skip it with a reason, which quiets the part until a new repair there: npm run board -- --skip-step-back ${c.number} "<why>")`;
     } catch { /* no records: the card without the line */ }
     const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
+    // the cards its "Depends on:" line names, with their state: one read instead of a --graph of the whole board
+    let needs = null;
+    const readOrMissing = (n) => { try { return readCard(board, run, n); } catch { return { number: n, missing: true }; } };
+    needs = needsLine(dependsOn(c.body).map(readOrMissing), dependsElsewhere(c.body));
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
-      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, back, flow, feel].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
+      `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, back, flow, feel, needs].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
     // --spots (/work, the card it starts): the trouble spots as a figure; a card read for its text or label gets none
     if ((adv || hit) && argv.includes('--spots')) troubleMap(config, c, [code, back].filter(Boolean), [adv?.file, hit?.part]);
   } else if (argv.includes('--next')) {

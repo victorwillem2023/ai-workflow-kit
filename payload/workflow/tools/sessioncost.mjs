@@ -7,12 +7,13 @@
 //   node workflow/tools/sessioncost.mjs --days 30
 //   node workflow/tools/sessioncost.mjs --by-kit   what one use of each command took under each kit version (the last 60 days, or
 //                                                  --days): whether a kit update made a command cost more or less, from real use
+//   node workflow/tools/sessioncost.mjs --unused   the skills and npm scripts nothing used in the last 14 days (or --days)
 // Reads only; OpenCode's sessions are not in these records.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { answerUse, costLines, kitLines, sumUse, useByKit } from './lib/sessioncost.mjs'; import { MAIN } from './lib/branch.mjs';
+import { answerUse, costLines, kitLines, sumUse, unusedLines, usedIn, useByKit } from './lib/sessioncost.mjs'; import { MAIN } from './lib/branch.mjs';
 import { recordFiles } from './lib/sessionfiles.mjs';
 import { readConfig } from './lib/config.mjs';
 
@@ -23,15 +24,30 @@ const main = common.replace(/[\\/]\.git$/, '');
 const config = readConfig(main);
 const daysAt = process.argv.indexOf('--days');
 const byKit = process.argv.includes('--by-kit');
-const days = Number(daysAt >= 0 ? process.argv[daysAt + 1] : byKit ? 60 : 7) || 7;
+const unused = process.argv.includes('--unused');
+const days = Number(daysAt >= 0 ? process.argv[daysAt + 1] : byKit ? 60 : unused ? 14 : 7) || 7;
 
 const since = new Date(Date.now() - days * 86400000);
 const answers = [];
-for (const f of recordFiles(main, since)) { // lib/sessionfiles.mjs: Claude Code's folders for this project and its session folders
+const used = { skills: new Set(), scripts: new Set() };
+const files = recordFiles(main, since);
+if (unused && !files.length) { console.log(`No chats recorded for this project in the last ${days} days: nothing to say is unused.`); process.exit(0); }
+for (const f of files) { // lib/sessionfiles.mjs: Claude Code's folders for this project and its session folders
   for (const text of readFileSync(f, 'utf8').split('\n')) {
+    if (unused && /command-name|"tool_use"|attributionSkill/.test(text)) {
+      try { const line = JSON.parse(text); if (!line.timestamp || new Date(line.timestamp) >= since) { const u = usedIn(line); u.skills.forEach((x) => used.skills.add(x)); u.scripts.forEach((x) => used.scripts.add(x)); } } catch { /* a line being written */ }
+    }
     if (!text.includes('"usage"')) continue;
     try { const a = answerUse(JSON.parse(text)); if (a) answers.push(a); } catch { /* a line being written */ }
   }
+}
+if (unused) {
+  const skillsDir = join(main, '.claude', 'skills');
+  const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((d) => existsSync(join(skillsDir, d, 'SKILL.md'))) : [];
+  let scripts = [];
+  try { scripts = Object.keys(JSON.parse(readFileSync(join(main, 'package.json'), 'utf8')).scripts ?? {}); } catch { /* no package.json: no scripts */ }
+  console.log(unusedLines({ skills, scripts, used, days }).join('\n'));
+  process.exit(0);
 }
 if (byKit) {
   // when the project got each kit version: the commits on main that changed workflow/record, and the version each one names

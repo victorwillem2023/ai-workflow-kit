@@ -312,6 +312,14 @@ describe('the five numbers, two weeks against the two before', () => {
       rec(3, { type: 'workflow' }), rec(2, { type: 'feature' })];
     assert.ok(trendLines(records, { now }).includes('  ships that move or reshape code: 50% (was 0%) (moved)'));
   });
+  it('leads with what a card cost: new tokens where every record has its parts, and the cache\'s share of the input', () => {
+    const parts = (cached: number, fresh: number) => ({ measure: 'chats', tokens: cached + fresh, tokenParts: { cached, fresh, written: 0, output: 0 } });
+    const out = trendLines([rec(20, parts(900_000, 100_000)), rec(3, parts(600_000, 200_000))], { now });
+    assert.equal(out[1], '  tokens new per small card: 200 k (was 100 k) (moved)', 'the cost comes first');
+    assert.ok(out.includes('  input read from the cache: 75% (was 90%)'));
+    const old = trendLines([rec(20, { measure: 'chats', tokens: 1_000_000 }), rec(3, parts(600_000, 200_000))], { now });
+    assert.equal(old[1], '  tokens in all per small card: 800 k (was 1000 k) (moved)', 'a record from before the parts: both spans count all');
+  });
   it('says nothing with no ships in four weeks', () => {
     assert.deepEqual(trendLines([rec(60, { type: 'bug' })], { now }), []);
   });

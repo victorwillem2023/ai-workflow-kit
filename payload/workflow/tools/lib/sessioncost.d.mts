@@ -8,4 +8,7 @@ export function sumUse(answers: Answer[], since?: Date | null): { total: Use; by
 export function tokens(n: number): string;
 export function useByKit(answers: Answer[], periods: { from: string; version: string }[], o?: { min?: number }): { skill: string; rows: { kit: string; uses: number; median: number }[] }[];
 export function kitLines(byKit: ReturnType<typeof useByKit>, o?: { min?: number; label?: string }): string[];
+export function cacheShare(use: { input: number; cacheWrite: number; cacheRead: number }): string;
+export function usedIn(line: unknown): { skills: string[]; scripts: string[] };
+export function unusedLines(o: { skills: string[]; scripts: string[]; used: { skills: Set<string>; scripts: Set<string> }; days: number }): string[];
 export function costLines(sum: ReturnType<typeof sumUse>, o?: { prices?: Record<string, Price> | null; checked?: string | null; label?: string }): string[];

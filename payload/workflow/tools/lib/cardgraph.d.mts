@@ -12,3 +12,4 @@ export function dependsElsewhere(body: string | null | undefined): string[];
 export function cardGraph(cards: Card[]): { waitsFor: Map<number, number[]>; unlocks: Map<number, number>; unlocked: Map<number, Set<number>>; unknown: Map<number, number[]>; elsewhere: Map<number, string[]>; loops: number[][] };
 export function freshlyUnlocked<C extends Card & { closedAt?: string | null; updatedAt?: string | null }>(cards: C[], options?: { days?: number; now?: number; startable?: string[]; shippedAt?: Record<number, string> }): { card: C; by: (number | string)[] }[];
 export function isDone(card: { state: string; column?: string | null } | null | undefined): boolean;
+export function needsLine(deps: ({ number: number; title: string; state: string; column?: string | null } | { number: number; missing: true })[], elsewhere?: string[]): string | null;

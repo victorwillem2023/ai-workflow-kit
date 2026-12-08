@@ -99,6 +99,17 @@ export function renderTree(cards) {
 /** A card counts as done when it is closed or in the Done column (--finish moves it there; GitHub may never close it). */
 export const isDone = (c) => !c || c.state !== 'open' || c.column === 'Done';
 
+/** The `needs first:` line under a card (board --show), so /work reads what it waits for without a second command: the cards its
+ *  "Depends on:" line names that are still open, with their column, or null when it names none. `deps`: those cards as read. */
+export function needsLine(deps, elsewhere = []) {
+  if (!deps.length && !elsewhere.length) return null;
+  // a card that could not be read ({ number, missing: true }) is said, never dropped; one in another repo is looked at there
+  const open = [...deps.filter((d) => d.missing || !isDone(d)).map((d) => (d.missing ? `#${d.number} (could not be read)` : `#${d.number} ${d.title} (${d.column ?? 'not on the board'})`)),
+    ...elsewhere.map((r) => `${r} (another repo: look there)`)];
+  if (!open.length) return `needs first: nothing open (${deps.map((d) => `#${d.number}`).join(', ')} done)`;
+  return `needs first: ${open.join('; ')}`;
+}
+
 /** The graph of the open cards: { waitsFor: Map<n, [open deps]>, unlocks: Map<n, count>, unknown: Map<n, [missing #]>,
  *  elsewhere: Map<n, ["owner/repo#852"]> (cards in other repos it still waits for: open there, or not looked at), loops: [[n...]] }. */
 export function cardGraph(cards) {

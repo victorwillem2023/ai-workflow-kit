@@ -12,11 +12,11 @@ owner says done.
 
 ## 0. What waits from outside
 
-1. `node workflow/scripts/session.mjs --sync`: brings in what was merged on GitHub, when nothing in the main folder is in the way.
-2. `npm run updates -- --short`: one line about Dependabot's security alerts and updates.
-   - A **security alert**: say it first, in plain words, and ask whether to deal with it before the card.
-   - An update that **needs the owner** (its "to look at" part): name it in one line and go on.
-   - Updates that merge by themselves, or nothing waits: say nothing about it.
+In one command: `node workflow/scripts/session.mjs --sync; npm run updates -- --short` (what was merged on GitHub comes
+in, then one line about Dependabot's security alerts and updates).
+- A **security alert**: say it first, in plain words, and ask whether to deal with it before the card.
+- An update that **needs the owner** (its "to look at" part): name it in one line and go on.
+- Updates that merge by themselves, or nothing waits: say nothing about it.
 
 **No card number given**: run `npm run board -- --next 3`. Offer its `today:` line first (the free room filled: one
 `/work a b c`, with what waits after it), then the three cards one line each with its reason; the owner picks. The order is the script's (what nothing holds back first, then
@@ -49,8 +49,7 @@ line is an offer of its own: cards that go in one session, one after another, or
   what the plan does about that file: reshape or test first when that fits the card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the step of that flow it changes (its job on the page); "no page
   yet": its first step writes the page as the code is now, from the skeleton the line names (about 15 minutes, once per
   flow).
-- **What it needs first**: `npm run board -- --graph` shows the tree built from the cards' "Depends on:" lines (with a goal
-  picked, `--plan` shows its waves: a card in a later wave waits for the wave before it). For each open
+- **What it needs first**: the `needs first:` line of `--show` (with a goal picked, `--plan` shows its waves). For each open
   card this one waits for, pick the earliest way that keeps the owner's work flowing (the rules: `.claude/skills/work/together.md`):
   - That card is **built** (in *Waiting for your check*, or its session is done): start this one on top of it
     (`--on <its topic>`), so nothing waits for its commit on main.

@@ -92,6 +92,9 @@ export function kitLines(byKit, { min = 3, label = 'the last 60 days' } = {}) {
 /** "1.2 M" for a token count. */
 export const tokens = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} M` : n >= 1e3 ? `${Math.round(n / 1e3)} k` : String(n));
 
+/** The share of the input read again from the cache: high is cheap (a tenth of the price); a fall says the text re-read each turn changed. */
+export const cacheShare = (u) => { const input = u.input + u.cacheWrite + u.cacheRead; return `${input ? Math.round((u.cacheRead / input) * 100) : 0}% of the input read from the cache`; };
+
 /** The report's lines. `prices`: { [model]: { input, output, cacheWrite, cacheRead } } or null; `checked`: when they were. */
 export function costLines(sum, { prices = null, checked = null, label = 'the last 7 days' } = {}) {
   const all = (u) => u.input + u.output + u.cacheWrite + u.cacheRead;
@@ -103,7 +106,7 @@ export function costLines(sum, { prices = null, checked = null, label = 'the las
   const byModel = [...sum.byModel].sort(([, a], [, b]) => all(b) - all(a));
   const totalMoney = prices ? byModel.reduce((s, [model, u]) => s + (money(u, prices[model]) ?? 0), 0) : null;
   return [
-    `AI use in ${label}: ${tokens(all(sum.total))} tokens over ${sum.total.answers} answers${totalMoney != null ? `, about ${totalMoney.toFixed(2)} (prices checked ${checked ?? 'on an unknown date'})` : ' (no prices set: session.prices in workflow/config/sessions.json turns tokens into money)'}.`,
+    `AI use in ${label}: ${tokens(all(sum.total))} tokens over ${sum.total.answers} answers, ${cacheShare(sum.total)}${totalMoney != null ? `, about ${totalMoney.toFixed(2)} (prices checked ${checked ?? 'on an unknown date'})` : ' (no prices set: session.prices in workflow/config/sessions.json turns tokens into money)'}.`,
     'By model:', ...priced(byModel.map(([k, u]) => [k, u, k])),
     // (a command's answers can come from several models, so it gets tokens, not money)
     'By command (the skill that answered):', ...[...sum.bySkill].sort(([, a], [, b]) => all(b) - all(a)).slice(0, 8)
@@ -111,3 +114,33 @@ export function costLines(sum, { prices = null, checked = null, label = 'the las
     'By day:', ...[...sum.byDay].sort(([a], [b]) => a.localeCompare(b)).map(([d, u]) => `  ${d}: ${tokens(all(u))} tokens, ${u.answers} answers`),
   ];
 }
+
+/**
+ * What one record line says was used: { skills: ['work'], scripts: ['board'] }. A skill when an answer was made under it, the
+ * owner typed it (/work) or the agent loaded it (the Skill tool); a script when a command the agent ran names `npm run <name>`
+ * (a script another script starts is not seen).
+ */
+export function usedIn(line) {
+  const skills = [], scripts = [];
+  if (line?.attributionSkill) skills.push(line.attributionSkill);
+  const c = line?.message?.content;
+  const texts = typeof c === 'string' ? [c] : Array.isArray(c) ? c.filter((x) => x?.type === 'text').map((x) => x.text) : [];
+  if (line?.type === 'user') for (const t of texts) for (const m of String(t).matchAll(/<command-name>\/([\w:-]+)<\/command-name>/g)) skills.push(m[1]);
+  for (const call of Array.isArray(c) ? c.filter((x) => x?.type === 'tool_use') : []) {
+    if (call.name === 'Skill' && call.input?.skill) skills.push(String(call.input.skill));
+    // npm run <name> (options before the name skipped), and the scripts npm runs by their own word: npm test, npm start
+    for (const m of String(call.input?.command ?? '').matchAll(/\bnpm\s+(?:run(?:-script)?\s+(?:-\S+\s+)*([\w:.-]+)|(test|start|t)\b)/g)) scripts.push(m[1] ?? (m[2] === 't' ? 'test' : m[2]));
+  }
+  return { skills, scripts };
+}
+
+/** The lines of `--unused`: the installed skills and npm scripts nothing used in `days` days, the candidates for an optional module. */
+export function unusedLines({ skills, scripts, used, days }) {
+  const never = (all, seen) => all.filter((n) => !seen.has(n)).sort();
+  const [s, n] = [never(skills, used.skills), never(scripts, used.scripts)];
+  return [`Not used in the last ${days} days (typed by the owner, loaded or run by an agent; a script another script starts does not count):`,
+    `  skills: ${s.length ? s.map((x) => `/${x}`).join(', ') : 'every one was used'}`,
+    `  npm scripts: ${n.length ? n.join(', ') : 'every one was used'}`,
+    ...(s.length || n.length ? ['  Each is text or a tool the agents carry without using it: a candidate for an optional module, once a phase that needs it is not near.'] : [])];
+}
+
