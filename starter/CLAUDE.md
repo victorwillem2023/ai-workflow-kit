@@ -1,6 +1,6 @@
 # {{PROJECT}}: notes for AI coding agents
 
-<ONE PARAGRAPH: what the app does, the stack, the runtime. Keep it to what an agent cannot see from the code.>
+<ONE PARAGRAPH: what the app does (a package: what it gives the apps that use it, and which), the stack, the runtime. Keep it to what an agent cannot see from the code.>
 User docs live in `README.md` and the guide (`docs/GUIDE.md` is its index, one file per part in `docs/guide/`); read only the
 part a change touches. Where every other doc is (product, company, build, run, decisions, the kit's guides): `docs/README.md`.
 

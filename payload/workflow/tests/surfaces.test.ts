@@ -19,6 +19,11 @@ describe('the surfaces', () => {
     assert.deepEqual([c.problems, appsOf(c.names), widthsOf(c.names), hasWeb(c.names)], [[], ['apps/mobile'], [400, 1280], true]);
     assert.deepEqual([widthsOf(['api']), hasWeb(['api'])], [[], false]);
   });
+  it('a package other apps use has no screens and stands alone', () => {
+    assert.deepEqual([widthsOf(['package']), hasWeb(['package']), appsOf(['package'])], [[], false, []]);
+    assert.equal(surfacesOf({ project: { surfaces: ['package', 'web'] } }).problems.length, 1);
+    assert.deepEqual(surfacesOf({ project: { surfaces: ['package', 'package'] } }).problems, [], 'twice is still alone');
+  });
   it('names a list that cannot be', () => {
     assert.equal(surfacesOf({ project: { surfaces: ['phone-companion'] } }).problems.length, 1, 'a companion with no web app');
     assert.equal(surfacesOf({ project: { surfaces: ['web', 'web-phone'] } }).problems.length, 1);

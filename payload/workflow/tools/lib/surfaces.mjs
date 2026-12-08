@@ -8,6 +8,7 @@
 //   desktop          a desktop app (Tauri or Electron)
 //   cli              a command line tool
 //   api              only an API, for other programs: no screens at all
+//   package          a package other apps use (a library, an engine): no screens, no app to start; it is released (release.mjs)
 // No I/O here.
 
 export const SURFACES = {
@@ -18,6 +19,7 @@ export const SURFACES = {
   desktop: { what: 'a desktop app', app: 'apps/desktop', widths: [1280] },
   cli: { what: 'a command line tool', widths: [] },
   api: { what: 'only an API, for other programs', widths: [] },
+  package: { what: 'a package other apps use, no screens', widths: [] },
 };
 
 export const DEFAULT_SURFACES = ['web-phone'];
@@ -30,6 +32,7 @@ export function surfacesOf(config) {
   if (names.includes('web') && names.includes('web-phone')) problems.push('project.surfaces: "web" and "web-phone" together; web-phone is the web app on a computer and on phones');
   if (names.includes('phone') && names.includes('phone-companion')) problems.push('project.surfaces: "phone" (a phone app only) and "phone-companion" (beside a web app) cannot both be');
   if (names.includes('phone-companion') && !names.some((n) => SURFACES[n]?.web)) problems.push('project.surfaces: a "phone-companion" goes beside a web app (web or web-phone); a phone app alone is "phone"');
+  if (names.includes('package') && new Set(names).size > 1) problems.push('project.surfaces: a "package" has no screens of its own; the apps that use it are other projects');
   return { names: names.filter((n) => SURFACES[n]), problems };
 }
 

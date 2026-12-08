@@ -41,5 +41,6 @@
   "picture": "node workflow/tools/picture.mjs",
   "names": "node workflow/tools/names.mjs",
   "schedule": "node workflow/scripts/schedule.mjs",
-  "surfaces": "node workflow/tools/surfaces.mjs"
+  "surfaces": "node workflow/tools/surfaces.mjs",
+  "release": "node workflow/tools/release.mjs"
 }

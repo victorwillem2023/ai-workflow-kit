@@ -423,6 +423,13 @@ Two rules hold for all of them, and for the gate:
 - **A kit fix reaches open sessions** (`lib/frommain.mjs`): a session folder whose kit is an older fix release than the main folder's (4.6.0 against 4.6.2) runs the gate, the sign-off and the session script from the main folder, and one line says so. After a bigger step (4.6 to 4.7), which may have changed the settings, its own copy runs and says to bring main in first.
 The skills are in `.claude/skills/` (OpenCode's commands in `.opencode/commands/`); copy them with the rest when reusing the workflow.
 
+## A package other apps use
+With `project.surfaces: ["package"]` (an engine, a library) there are no screens: the page weight, speed and app-starts checks
+pass with "no web pages". `npm run release -- patch|minor|major` raises the version in package.json and package-lock.json on
+a clean `main`, prints the commit and tag to run on the owner's yes, and for each app (`project.usedBy`, else the folders
+beside this one) the line in its package.json to change. It never commits, tags or pushes itself. A project with its own
+`release` script keeps it: then call `node workflow/tools/release.mjs` by name.
+
 ## Board
 The backlog (ideas, known bugs, what waits for the owner's check) is a GitHub Projects board over the repo's issues,
 one card per item. `workflow/tools/lib/board.mjs` is the only code that talks to it: it runs `gh` with an argument list,

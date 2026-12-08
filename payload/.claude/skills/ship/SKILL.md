@@ -116,6 +116,8 @@ The feature is then on the local `main`, NOT pushed, and its card moves to *Done
 - A session built on another one ("Starts on: <topic>") is refused until that one is finished: ship that one first.
   Finishing a base moves the sessions on it onto main by itself; pass on what it says about them (one that could not move
   names `--restack <topic>`).
+- A package (`npm run surfaces`), once on main (with pull requests: merged): ask if the apps get it now; on yes,
+  `node workflow/tools/release.mjs patch|minor|major` (not a release script of its own), then what it prints.
 - Combined cards (`Card: #12, #14`) all move with the one commit.
 - With `"flow": "pr"` in the config it opens a pull request instead: give the owner its address, and run
   `node workflow/scripts/session.mjs --merge <topic>` only when the owner says so.
