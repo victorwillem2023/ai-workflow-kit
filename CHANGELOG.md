@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.91.0**: **a first version says how far it reaches, and a part another app could use is offered as a package.**
+  `/shape` asks the area, data or people the first version covers (Europe, not the world) and what the next step out takes,
+  and `docs/PRODUCT.md` gets a "How far it reaches first" section. A new library guide, `split`, says when a part pays as its
+  own package, when to wait, what it costs and the cards in order; `/anatomy` and `/setup` offer it when a part fits, as a
+  choice with its cost. After updating: nothing to do (`npm run library -- --show split` reads the guide).
 - **4.90.1**: **finished work waiting for a push is no longer part of your change, and a card in another repo is waited
   for.** The gate measures a change from where its branch left main, the local main or GitHub's copy, whichever is newer: a
   fix is no longer counted with every unpushed feature on main. A card that depends on `owner/repo#n` waits until that card is
