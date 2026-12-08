@@ -48,7 +48,8 @@ Flags the script does not know yet (properties its shared steps branch on): prop
 
 One sentence: how this flow should be built ("one small pipeline in one folder: the top, the ways up, the climb, fitted to one day or several"), then each
 job's target home. A job two flows both do is one home both use. It follows the root `CLAUDE.md` rules 13 to 15; name what
-has to move or be split first, and what it costs.
+has to move or be split first, and what it costs. A part another app could use (the signs: `npm run library -- --show split`)
+may become its own package: offer it beside the end state, with its cost, never as the default.
 
 ## 4. The move plan, as cards
 

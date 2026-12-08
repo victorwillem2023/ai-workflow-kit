@@ -35,7 +35,8 @@ who may pay). Write it as `project.audience` (`me`, `team`, `customers`) in `wor
 kit speaks up: for `me`, nothing about access reviews, restore drills, launch, market, privacy texts or "does this already
 exist?" unless the owner asks; they stay in the kit, one command away. It can change any day (a hobby that gets users).
 
-**1. What the app does**, in one or two sentences, and for whom (a package: what it gives the apps that use it, and which). Then, in this order:
+**1. What the app does**, in one or two sentences, and for whom (a package: what it gives the apps that use it, and which).
+If it would reuse a part of the owner's other app (an engine), offer that part as a package, with its cost (`npm run library -- --show split`). Then, in this order:
 
 - **A new project: is it worth building?** The questions of `/shape` (`.claude/skills/shape/SKILL.md`): the problem, what people
   do today, the first ten users, the smallest useful version, how we will know it worked, when to stop. For

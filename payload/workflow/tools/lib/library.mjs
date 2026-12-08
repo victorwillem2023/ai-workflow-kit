@@ -43,6 +43,12 @@ export const LIBRARY = {
     when: 'the screens are being set up (/setup), a framework is chosen or changed, or content should come from a CMS',
     read: '/setup',
   },
+  split: {
+    files: ['workflow/guides/SPLIT.md'],
+    title: 'a part into a repo of its own: when it pays, when to wait, what it costs, the cards',
+    when: 'a second app would use a part of this one (an engine, a library), or a part has its own language, build and pace',
+    read: '/anatomy and /setup',
+  },
   a2a: {
     files: ['workflow/guides/A2A.md'],
     title: 'agent to agent (A2A): handing work to agents of other makers',

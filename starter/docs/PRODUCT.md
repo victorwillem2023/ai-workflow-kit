@@ -15,6 +15,9 @@ plan starts from this page, and it changes when what we learn changes it. Short,
 ## The smallest useful version
 <the one thing it must do for those ten to use it; the cards labelled "first version" build it>
 
+## How far it reaches first
+<the area, data or people the first version covers (Europe, not the world), and the next steps out, each a later goal>
+
 ## How we will know it worked
 <one sign within weeks, and the date we look>
 

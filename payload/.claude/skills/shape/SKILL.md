@@ -30,6 +30,8 @@ The card (`npm run board -- --show <n>`) and `docs/PRODUCT.md`, the product's ow
 - **Today instead**: what those people do now (a spreadsheet, another app, nothing). If they do nothing, is it a real problem?
 - **The first ten users**: who, by name or by the place where they gather; how you will reach them; would they use it this month?
 - **The smallest useful version**: the one thing it must do for those ten to use it, and what is left for later.
+- **How far it reaches first**: the area, data or people the first version covers, where the first ten are (Europe, not
+  the world), with what the next step out would take (data, hosting, time). The bigger aim stays, written as a later goal.
 - **How we will know it worked**: one sign you can see within weeks (people come back weekly, ten plans made, a sentence
   someone says), and when you will look.
 - **When to stop**: what would make you drop it or change course (nobody uses it after a month, the data cannot be had).
@@ -39,7 +41,8 @@ version, the sign it worked, and the stop rule.
 
 ## 3. Say what you think
 
-Plainly, in three lines: is it worth building now, later or not, and why. Name the riskiest assumption, and whether a spike
+Plainly, in three lines: is it worth building now, later or not, and why. A reach bigger than the first ten need is said, with
+the smaller one you suggest. Name the riskiest assumption, and whether a spike
 (`/spike`) should test it first. The owner decides.
 
 **Could AI make it better?** One line, and only when both hold:
