@@ -1,4 +1,4 @@
-// The code read aloud, for the change page's steps (lib/changepage.mjs): a file's functions, each one's own comment as its
+// The code read aloud, for a change's steps in words (lib/changetext.mjs): a file's functions, each one's own comment as its
 // title, and its statements as plain sentences by fixed rules ("When the trip is set: gives back no"), so nothing is made up.
 // The reader is Babel's parser (@babel/parser) from the project's own packages; without it the page has no read-aloud.
 // Pure past loadParser: text in, sentences out.

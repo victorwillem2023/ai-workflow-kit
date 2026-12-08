@@ -1,5 +1,5 @@
 // Orca's command line (https://orca.dev), as its own guide for agents gives it: the one way the kit runs it, for the sessions
-// (workflow/scripts/session-adopt.mjs) and for a page opened in a session's browser tab (lib/showpage.mjs).
+// (workflow/scripts/session-adopt.mjs).
 // WORKFLOW_ORCA (tests): a node script that stands in for the orca command.
 import { spawnSync } from 'node:child_process';
 

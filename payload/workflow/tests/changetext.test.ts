@@ -1,29 +1,28 @@
-// The change page (workflow/tools/picture.mjs --built, lib/changepage.mjs): made from a real diff against main in a throwaway
-// project, its files as added, changed, removed and affected, a link a rule forbids in red, the review's findings pinned, a file's
-// text kept as text; nothing changed, no page; opened in a session's Orca tab or the browser, and a hand-over that still goes
-// through when nothing can open it.
+// The change in text (workflow/tools/picture.mjs --built, lib/changetext.mjs): made from a real diff against main in a throwaway
+// project, its files as added, changed, removed and affected, a link a rule forbids with its reason, the review's findings as
+// lines worth checking, the builder's brief on top; the plan in the same form; nothing changed, no figure; no page is written
+// anywhere, and the hand-over carries the figure.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { briefOf, changePageHtml, findingWords, findingsOf, openingWords, parsePatch, planPageHtml } from '../../workflow/tools/lib/changepage.mjs';
+import { briefOf, changeText, findingWords, findingsOf, ledeOf, looksOf, openingWords, parsePatch, planText, stepsText } from '../../workflow/tools/lib/changetext.mjs';
+import { WIDTH } from '../../workflow/tools/lib/textfigure.mjs';
 import { flatNames, labelPaths, readNames, sayPath, sortedNamesText, unnamed, usedCodeNames } from '../../workflow/tools/lib/names.mjs';
 import { git as sgit, makeRepo, ran, roots, run } from './session-repo';
 
 const made: string[] = [];
 // the borrowed packages are let go first, so removing the project never reaches into them
 after(() => { for (const d of [...made, ...roots]) { try { unlinkSync(join(d, 'node_modules')); } catch {} rmSync(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); } });
-const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null', WORKFLOW_NO_OPEN: '' };
+const ENV = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_SYSTEM: '/dev/null' };
 const git = (cwd: string, ...a: string[]) => execFileSync('git', a, { cwd, env: ENV, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const put = (dir: string, f: string, text: string) => { mkdirSync(dirname(join(dir, f)), { recursive: true }); writeFileSync(join(dir, f), text); };
-const HOSTILE = '</script><img src=x onerror="alert(1)">';
 
 /** A project on main (screens, rules, data), and a branch "tidy" that adds, changes and removes a file and breaks a rule. */
 function project(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'changepage '));
+  const dir = mkdtempSync(join(tmpdir(), 'changetext '));
   made.push(dir);
   cpSync(resolve('workflow/tools'), join(dir, 'workflow/tools'), { recursive: true });
   put(dir, 'workflow/config.json', JSON.stringify({ roots: ['src'], tests: 'tests/**/*.test.ts', parts: { 'src/core': 'Prices' },
@@ -38,7 +37,7 @@ function project(): string {
   put(dir, 'src/data/store.ts', "import { total } from '../core/total';\nexport const kept = total([2]);\n");
   git(dir, 'init', '-q', '-b', 'main'); git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'start');
   git(dir, 'checkout', '-qb', 'tidy');
-  put(dir, 'src/core/total.ts', "import { view } from '../web/view';\nexport const total = (xs: number[]) => xs.reduce((a, b) => a + b, view - 1);\n// " + HOSTILE + '\n');
+  put(dir, 'src/core/total.ts', "import { view } from '../web/view';\nexport const total = (xs: number[]) => xs.reduce((a, b) => a + b, view - 1);\n// the deal comes off\n");
   rmSync(join(dir, 'src/core/old.ts'));
   // a repository of its own inside, which git lists as a folder
   mkdirSync(join(dir, 'vendor/lib'), { recursive: true }); git(join(dir, 'vendor/lib'), 'init', '-q'); put(dir, 'vendor/lib/x.ts', 'x\n'); git(join(dir, 'vendor/lib'), 'add', '-A'); git(join(dir, 'vendor/lib'), 'commit', '-qm', 'x');
@@ -46,25 +45,40 @@ function project(): string {
   return dir;
 }
 const picture = (dir: string, extra: Record<string, string> = {}, ...a: string[]) => spawnSync(process.execPath, ['workflow/tools/picture.mjs', 'tidy', '--built', ...a], { cwd: dir, env: { ...ENV, ...extra }, encoding: 'utf8' });
-const dataOf = (html: string) => JSON.parse(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/.exec(html)![1]);
+/** The figure a command printed, between its two lines; null when it printed none. */
+const figureOf = (out: string) => /^figure:\n([\s\S]*?)\nend of figure$/m.exec(out)?.[1] ?? null;
+/** The figure read as running text: a sentence wrapped over two lines is one sentence. */
+const flat = (out: string) => String(figureOf(out)).replace(/\n/g, ' ');
+/** The figure's data (--json): what the figure is drawn from. */
+const dataOf = (dir: string, extra: Record<string, string> = {}) => JSON.parse(/^data: (.*)$/m.exec(picture(dir, extra, '--json').stdout)![1]);
+/** No page of the kit's is written anywhere: the specs folder holds no .html file. */
+const pages = (dir: string) => (existsSync(join(dir, 'workflow/specs')) ? readdirSync(join(dir, 'workflow/specs')).filter((f) => f.endsWith('.html')) : []);
 /** A node script that stands in for a program: it writes its arguments to a log and answers as told. */
 function stub(dir: string, name: string, body: string): string { const f = join(dir, name + '.cjs'); writeFileSync(f, "const fs=require('fs');fs.appendFileSync(process.env.STUB_LOG,JSON.stringify(process.argv.slice(2))+'\\n');" + body); return f; }
 const calls = (log: string) => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as string[]) : []);
+const WAY = ['┌─────────┐   ┌────────────┐   ┏━━━━━━━━━┓', '│ Screens ├──►│ Saved data ├──►┃ Prices  ┃', '│         │   │            │   ┃ changed ┃', '└─────────┘   └────────────┘   ┗━━━━━━━━━┛'];
 
-describe('the change page', () => {
-  it('shows each file as added, changed, removed or affected, the forbidden link red with its reason, and a file\'s text as text', () => {
+describe('the change in text', () => {
+  it('says each file as new, changed or removed under its part, the forbidden link with its reason, the findings in plain words, and writes no page', () => {
     const dir = project();
     put(dir, 'workflow/specs/tidy.review.txt', '1. The total counts the deal twice (src/core/total.ts:2). (missing)\n2. Nothing pins it in a test. (tests)\n');
     // the owner's own git settings never change how the diff is read
-    const r = picture(dir, { WORKFLOW_NO_OPEN: '1', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'diff.noprefix', GIT_CONFIG_VALUE_0: 'true' });
+    const own = { GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'diff.noprefix', GIT_CONFIG_VALUE_0: 'true' };
+    const r = picture(dir, own);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    const file = join(dir, 'workflow/specs/tidy.change.html');
-    assert.match(r.stdout, /^page: .*tidy\.change\.html$/m);
-    const html = readFileSync(file, 'utf8');
-    const d = dataOf(html);
+    assert.match(r.stdout, /^verdict: Watch: Prices now reaches the screens, which a rule of the project forbids\nline: Screens → Saved data → \[Prices: total, old, deal\]$/m, 'the verdict and the one line first');
+    assert.deepEqual(figureOf(r.stdout)?.split('\n'), ['What tidy changes',
+      'This change touches Prices, and leaves the other 2 parts of the app as they were. 3 things are worth', 'checking, listed at the end. The agent wrote no summary, so this was put together from the code', 'alone.',
+      '', 'Where it goes', ...WAY,
+      '', 'Where in the app', 'Prices', '├─ Prices, file 1  removed', '├─ Prices, file 2  changed', '└─ Prices, file 3  new', 'Unchanged: Saved data and Screens',
+      '', 'Worth checking', '! Fault: The total counts the deal twice.', '! No test: Nothing pins it in a test.', '! Breaks a rule: The prices never reach into the screens'], 'a part goes by the project\'s own name; a finding is a plain sentence, without its file and line');
+    assert.match(r.stdout, /^end of figure\n  It changes 1 of the app's 3 parts: Prices\.\n  \*\*Breaks a rule:\*\* a link from Prices to the screens\./m, 'the facts under the figure, indented');
+    assert.deepEqual(pages(dir), [], 'no page is written');
+    // the data the figure is drawn from
+    const d = dataOf(dir, own);
     const kind = (p: string) => d.nodes.find((n: { path: string }) => n.path === p)?.kind;
     assert.deepEqual([kind('src/core/deal.ts'), kind('src/core/total.ts'), kind('src/core/old.ts'), kind('src/data/store.ts'), kind('src/web/basket.ts')], ['added', 'changed', 'removed', 'affected', 'affected']);
-    assert.equal(d.parts.find((p: { part: string }) => p.part === 'src/core').name, 'Prices', 'a part goes by the project\'s own name');
+    assert.equal(d.parts.find((p: { part: string }) => p.part === 'src/core').name, 'Prices');
     assert.deepEqual([d.totals.files, d.totals.added, d.totals.removed], [3, 4, 2]);
     const id = (p: string) => d.nodes.find((n: { path: string }) => n.path === p).id;
     const red = d.links.find((l: { from: string; to: string }) => l.from === id('src/core/total.ts') && l.to === id('src/web/view.ts'));
@@ -72,229 +86,192 @@ describe('the change page', () => {
     assert.equal(d.links.find((l: { from: string }) => l.from === id('src/data/store.ts'))?.bad, null, 'a link no rule forbids is plain');
     // the review's first finding is pinned to its file and line, the second names none and is only listed
     assert.deepEqual(d.findings.map((f: { id: string | null; line: number | null }) => [f.id, f.line]), [[id('src/core/total.ts'), 2], [null, null]]);
-    // the hostile line is data, never markup: the page holds it only escaped
-    assert.ok(!html.includes(HOSTILE), 'the file\'s text never reaches the page as markup');
     assert.ok(d.nodes.find((n: { path: string }) => n.path === 'src/core/old.ts').lines.length, 'a changed file has its lines');
-    assert.ok(d.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').lines.some((l: string[]) => l[0] === '+' && l[1].includes(HOSTILE)));
-    assert.doesNotMatch(html, /<(?:link|img)[^>]+(?:src|href)="https?:/, 'nothing is loaded from the internet');
+    assert.ok(d.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').lines.some((l: string[]) => l[0] === '+' && l[1] === '// the deal comes off'));
+    assert.doesNotMatch(picture(dir, own, '--json').stdout, /^figure:/m, '--json prints the data instead of the figure');
   });
-  it('draws the plan in the same look: its End state, the parts with a dot per file by the spec\'s words, the diagram and files folded', () => {
+  it('says the plan in the same form: its End state, the verdict, each part with its files by the spec\'s words', () => {
     const dir = project();
     put(dir, 'workflow/specs/plan.md', 'End state: the basket and the receipt agree. This spec: is it\n## Beside\n- \x60src/core/total.ts\x60: not this\n## Files That Change (3)\n- \x60core/total.ts\x60: the basket total, counted once\n- \x60src/web/basket.ts\x60 and \x60src/data/store.ts\x60: both read it\n- \x60src/core/fresh.ts\x60: changes\n- \x60src/web/view.ts\x60\n');
-    const r = spawnSync(process.execPath, ['workflow/tools/picture.mjs', 'plan'], { cwd: dir, env: { ...ENV, WORKFLOW_NO_OPEN: '1' }, encoding: 'utf8' });
+    const r = spawnSync(process.execPath, ['workflow/tools/picture.mjs', 'plan'], { cwd: dir, env: ENV, encoding: 'utf8' });
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    const html = readFileSync(join(dir, 'workflow/specs/plan.picture.html'), 'utf8');
-    assert.match(html, /<h1>The basket and the receipt agree\.<\/h1><p class="from">From the plan, before anything is built<\/p>/);
-    assert.match(html, /<div class="part on"><b>Prices<\/b><a class="fd changed w" title="The basket total, counted once">The basket total, counted once<\/a><a class="fd new w" title="Fresh\.ts">Fresh\.ts<\/a><\/div>/, 'a file by the spec\'s words; "changes" says nothing, so its name; a few files said in words');
-    assert.match(html, /<details class="more"><summary>The parts and the links between them<\/summary>/, 'the diagram folded');
-    assert.doesNotMatch(html, /title="[^"]*(?:Not this|both read it)/i, 'only the file\'s own line under Files that change, and never a line naming two');
-    assert.match(html, /<li><i class="fd changed"><\/i>View\.ts <small>src\/web\/view\.ts<\/small><\/li>/, 'the files folded, the plain title first');
+    assert.deepEqual(figureOf(r.stdout)?.split('\n'), ['The basket and the receipt agree.', 'Fits: It changes Prices, the screens and the saved data, and adds no link between parts',
+      '', 'Where it goes', '┏━━━━━━━━━━━━━━━━━━━━━━┓   ┏━━━━━━━━━┓   ┏━━━━━━━━━━━━┓', '┃ Prices: total, fresh ┠──►┃ Screens ┠──►┃ Saved data ┃', '┃       changes        ┃   ┃ changes ┃   ┃  changes   ┃', '┗━━━━━━━━━━━━━━━━━━━━━━┛   ┗━━━━━━━━━┛   ┗━━━━━━━━━━━━┛',
+      // a file by the spec's words; "changes" says nothing, so its name; only the file's own line under Files that change, and never a line naming two
+      '', 'Where in the app', 'Prices', '├─ The basket total, counted once  changes', '└─ Fresh.ts                        new', 'Screens', '├─ Basket.ts                       changes', '└─ View.ts                         changes', 'Saved data', '└─ Store.ts                        changes',
+      '', 'Worth checking', '! Tied together: Prices and the screens need each other']);
+    assert.deepEqual(pages(dir), [], 'no page is written');
+    const none = spawnSync(process.execPath, ['workflow/tools/picture.mjs', 'plan', '--files', 'docs/A.md'], { cwd: dir, env: ENV, encoding: 'utf8' });
+    assert.match(none.stdout, /^figure: none, no part of the app changes$/m, none.stdout + none.stderr);
   });
-  it('says how to try it first: the builder\'s Try: lines, three at most, the owner\'s own values last; none written, said', () => {
-    const dir = project();
-    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n');
-    const none = picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.match(none.stdout, /^brief: nothing to try on the page: Try: <what to type or click> \| <what should appear>, two or three$/m);
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<p class="lede">[^<]*There are no steps to try yet, so ask the agent for two or three before you call it done\.[^<]*<\/p>/);
-    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\nStep: total.ts\nOpen: http://127.0.0.1:5174/basket\nTry: three items | "54" shows\nTry: an empty basket | 0 | not 3\nTry: two | 2\nTry: four | 4\n');
-    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.doesNotMatch(r.stdout, /nothing to try/);
-    const html = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
-    assert.match(html, /<p class="open"><b>Open<\/b> <a href="http:\/\/127\.0\.0\.1:5174\/basket"/);
-    assert.match(html, /<ol class="try"><li><span>Three items<\/span> <b>&quot;54&quot; shows<\/b><\/li><li><span>An empty basket<\/span> <b>0 | not 3<\/b><\/li><li><span>Two<\/span> <b>2<\/b><\/li><li class="own"><span>With your own values<\/span>/, 'read after a Step: too; three steps at most, the owner\'s own values last');
-    assert.match(r.stdout, /^brief: too long, shorten it and hand over again: Try: 4 lines, at most 3/m, 'a fourth step is said');
-  });
-  it('makes no page when nothing changed against main, and says so in one line', () => {
+  it('draws no figure when nothing changed against main, and says so in one line', () => {
     const dir = project();
     git(dir, 'checkout', '-q', '--', '.'); git(dir, 'clean', '-qfd', 'src'); git(dir, 'reset', '-q', '--hard');
-    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    const r = picture(dir);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /^page: none, nothing changed against main yet$/m);
-    assert.equal(existsSync(join(dir, 'workflow/specs/tidy.change.html')), false);
-  });
-  it('opens in the browser, and when nothing can open it the command still ends well with the file\'s path', () => {
-    const dir = project();
-    const log = join(dir, 'open.log');
-    const ok = picture(dir, { WORKFLOW_OPEN: stub(dir, 'open-ok', ''), STUB_LOG: log });
-    assert.equal(ok.status, 0, ok.stderr);
-    assert.match(ok.stdout, /^page: .*tidy\.change\.html \(open in the browser\)$/m);
-    assert.equal(calls(log)[0][0], pathToFileURL(join(dir, 'workflow/specs/tidy.change.html')).href);
-    const no = picture(dir, { WORKFLOW_OPEN: stub(dir, 'open-no', 'process.exit(1)'), STUB_LOG: log });
-    assert.equal(no.status, 0, no.stderr);
-    assert.match(no.stdout, /^page: .*tidy\.change\.html \(could not open it: open the file in a browser\)$/m);
-  });
-  it('opens in the session\'s own Orca tab, and a second run reloads that tab instead of adding one', () => {
-    const dir = project();
-    git(dir, 'add', '-A'); git(dir, 'commit', '-qm', 'tidy'); git(dir, 'checkout', '-q', 'main');
-    const cfg = JSON.parse(readFileSync(join(dir, 'workflow/config.json'), 'utf8'));
-    writeFileSync(join(dir, 'workflow/config.json'), JSON.stringify({ ...cfg, session: { orchestrator: 'orca' } }));
-    git(dir, 'commit', '-qam', 'orca');
-    const wt = join(dir, 'wt'); git(dir, 'worktree', 'add', '-q', wt, 'tidy');
-    writeFileSync(join(wt, 'workflow/config.json'), JSON.stringify({ ...cfg, session: { orchestrator: 'orca' } }));
-    const log = join(dir, 'orca.log');
-    const url = pathToFileURL(join(dir, 'workflow/specs/tidy.change.html')).href;
-    const orca = stub(dir, 'orca', "const a=process.argv.slice(2);console.log(JSON.stringify(a[0]==='tab'&&a[1]==='list'?{result:{tabs:JSON.parse(process.env.TABS||'[]')}}:{ok:true}))");
-    const first = spawnSync(process.execPath, [join(dir, 'workflow/tools/picture.mjs'), 'tidy', '--built'], { cwd: wt, env: { ...ENV, WORKFLOW_ORCA: orca, STUB_LOG: log }, encoding: 'utf8' });
-    assert.match(first.stdout, /\(open in the session's browser tab\)/, first.stdout + first.stderr);
-    const made1 = calls(log).find((c) => c[0] === 'tab' && c[1] === 'create')!;
-    assert.deepEqual([made1[2], made1[3], made1[4], made1[6]], ['--url', url, '--worktree', '--focus']);
-    assert.match(made1[5], /^path:.*wt$/, 'in the session folder\'s own tab');
-    writeFileSync(log, '');
-    spawnSync(process.execPath, [join(dir, 'workflow/tools/picture.mjs'), 'tidy', '--built'], { cwd: wt, env: { ...ENV, WORKFLOW_ORCA: orca, STUB_LOG: log, TABS: JSON.stringify([{ browserPageId: 'p1', url }]) }, encoding: 'utf8' });
-    assert.deepEqual(calls(log).map((c) => c.slice(0, 2).join(' ')), ['tab list', 'reload --page', 'tab switch']);
+    assert.match(r.stdout, /^figure: none, nothing changed against main yet$/m);
+    assert.doesNotMatch(r.stdout, /^end of figure$/m);
   });
   it('leads with the brief as the builder wrote it, says when its lines use code names, and puts the plan beside what was built', () => {
     const dir = project();
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 1;\n');
     put(dir, 'workflow/specs/tidy.md', 'End state: the basket and the receipt agree. This spec: is it\n## What the user sees\n- Both say 54. Test: "same total"\n## Files that change\n- `src/core/total.ts`: the total\n');
     put(dir, 'workflow/specs/tidy.review.txt', '1. The total is off (src/core/total.ts:2).\n');
-    // without a brief: the plan's end state as the headline, marked, and no sentences from the plan
+    // without a brief: the plan's end state as the headline, said so, and no sentences from the plan
     put(dir, 'workflow/specs/tidy.brief.txt', '');
-    picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    const bare = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
-    assert.match(bare, /<h1>The basket and the receipt agree\.<\/h1><p class="lede">[^<]*The agent wrote no summary, so this page was put together from the plan and the code\.<\/p>/);
-    assert.doesNotMatch(bare, /What the plan said|Both say 54/);
+    const bare = picture(dir).stdout;
+    assert.match(flat(bare), /^The basket and the receipt agree\. This change touches Prices, .* The agent wrote no summary, so this was put together from the plan and the code\./);
+    assert.doesNotMatch(String(figureOf(bare)), /What the plan said|Both say 54|What is different/);
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
-    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    const r = picture(dir);
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /^brief: names from the code in its lines: dealPrice$/m);
-    const html = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
-    const d = dataOf(html);
+    const fig = String(figureOf(r.stdout)).split('\n');
+    assert.equal(fig[0], 'The receipt shows the basket\'s total.');
+    assert.ok(fig.includes('Some of the agent\'s lines use names from the code (dealPrice): ask for them in plain words.'), 'the figure says it too');
+    assert.deepEqual(fig.slice(fig.indexOf('What is different'), fig.indexOf('Worth checking') - 1), ['What is different', 'The total (not planned): The receipt said 81. → It says 54, from dealPrice.', '(These lines are the agent\'s own words.)'], 'a card whose file the plan did not name says so');
+    assert.deepEqual([...fig.slice(fig.indexOf('Where in the app'), fig.indexOf('What is different')), ...fig.slice(fig.indexOf('Worth checking'))], ['Where in the app', 'Prices', '├─ Prices, file 1  removed, not planned', '├─ Prices, file 2  changed', '└─ The total       new, not planned', 'Unchanged: Saved data and Screens',
+      '', 'Worth checking', '! Not planned: Prices, file 1 changed, but the plan did not mention it, so check why', '! Not planned: The total changed, but the plan did not mention it, so check why', '! Fault: The total is off.', '! Breaks a rule: The prices never reach into the screens'],
+      'an unplanned file is marked under its part and is a line to check, said by the card that names it; a finding is a plain sentence, without its file and line');
+    const d = dataOf(dir);
     assert.equal(d.brief.headline, 'The receipt shows the basket\'s total.');
-    assert.match(html, /<h1>The receipt shows the basket's total\.<\/h1>/);
-    assert.match(html, /<h3>The total <b>· not planned<\/b><\/h3>/, 'a card whose file the plan did not name says so');
     const deal = d.nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts');
     assert.deepEqual([deal.app, deal.unplanned], [true, true]);
     assert.match(r.stdout, /^brief: src\/core\/deal\.ts was not planned: say why, Why: deal\.ts \| <one line>$/m, 'a file the plan left out asks for its why');
+    assert.match(r.stdout, /^brief: no Step: for src\/core\/old\.ts, src\/core\/total\.ts, src\/core\/deal\.ts \(nothing says in words what changed in it\)$/m);
+    assert.match(r.stdout, /^ {2}\*\*Not in the plan:\*\* deal\.ts and old\.ts\.$/m);
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nWhy: nope.ts | nothing\nCard: The total\nNow: It says 54, the receipt for the basket says 81.\nPath: You pay > The deal = deal.ts\nStep: deal.ts\nWhy: deal.ts|the deal sets the price\n');
-    const why = picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.equal(dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8')).nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts').why, 'the deal sets the price');
+    const why = picture(dir);
+    assert.equal(dataOf(dir).nodes.find((n: { path: string }) => n.path === 'src/core/deal.ts').why, 'the deal sets the price');
+    assert.match(flat(why.stdout), /! Not planned: The deal changed, but the plan did not mention it, so check why \(the agent: the deal {1,3}sets the price\)/, 'the builder\'s why beside the line to check');
+    assert.ok(String(figureOf(why.stdout)).includes(['Where it goes', '┌─────────┐   ┏━━━━━━━━━━┓', '│ You pay ├──►┃ The deal ┃', '│         │   ┃   new    ┃', '└─────────┘   ┗━━━━━━━━━━┛'].join('\n')), 'the way a request goes as the builder wrote it, a stop on a new file marked');
     assert.match(why.stdout, /^brief: Why: nope\.ts names no figure, and no file the plan left out$/m);
     assert.doesNotMatch(why.stdout, /deal\.ts was not planned/, 'a Why: beside its Step, with no spaces round the bar, is read');
     assert.match(why.stdout, /^brief: Card "The total": 81 is in no value the change moved/m, 'a number past the cut is still checked');
-    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
-    assert.match(html, /<a class="item" href="#step=n\d+"><span class="pill not">Not planned<\/span><span>The total changed, but the plan did not mention it, so check why<\/span>/, 'an unplanned file is a line to look at, said by the card that names it, ends in what to check, and opens its step');
-    assert.match(html, /<b>Prices<\/b>(?:<a class="fd [^"]*"[^>]*>[^<]*<\/a>)+<br><small class="not">2 not planned<\/small>/, 'the parts strip says how many files the plan missed, and where');
-    assert.doesNotMatch(html, /<table class="plan"|Worth a look/, 'no plan table and no verdict box on the first page');
-    assert.match(html, /<span class="pill fault">Fault<\/span><span>The total is off\.<\/span>/, 'a finding on the first page is a plain sentence, without its file and line');
-    assert.match(html, /<div id="details" class="hide">/, 'every file and the code are one click away, not first');
-    assert.match(html, /href="#step=n\d+"/, 'a dot opens its step');
-    assert.match(html, /href="#details=n\d+@2"/, 'a finding on the brief opens its own line');
     // a value the change moved is a figure, read from the code; a card's number no value holds and a Name: for nothing are said
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\n// How many you pay for\nexport const PAID_ITEMS = 2;\nexport const deal = (n: number) => n - 1;\n');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nName: GONE_MS | Nothing\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
-    const fig = picture(dir, { WORKFLOW_NO_OPEN: '1' }, '--figures');
-    assert.match(fig.stdout, /^figures: PAID_ITEMS \(src\/core\/deal\.ts\): new, 2 · You pay for is now 2$/m);
-    assert.match(fig.stdout, /^brief: a figure can say why it changed, behind a click: Why: PAID_ITEMS \| <one line>$/m, 'a figure with no why asks for one');
+    const figs = picture(dir, {}, '--figures');
+    assert.match(figs.stdout, /^figures: PAID_ITEMS \(src\/core\/deal\.ts\): new, 2 · You pay for is now 2$/m);
+    assert.match(figs.stdout, /^brief: a figure can say why it changed: Why: PAID_ITEMS \| <one line>$/m, 'a figure with no why asks for one');
+    assert.match(figs.stdout, /^brief: Name: GONE_MS names no value the change moved/m);
+    assert.match(figs.stdout, /^brief: Card "The total": 81 is in no value the change moved/m);
+    assert.ok(String(figureOf(figs.stdout)).includes(['What is different', 'You pay for is now 2', '  2  (new)', '', 'The total: The receipt said 81. → It says 54.', '(Every number here was read from the code. The lines without a figure are the agent\'s own words.)'].join('\n')), 'the title is the sentence for a new value; what was read from the code and what the agent wrote are told apart');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nWhy: paid_items | the third one is free\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
-    const withWhy = picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<details class="whyf"><summary>Why it changed, in the agent's words<\/summary><p>the third one is free<\/p><\/details><\/section>/, 'the figure\'s why behind a click, said to be the agent\'s');
+    const withWhy = picture(dir);
+    assert.ok(String(figureOf(withWhy.stdout)).includes('You pay for is now 2\n  2  (new)\n  Why, in the agent\'s words: the third one is free\n'), 'the figure\'s why under it, said to be the agent\'s');
     assert.doesNotMatch(withWhy.stdout, /names no figure|a figure can say why/);
-    put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nName: PAID_ITEMS | You pay for\nName: GONE_MS | Nothing\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54.\n');
-    picture(dir, { WORKFLOW_NO_OPEN: '1' }, '--figures');
-    assert.match(fig.stdout, /^brief: Name: GONE_MS names no value the change moved/m);
-    assert.match(fig.stdout, /^brief: Card "The total": 81 is in no value the change moved/m);
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<section class="tile fig"><h3>You pay for is now 2<\/h3><div class="big">2<\/div>/, 'the title is the sentence for a new value');
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 1;\n');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket\'s total.\nCard: The total\nBefore: The receipt said 81.\nNow: It says 54, from dealPrice.\nFiles: deal.ts\n');
-    picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    picture(dir);
     // the build changed after the brief was written (a round of feedback): the brief is said to be out of date, until it is written again
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two (card #4).\nexport const deal = (n: number) => n - 2;\n');
-    const old = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    const old = picture(dir);
     assert.match(old.stdout, /^brief: written before the last change to the build: still true\?/m);
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /before its last change, so parts of it may be out of date/);
+    assert.match(flat(old.stdout), /The agent wrote its summary before its last change, so parts of it may be out of date\..*\(These lines are the agent's own words, written before its last change\.\)/);
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total, less two.\n');
-    assert.doesNotMatch(picture(dir, { WORKFLOW_NO_OPEN: '1' }).stdout, /still true/);
+    assert.doesNotMatch(picture(dir).stdout, /still true/);
     // no brief: the plan's end state leads, and the hand-over says the brief is missing
     rmSync(join(dir, 'workflow/specs/tidy.brief.txt'));
-    const r2 = picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.match(r2.stdout, /^brief: none written: the page starts from the plan's end state/m);
-    assert.equal(dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8')).brief.headline, 'the basket and the receipt agree.');
+    const r2 = picture(dir);
+    assert.match(r2.stdout, /^brief: none written: the figure starts from the plan's end state/m);
+    assert.equal(String(figureOf(r2.stdout)).split('\n')[0], 'The basket and the receipt agree.');
+    assert.equal(dataOf(dir).brief.headline, 'the basket and the receipt agree.');
+    assert.deepEqual(pages(dir), [], 'no page is written');
   });
-  it('reads each changed file aloud as a step, its changed line beside the one it replaced', { skip: !existsSync(resolve('node_modules/@babel/parser')) && 'no @babel/parser here: npm i -D @babel/parser' }, () => {
+  it('reads each changed file aloud as a step, and says each in words when asked (--words)', { skip: !existsSync(resolve('node_modules/@babel/parser')) && 'no @babel/parser here: npm i -D @babel/parser' }, () => {
     const dir = project();
-    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.equal(r.status, 0, r.stdout + r.stderr);
-    const d = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const d = dataOf(dir);
     const total = d.steps[d.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').id];
     assert.equal(total.order.title, 'total');
     assert.deepEqual(total.order.steps.map((s: { st: string }) => s.st), ['changed']);
     assert.equal(d.reader, true);
     const old = d.steps[d.nodes.find((n: { path: string }) => n.path === 'src/core/old.ts').id];
     assert.deepEqual(old.fns.map((f: { st: string }) => f.st), [], 'a removed file with no function lists none');
+    // no words written: each file by its changed functions, a removed one said
+    assert.deepEqual(figureOf(picture(dir, {}, '--words').stdout)?.split('\n'), ['Prices, file 1  (removed)', '  Removed.', '', 'Prices, file 2  (changed)', '  changed  total', '', 'Prices, file 3  (new)', '  new  deal']);
     // the builder's words for the step, marked from the code step they name
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n\nPath: You pay > The total is added up = total.ts\n\nStep: total.ts\nTitle: The total is added up\n1: Add up the basket | Before, it left the deal out.\n');
-    assert.equal(picture(dir, { WORKFLOW_NO_OPEN: '1' }).status, 0);
-    const d2 = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const st = picture(dir, {}, '--steps');
+    assert.equal(st.status, 0, st.stdout + st.stderr);
+    assert.match(st.stdout, /^steps: src\/core\/total\.ts \(total\)\n {3}1 changed Gives back the xs: reduce \(view minus 1\)$/m, 'the steps as the code reads them, numbered for the brief');
+    assert.ok(String(figureOf(st.stdout)).includes(['Where it goes', '┌─────────┐   ┏━━━━━━━━━━━━━━━━━━━━━━━┓', '│ You pay ├──►┃ The total is added up ┃', '│         │   ┃        changed        ┃', '└─────────┘   ┗━━━━━━━━━━━━━━━━━━━━━━━┛', '', 'Where in the app', 'Prices', '├─ Prices, file 1         removed', '├─ The total is added up  changed'].join('\n')), 'the Step\'s title names its file wherever it is said');
+    const d2 = dataOf(dir);
     const t2 = d2.steps[d2.nodes.find((n: { path: string }) => n.path === 'src/core/total.ts').id];
     assert.deepEqual([t2.title, t2.written.rows[0].st, t2.written.rows[0].by], ['The total is added up', 'changed', 'code']);
     assert.deepEqual(d2.path.map((p: { title: string; changed: boolean }) => [p.title, p.changed]), [['You pay', false], ['The total is added up', true]]);
+    const words = String(figureOf(picture(dir, {}, '--words').stdout)).split('\n');
+    assert.deepEqual(words.slice(words.indexOf('The total is added up  (changed)'), words.indexOf('The total is added up  (changed)') + 2), ['The total is added up  (changed)', '  changed  Add up the basket (before: Before, it left the deal out.)'], 'the builder\'s sentence, marked changed from the code, with what it was before');
     // an unplanned file is said by the job its Step names, not its own opening words
     put(dir, 'src/core/deal.ts', '// The deal: three for the price of two.\nexport const deal = (n: number) => n - 1;\n');
     put(dir, 'workflow/specs/tidy.md', 'End state: x.\n## Files that change\n- `src/core/total.ts`: the total\n');
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: deal.ts\nTitle: Three for the price of two\nnew: The deal is taken off\n');
-    picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /Not planned<\/span><span>Three for the price of two changed, but the plan did not mention it, so check why<\/span>/);
-    // one Step for two files doing one job: one page, the second file's dot opens the first's; a file with no Step is said
+    assert.ok(String(figureOf(picture(dir).stdout)).split('\n').includes('! Not planned: Three for the price of two changed, but the plan did not mention it, so check why'));
+    // one Step for two files doing one job: said once, under the first file; a file with no Step is said
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: The receipt shows the basket total.\n\nStep: total.ts, old.ts, src/core/total.ts\nTitle: The total, and the old one gone\n1: Add up the basket\n');
-    const r3 = picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    const d3 = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const r3 = picture(dir, {}, '--words');
+    const d3 = dataOf(dir);
     const id3 = (p: string) => d3.nodes.find((n: { path: string }) => n.path === p).id;
     assert.deepEqual([d3.steps[id3('src/core/old.ts')].sameAs, d3.steps[id3('src/core/old.ts')].title], [id3('src/core/total.ts'), 'The total, and the old one gone']);
+    assert.deepEqual(String(figureOf(r3.stdout)).split('\n').filter((l) => /^\S/.test(l)), ['The total, and the old one gone  (changed)', 'The deal  (new, not planned)'], 'two files of one Step are said once');
     assert.match(r3.stdout, /^brief: no Step: for src\/core\/deal\.ts/m);
     assert.doesNotMatch(r3.stdout, /in an earlier Step/, 'one file named twice in one Step is not two Steps');
-    // a file whose own steps the code reads and that changed keeps its own page: the shared page's numbers are not its
+    // a file whose own steps the code reads and that changed keeps its own Step: the shared one's numbers are not its
     put(dir, 'workflow/specs/tidy.brief.txt', 'Headline: x.\n\nStep: total.ts, deal.ts\n1: Add up the basket\n');
-    assert.match(picture(dir, { WORKFLOW_NO_OPEN: '1' }).stdout, /deal\.ts has changed steps of its own/);
+    assert.match(picture(dir).stdout, /deal\.ts has changed steps of its own/);
   });
-  it('leads with the card\'s title when no headline was written, and says when nothing names the change', () => {
+  it('leads with the card\'s title when no headline was written, says when nothing names the change, and a small card with nothing to look at gets no figure at the hand-over', () => {
     const dir = project();
     const log = join(dir, 'gh.log');
     const gh = stub(dir, 'gh', "process.stdout.write(JSON.stringify({ title: 'Bike rides are planned by our own router', labels: [{ name: 'effort: small' }] }));");
     git(dir, 'config', 'branch.tidy.card', '856');
-    const r = picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log });
+    const env = { WORKFLOW_GH: gh, STUB_LOG: log };
+    const r = picture(dir, env);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    const html = readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8');
-    assert.match(html, /<h1>Bike rides are planned by our own router<\/h1><p class="lede">[^<]*put together from the card and the code\.<\/p>/);
+    assert.match(r.stdout, /^brief: none written: the figure starts from the card's title/m);
+    assert.match(flat(r.stdout), /^Bike rides are planned by our own router This change touches Prices, .* put together from the card and the code\./);
     assert.deepEqual(calls(log)[0].slice(0, 3), ['issue', 'view', '856']);
-    // a bug with something to look at (a broken rule) opens its page at the hand-over; with nothing, it is made and not opened
-    const loud = picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover');
-    assert.doesNotMatch(loud.stdout, /not opened/, 'a broken rule (a Watch verdict) opens the page; a review finding below tests the lines to look at alone');
+    // a small card with something to look at (a broken rule) keeps its figure at the hand-over; with nothing, none is drawn
+    const loud = picture(dir, env, '--handover');
+    assert.match(loud.stdout, /^figure:\nBike rides are planned by our own router$/m, 'a broken rule (a Watch verdict) is drawn; a review finding below tests the lines to look at alone');
     put(dir, 'src/core/total.ts', 'export const total = (xs: number[]) => xs.reduce((a, b) => a + b, 1);\n');
     put(dir, 'workflow/specs/tidy.md', 'End state: x.\n## Files that change\n- \x60src/core/total.ts\x60\n- \x60src/core/deal.ts\x60\n- \x60src/core/old.ts\x60\n');
-    const quiet = picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover');
-    assert.match(quiet.stdout, /^page: not opened: a small change with nothing to look at \(open it: .*tidy\.change\.html\)$/m, quiet.stdout);
-    assert.ok(existsSync(join(dir, 'workflow/specs/tidy.change.html')), 'the page is made all the same');
+    const quiet = picture(dir, env, '--handover');
+    assert.match(quiet.stdout, /^verdict: Fits: .*\n(?:.*\n)*figure: none, a small change with nothing to look at\n {2}It changes 1 of the app's 3 parts: Prices\.\n {2}Built as planned: every file the plan named, and no other\.$/m, quiet.stdout);
+    assert.doesNotMatch(quiet.stdout, /^end of figure$/m);
     put(dir, 'workflow/specs/tidy.review.txt', '1. Nothing pins the total in a test. (tests)\n');
-    assert.doesNotMatch(picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover').stdout, /not opened/, 'a review finding is a line to look at: the page opens');
+    assert.ok(String(figureOf(picture(dir, env, '--handover').stdout)).endsWith('\nWorth checking\n! No test: Nothing pins the total in a test.'), 'a review finding is a line to look at: the figure is drawn');
     rmSync(join(dir, 'workflow/specs/tidy.review.txt'));
     git(dir, 'config', 'branch.tidy.card', '856,857');
-    assert.doesNotMatch(picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }, '--handover').stdout, /not opened/, 'a session of two cards is never small');
+    assert.match(picture(dir, env, '--handover').stdout, /^end of figure$/m, 'a session of two cards is never small');
     git(dir, 'config', 'branch.tidy.card', '856');
-    assert.doesNotMatch(picture(dir, { WORKFLOW_NO_OPEN: '1', WORKFLOW_GH: gh, STUB_LOG: log }).stdout, /not opened/, 'asked for by hand, it opens');
+    assert.match(picture(dir, env).stdout, /^end of figure$/m, 'asked for by hand, it is drawn');
     rmSync(join(dir, 'workflow/specs/tidy.md'));
     git(dir, 'config', '--unset', 'branch.tidy.card');
-    picture(dir, { WORKFLOW_NO_OPEN: '1' });
-    assert.match(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'), /<h1>What tidy changes<\/h1><p class="lede">[^<]*put together from the code alone\.<\/p>/);
+    assert.match(flat(picture(dir).stdout), /^What tidy changes This change touches Prices, .* put together from the code alone\./);
+    assert.deepEqual(pages(dir), [], 'no page is written');
   });
-  it('names a file and a part from workflow/names.json, and says which names the first page lacks', () => {
+  it('names a file and a part from workflow/names.json, and says which names the figure lacks', () => {
     const dir = project();
     put(dir, 'lib/x.ts', 'export const x = 1;\n');
     put(dir, 'workflow/names.json', JSON.stringify({ 'src/core/total.ts': 'The basket total', 'src/web': 'The shop pages', lib: 'Small helpers', 'src/data/store.ts': 'a name far too long here', 'src/web/view.ts': ' ' }).replace(/^/, String.fromCharCode(0xfeff)));
-    const r = picture(dir, { WORKFLOW_NO_OPEN: '1' });
+    const r = picture(dir);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    const d = dataOf(readFileSync(join(dir, 'workflow/specs/tidy.change.html'), 'utf8'));
+    const fig = String(figureOf(r.stdout)).split('\n');
+    assert.ok(fig.includes('│ The shop pages ├──►│ Saved data ├──►┃ Prices  ┃'), 'a part goes by its name');
+    assert.deepEqual(fig.slice(fig.indexOf('Where in the app') + 1, fig.indexOf('Where in the app') + 6), ['Prices', '├─ Prices, file 1    removed', '├─ The basket total  changed', '└─ Prices, file 2    new', 'Unchanged: Saved data and The shop pages'], 'a file goes by its name; one with no name and no opening words, by its part and a number');
+    const d = dataOf(dir);
     const id = (p: string) => d.nodes.find((n: { path: string }) => n.path === p).id;
-    assert.equal(d.steps[id('src/core/total.ts')].title, 'The basket total', 'a file goes by its name');
-    assert.equal(d.appPartNames.find((p: { part: string }) => p.part === 'src/web').name, 'The shop pages', 'a part goes by its name');
+    assert.equal(d.steps[id('src/core/total.ts')].title, 'The basket total');
+    assert.equal(d.appPartNames.find((p: { part: string }) => p.part === 'src/web').name, 'The shop pages');
     assert.equal(d.parts.find((p: { part: string }) => p.part === 'lib')?.name, 'Small helpers', 'a one-folder part goes by its name too');
     assert.match(r.stdout, /^names: "src\/data\/store\.ts": "a name far too long here" has 6 words, at most 4$/m, 'a name too long is said');
-    assert.match(d.steps[id('src/core/deal.ts')].title, /^Prices, file \d$/, 'a file with no name and no opening words: its part and a number');
+    assert.match(d.steps[id('src/core/deal.ts')].title, /^Prices, file \d$/);
     assert.doesNotMatch(r.stdout, /^names: src\/core\/total\.ts /m, 'a named file is not asked for');
     assert.doesNotMatch(r.stdout, /is not JSON/, 'a byte-order mark first is read past');
     assert.match(r.stdout, /^names: "src\/web\/view\.ts": " " is empty$/m, 'an empty name is said, and not used');
-    assert.match(r.stdout, /^names: src\/core\/deal\.ts needs a name/m, 'a new file of the app is asked for, so the list grows with the app');
-    const bare = picture(project(), { WORKFLOW_NO_OPEN: '1' });
+    assert.match(r.stdout, /^names: src\/core\/deal\.ts needs a name \(at most four words\) in workflow\/names\.json: the figure says "Prices, file 2"$/m, 'a new file of the app is asked for, so the list grows with the app');
+    const bare = picture(project());
     assert.doesNotMatch(bare.stdout, /^names: .*names\.json is not/m, 'no names file is no problem');
   });
   it('lists what the whole app has no name for yet, with a hint from each file\'s opening comment (npm run names)', () => {
@@ -340,8 +317,8 @@ describe('the change page', () => {
     const said = new Map([['src/pipeline/climb/route-up.ts', 'Routing a way up'], ['src/pipeline/climb', 'Planning ways up']]);
     assert.equal(labelPaths('hot: src/pipeline/climb/route-up.ts changed; src/x/y.ts and Routing a way up (src/pipeline/climb/route-up.ts)', said),
       'hot: Routing a way up (src/pipeline/climb/route-up.ts) changed; src/x/y.ts and Routing a way up (src/pipeline/climb/route-up.ts)', 'a named path said by its name first, once');
-    const plan = planPageHtml({ topic: 't', parts: [{ name: 'The route planner', files: [{ title: 'Timing', st: 'new', fold: '' }, { title: 'Routing a way up', st: 'changed', fold: 'Planning ways up' }] }] });
-    assert.match(plan, /<b>The route planner<\/b><div class="fold"><a class="fd new w" title="Timing">Timing<\/a><\/div><div class="fold"><small>Planning ways up<\/small><a class="fd changed w" title="Routing a way up">Routing a way up<\/a>/, 'a part opens by its folders, each file by its name');
+    assert.deepEqual(planText({ topic: 't', parts: [{ name: 'The route planner', files: [{ title: 'Timing', st: 'new' }, { title: 'Routing a way up', st: 'changed' }] }], untouched: ['Screens'] }),
+      ['The plan for t', '', 'Where in the app', 'The route planner', '├─ Timing            new', '└─ Routing a way up  changes', 'Unchanged: Screens'], 'a part with its files under it, each by its name');
     assert.deepEqual([sayPath(said, 'src/pipeline/climb/route-up.ts'), sayPath(said, 'src/pipeline/climb/new.ts')], [{ name: 'Routing a way up', in: 'Planning ways up' }, { name: '', in: 'Planning ways up' }]);
   });
   it('reads a brief and a file\'s opening words by fixed rules', () => {
@@ -366,23 +343,45 @@ describe('the change page', () => {
     assert.deepEqual(findingWords('A ride cached as a walk is still shown (src/data/cache.ts:8). (missing) It keeps the old key.'), { text: 'A ride cached as a walk is still shown.', pill: 'Fault' });
     assert.deepEqual(findingWords('the test buys without a voucher (tests/basket.test.ts). (tests)'), { text: 'The test buys without a voucher.', pill: 'No test' }, 'a finding tagged (tests) is a missing test');
   });
-  it('reads a diff and the review\'s findings, and a big change is drawn only as it is clicked', () => {
+  it('reads a diff and the review\'s findings, and says a big change in a few lines', () => {
     const patch = 'diff --git a/src/a b.ts b/src/a b.ts\nindex 1..2 100644\n--- a/src/a b.ts\n+++ b/src/a b.ts\n@@ -1,2 +1,2 @@\n keep\n-old\n+new\n\\ No newline at end of file\ndiff --git a/logo.png b/logo.png\nBinary files a/logo.png and b/logo.png differ\n';
     assert.deepEqual(parsePatch(patch, ['src/a b.ts', 'logo.png']), { 'src/a b.ts': [[' ', 'keep'], ['-', 'old'], ['+', 'new']], 'logo.png': null });
     assert.deepEqual(findingsOf('> 1. A voucher shows the old total (web/basket.ts:41). (missing)\n>    It adds the prices itself.\n', ['src/web/basket.ts']),
       [{ n: 1, text: 'A voucher shows the old total (web/basket.ts:41). (missing) It adds the prices itself.', path: 'src/web/basket.ts', line: 41 }]);
-    const nodes = Array.from({ length: 100 }, (_, i) => ({ id: 'n' + i, path: 'src/core/f' + i + '.ts', part: 'src/core', kind: 'added' as const, added: 30, removed: 0, lines: Array.from({ length: 30 }, (_, k) => ['+', 'line ' + k] as ['+', string]) }));
-    const html = changePageHtml({ topic: 'big', nodes, parts: [{ part: 'src/core', name: 'Rules' }], totals: { files: 100, added: 3000, removed: 0 } });
-    assert.doesNotMatch(html.replace(/<script[\s\S]*?<\/script>/g, ''), /line 0/, 'no line of a diff is on the page before a file is clicked');
-    assert.equal(dataOf(html).nodes.length, 100);
+    const nodes = Array.from({ length: 100 }, (_, i) => ({ id: 'n' + i, path: 'src/core/f' + i + '.ts', part: 'src/core', kind: 'added' as const, app: true, unplanned: i < 7, what: 'File ' + i, added: 30, removed: 0, lines: Array.from({ length: 30 }, (_, k) => ['+', 'line ' + k] as ['+', string]) }));
+    const big = changeText({ topic: 'big', nodes, parts: [{ part: 'src/core', name: 'Rules' }, { part: 'src/web', name: 'Screens' }], appPartNames: [{ part: 'src/core', name: 'Rules' }, { part: 'src/web', name: 'Screens' }] });
+    assert.deepEqual(big, ['What big changes', 'This change touches Rules, and leaves the other part of the app as it was. One thing is worth', 'checking, listed at the end. The agent wrote no summary, so this was put together from the code', 'alone.',
+      '', 'Where in the app', 'Rules', ...[0, 1, 2, 3, 4, 5].map((i) => '├─ File ' + i + '             new, not planned'), '└─ and 94 more files', 'Unchanged: Screens',
+      '', 'Worth checking', '! Not planned: 7 files in Rules changed, but the plan did not mention them, so check why'], 'many files: the first six, the rest counted; many unplanned files, one line per part; no line of a diff');
+    assert.ok(big.every((l) => [...l].length <= WIDTH));
     // no way through the imports (Rust, say): the parts' line, a part the change touches marked changed
-    const parts2 = changePageHtml({ topic: 'rs', nodes: nodes.slice(0, 1), parts: [{ part: 'src/core', name: 'Rules' }], way: [{ title: 'Screens', id: null, changed: false }, { title: 'Our router', id: null, changed: true }] });
-    assert.match(parts2, /<h2>Where it goes<\/h2><div class="box lineBox"><ol class="line"><li><span class="s"><i class="dot same"><\/i><b>Screens<\/b><\/span><\/li><li><span class="s"><i class="dot changed"><\/i><b>Our router<\/b>/);
+    const parts2 = changeText({ topic: 'rs', nodes: nodes.slice(0, 1), parts: [{ part: 'src/core', name: 'Rules' }], way: [{ title: 'Screens', id: null, changed: false }, { title: 'Our router', id: null, changed: true }] });
+    assert.deepEqual(parts2.slice(parts2.indexOf('Where it goes'), parts2.indexOf('Where it goes') + 5), ['Where it goes', '┌─────────┐   ┏━━━━━━━━━━━━┓', '│ Screens ├──►┃ Our router ┃', '│         │   ┃  changed   ┃', '└─────────┘   ┗━━━━━━━━━━━━┛']);
+  });
+  it('says the opening paragraph in whole sentences, and what needs a look one line each', () => {
+    assert.equal(ledeOf({ touched: ['The app\'s rules', 'Screens', 'Our router'], still: 1, looks: 0 }), 'This change touches the app\'s rules, Screens and our router, and leaves the other part of the app as it was. Nothing in it needs a special look.');
+    assert.equal(ledeOf({ looks: 1, wrote: true, from: 'card' }), 'One thing is worth checking, listed at the end. The headline is the card\'s title.');
+    assert.equal(ledeOf({ looks: 2, stale: true }), '2 things are worth checking, listed at the end. The agent wrote its summary before its last change, so parts of it may be out of date.');
+    const d = { topic: 't', parts: [{ part: 'src/core', name: 'Rules' }], findings: [{ n: 1, text: 'the total is off (src/a.ts:2). (tests)', id: 'n0', line: 2 }], links: [{ from: 'n0', to: 'n1', bad: { rule: 'core is pure', why: '' } }],
+      nodes: [{ id: 'n0', path: 'src/core/a.ts', part: 'src/core', kind: 'changed' as const, app: true, unplanned: true, what: 'the total', why: 'it had to' }, { id: 'n1', path: 'src/web/b.ts', part: 'src/web', kind: 'affected' as const }],
+      steps: { n0: { title: 'the total', moved: [{ from: 'the basket', changed: ['x'] }, { from: 'the receipt', changed: [] }] } } };
+    assert.deepEqual(looksOf({ ...d, verdict: { word: 'Watch', text: 'The file a.ts changed 9 times in the last 3 months' } } as never), [
+      { pill: 'Not planned', text: 'The total changed, but the plan did not mention it, so check why (the agent: it had to)', id: 'n0' },
+      { pill: 'No test', text: 'The total is off.', id: 'n0' },
+      { pill: 'Breaks a rule', text: 'Core is pure', id: 'n0' },
+      { pill: 'Moved and changed', text: 'The basket moved to The total and changed on the way, so check that was meant', id: 'n0' },
+      { pill: 'Often changed', text: 'The total has changed 9 times in 3 months, so check it still does one job', id: 'n0' }], 'each with the file it is about, and no link or colour');
+    assert.deepEqual(looksOf({ ...d, findings: [], links: [], steps: {}, nodes: [], verdict: { word: 'Watch', text: 'it starts a new part of the app: the billing folder' } } as never), [{ pill: 'Watch', text: 'It starts a new part of the app: the billing folder', id: null }]);
+    assert.deepEqual(planText({ topic: 't', headline: 'the basket agrees.', verdict: { word: 'Watch', text: 'It reaches the screens' }, line: [{ title: 'screens', sub: '', st: 'same' }, { title: 'prices', sub: 'total', st: 'changed' }], looks: [{ pill: 'Often changed', text: 'Total changes a lot' }] }),
+      ['The basket agrees.', 'Watch: It reaches the screens', '', 'Where it goes', '┌─────────┐   ┏━━━━━━━━━━━━━━━┓', '│ Screens ├──►┃ Prices: total ┃', '│         │   ┃    changes    ┃', '└─────────┘   ┗━━━━━━━━━━━━━━━┛', '', 'Worth checking', '! Often changed: Total changes a lot']);
+    assert.deepEqual(stepsText({ topic: 't', parts: [], nodes: [{ id: 'n0', path: 'src/core/a.ts', part: 'src/core', kind: 'changed' as const, app: true }, { id: 'n1', path: 'src/core/b.ts', part: 'src/core', kind: 'added' as const, app: true }, { id: 'n2', path: 'src/core/c.ts', part: 'src/core', kind: 'changed' as const, app: true }],
+      steps: { n0: { title: 'the total', fns: [{ st: 'changed', title: 'Adds up' }, { st: 'moved', title: 'Moved only' }, { st: 'movedChanged', title: 'Rounds' }] }, n1: { title: 'the deal', sameAs: 'n0' }, n2: { title: 'the rest' } } } as never),
+      ['The total  (changed)', '  changed  Adds up', '  changed  Rounds (moved here, and changed on the way)', '', 'The rest  (changed)', '  No words written for it.'], 'a file by its changed functions; one said with another is left out; one with nothing, said');
   });
 });
 
-describe('the hand-over opens the change page', () => {
-  it('still goes through when nothing can open the page, and says where the page is', () => {
+describe('the hand-over carries the change in text', () => {
+  it('prints the figure for the answer, writes no page, and shows none of the last review\'s findings', () => {
     const r = makeRepo();
     cpSync(resolve('workflow/tools'), join(r.main, 'workflow/tools'), { recursive: true });
     sgit(r.main, 'add', '-A'); sgit(r.main, 'commit', '-qm', 'tools'); sgit(r.main, 'push', '-q');
@@ -391,11 +390,12 @@ describe('the hand-over opens the change page', () => {
     // the last review's findings, fixed since: the build handed over again shows none of them
     mkdirSync(join(r.wt('h'), 'workflow/specs'), { recursive: true });
     writeFileSync(join(r.wt('h'), 'workflow/specs/h.review.txt'), '1. The total is wrong (h.txt:1). (missing)\n');
-    r.env.WORKFLOW_NO_OPEN = ''; r.env.WORKFLOW_OPEN = stub(r.root, 'open-no', 'process.exit(1)'); r.env.STUB_LOG = join(r.root, 'open.log');
     const h = run(r, '--handover', 'h');
     assert.ok(h.ok, h.out);
-    assert.match(h.out, /^page: .*h\.change\.html \(could not open it: open the file in a browser\)$/m);
+    assert.match(h.out, /^figure:\nWhat h changes\n[\s\S]*?^end of figure$/m, h.out);
+    assert.doesNotMatch(h.out, /^page:|\.html/m);
     assert.equal(existsSync(join(r.wt('h'), 'workflow/specs/h.review.txt')), false);
-    assert.doesNotMatch(readFileSync(join(r.main, 'workflow/specs/h.change.html'), 'utf8'), /The total is wrong/);
+    assert.doesNotMatch(h.out, /The total is wrong/);
+    for (const d of [join(r.main, 'workflow/specs'), join(r.wt('h'), 'workflow/specs')]) assert.deepEqual(existsSync(d) ? readdirSync(d).filter((f) => f.endsWith('.html')) : [], [], 'no page is written');
   });
 });

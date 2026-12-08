@@ -160,7 +160,7 @@ export function catchUpSession(topic, { again } = {}) {
 }
 
 /** Before the owner tries it: main comes in (a clash is left open to settle, then the same command goes on), the cards wait for the
- * check, and the change page opens (workflow/tools/picture.mjs --built: the files changed, file by file, in the session's tab). */
+ * check, and the change is printed as a figure for the message (workflow/tools/picture.mjs --built). */
 export async function handover(topic) {
   if (!existsSync(folderOf(topic))) throw new Error(`${folderOf(topic)} is not there.`);
   catchUpSession(topic, { again: `--handover ${topic}` });
@@ -168,20 +168,21 @@ export async function handover(topic) {
   orcaNote(folderOf(topic), 'in-review', 'built: ready for your check');
   if (card) await moveAndSay(card, 'Waiting for your check', `Built in session "${topic}": ready for your check`);
   else console.log(`No card is kept with "${topic}" (started without --card): move it to "Waiting for your check" by hand.`);
-  changePage(topic);
+  changeFigure(topic);
   for (const line of await chatLines(topic, card)) console.log(line);
 }
 
-/** The change page made and opened; its verdict, where it opened and a missing brief in a line each. Never fails the hand-over: a project
- * without the picture tool, or a picture that fails, only says so. */
-function changePage(topic) {
+/** The change as a figure for the hand-over's message (workflow/tools/picture.mjs): its verdict, a missing brief in a line each, and the
+ * figure whole, between its two lines. Never fails the hand-over: a project without the picture tool, or a picture that fails, only says so. */
+function changeFigure(topic) {
   const dir = folderOf(topic), tool = join(dir, 'workflow/tools/picture.mjs');
   if (!existsSync(tool)) return;
   // a review's findings belong to the build it read: a build handed over again starts without them
   rmSync(join(dir, 'workflow/specs', topic + '.review.txt'), { force: true });
   const r = spawnSync(process.execPath, [tool, topic, '--built', '--handover'], { cwd: dir, encoding: 'utf8', timeout: 120000, maxBuffer: 16 << 20 });
-  const said = (r.stdout ?? '').split('\n').filter((l) => /^(verdict|page|brief|names):/.test(l));
-  console.log(said.length ? said.join('\n') : 'page: the change page could not be made (npm run picture -- ' + topic + ' --built in the session folder says why)');
+  const out = (r.stdout ?? '').split('\n'), from = out.findIndex((l) => l.startsWith('figure:')), to = out.indexOf('end of figure');
+  const said = out.filter((l, i) => /^(verdict|brief|names):/.test(l) || (from >= 0 && i >= from && i <= (to < 0 ? from : to)));
+  console.log(said.length ? said.join('\n') : 'figure: the change could not be drawn (npm run picture -- ' + topic + ' --built in the session folder says why)');
 }
 
 /**

@@ -13,8 +13,6 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-// the pages the kit opens by itself (lib/showpage.mjs) stay shut in the throwaway projects these runs make
-process.env.WORKFLOW_NO_OPEN = '1';
 
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const win = process.platform === 'win32';

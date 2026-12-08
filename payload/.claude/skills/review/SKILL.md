@@ -18,7 +18,7 @@ Work in the session folder `../{{PREFIX}}-<topic>`.
 3. **The new files**: `git ls-files --others --exclude-standard` (no diff shows them): read each one that
    matters, whole (never `git add` them to see them: a later `--catch-up` would refuse).
 4. **Beside it**: `node workflow/scripts/session.mjs --beside <topic>`: what the sessions changing the same files decide there.
-5. **As built**: `npm run picture -- <topic> --built --no-open`: a red link, or a part the spec does not name, is a finding.
+5. **As built**: `npm run picture -- <topic> --built`: a broken rule (its `verdict:` and *Worth checking*), or a part the spec does not name, is a finding.
 
 ## 2. Answer these
 
@@ -96,7 +96,7 @@ A short list, worst first, in plain words, with one example each. Say "nothing f
 > Needed from you: a yes to send both back to the build.
 
 Run by `/ship`, no owner waits: leave out the last line. No extra features or clean-ups. Save the list to
-`workflow/specs/<topic>.review.txt` and run it without `--no-open`: it pins each finding.
+`workflow/specs/<topic>.review.txt`: the change's figure then lists each finding under *Worth checking*.
 
 End each finding with its kind in brackets, one of: `missing` (the spec asked for it), `extra` (built, never asked for),
 `tests` (bent, or would not catch its mistake), `two-ways` (a second way of doing one job, the design not taken),

@@ -1,4 +1,4 @@
-// The values a change moved, read from the code (the change page's figures, lib/changepage.mjs): each top-level setting
+// The values a change moved, read from the code (the figures of a change, lib/changetext.mjs): each top-level setting
 // (const NAME = a number, a sum of numbers, a text, yes or no) before and after, with its unit from its name and its title
 // from the comment over it. A figure is drawn only from these; the builder may name one, never give its numbers. Pure: texts in.
 
@@ -447,7 +447,7 @@ export function numbersNotRead(text, pairs) {
   return out;
 }
 
-/** Every figure of a change, as the change page draws them, and the notes for the builder about the brief. texts: the
+/** Every figure of a change, as its text draws them, and the notes for the builder about the brief. texts: the
  * change's code files [{ id, path, was, now }]; brief: { named, cards } (briefOf); lookup(name, file, side): a setting from
  * a file outside the change; fnsOf(path, text): the code reader's functions (readFunctions), null when there is none. */
 export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null }) {
@@ -503,7 +503,7 @@ export function figuresOf({ texts, brief, lookup = () => undefined, fnsOf = null
   // (a function drawn as a pick is not drawn again for its stops; one past the two picks drawn keeps its stops)
   const figures = [...took, ...picked, ...stops.filter((s) => !picked.some((p) => p.id === s.id && p.key === s.key)).sort((a, b) => Number(chosen.has(b.key)) - Number(chosen.has(a.key)) || a.stops.length - b.stops.length).filter((s, i) => i < 2 || chosen.has(s.key)).map((s) => ({ ...s, kind: 'stops', name: s.key, title: namedBy.get(s.key) || s.title[0].toUpperCase() + s.title.slice(1), by: namedBy.has(s.key) ? 'brief' : 'code' })), ...ranges.map((r) => ({ ...r, kind: 'range', name: r.fn, title: namedBy.get(r.fn) || (r.doc ? r.doc[0].toUpperCase() + r.doc.slice(1) : r.fn ? split(r.fn) : 'A value between two limits'), inputWords: split(r.input), by: namedBy.has(r.fn) ? 'brief' : 'code' })),
     ...pairs.filter((p) => !inRange.has(p.name)).map((p) => ({ ...p, title: figureTitle(p, namedBy), by: namedBy.has(p.name) ? 'brief' : 'code' }))];
-  // shapes first, then moved values, then new ones; the first page shows six
+  // shapes first, then moved values, then new ones; six are shown
   figures.sort((a, b) => Number(!a.kind && !a.shape) - Number(!b.kind && !b.shape) || Number(a.was === undefined) - Number(b.was === undefined));
   return { figures, notes };
 }
@@ -525,7 +525,7 @@ export function sizeOf(rows, { isApp, isTest, isCode, isMade }) {
   return { kind: 'size', id: '', name: 'files', title: rows.length + ' files, ' + (app ? app + ' of them app code' : 'none of them app code'), by: 'code', groups };
 }
 
-/** A figure's title as one fixed sentence for its kind (the change page's figures), from the project's names (lib/names.mjs)
+/** A figure's title as one fixed sentence for its kind (the figures of a change), from the project's names (lib/names.mjs)
  * and the values the script read: never free text, never a code word. nameOf(code) gives the project's name or null;
  * fileName is the name of the file the figure is in. A name the project lacks reads "Name needed" (the hand-over asks for it). */
 export function figureSentence(f, nameOf, fileName) {

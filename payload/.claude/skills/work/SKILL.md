@@ -42,8 +42,8 @@ line is an offer of its own: cards that go in one session, one after another, or
   label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
   code does today (`workflow/guides/TAKEOVER.md`, *2. A test before the first change*).
-- **A `step back:`, `code:` or `flow:` line** (`--show` prints them under the address; with `--spots` the first two open a map of
-  the flagged part). `step back:`: a stop: the plan's first point is the reshape (in a prototype the short round,
+- **A `step back:`, `code:` or `flow:` line** (`--show` prints them under the address; with `--spots` the first two print a figure of
+  the flagged part, which goes in the plan as it is, in a code block). `step back:`: a stop: the plan's first point is the reshape (in a prototype the short round,
   `/anatomy <part> short`), and the fix waits for it. Only the owner's own reason lets the fix go first: `npm run board --
   --skip-step-back <n> "<their words>"`, then plan the fix; never propose the skip yourself. `code:`: one sentence on
   what the plan does about that file: reshape or test first when that fits the card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the step of that flow it changes (its job on the page); "no page
@@ -79,8 +79,8 @@ Then per card a short paragraph that says, in this order and in sentences (no "N
    places: both, how they differ, and the one place it moves to. The only words in code: the file where the rule lives;
    with a `flow:` line, the step of that flow it changes;
 4. its size, and the other way with your pick ("I'd do the first, because ...");
-5. only when `npm run picture -- <topic>` says Watch: what that means later, with a simple example. The parts it reaches
-   are on the page that opens itself; the chat does not repeat them.
+5. the figure `npm run picture -- <topic>` prints (`figure:` to `end of figure`), as it is, in a code block: the parts it
+   reaches are not said again in words. Only when it says Watch: what that means later, with a simple example.
 
 Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
 or a letter. What is fine or holds nothing back (nothing from outside, a card it needs that is built) is not written.
@@ -102,7 +102,7 @@ the best known way: `workflow/guides/SCREENS.md`, *Feel*.
   after this spec" line says whether the card is only partly done (then `/ship` finishes with `--partial`).
 - **The light route**, for such a card too small to need a spec: `npm run levels -- --needs spec <its
   effort>` says no, and it adds no endpoint, screen, outside host or sensitive file. No spec file: the plan as above, in the
-  chat; `npm run picture -- <topic> --files a,b` (the files it changes) draws its page. On the yes, go on as for a small bug (step 3).
+  chat; `npm run picture -- <topic> --files a,b` (the files it changes) prints its figure, shown as it is in a code block. On the yes, go on as for a small bug (step 3).
 - **`bug`**: the plan as above: the failing test that will show it is its proof (the test's name says what
   the app should do). A fix that reaches several areas or a shared type: run `/spec <n>` instead.
 - **`ui`**: run `/ui <n>` and follow it instead of steps 2 to 5 here. It draws the board and stops for the owner's pick, then

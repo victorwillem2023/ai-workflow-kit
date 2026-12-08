@@ -1,9 +1,9 @@
-// Pictures in the docs (lib/diagram.mjs): a Mermaid flowchart drawn as SVG with no package, the size rule the gate's docs check
+// Pictures in the docs (lib/diagram.mjs): a Mermaid flowchart read with no package, the size rule the gate's docs check
 // keeps, and the picture of one change (lib/picture.mjs) that a plan links to.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { diagramProblems, diagramSize, diagramSvg, diagramsIn, parseFlowchart } from '../../workflow/tools/lib/diagram.mjs';
-import { appPicture, changePicture, extendsOf, flowSteps, partOf, stepOf } from '../../workflow/tools/lib/picture.mjs';
+import { diagramProblems, diagramSize, diagramsIn, parseFlowchart } from '../../workflow/tools/lib/diagram.mjs';
+import { changePicture, extendsOf, flowSteps, partOf, stepOf } from '../../workflow/tools/lib/picture.mjs';
 
 const fence = (t: string) => ['# Doc', '', '~~~mermaid', t, '~~~', ''].join('\n');
 
@@ -21,16 +21,11 @@ describe('a picture in the docs', () => {
     assert.equal(f.edges[1].style.stroke, '#d33');
     assert.equal(f.edges[2].dashed, true);
   });
-  it('draws it as SVG, its words escaped, and gives null for what it does not draw (GitHub still does)', () => {
-    const svg = diagramSvg('flowchart TD\n  a[Search <b>] --> b[Receipt]\n  b --> a');
-    assert.match(String(svg), /^<svg class="diagram"/);
-    assert.match(String(svg), /Search &lt;b&gt;/);
-    assert.equal(diagramSvg('sequenceDiagram\n  A->>B: hi'), null);
-    assert.equal(diagramSvg('flowchart LR\n  subgraph x\n  a --> b\n  end'), null);
-    assert.equal(diagramSvg('flowchart LR\n  click a "javascript:alert(1)"\n  a --> b')?.includes('javascript'), false);
-    // a label with an entity or a quote is drawn, and a box's link is escaped once
-    assert.match(String(diagramSvg('flowchart LR\n  a["Tom #quot;the cat#quot;"] --> b[Tom &amp; Jerry];')), /Tom &quot;the cat&quot;[\s\S]*Tom &amp; Jerry/);
-    assert.match(String(diagramSvg('flowchart LR\n  a --> b\n  click a "https://example.com/?x=1&y=2"')), /href="https:\/\/example\.com\/\?x=1&amp;y=2"/);
+  it('reads nothing from what is no flowchart, or one with groups (GitHub still draws them)', () => {
+    assert.equal(parseFlowchart('sequenceDiagram\n  A->>B: hi'), null);
+    assert.equal(parseFlowchart('flowchart LR\n  subgraph x\n  a --> b\n  end'), null);
+    // a label with an entity or a quote is read as its words
+    assert.deepEqual(parseFlowchart('flowchart LR\n  a["Tom #quot;the cat#quot;"] --> b[Tom &amp; Jerry];')?.nodes.get('a')?.lines, ['Tom "the cat"']);
   });
   it('a picture of more than 12 boxes, or a box of more than 8 words, is a problem the docs check names', () => {
     const big = 'flowchart LR\n' + Array.from({ length: 13 }, (_, i) => '  n' + i + ' --> n' + (i + 1)).join('\n');
@@ -98,14 +93,14 @@ describe('the picture of one change', () => {
     assert.match(String(many.inside?.mermaid), /\["Tram \(new\)"\]/);
     assert.ok(p.facts.includes('A file that is costly to change: basket.ts, changed 9 times in the last 3 months, and 380 lines of the 400 a file may have.'));
   });
-  it('its picture keeps within the docs check: few boxes, and it is drawn', () => {
+  it('its picture keeps within the docs check: few boxes, and it is read', () => {
     const many = Array.from({ length: 30 }, (_, i) => 'src/p' + i + '/x.ts');
     const p = changePicture({ files: many, imports: new Map(many.slice(1).map((f) => [f, ['src/p0/x.ts']])), changed: ['src/p0/x.ts', 'src/p0/a.ts', 'src/p0/b.ts', 'src/p0/c.ts'], fresh: ['src/p0/new-one.ts'] });
     // two folders that differ only in a - and a _ stay two boxes
     const twin = changePicture({ files: ['src/user-api/x.ts', 'src/user_api/y.ts'], changed: ['src/user-api/x.ts', 'src/user_api/y.ts'] });
     assert.equal(parseFlowchart(String(twin.mermaid))?.nodes.size, 2);
     assert.deepEqual(diagramProblems([['p.md', fence(String(p.mermaid))]]), []);
-    assert.match(String(diagramSvg(String(p.mermaid))), /<svg class="diagram"/);
+    assert.ok(parseFlowchart(String(p.mermaid)), 'the flowchart it writes is one the kit reads');
     // a change outside the app (a script, a test) has no picture, only the sentence that says so
     const outside = changePicture({ files, imports, others: ['tests/stress/trips.ts'] });
     assert.equal(outside.mermaid, null);
@@ -210,38 +205,6 @@ describe('the picture of one change, opened', () => {
     assert.ok(p.facts.includes('**Not in the plan:** select.ts.'), p.facts.join('\n'));
     assert.ok(p.facts.includes('Planned but not built: top.ts.'), p.facts.join('\n'));
     assert.equal(p.verdict?.word, 'Watch');
-    const svg = String(diagramSvg(m));
-    assert.match(svg, /style="fill:#d0870040"/);
-  });
-  it('a box hanging under another keeps the row of arrows straight, in the order written', () => {
-    const svg = String(diagramSvg('flowchart LR\n  a[A] --> b[B]\n  b --> c[C]\n  b -.- k0[K0]\n  b -.- k1[K1]'));
-    const y = (t: string) => Number(new RegExp('<text x="[\\d.]+" y="([\\d.]+)" text-anchor="middle">' + t + '<').exec(svg)?.[1]);
-    assert.equal(y('A'), y('B'));
-    assert.equal(y('B'), y('C'));
-    assert.ok(y('K0') < y('K1'));
-  });
-});
-
-describe('the picture of the whole app (the trouble-spot map draws it)', () => {
-  const files = ['src/core/a.ts', 'src/core/b.ts', 'src/web/c.ts', 'src/server/d.ts', 'src/data/e.ts'];
-  const imports = new Map([['src/web/c.ts', ['src/core/a.ts']], ['src/server/d.ts', ['src/core/a.ts', 'src/data/e.ts']], ['src/core/a.ts', ['src/server/d.ts']]]);
-  it('names each part plainly, marks a link a rule forbids, and says which box is which part', () => {
-    const p = appPicture({ files, imports, seams: [{ name: 'route types', kinds: ['walk', 'climb'], part: 'src/core' }], wrong: [{ file: 'src/core/a.ts', target: 'src/server/d.ts', rule: 'core is pure' }] });
-    // top to bottom, each part saying what it does; the page stands alone, so no box links anywhere
-    assert.match(String(p.mermaid), /^flowchart TD/);
-    assert.match(String(p.mermaid), /\["The app's rules<br>decides what the app does"\]/);
-    assert.doesNotMatch(String(p.mermaid), /click/);
-    assert.match(String(p.mermaid), /-->\|breaks a rule\|/);
-    assert.match(String(p.mermaid), /\["Route types<br>walk, climb"\]/);
-    assert.match(String(p.mermaid), new RegExp(p.ids['src/core'] + '\\["The app'));
-    assert.deepEqual(diagramProblems([['app.md', fence(String(p.mermaid))]]), []);
-    assert.match(String(diagramSvg(String(p.mermaid))), /<svg class="diagram"/);
-  });
-  it('a big app shows its biggest parts, and a part it must show whatever its size', () => {
-    const many = [...Array.from({ length: 20 }, (_, i) => 'src/p' + i + '/x.ts'), 'src/p0/y.ts', 'src/tiny/z.ts'];
-    assert.equal(parseFlowchart(String(appPicture({ files: many }).mermaid))?.nodes.size, 10);
-    const kept = appPicture({ files: many, keep: ['src/tiny'] });
-    assert.equal(parseFlowchart(String(kept.mermaid))?.nodes.size, 10);
-    assert.ok(kept.ids['src/tiny'], 'the flagged part is drawn');
+    assert.equal((parseFlowchart(m)?.nodes.get('s1')?.style as { fill?: string } | undefined)?.fill, '#d0870040');
   });
 });

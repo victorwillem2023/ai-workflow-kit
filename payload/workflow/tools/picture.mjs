@@ -1,41 +1,40 @@
 // The picture of one change, for the owner to judge before it is built and to check after (lib/picture.mjs): the app's main
-// parts, what the change touches marked, the links between them, and the facts under it in plain words, as a page beside the
-// spec (workflow/specs/, ignored by git like the spec) in the main folder.
+// parts, what the change touches marked, the links between them, and the facts under it in plain words, as a figure in text
+// for the chat (lib/changetext.mjs, lib/textfigure.mjs). No page is made and nothing opens.
 //   npm run picture -- <topic>                  from the spec's "Files that change" (and its "Extends:" line)
 //   npm run picture -- <topic> --files a,b      a plan with no spec: the files it will change or add
 //   npm run picture -- <topic> --built          in the session folder: the change as it is (new links, links the rules forbid),
-//                                                beside the plan: built as planned filled, planned but not built grey, not in the plan red;
-//                                                and the change page, file by file (lib/changepage.mjs), with the review's findings
+//                                                beside the plan, with the review's findings
+//   --words                                     with --built: each changed file in words instead of the figure (the brief's Step sections)
+//   --json                                      the figure's data as one line of JSON instead ("data: {...}"), for a tool or a test
 //   --steps                                     with --built: each changed file's steps as the code reads them, numbered, for
 //                                                the brief's Step sections (lib/briefsteps.mjs)
 //   --figures                                   with --built: the values the change moved, with their code names, for the
 //                                                brief's Name: lines (lib/figures.mjs)
-//   --no-open                                   make the page, open nothing (it opens by itself: lib/showpage.mjs)
-//   npm run picture -- --trouble '<json>'        the trouble-spot map (lib/troublemap.mjs): { card, why, files, areas }, from board --show
-// It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data", for the chat), where its page
-// opened and the facts; the pages are workflow/specs/<topic>.picture.html (or .change.html).
+//   npm run picture -- --trouble '<json>'        the trouble spots (lib/troublemap.mjs): { card, why, files, areas }, from board --show
+// It prints the picture as one line ("line: Screens → [Route building: ways up] → Saved data"), then the figure between a
+// "figure:" line and an "end of figure" line, for the answer as it is in a code block, and the facts.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { buildGraph, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
 import { findViolations } from './lib/boundaries.mjs';
 import { doorRules } from './lib/seams.mjs';
 import { resolvePath, specFiles, specSection } from './lib/claims.mjs';
 import { extendsLineOf } from './lib/extends.mjs';
-import { appPicture, changePicture, extendsOf, flowSteps, names, partName, partOf, stepOf } from './lib/picture.mjs';
+import { changePicture, extendsOf, flowSteps, names, partName, partOf, stepOf } from './lib/picture.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { MAIN } from './lib/branch.mjs';
 import { fileNamed, stepWords } from './lib/briefsteps.mjs';
-import { briefOf, changePageHtml, findingsOf, looksOf, openingWords, parsePatch, planPageHtml } from './lib/changepage.mjs';
+import { briefOf, changeText, findingsOf, looksOf, openingWords, parsePatch, planText, stepsText } from './lib/changetext.mjs';
 import { loadParser, projectWords, readable, readFunctions } from './lib/codereader.mjs';
 import { CODE_VALUE, figureSentence, figuresOf, sayValue, settingsOf, sizeOf } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
 import { isRust } from './lib/rustreader.mjs';
-import { showPage } from './lib/showpage.mjs';
-import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
+import { troubleParts, troubleText } from './lib/troublemap.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
 import { GENERATED } from './lib/shipped.mjs';
 import { NAMES_FILE, asName, nameProblem, readNames } from './lib/names.mjs';
@@ -50,9 +49,11 @@ const args = process.argv.slice(2);
 const topic = args.find((a) => !a.startsWith('--') && !['--files', '--trouble'].includes(args[args.indexOf(a) - 1]));
 const trouble = args.includes('--trouble') ? args[args.indexOf('--trouble') + 1] : null;
 const built = args.includes('--built');
-// the session's card is a bug or small (its labels), and how many lines the change page has to look at: set by changeData
+// the session's card is a bug or small (its labels), and how many lines the change has to look at: set by changeData
 let cardSmall = false, pageLooks = 0;
-// the code reader for the change page's steps (lib/codereader.mjs): the project's own, or none
+// a figure for the answer: between two lines of its own, so whoever reads the output takes it whole, as it is
+const showFigure = (lines) => console.log(['figure:', ...lines, 'end of figure'].join('\n'));
+// the code reader for the change's steps (lib/codereader.mjs): the project's own, or none
 const parser = built ? await loadParser(process.cwd()) : null;
 if (trouble === null && (!topic || !/^[\w.-]+$/.test(topic))) { console.log('usage: npm run picture -- <topic> [--files a,b] [--built]   or   npm run picture -- --trouble "<json>"'); process.exit(1); }
 const config = readConfig();
@@ -97,27 +98,15 @@ const pages = (() => { try { return readdirSync('docs/anatomy').filter((f) => f.
   // the part a flow lives in: the one holding most of the files its page names
   .map((p) => { const by = new Map(); for (const f of codeFiles) if (p.jobs.some((j) => j.homes.some((h) => names(f, h)))) by.set(partOf(f), (by.get(partOf(f)) ?? 0) + 1); return { ...p, part: [...by].sort((a, b) => b[1] - a[1])[0]?.[0] }; });
 
-// the trouble-spot map: the parts a card lands on that the records flag, red on the app's picture, with what keeps coming back there
+// the trouble spots: the parts a card lands on that the records flag, with what keeps coming back there
 if (trouble !== null) {
   let t;
   try { t = JSON.parse(trouble); } catch { console.log('picture: --trouble takes { card, why, files, areas } as JSON'); process.exit(1); }
   const parts = troubleParts({ records: shippedRecords(root), files: t.files ?? [], areas: t.areas ?? [] });
-  // a page per card: cards started one after another keep their own
-  const file = join(main, 'workflow', 'specs', 'trouble' + (Number(t.card?.number) ? '-' + Number(t.card.number) : '') + '.html');
-  if (!parts.length) { rmSync(file, { force: true }); console.log('page: none, no shipped record says which part of the code that is'); process.exit(0); }
-  const pic = appPicture({ files: codeFiles, imports: graph.imports, names: partNames, does: partDoes, keep: parts.map((p) => p.part) });
-  // each file by its opening words, and every part of the app, to show the rest quiet
+  if (!parts.length) { console.log('figure: none, no shipped record says which part of the code that is'); process.exit(0); }
+  // each file by its name, else its opening words; and every part of the app, to say the rest is quiet
   const titles = Object.fromEntries(parts.flatMap((p) => p.files.map((f) => { const x = read(f.file); return [f.file, ownNames.get(f.file) || (x ? openingWords(x.split('\n').map((l) => ['+', l])) : null)]; })).filter(([, w]) => w));
-  const html = troublePageHtml({ card: t.card ?? null, why: t.why ?? [], mermaid: troubleMermaid(pic.mermaid, pic.ids, parts.map((p) => p.part), partNames), parts, names: partNames, titles, all: [...new Set(codeFiles.map(partOf))] });
-  // the same page opened in the last 10 minutes (the card read twice, by /work and then /spec): not opened again
-  if (read(file) === html && Date.now() - statSync(file).mtimeMs < 10 * 60e3) { console.log('page: ' + file + ' (open already)'); process.exit(0); }
-  mkdirSync(join(main, 'workflow', 'specs'), { recursive: true });
-  writeFileSync(file, html);
-  const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && main !== resolve(root) ? root : null;
-  const said = args.includes('--no-open') ? 'page: ' + file : showPage(file, { session });
-  // not opened: dated back, so the next time opens it
-  if (!/\(open in /.test(said)) utimesSync(file, 0, 0);
-  console.log(said);
+  showFigure(troubleText({ card: t.card ?? null, why: t.why ?? [], parts, names: partNames, titles, all: [...new Set(codeFiles.map(partOf))] }));
   process.exit(0);
 }
 
@@ -201,22 +190,20 @@ if (missed.length) {
   pic.facts = pic.facts.filter((f) => !f.startsWith('Built as planned')).concat('**Not in the plan:** ' + missed.slice(0, 5).map((f) => ownNames.get(f) || f.slice(f.lastIndexOf('/') + 1)).join(', ') + (missed.length > 5 ? ' and ' + (missed.length - 5) + ' more' : '') + '.');
 }
 const pageFiles = [...changed.map((path) => ({ path })), ...fresh.map((path) => ({ path, fresh: true })), ...gone.map((path) => ({ path, gone: true })), ...others.map((path) => (wasDeleted.has(path) ? { path, gone: true } : { path, fresh: isNew(path) }))];
-mkdirSync(join(main, 'workflow/specs'), { recursive: true });
-// the picture in one line first: the plan and the hand-over show it in the chat as it is
+// the picture in one line first, then its figure: the plan and the hand-over show both in the chat as they are
 if (pic.verdict) console.log('verdict: ' + pic.verdict.word + ': ' + pic.verdict.text);
 if (pic.line) console.log('line: ' + pic.line);
-// its page, opened where the owner looks: in a session with Orca its own browser tab, else the browser (lib/showpage.mjs)
-const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && resolve(root) !== main ? root : null;
-const html = join(main, 'workflow/specs', topic + (built ? '.change.html' : '.picture.html'));
-const pageOf = built ? changeData() : pic.mermaid ? planPageHtml(planData()) : null;
-// a bug or a small card whose page has nothing to look at: the hand-over makes the page but does not open it (the line says where)
+const data = built ? changeData() : pic.mermaid ? planData() : null;
+// a bug or a small card with nothing to look at: the hand-over draws no figure, its message says the change in a sentence
 const quiet = built && args.includes('--handover') && cardSmall && pageLooks === 0 && pic.verdict?.word !== 'Watch';
-if (pageOf) { writeFileSync(html, pageOf); console.log(quiet ? 'page: not opened: a small change with nothing to look at (open it: ' + html + ')' : args.includes('--no-open') ? 'page: ' + html : showPage(html, { session })); }
-else { rmSync(html, { force: true }); console.log('page: none, ' + (built ? 'nothing changed against ' + MAIN + ' yet' : 'no part of the app changes')); }
+if (!data) console.log('figure: none, ' + (built ? 'nothing changed against ' + MAIN + ' yet' : 'no part of the app changes'));
+else if (args.includes('--json')) console.log('data: ' + JSON.stringify(data));
+else if (quiet) console.log('figure: none, a small change with nothing to look at');
+else showFigure(!built ? planText(data) : args.includes('--words') ? stepsText(data) : changeText(data));
 for (const f of pic.facts) console.log('  ' + f);
 
-/** The plan's page in the change page's look (lib/changepage.mjs planPageHtml): each file by the words the spec gives it (or its
- * opening comment, or its name), the parts with a dot per file, the way a request goes, and what to look at. */
+/** The plan's figure (lib/changetext.mjs planText): each file by the words the spec gives it (or its opening comment, or its
+ * name) under its part, the way a request goes, and what to look at. */
 // the picture's line ("Screens → [The app's rules: own router] → Saved data") as stops: a part in brackets is one the change
 // touches, its steps after the colon
 function lineStops(line) {
@@ -245,23 +232,21 @@ function planData() {
   const titleOf = (f) => ownNames.get(f) || specWords(f) || opening(f) || f.slice(f.lastIndexOf('/') + 1);
   const files = pageFiles.map((f) => ({ path: f.path, title: titleOf(f.path), st: st(f), app: ownFile(f.path) }));
   const touched = [...new Set(files.filter((f) => f.app).map((f) => partOf(f.path)))];
-  // a file inside a folder of its part: that folder by its name (workflow/names.json), so the part opens by its folders
-  const foldOf = (f, p) => { const dir = f.slice(0, Math.max(0, f.lastIndexOf('/'))); if (p === '.' || dir.length <= p.length) return ''; for (let k = dir; k.length > p.length; k = k.slice(0, k.lastIndexOf('/'))) if (ownNames.get(k) ?? ownNames.get(k + '/')) return ownNames.get(k) ?? ownNames.get(k + '/'); return dir.slice(dir.lastIndexOf('/') + 1); };
-  const parts = touched.map((p) => ({ name: partName(p, partNames), files: files.filter((f) => f.app && partOf(f.path) === p).map((f) => ({ title: cap1(f.title), st: f.st, fold: foldOf(f.path, p) })) }));
+  const parts = touched.map((p) => ({ name: partName(p, partNames), files: files.filter((f) => f.app && partOf(f.path) === p).map((f) => ({ title: cap1(f.title), st: f.st })) }));
   const untouched = [...new Set(codeFiles.map(partOf))].filter((p) => !touched.includes(p)).map((p) => partName(p, partNames));
   // the way a request goes, from the picture's line: a part in brackets is one it changes, its steps after the colon
   const line = lineStops(pic.line);
   // what to look at: a broken rule, a file that is costly to change, two parts that need each other
   const looks = [
-    ...wrong.map((v) => ({ pill: 'Breaks a rule', cls: 'rule', text: cap1(whyOf.get(v.rule) || 'a link from ' + partName(partOf(v.file), partNames) + ' to ' + partName(partOf(v.target), partNames)) })),
-    ...hot.map((x) => ({ pill: x.changes ? 'Often changed' : 'Near its size limit', cls: 'not', text: cap1(titleOf(x.file)) + (x.changes ? ' changes a lot (' + x.changes + ' times in 3 months): check it still does one job' : ' is near its size limit (' + x.lines + ' lines of ' + x.max + '): check whether it should be split') })),
-    ...pic.facts.filter((f) => / need each other/.test(f)).map((f) => ({ pill: 'Tied together', cls: 'not', text: f.replace(/\*\*/g, '').replace(/\s*\(.*$/, '').replace(/\.$/, '') })),
+    ...wrong.map((v) => ({ pill: 'Breaks a rule', text: cap1(whyOf.get(v.rule) || 'a link from ' + partName(partOf(v.file), partNames) + ' to ' + partName(partOf(v.target), partNames)) })),
+    ...hot.map((x) => ({ pill: x.changes ? 'Often changed' : 'Near its size limit', text: cap1(titleOf(x.file)) + (x.changes ? ' changes a lot (' + x.changes + ' times in 3 months): check it still does one job' : ' is near its size limit (' + x.lines + ' lines of ' + x.max + '): check whether it should be split') })),
+    ...pic.facts.filter((f) => / need each other/.test(f)).map((f) => ({ pill: 'Tied together', text: f.replace(/\*\*/g, '').replace(/\s*\(.*$/, '').replace(/\.$/, '') })),
     // a new kind of thing, a new part, the last code of one gone: said once each
-    ...pic.facts.filter((f) => /^(It adds |It starts something|It changes what all|A new part|It removes the last code)/.test(f)).map((f) => ({ pill: 'Also', cls: 'test', text: f.replace(/\*\*/g, '').replace(/\.$/, '') })),
+    ...pic.facts.filter((f) => /^(It adds |It starts something|It changes what all|A new part|It removes the last code)/.test(f)).map((f) => ({ pill: 'Also', text: f.replace(/\*\*/g, '').replace(/\.$/, '') })),
   ];
-  return { topic, headline: briefOf(null, spec).headline, verdict: pic.verdict, line, parts, untouched, looks, mermaid: pic.mermaid, inside: pic.inside, files };
+  return { topic, headline: briefOf(null, spec).headline, verdict: pic.verdict, line, parts, untouched, looks };
 }
-/** The change page's data, from the real diff against main (lib/changepage.mjs), as HTML; null when nothing changed. */
+/** The change's data, from the real diff against main (lib/changetext.mjs); null when nothing changed. */
 function changeData() {
   const raw = (...a) => { try { return execFileSync('git', ['-c', 'core.quotePath=false', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 }); } catch { return ''; } };
   // counted as the finish counts them (lib/shipped.mjs): a binary or a generated file is left out, a new file is all added lines
@@ -298,12 +283,12 @@ function changeData() {
   // the review's list (/review step 3): not a .md file, so the gate still finds the one spec in the folder
   const review = read(join(root, 'workflow/specs', topic + '.review.txt')) ?? read(join(main, 'workflow/specs', topic + '.review.txt'));
   const findings = findingsOf(review, nodes.map((n) => n.path)).map((f) => ({ n: f.n, text: f.text, id: f.path ? idOf.get(f.path) : null, line: f.line }));
-  // the page's top as the builder wrote it for the owner (lib/changepage.mjs briefOf): said when missing or full of code names
+  // the top as the builder wrote it for the owner (lib/changetext.mjs briefOf): said when missing or full of code names
   const briefFile = [join(root, 'workflow/specs', topic + '.brief.txt'), join(main, 'workflow/specs', topic + '.brief.txt')].find(existsSync);
   const brief = briefOf(briefFile ? read(briefFile) : null, spec);
   // no Headline: of the builder's: the title of the card the session was started with (session.mjs keeps it as branch.<topic>.card),
   // before the plan's End state; the board unreachable or no card: as before
-  // and the card's labels: a bug or a small card with nothing to look at opens no page at the hand-over (below)
+  // and the card's labels: a bug or a small card with nothing to look at gets no figure at the hand-over (above)
   {
     // (a session of several cards (--card 12,14) is never small: one of them may be large)
     const cards = git('config', '--get', 'branch.' + topic + '.card').match(/\d+/g) ?? [], card = cards[0];
@@ -328,7 +313,7 @@ function changeData() {
     if (seen?.brief !== now.brief) writeFileSync(seenFile, JSON.stringify(now));
   }
   if (brief.stale) console.log('brief: written before the last change to the build: still true? (workflow/specs/' + topic + '.brief.txt)');
-  if (!brief.wrote) console.log('brief: none written: the page starts from ' + (brief.from === 'card' ? "the card's title" : brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
+  if (!brief.wrote) console.log('brief: none written: the figure starts from ' + (brief.from === 'card' ? "the card's title" : brief.from ? "the plan's end state" : 'the topic') + ' (workflow/specs/' + topic + '.brief.txt, tools README)');
   if (brief.names.length) console.log('brief: names from the code in its lines: ' + brief.names.join(', '));
   for (const x of brief.named.filter((y) => y.t && !ownNames.has(y.code))) console.log('brief: Name: ' + x.code + ': names go in ' + NAMES_FILE + ' now, as "' + x.code + '": "' + x.t + '"');
   for (const l of brief.long) console.log('brief: too long, shorten it and hand over again: ' + l);
@@ -342,11 +327,11 @@ function changeData() {
   // the steps the agent wrote (lib/briefsteps.mjs): each on one changed file, its title used wherever the file is named
   if (brief.sections.late) console.log('brief: ' + brief.sections.late + ' Headline:/Card:/Name: lines come after the sections and are not read: put them first');
   const ownPaths = nodes.filter((x) => x.kind !== 'affected' && x.app).map((x) => x.path), written = new Map();
-  // a Step may name several files doing one job: one page, the first file's; the others open it
+  // a Step may name several files doing one job: said once, under the first file
   const sameAs = new Map();
   for (const w of brief.sections.steps) {
     const named = w.file.split(/\s*,\s*/).filter(Boolean).map((name) => { const f = fileNamed(name, ownPaths); if (!f) console.log('brief: Step: ' + name + ' names no one changed file'); return f; }).filter(Boolean);
-    // a file the reader reads with changed steps of its own keeps its own page: the shared page's numbers are the first file's
+    // a file the reader reads with changed steps of its own keeps its own Step: the shared one's numbers are the first file's
     const fs = [...new Set(named)].filter((f, i) => { if (i === 0 || !(per[f]?.fns ?? []).some((x) => x.st !== 'moved')) return true; console.log('brief: Step: ' + w.file + ': ' + f + ' has changed steps of its own (functions the code reads): give it its own Step'); return false; });
     if (!fs.length) continue;
     for (const f of fs) {
@@ -355,9 +340,9 @@ function changeData() {
       if (w.title) { titles.set(f, w.title); if (!ownNames.has(f)) console.log('brief: Title: ' + w.title + ': names go in ' + NAMES_FILE + ' now, as "' + f + '": "<at most four words>"'); }
     }
   }
-  // every changed file of the app opens a page in words: one with none is said, so the builder writes it
+  // every changed file of the app is said in words (--words): one with none is said, so the builder writes it
   const unwritten = ownPaths.filter((f) => !written.has(f) && !sameAs.has(f));
-  if (brief.wrote && unwritten.length) console.log('brief: no Step: for ' + unwritten.join(', ') + ' (its dot opens no page in words)');
+  if (brief.wrote && unwritten.length) console.log('brief: no Step: for ' + unwritten.join(', ') + ' (nothing says in words what changed in it)');
   // a file by its name in the names file; else its opening words when they make a name (four words at most); else the part's
   // name and a number ("Screens, file 3"), plain about the gap rather than a long sentence
   const nth = new Map(), unnamed = new Set();
@@ -386,7 +371,7 @@ function changeData() {
   // the card that names it; the plan table groups the files by it
   const cardOf = (f) => brief.cards.find((c) => c.files.some((x) => fileNamed(x, ownPaths) === f))?.title;
   for (const n of nodes) if (n.app && n.unplanned && !ownNames.has(n.path)) { const t = written.get(sameAs.get(n.path) ?? n.path)?.title || cardOf(n.path); if (t) n.what = t; }
-  // why a file the plan did not name is here: the builder's one line, on its step page
+  // why a file the plan did not name is here: the builder's one line, beside it under Worth checking
   const notPlanned = nodes.filter((n) => n.app && n.unplanned && n.kind !== 'affected');
   // (a Why: that names no such file may name a figure, below)
   const whyUsed = new Set();
@@ -406,7 +391,7 @@ function changeData() {
     const other = (per[n.path]?.fns ?? []).filter((f) => f.key !== o?.key && f.st !== 'moved');
     if (other.length) console.log('  outside the order (Outside: <name> | <words>): ' + other.map((f) => f.key + ' ' + f.st).join(', '));
   }
-  // the values the change moved, read from the code: the page's figures; the builder may name one (Name:), never give its numbers
+  // the values the change moved, read from the code: the figures; the builder may name one (Name:), never give its numbers
   const texts = nodes.filter((x) => x.app && x.kind !== 'affected' && isCode(x.path)).map((x) => ({ id: x.id, path: x.path, was: x.kind === 'added' ? null : raw('show', base + ':' + x.path), now: x.kind === 'removed' ? null : read(x.path) }));
   // a setting a range takes from another file: the file it imports it from (as it was, or as it is), else the one file
   // of the project that holds that name
@@ -438,13 +423,12 @@ function changeData() {
     const n = nodes.find((x) => x.id === f.id);
     f.title = figureSentence({ ...f, input }, nameOf, n ? titleOf(n.path) : null);
   }
-  // why a figure changed, behind a click on it: the builder's Why: line that names its function or value (Why: ownTakes | ...);
-  // only the first six are drawn (lib/changepage.mjs), so a Why: for a later one is said
+  // why a figure changed, under it: the builder's Why: line that names its function or value (Why: ownTakes | ...);
+  // only the first six are drawn (lib/changetext.mjs), so a Why: for a later one is said
   const low = (s) => String(s ?? '').toLowerCase(), figWhy = (f) => brief.whys.find((x) => [f.name, f.key].some((k) => k && low(x.file) === low(k)));
-  figures.forEach((f, i) => { const w = figWhy(f); if (!w) return; whyUsed.add(w); if (i < 6) f.why = w.t; else console.log('brief: Why: ' + w.file + ' names a figure past the first six, which the page does not draw'); });
+  figures.forEach((f, i) => { const w = figWhy(f); if (!w) return; whyUsed.add(w); if (i < 6) f.why = w.t; else console.log('brief: Why: ' + w.file + ' names a figure past the first six, which is not drawn'); });
   for (const w of brief.whys) if (!whyUsed.has(w)) console.log('brief: Why: ' + w.file + ' names no figure, and no file the plan left out');
-  if (brief.wrote && !brief.tries.length) console.log('brief: nothing to try on the page: Try: <what to type or click> | <what should appear>, two or three');
-  if (brief.wrote && figures.length && !figures.some((f) => f.why) && !figures.slice(0, 6).some(figWhy)) console.log('brief: a figure can say why it changed, behind a click: Why: ' + figures[0].name + ' | <one line>');
+  if (brief.wrote && figures.length && !figures.some((f) => f.why) && !figures.slice(0, 6).some(figWhy)) console.log('brief: a figure can say why it changed: Why: ' + figures[0].name + ' | <one line>');
   // how big it really is: every file of the change by kind, the binary and generated ones too
   const size = sizeOf(rows.map(([a, d, f]) => ({ path: f, added: Number(a) || 0, removed: Number(d) || 0, binary: a === '-' })), { isApp: ownFile, isTest, isCode, isMade: (f) => GENERATED.test(f) });
   if (args.includes('--figures') && size) console.log('size (no Name: needed, its title is its count): ' + size.title + ' · ' + size.groups.map((g) => g.label + ' ' + g.files).join(', '));
@@ -452,7 +436,7 @@ function changeData() {
   // the way a request goes as the agent wrote it, each stop on a changed file marked from it; else read from the imports
   const path = brief.sections.path?.map((s) => { const f = fileNamed(s.file, ownPaths), n = f ? nodes.find((x) => x.path === f) : null; if (s.file && !f) console.log('brief: Path: ' + s.file + ' names no one changed file'); return { title: s.t, id: n?.id ?? null, changed: !!n, added: n?.kind === 'added', removed: n?.kind === 'removed' }; }) ?? null;
   const way = wayThrough(graph.imports, new Set(nodes.filter((x) => x.app && (x.kind === 'changed' || x.kind === 'added') && graph.imports.has(x.path)).map((x) => x.path)), screen);
-  // the names the first page needs and the project has not given (lib/names.mjs): said, for the builder to add before handing over
+  // the names the figure needs and the project has not given (lib/names.mjs): said, for the builder to add before handing over
   for (const p of nameProblems) console.log('names: ' + p);
   const need = new Map();
   const fileNeeds = (f) => { if (!ownNames.has(f) && (unnamed.has(f) || nameProblem(titleOf(f)))) need.set(f, titleOf(f)); };
@@ -476,12 +460,12 @@ function changeData() {
       for (const m of String(t ?? '').matchAll(/"([^"]*)"/g)) if (m[1] && !nameOf(m[1])) need.set(m[1], f.title);
     }
   }
-  for (const [k, now] of need) console.log('names: ' + k + ' needs a name (at most four words) in ' + NAMES_FILE + ': the page says "' + now + '"');
+  for (const [k, now] of need) console.log('names: ' + k + ' needs a name (at most four words) in ' + NAMES_FILE + ': the figure says "' + now + '"');
   const data = { topic, verdict: pic.verdict, brief, figures, reader: !!parser, steps, path, // no way through the imports (code it cannot follow, as Rust): the parts' line the plan's picture draws
     way: way ? way.map((s) => ({ ...named2(s.path), changed: s.changed })) : lineStops(pic.line).map((s) => ({ title: s.title, id: null, changed: s.st === 'changed' })), appParts: new Set(codeFiles.map(partOf)).size, appPartNames: [...new Set(codeFiles.map(partOf))].map((p) => ({ part: p, name: partName(p, partNames) })), planned: named.size > 0, totals: { files: kept.length, added: kept.reduce((s, r) => s + Number(r[0]), 0), removed: kept.reduce((s, r) => s + Number(r[1]), 0) },
     size, skipped: rows.length - kept.length, parts: parts.map((p) => ({ part: p, name: partName(p, partNames) })), nodes, links, findings,
     // the project's names for the changed files and the folders they sit in, so a touched part opens by its folders
     names: Object.fromEntries(nodes.filter((n) => n.app).flatMap((n) => { const out = []; for (let k = n.path; k.includes('/'); k = k.slice(0, k.lastIndexOf('/'))) { const n = ownNames.get(k) ?? ownNames.get(k + '/'); if (n) out.push([k, n]); } return out; })) };
-  pageLooks = looksOf(data).length;
-  return changePageHtml(data);
+  pageLooks = looksOf({ ...data, findings: data.findings ?? [], links: data.links ?? [] }).length;
+  return data;
 }

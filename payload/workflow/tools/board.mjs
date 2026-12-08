@@ -49,7 +49,7 @@
 //   --inbox                      open issues not on the board yet (feedback, error alerts); --adopt <number> --label <type>... puts one on it
 // A failure prints one plain sentence and exits 1.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
@@ -69,7 +69,7 @@ import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
 import { areaFiles, calibrate, comingBack, sizedEffort as sizedEffortOf, smallAreas, withSized } from './lib/shipped.mjs';
 import { flowLine, flowsFor, flowsOf } from './lib/flows.mjs';
-import { boardColumns, boardPageHtml } from './lib/boardpage.mjs'; import { showPage } from './lib/showpage.mjs';
+import { boardColumns, boardText } from './lib/boardtext.mjs';
 import { codeAdvice, feelLine, filesNamed } from './lib/cardcode.mjs'; import { onPhone, surfacesOf } from './lib/surfaces.mjs';
 import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, laterLines, laterNotes, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
 import { balanceLine, expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
@@ -131,7 +131,7 @@ const focusOptions = (board) => ({ areas: board.labels?.areas ?? [], firstVersio
 function codeLines(config, cards, open) {
   return new Map([...codeAdvices(config, cards, open)].map(([n, a]) => [n, a.line]));
 }
-/** The same, each as lib/cardcode.mjs gives it ({ file, kind, line }): the file is what the trouble-spot map marks. */
+/** The same, each as lib/cardcode.mjs gives it ({ file, kind, line }): the file is what the trouble spots' figure is about. */
 function codeAdvices(config, cards, open) {
   const spots = codeHotspots(root, config, { n: 12 });
   const records = shippedRecords(root);
@@ -587,8 +587,8 @@ function notedLater(board, cards, since) {
 }
 
 /**
- * The trouble-spot map (picture.mjs --trouble, lib/troublemap.mjs) for a card a "code:" or "step back:" line falls on: the parts
- * flagged red on the app's picture, with what keeps coming back there. A file or an area, as the lines name them. Never fails --show.
+ * The trouble spots (picture.mjs --trouble, lib/troublemap.mjs) for a card a "code:" or "step back:" line falls on: the parts
+ * the records flag, with what keeps coming back there, as a figure for the answer. A file or an area, as the lines name them. Never fails --show.
  */
 function troubleMap(config, c, why, named) {
   const tool = join(root, 'workflow', 'tools', 'picture.mjs');
@@ -598,24 +598,20 @@ function troubleMap(config, c, why, named) {
   const areas = new Set([...(config.board.labels?.areas ?? []), ...shippedRecords(root).flatMap((r) => r.areas ?? [])].map((a) => String(a).replace(/^area:\s*/i, '').toLowerCase()));
   const isFile = (p) => !areas.has(String(p).toLowerCase());
   const input = { card: { number: c.number, title: c.title, url: c.url ?? null }, why, files: named.filter((p) => p && isFile(p)), areas: named.filter((p) => p && !isFile(p)) };
-  const r = spawnSync(process.execPath, [tool, '--trouble', JSON.stringify(input), ...(argv.includes('--no-open') ? ['--no-open'] : [])], { cwd: root, encoding: 'utf8', timeout: 60_000, windowsHide: true });
-  const line = String(r.stdout ?? '').split('\n').find((l) => l.startsWith('page:'));
-  console.log(line ?? `page: the trouble-spot map could not be made (${r.error?.code ?? 'exit ' + r.status})`);
+  const r = spawnSync(process.execPath, [tool, '--trouble', JSON.stringify(input)], { cwd: root, encoding: 'utf8', timeout: 60_000, windowsHide: true });
+  // its figure whole (between its two lines), or its one line saying there is none
+  const said = String(r.stdout ?? '').split('\n'), from = said.findIndex((l) => l.startsWith('figure:')), to = said.indexOf('end of figure');
+  console.log(from < 0 ? `figure: the trouble spots could not be drawn (${r.error?.code ?? 'exit ' + r.status})` : said.slice(from, to < 0 ? from + 1 : to + 1).join('\n'));
 }
 
 /**
- * The board as a picture (lib/boardpage.mjs), opened where the owner looks (lib/showpage.mjs; --no-open: made, not opened): what is
- * in progress, what starts now, what waits and why, what comes later, with the goal's cards marked. Nothing to show: one line.
+ * The board as a figure in text (lib/boardtext.mjs), for the answer as it is: what is in progress, what starts now, what waits
+ * and why, what comes later, with the goal's cards marked. Nothing to show: one line.
  */
-function boardPage(config, all, ranked, plan, goal, lines) {
-  const offers = lines.filter((l) => l.startsWith('together, ')).map((l) => l.slice(10)), notes = lines.filter((l) => !l.startsWith('together, '));
+function boardFigure(config, all, ranked, plan, goal, lines) {
+  const offers = lines.filter((l) => l.startsWith('together, ')).map((l) => l.slice(10));
   const data = boardColumns({ ranked, all, plan, startable: STARTABLE, unsorted: TO_SORT, goal: goal?.cards ?? [], types: config.board.types ?? [], repo: config.board.repo });
-  if (!data) { console.log('page: none, no card is in progress or can start'); return; }
-  const main = mainOf(root), file = join(main, 'workflow', 'specs', 'board.html');
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, boardPageHtml({ ...data, goal: goal?.name ?? null, start: plan?.sessions.length ? `/work ${plan.sessions.flat().join(' ')}` : null, offers, notes }));
-  const session = String(config.session?.orchestrator ?? '').toLowerCase() === 'orca' && resolve(main) !== resolve(root) ? root : null;
-  console.log(argv.includes('--no-open') ? `page: ${file}` : showPage(file, { session }));
+  console.log(data ? ['figure:', ...boardText({ ...data, goal: goal?.name ?? null, offers }), 'end of figure'].join('\n') : 'figure: none, no card is in progress or can start');
 }
 
 /** For --next: the ranking kept to the picked focus while it is not finished, and the lines to say around it. */
@@ -798,7 +794,7 @@ async function main() {
     const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
       `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, back, flow, feel].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
-    // --spots (/work, the card it starts): the trouble-spot map; a card read for its text or label opens nothing
+    // --spots (/work, the card it starts): the trouble spots as a figure; a card read for its text or label gets none
     if ((adv || hit) && argv.includes('--spots')) troubleMap(config, c, [code, back].filter(Boolean), [adv?.file, hit?.part]);
   } else if (argv.includes('--next')) {
     // what to build next, by the owner's labels and a fixed sum (lib/rank.mjs), never by a model's taste
@@ -835,7 +831,7 @@ async function main() {
     if (plan) for (const l of todayLines(plan)) console.log(l);
     const offers = await togetherFor(board, all, ranked.slice(0, 12));
     for (const l of offers) console.log(l);
-    boardPage(config, all, ranked, plan, focus.goal, offers);
+    boardFigure(config, all, ranked, plan, focus.goal, offers);
     for (const l of focus.after) console.log(l);
     // more cards opened than closed this week: said, never asked (lib/focus.mjs)
     const balance = balanceLine(all);
@@ -877,7 +873,7 @@ async function main() {
     if (named.length === 1 && candidates.length) { console.log(besideLine(await todayFor(board, all, candidates), named[0])); return; }
     const lines = await togetherFor(board, all, candidates, { whole: !named.length });
     console.log(lines.length ? lines.join('\n') : 'board: nothing says these go together: one card at a time, best first');
-    if (!named.length) boardPage(config, all, candidates, candidates.length ? await todayFor(board, all, candidates) : null, focus.goal, lines);
+    if (!named.length) boardFigure(config, all, candidates, candidates.length ? await todayFor(board, all, candidates) : null, focus.goal, lines);
   } else if (argv.includes('--room')) {
     // the limit on work in progress, as an exit code: /work and /build ask before they start one more
     // work, not cards: the cards one session carries count once (lib/focus.mjs roomToStart)

@@ -1,4 +1,4 @@
-// What the change page says about each changed file, its "step" (lib/changepage.mjs): its functions new, changed, moved or
+// What a change's text says about each changed file, its "step" (lib/changetext.mjs): its functions new, changed, moved or
 // gone, the one that changed most read aloud in order against before (lib/codereader.mjs), where the code it lost went; and from
 // the imports, the way a request goes through the changed files and what leans on each one. Pure: texts and imports in.
 import { compareSteps, readFunctions } from './codereader.mjs';

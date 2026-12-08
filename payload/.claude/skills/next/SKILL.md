@@ -21,7 +21,7 @@ then stop.
 ## Asked which cards go together
 
 "Which cards go together?", "what can I run side by side?": run `npm run board -- --together` and print its lines as they
-are (its page opens by itself). Add nothing, read no card, and stop.
+are, its figure (`figure:` to `end of figure`) in a code block. Add nothing, read no card, and stop.
 
 ## Otherwise: four read-only commands
 
@@ -40,8 +40,9 @@ are (its page opens by itself). Add nothing, read no card, and stop.
    Switching the phase is the owner's job, in `workflow/levels.json`: never offer to make the switch, and never bring the
    phase up again when no such line is printed.
 3. **`npm run board -- --next 3`**: the cards to start, best first (the dependency graph first, then the owner's labels).
+   Its figure (the lines from `figure:` to `end of figure`, without those two) opens your answer as it is, in a code block.
    - **`today:`**: the free room filled in the goal's order. Offer it first, as one choice in plain words ("Start three things
-     side by side today: ... (/work 561 131 383)"); what waits is on the page. One card at a time is another choice.
+     side by side today: ... (/work 561 131 383)"); what waits is in the figure. One card at a time is another choice.
    - **`where you stopped:`**: the line the last session left. Say it first; a fact in it git can tell (pushed, committed, a
      folder or branch) is checked with git first, and git wins.
    - **`unlocked:`**: a card just finished lets another start. Say it first, in one line ("#607 is done, so the refactor #609
@@ -93,7 +94,7 @@ are (its page opens by itself). Add nothing, read no card, and stop.
 
 ## Faster, together
 
-The `together, ...` lines of `npm run board -- --next` are drawn on the board page that opens by itself: offer at most one, in
+The `together, ...` lines of `npm run board -- --next` are in its figure too (*Goes together*): offer at most one, in
 plain words, with its command. No such line: none.
 
 ## End with ONE question

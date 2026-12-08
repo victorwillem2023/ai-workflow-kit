@@ -47,8 +47,9 @@ over 15 km"). These parts, and nothing else:
 2. **Try this**: one sentence on what a person can now do, then two or three numbered steps. Each gives exactly what to type
    or click, with the real values, and exactly what should appear, with its numbers. Never "check that it looks right": say
    what right is, from the tests or from running it yourself, never from a guess. The last step is the owner's own numbers.
-3. **Not in this card**, only when something is: what is missing on purpose, a line each with its card (sorted as below).
-4. **Needed from you:** the builder's *Questions* first, numbered, each a choice with your pick first and what each answer
+3. **What changed**: the hand-over's figure (`figure:` to `end of figure`) as it is, in a code block; `figure: none`: one sentence.
+4. **Not in this card**, only when something is: what is missing on purpose, a line each with its card (sorted as below).
+5. **Needed from you:** the builder's *Questions* first, numbered, each a choice with your pick first and what each answer
    would change; then "say **done** when it works, or tell me what is wrong".
 
 > Open: http://127.0.0.1:5174/plan
@@ -59,12 +60,13 @@ over 15 km"). These parts, and nothing else:
 > Not in this card: a plan for two races (#61).
 > Needed from you: say done when it works, or tell me what is wrong.
 
-On "details" only: the edge cases with what each gives (the spec's cases and the tests), and the server log as `--serve`
+On "details" only: the edge cases with what each gives (the spec's cases and the tests), each changed file in words
+(`npm run picture -- <topic> --built --words`), and the server log as `--serve`
 printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on the screen goes to `/debug`).
 
-Before sending: write the change page in plain words, `workflow/specs/<topic>.brief.txt` (form: tools README,
-*picture*; a `Step:` per changed app file, a `Why:` per file the plan did not name; `Open:` and `Try:` repeat *Open* and *Try this* (not its last step: the page adds it); six words a card value, ten a step; a `brief: too long` line: shorten it, the page never cuts; each `names:` line: add the name to `workflow/names.json`, four words at most, said like a noun that can start a sentence ("Map around the start", not "Map loaded round start"), and commit it with the change), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
-clash, rerun; the card goes to *Waiting for your check*; a Watch `verdict:` goes in the message; so does `page: not opened`, with its path).
+Before sending: write the change in plain words, `workflow/specs/<topic>.brief.txt` (form: tools README,
+*picture*; a `Step:` per changed app file, a `Why:` per file the plan did not name; six words a card value, ten a step; a `brief: too long` line: shorten it, nothing is cut; each `names:` line: add the name to `workflow/names.json`, four words at most, said like a noun that can start a sentence ("Map around the start", not "Map loaded round start"), and commit it with the change), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
+clash, rerun; the card goes to *Waiting for your check*; a Watch `verdict:` goes in the message, and its figure is part 3).
 
 ### Feedback that comes from the orchestrator
 

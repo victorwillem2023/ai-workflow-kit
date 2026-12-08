@@ -50,4 +50,4 @@ colleague talking, not like a form. Read it aloud: every line should be somethin
 | Now: 3 shirts cost 54 in the basket, 81 on the receipt. After: both say 54. | Three shirts on the "3 for 2" deal cost 54 euros in the basket but 81 on the receipt. After the fix both say 54. |
 | Why: the date check counts today as past. Fix: today counts as allowed. | It fails because the date check counts today as already past, so I changed it to allow today. |
 | Map squares per batch: 24 at a time, new | Map squares now load 24 at a time |
-| Where: Screens → [The app's rules: basket] → Saved data | (not said: the page shows it) |
+| Where: Screens → [The app's rules: basket] → Saved data | (not said: the figure shows it) |

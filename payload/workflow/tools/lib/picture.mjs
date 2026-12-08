@@ -1,7 +1,7 @@
 // The picture of one change, for the owner before a build and after it (workflow/tools/picture.mjs): the app's main parts as
 // boxes, the links between them from the imports, and what this change touches marked: orange where it changes, green dashed
-// where it is new, a red arrow for a link the project's layer rules do not allow. Written as a Mermaid flowchart (lib/diagram.mjs
-// draws it on the plan's page, GitHub draws it too), with the plain facts under it that say whether the change fits. Pure.
+// where it is new, a red arrow for a link the project's layer rules do not allow. Written as a Mermaid flowchart (GitHub
+// draws it in a doc), with the plain facts under it that say whether the change fits. Pure.
 import { MAX_WORDS } from './diagram.mjs';
 
 /** The part a file belongs to: its first two folders under a root ("src/core"), or its first folder ("tools"). */
@@ -333,56 +333,4 @@ export function changePicture({ files = [], imports = new Map(), changed = [], f
     : { word: 'Fits', text: 'it changes ' + list(touched.map(said)) + ', and adds no link between parts' };
   verdict.text = verdict.text.replace(/^\w/, (c) => c.toUpperCase());
   return { mermaid: pic.text(), inside, line, verdict, facts, touched, shown, compared: built };
-}
-
-/**
- * The picture of the whole app, for the trouble-spot map (lib/troublemap.mjs): its main parts (the biggest and most linked, at
- * most 'most' boxes, and every part in keep) from the screens at the top to the saved data at the bottom, each saying what it
- * does, the kinds of things it has several of (seams) and a link a rule forbids in red. ids: each part's box.
- *   seams [{ name, kinds: [], part }]   wrong [{ file, target }]
- *   does  what each part does in a few words ({ "src/pipeline": "turns a request into routes" }); a known folder has its own
- */
-export function appPicture({ files = [], imports = new Map(), seams = [], wrong = [], names = {}, does = {}, most = 10, keep = [] } = {}) {
-  const nameOf = (part) => names[part] ?? PLAIN[folderOf(part)] ?? folderOf(part);
-  const doesOf = (part) => does[part] ?? DOES[folderOf(part)];
-  const sizes = new Map();
-  for (const f of files) sizes.set(partOf(f), (sizes.get(partOf(f)) ?? 0) + 1);
-  const weight = new Map();
-  for (const [f, tos] of imports) for (const t of tos) { const a = partOf(f), b = partOf(t); if (a !== b) weight.set(a + SEP + b, (weight.get(a + SEP + b) ?? 0) + 1); }
-  const links = new Map();
-  for (const [k, w] of weight) for (const p of k.split(SEP)) links.set(p, (links.get(p) ?? 0) + w);
-  const shownSeams = seams.slice(0, 2);
-  const ranked = [...sizes.keys()].sort((a, b) => (sizes.get(b) + (links.get(b) ?? 0)) - (sizes.get(a) + (links.get(a) ?? 0)));
-  // keep: parts shown whatever their size (the trouble map's flagged ones)
-  const shown = [...new Set([...keep.filter((p) => sizes.has(p)), ...ranked])].slice(0, Math.max(1, most - shownSeams.length, keep.length));
-  const idOf = (part) => 'p' + shown.indexOf(part);
-  // top to bottom: an arrow points to what a part needs, so the screens come first and the saved data last
-  const out = ['flowchart TD'];
-  for (const p of shown) {
-    // what it does in the box when it fits the box's words, else how big it is
-    const d = doesOf(p), second = d && (nameOf(p) + ' ' + d).split(/\s+/).length <= MAX_WORDS ? d : plural(sizes.get(p), 'file');
-    out.push('  ' + idOf(p) + '["' + (nameOf(p) + '<br>' + second).replace(/"/g, '#quot;') + '"]');
-  }
-  // a link one of the project's rules forbids is red, as in the picture of a change
-  const bad = new Map(wrong.map((v) => [partOf(v.file) + SEP + partOf(v.target), v]));
-  const styles = [];
-  let n = 0;
-  for (const k of weight.keys()) {
-    const [a, b] = k.split(SEP);
-    if (!shown.includes(a) || !shown.includes(b)) continue;
-    if (bad.has(k)) { out.push('  ' + idOf(a) + ' -->|breaks a rule| ' + idOf(b)); styles.push('  linkStyle ' + n + ' stroke:#d33,stroke-width:3px'); }
-    else if (weight.has(b + SEP + a) && ranked.indexOf(a) > ranked.indexOf(b)) { out.push('  ' + idOf(a) + ' -->|and back| ' + idOf(b)); styles.push('  linkStyle ' + n + ' stroke:#c2410c,stroke-width:2px'); }
-    else out.push('  ' + idOf(a) + ' --> ' + idOf(b));
-    n++;
-  }
-  shownSeams.forEach((s, i) => {
-    const title = s.name.charAt(0).toUpperCase() + s.name.slice(1);
-    let named = (s.kinds ?? []).slice();
-    while (named.length && title.split(' ').length + named.join(', ').split(' ').length + (named.length < (s.kinds ?? []).length ? 1 : 0) > MAX_WORDS) named = named.slice(0, -1);
-    const row = named.join(', ') + (named.length < (s.kinds ?? []).length ? ' …' : '');
-    out.push('  k' + i + '["' + (title + (row.trim() ? '<br>' + row.trim() : '')).replace(/"/g, '#quot;') + '"]');
-    if (s.part && shown.includes(s.part)) out.push('  ' + idOf(s.part) + ' -.- k' + i);
-  });
-  out.push(...styles);
-  return { mermaid: out.join('\n'), ids: Object.fromEntries(shown.map((p) => [p, idOf(p)])) };
 }

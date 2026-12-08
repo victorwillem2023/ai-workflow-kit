@@ -28,7 +28,7 @@ export function takesOf(files: { id: string; was: import('./codereader.mjs').Fn[
 export interface Size { kind: 'size'; id: ''; name: 'files'; title: string; by: 'code'; groups: { k: 'app' | 'tests' | 'data' | 'docs' | 'made' | 'other'; label: string; files: number; lines: number; binary: number }[] }
 /** How big a change really is: its files by kind; null for a small change with no binary file. */
 export function sizeOf(rows: { path: string; added: number; removed: number; binary: boolean }[], is: { isApp: (f: string) => boolean; isTest: (f: string) => boolean; isCode: (f: string) => boolean; isMade: (f: string) => boolean }): Size | null;
-/** Every figure of a change as the change page draws it, and the notes for the builder about the brief. */
+/** Every figure of a change as its text draws it (lib/changetext.mjs), and the notes for the builder about the brief. */
 export function figuresOf(input: { texts: { id: string; path: string; was: string | null; now: string | null }[]; brief: { named: { code: string; t: string; kept?: boolean }[]; cards: { title: string; before: string; now: string }[] }; lookup?: (name: string, file: { id: string; path: string; was: string | null; now: string | null }, side: 'was' | 'now') => Value | undefined; fnsOf?: ((path: string, text: string | null) => import('./codereader.mjs').Fn[] | null) | null }): { figures: (Record<string, unknown> & { id: string; name: string; title: string; by: 'brief' | 'code'; why?: string })[]; notes: string[] };
 /** The values a change moved or added, file by file (was undefined: new). */
 export function valuePairs(files: { id: string; path: string; was: string | null; now: string | null }[]): Pair[];

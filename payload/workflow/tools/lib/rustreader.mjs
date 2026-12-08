@@ -1,4 +1,4 @@
-// Rust files for the change page (lib/steps.mjs): each function with its key (`Graph.grow` inside `impl Graph`), its `///`
+// Rust files for a change's steps in words (lib/steps.mjs): each function with its key (`Graph.grow` inside `impl Graph`), its `///`
 // comment as its title (else its name in words) and its code less comments and spacing, so a new, changed, moved or removed
 // function is told. Its steps are not read aloud: that needs a Rust parser; the builder's Step says them (new:/changed:/same:).
 // Pure: text in.

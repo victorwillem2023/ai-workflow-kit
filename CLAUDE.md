@@ -12,9 +12,9 @@ This file is never installed (a project's `CLAUDE.md` comes from `starter/CLAUDE
 - **Review before every commit**: `npm run review` (`scripts/kitreview.mjs`) hands the uncommitted change to a fresh agent that
   had no part in it and looks for bugs only. Fix each finding, or tell the owner in plain words why it is not one. Say what it
   found in the report, even when it found nothing.
-- **A change to a page the kit draws** (the change page above all): `npm run test:pages` (seconds; `-- <page.change.html>` checks
-  pages picture.mjs made, `--shots <folder>` keeps pictures) checks its colours, words that read like code, and what spills out.
-  Figures follow `scripts/dataviz/README.md` (the charts guide, kit-only).
+- **A change to a figure the kit prints** (the change, the plan, the board, the trouble spots: `payload/workflow/tools/lib/textfigure.mjs`
+  and what draws with it): run it on a sample change and read it as the owner would. Text only, at most 100 characters wide, and
+  only shapes whose lines cannot cross (a row of boxes, bars, a list). The kit makes no page and opens nothing.
 - **A change to `/anatomy`, `/review` or `/spec`**: `npm run test:quality -- <scenario>` (`scripts/qualitytest.mjs`, costs tokens;
   `--list` names them) grades what the skill answers on a planted project; a score below the "was" it prints (that scenario's last run in
   `scripts/quality-scores.jsonl`) is a finding. Before a release, run every scenario once.

@@ -26,8 +26,6 @@ import { FILE_MOVES, FOLDER_MOVES, moveKitPaths, moveKitPathsBack, oldKitPaths }
 import { newConfigText } from '../migrations/3.0.0-workflow-folder.mjs'; import { guarded } from '../migrations/4.2.0-tests-offline.mjs';
 import { lines } from '../payload/workflow/tools/lib/text.mjs';
 import { hasConfigFolder, readConfig } from '../payload/workflow/tools/lib/config.mjs';
-// the pages the kit opens by itself (lib/showpage.mjs) stay shut in the throwaway projects these runs make
-process.env.WORKFLOW_NO_OPEN = '1';
 
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const win = process.platform === 'win32';

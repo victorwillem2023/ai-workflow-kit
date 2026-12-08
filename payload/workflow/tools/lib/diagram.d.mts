@@ -6,4 +6,3 @@ export function diagramsIn(md: string): { line: number; text: string }[];
 export const MAX_BOXES: number;
 export const MAX_WORDS: number;
 export function diagramProblems(docs: Map<string, string> | [string, string][], opts?: { known?: Set<string> }): string[];
-export function diagramSvg(text: string): string | null;

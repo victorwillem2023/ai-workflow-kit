@@ -1,8 +1,9 @@
-// The values a change moved, read from the code for the change page's figures (lib/figures.mjs): each top-level setting
-// before and after, its unit from its name, its title from the comment over it; and a near miss that must read nothing.
+// The values a change moved, read from the code for the change's figures (lib/figures.mjs): each top-level setting before
+// and after, its unit from its name, its title from the comment over it; a near miss that must read nothing; and each kind
+// of figure as the text draws it (lib/changetext.mjs figureText).
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { figureHtml } from '../../workflow/tools/lib/changepage.mjs';
+import { figureText } from '../../workflow/tools/lib/changetext.mjs';
 import { figureSentence, figuresOf, figureTitle, numbersNotRead, picksOf, rangesOf, sayValue, settingsOf, shapeOf, sizeOf, stopsOf, takesOf, unitOf, valueOf, valuePairs } from '../../workflow/tools/lib/figures.mjs';
 import { loadParser, readFunctions } from '../../workflow/tools/lib/codereader.mjs';
 
@@ -21,6 +22,10 @@ describe('the values a change moved', () => {
     assert.equal(figureTitle(pairs[1]), 'A third of the length');
     assert.equal(figureTitle(pairs[2]), 'Keep', 'no comment: its name in words, without its unit');
     assert.equal(figureTitle(pairs[0], new Map([['WAIT_MS', 'When it starts']])), 'When it starts', "the builder's name wins");
+    // as the text draws them: two bars for a number that moved, the value alone for a new one, the old and the new for a text or a yes/no
+    assert.deepEqual(figureText({ ...pairs[0], title: 'The pause went from 1.5 s to 0.6 s', why: 'the map felt slow' }), ['The pause went from 1.5 s to 0.6 s', '  before  ░░░░░░░░░░░░░░░░░░░░░░░░  1.5 s', '  now     ██████████                0.6 s', "  Why, in the agent's words: the map felt slow"]);
+    assert.deepEqual(figureText({ ...pairs[2], title: 'Kept for' }), ['Kept for', '  10 min  (new)']);
+    assert.deepEqual([figureText({ id: 'a', name: 'MODE', was: 'fast', now: 'slow', unit: '', doc: '', title: 'T' })[1], figureText({ id: 'a', name: 'ON', was: true, now: false, unit: '', doc: '', title: 'T' })[1]], ['  "fast"  →  "slow"', '  yes  →  no']);
   });
   it('reads nothing that only looks like a setting', () => {
     const text = 'function f() {\n  const WAIT_MS = 600;\n}\nconst waitMs = 600;\nconst LIMIT = Math.max(1, 2);\nconst NAMES = [1, 2];\nconst SPEED = BASE * 2;\n';
@@ -38,7 +43,8 @@ describe('the values a change moved', () => {
     const now = "const WAIT_MS = 600;\nlet t;\nexport function onType(s: string) {\n  clearTimeout(t);\n  t = setTimeout(() => { load(s.replace(')', '')); }, WAIT_MS);\n}\n";
     const [p] = valuePairs([{ id: 'n1', path: 'a.ts', was: now.replace('600', '1500'), now }]);
     assert.deepEqual(p.shape, { kind: 'wait', again: true }, 'a wait that each change starts over');
-    assert.match(figureHtml({ ...p, title: 'Map loads after' }), /class="tl".*<b class="v">0\.6 s<\/b>.*each change.*wait, was 1\.5 s.*then it runs/);
+    assert.deepEqual(figureText({ ...p, title: 'Map loads after' }), ['Map loads after', '  each change ──┤ wait 0.6 s, was 1.5 s ├──► then it runs'], 'a wait as a line: what starts it, the pause, then what runs');
+    assert.deepEqual(figureText({ id: 'a', name: 'SAVE_MS', now: 600, unit: 'ms', doc: '', title: 'T', shape: { kind: 'wait', again: false } }), ['T', '  it starts ──┤ wait 0.6 s ├──► then it runs'], 'a new wait that nothing starts over');
     assert.deepEqual(shapeOf('WAIT_MS', 'ms', ['setTimeout(go, 1000);\nconst x = WAIT_MS * 2;']), null, 'a time not handed to the timer is no wait');
     assert.deepEqual(shapeOf('WAIT_MS', 'ms', ['setTimeout(go, WAIT_MS_MAX);']), null, 'a longer name is another setting');
     assert.deepEqual(shapeOf('WAIT', '', ['setTimeout(go, WAIT);']), null, 'no unit of time, no wait');
@@ -56,7 +62,8 @@ describe('the values a change moved', () => {
     for (const [miss, v] of [['for (let d = STEP; d <= MAX; d += STEP) out.push(d);', 6], ['for (let i = 0; i < n; i += CHUNK) {} // cells.slice(i, i + CHUNK)', 24], ["for (let i = 0; i < n; i += CHUNK) { const s = 'cells.slice(i, i + CHUNK)'; }", 24], ['for (let i = 0; i + CHUNK <= days.length; i++) avg(days.slice(i, i + CHUNK));\nfunction b() {\n' + 'x'.repeat(300) + '\nfor (let i = 0; i < n; i += CHUNK) mark(i);\n}', 7], ['cells.slice(i, j + CHUNK)', 24], ['for (let i = 0; i < text.length; i += CHUNK) parts.push(text.slice(i, i + CHUNK));', 24], ['for (let i = 0; i + CHUNK <= days.length; i++) avg(days.slice(i, i + CHUNK));', 7], [loop, 1], [loop, 2.5]] as const)
       assert.equal(shapeOf(miss.includes('STEP') ? 'STEP' : 'CHUNK', '', [miss], v), null, 'no batch: ' + miss + ' ' + v);
     assert.equal(shapeOf('CHUNK_M', 'm', [loop.replace(/CHUNK/g, 'CHUNK_M')], 24), null, 'a length is no count');
-    assert.match(figureHtml({ id: 'a', name: 'CHUNK', was: 16, now: 24, unit: '', doc: '', title: 'T', shape: { kind: 'batch', of: 'cells' } }), /class="batch">(<i><\/i>){24}<b><\/b>.*24 at a time<\/b>, was 16/, 'the code\'s own noun (cells) never shows');
+    assert.deepEqual(figureText({ id: 'a', name: 'CHUNK', was: 16, now: 24, unit: '', doc: '', title: 'T', shape: { kind: 'batch', of: 'cells' } }), ['T', '  ' + '■'.repeat(24) + '  24 at a time, was 16'], 'a batch as squares; the code\'s own noun (cells) never shows');
+    assert.deepEqual(figureText({ id: 'a', name: 'CHUNK', now: 50, unit: '', doc: '', title: 'T', shape: { kind: 'batch', of: 'cells' } }), ['T', '  ' + '■'.repeat(24) + '…  50 at a time (new)'], 'at most 24 squares are drawn');
     assert.deepEqual(shapeOf('WAIT_MS', 'ms', ["const t: number = window.setTimeout(() => go(s.replace(/\\)/g, '')), WAIT_MS);\nclearTimeout(t);"]), { kind: 'wait', again: true }, 'a typed timer, a bracket in a regex');
     const two = valuePairs([{ id: 'a', path: 'a.ts', was: null, now: 'export const WAIT_MS = 600;\nfetchWithin(WAIT_MS);' }, { id: 'b', path: 'b.ts', was: null, now: 'const WAIT_MS = 5;\nsetTimeout(go, WAIT_MS);' }]);
     assert.deepEqual(two.map((p) => [p.id, p.shape?.kind ?? null]), [['a', null], ['b', 'wait']], "another file's own setting of that name is not this one");
@@ -66,9 +73,13 @@ describe('the values a change moved', () => {
     const now = "import { STRIP_M } from './reach';\n/** How far round the start the map loads, m: at least the strip. */\nexport const WARM_MAX_M = 10_000;\nconst SHARE = 1 / 3;\n/** How far round a typed start the map loads, m: at least the strip. */\nexport function warmRadiusM(km?: number): number {\n  return Math.min(WARM_MAX_M, Math.max(STRIP_M, (km ?? 5) * 1000 * SHARE));\n}\n";
     const [r] = rangesOf([{ id: 'n1', was: null, now }], (n) => (n === 'STRIP_M' ? 3000 : undefined));
     assert.deepEqual([r.fn, r.doc, r.min, r.max, r.input, Math.round(r.min / r.k), Math.round(r.max / r.k), r.inUnit, r.names.sort()], ['warmRadiusM', 'How far round a typed start the map loads', 3000, 10000, 'km', 9, 30, 'km', ['SHARE', 'STRIP_M', 'WARM_MAX_M']]);
-    assert.match(figureHtml({ ...r, kind: 'range', name: r.fn, title: 'How far', inputWords: 'km', now: 0, was: undefined, unit: 'm' } as never), /<svg class="range".*>3 km<.*>10 km<.*>9 km<.*>30 km</);
+    assert.deepEqual(figureText({ ...r, kind: 'range', name: r.fn, title: 'How far', inputWords: 'Route length', now: 0, was: undefined, unit: 'm' } as never), ['How far',
+      '  10 km ┤                             ╱──────────', '        │                       ╱─────', '        │                ╱──────', '        │         ╱──────', '  3 km  ┤─────────',
+      '        └─────────┬───────────────────┬──────────', '                9 km                30 km   Route length'], 'the floor and the cap on the left, where it bends below, and what it grows with');
     assert.deepEqual(rangesOf([{ id: 'n1', was: now, now }], () => 3000), [], 'a range that stayed is not drawn');
-    assert.equal(rangesOf([{ id: 'n1', was: now, now: now.replace('10_000', '12_000') }], () => 3000)[0].was?.max, 10000, 'a range that moved says what it was');
+    const moved = rangesOf([{ id: 'n1', was: now, now: now.replace('10_000', '12_000') }], () => 3000)[0];
+    assert.equal(moved.was?.max, 10000, 'a range that moved says what it was');
+    assert.equal(figureText({ ...moved, kind: 'range', name: moved.fn, title: 'How far', inputWords: 'km', now: 0, unit: 'm' } as never).at(-1), '  was 3 km up to 10 km');
     const two = "const MIN = 1;\nconst MAX = 90;\nexport function first(x: number) { return x; }\n/**\n * The first range.\n * Long.\n */\nexport function one(km: number) {\n  const base = (km ?? 5) * 1000;\n  return Math.min(MAX, Math.max(MIN, km * 2));\n}\n/** The second. */\nexport const two = (km: number) => Math.min(MAX, Math.max(MIN, km * 3));\n";
     assert.deepEqual(rangesOf([{ id: 'n1', was: null, now: two }]).map((x) => [x.fn, x.doc, x.k]), [['one', 'The first range', 2], ['two', 'The second', 3]], 'each range in its own function, past a long comment and a local value');
     const nested = "const MIN = 1;\nconst MAX = 90;\nexport function first(x: number) { return x; }\n/** The radius. */\nexport function warmRadiusM(km: number) {\n  const half = (v: number) => v / 2;\n  if (km) {\n    return Math.min(MAX, Math.max(MIN, km * 2));\n  }\n  return Math.min(MAX, Math.max(MIN, km * 3));\n}\nclass A {\n  /** A method. */\n  radius(km: number) {\n    return Math.min(MAX, Math.max(MIN, km * 4));\n  }\n}\n";
@@ -83,7 +94,7 @@ describe('the values a change moved', () => {
     const was = "export function go(route: number[] | null, km: number) {\n  if (!route) return;\n  run(route);\n}\n";
     const now = "export function go(route: number[] | null, km: number) {\n  if (!route) return;\n  if (km < 3) return [];\n  const legs = km * 2;\n  if (legs === 7) return null;\n  run(route);\n  if (km > 9) return;\n}\n";
     assert.deepEqual(stopsOf([{ id: 'f', was: fns(was), now: fns(now) }]).map((s) => [s.key, s.stops]), [['go', [{ t: 'no route', fresh: false }, { t: 'km less than 3', fresh: true }, { t: 'legs is 7', fresh: true }]]]);
-    assert.match(figureHtml({ id: 'f', name: 'go', title: 'Go', kind: 'stops', stops: [{ t: 'km less than 3', fresh: true }] } as never), /It does nothing when.*<li class="fresh"><i>✕<\/i>km less than 3 <small>new/);
+    assert.deepEqual(figureText({ id: 'f', name: 'go', title: 'Go', kind: 'stops', stops: [{ t: 'no route', fresh: false }, { t: 'km less than 3', fresh: true }] } as never), ['Go', '  It does nothing when', '    x no route', '    x km less than 3  (new)']);
     const moved = "export function go(route: number[] | null, km: number) {\n  if (!route) return;\n  if (km < 3) return;\n  run(route, km);\n}\n";
     assert.deepEqual(stopsOf([{ id: 'old', was: fns(moved), now: null }, { id: 'f', was: null, now: fns(moved.replace('go(', 'went(').replace('run(route, km)', 'walk(route)')) }]), [], 'a stop the old code had, now in a new function or file');
     for (const [miss, a, b] of [
@@ -102,7 +113,9 @@ describe('the values a change moved', () => {
     const now = "export function routeKind(site: string) {\n  if (site === 'cycling') return 'bicycle';\n  return 'hiking';\n}\n";
     assert.deepEqual(picksOf([{ id: 'f', was: fns(was), now: fns(now) }]).map((p) => p.options), [[{ v: '"bicycle"', when: 'site is "cycling"', fresh: true }, { v: '"hiking"', when: '', fresh: false }]], 'the one it gave back before is not new');
     assert.deepEqual(picksOf([{ id: 'f', was: null, now: fns("export const kind = (site: string) => (site === 'cycling' ? 'bicycle' : 'hiking');\n") }]).map((p) => p.options.map((o) => o.v)), [['"bicycle"', '"hiking"']], 'one line');
-    assert.match(figureHtml({ id: 'f', name: 'routeKind', title: 'Kind', kind: 'picks', options: [{ v: '"bicycle"', when: 'site is "cycling"', fresh: true }, { v: '"hiking"', when: '', fresh: false }] } as never), /class="picks"><div class="pick fresh"><b>&quot;bicycle&quot;<\/b><small>when site is &quot;cycling&quot;<\/small><em>new<\/em><\/div><div class="pick"><b>&quot;hiking&quot;<\/b><small>otherwise/);
+    const pick = { id: 'f', name: 'routeKind', title: 'Kind', kind: 'picks', options: [{ v: '"bicycle"', when: 'site is "cycling"', fresh: true }, { v: '"hiking"', when: '', fresh: false }] };
+    assert.deepEqual(figureText(pick as never), ['Kind', '  "bicycle": when site is "cycling" (new)', '  "hiking": otherwise'], 'a row per outcome, when each is picked beside it, the new one marked');
+    assert.deepEqual(figureText({ ...pick, options: pick.options.map((o) => ({ ...o, fresh: true })) } as never), ['Kind', '  "bicycle": when site is "cycling"', '  "hiking": otherwise'], 'all new: the whole choice is new, so none is marked');
     for (const [miss, t] of [
       ['a yes or a no is an answer', "export function ok(site: string) {\n  if (site === 'mtb') return true;\n  return false;\n}\n"],
       ['a thing or nothing is a filter', "export function own(maker: string, route: O) {\n  if (maker === 'own') return route;\n  return null;\n}\n"],
@@ -129,7 +142,8 @@ describe('the values a change moved', () => {
     assert.ok(Object.values(tk.sides).flat().some((c) => c.t === 'Name needed'), 'never in code words');
     const named = figuresOf({ texts, brief: { named: [{ code: 'isBike', t: 'Bike rides' }], cards: [] }, fnsOf });
     assert.deepEqual([named.notes, (named.figures.find((f) => f.kind === 'takes') as unknown as { sides: { yes: unknown[] } }).sides.yes], [[], [{ t: 'Bike rides', st: 'moved', by: 'brief' }]]);
-    assert.match(figureHtml(named.figures.find((f) => f.kind === 'takes') as never), /class="takes"><div class="side"><small>No when<\/small>.*<span class="chip same">trip<\/span>.*→.*Yes, otherwise.*<span class="chip moved">Bike rides <em>moved here<\/em>/);
+    assert.deepEqual(figureText({ ...named.figures.find((f) => f.kind === 'takes'), title: 'Who it takes' } as never), ['Who it takes', '  No when: trip, any avoid, fewer than 2 waypoints', '  Yes, otherwise: Bike rides (moved here)'], 'its two answers, each with its cases; a case that moved says so');
+    assert.deepEqual(figureText({ kind: 'takes', title: 'T', otherwise: 'no', sides: { yes: [{ t: 'a ride', st: 'new' }, { t: 'a trip', st: 'gone' }], no: [{ t: 'anything else', st: 'same' }] } } as never), ['T', '  Yes when: a ride (new), a trip (taken out)', '  No, otherwise: anything else']);
     assert.deepEqual(takesOf([{ id: 'f', was: fns(now), now: fns(now.replace('> 0) return false', '> 1) return false')) }]).map((x) => x.sides.no?.map((c) => c.st)), [['same', 'new', 'same', 'gone']], 'a case changed is new, the old one struck');
     assert.deepEqual(takesOf([{ id: 'f', was: fns(now), now: fns(now.replace('length < 2', 'length < 3')) }]).map((x) => [x.sides.no?.map((c) => c.t + ' ' + c.st), x.sides.yes]), [[['trip same', 'any avoid same', 'fewer than 3 waypoints new', 'fewer than 2 waypoints gone'], []]], 'an edited case is not moved');
     const not = "/** Whether it takes it. */\nexport function takes(req: Ask): boolean {\n  if (!isAllowed(req.activity) || isOneOf(req.a || req.b)) return false;\n  return true;\n}\n";
@@ -154,7 +168,9 @@ describe('the values a change moved', () => {
     assert.deepEqual(s.groups.map((g) => [g.label, g.files, g.lines, g.binary]), [['app code', 3, 12, 0], ['tests', 1, 4, 0], ['test data', 2, 4, 1], ['docs', 1, 4, 0], ['written by a tool', 1, 4, 0], ['the rest', 1, 0, 1]]);
     const big = sizeOf(Array.from({ length: 21 }, (_, i) => row('docs/p' + i + '.md')), is)!;
     assert.deepEqual([big.title, big.groups.length], ['21 files, none of them app code', 1], 'over 20 files');
-    assert.match(figureHtml(s as never), /class="bars sizes"><div class="bar now"><small>app code<\/small>.*<b>3<\/b><em>12 lines<\/em>.*<small>test data<\/small>.*<em>4 lines, 1 not text<\/em>.*<small>the rest<\/small>.*<em>not text<\/em>/);
+    assert.deepEqual(figureText(s as never), ['9 files, 3 of them app code',
+      '  app code           ████████████████████████  3 files  12 lines', '  tests              ░░░░░░░░                  1 file   4 lines', '  test data          ░░░░░░░░░░░░░░░░          2 files  4 lines, 1 not text',
+      '  docs               ░░░░░░░░                  1 file   4 lines', '  written by a tool  ░░░░░░░░                  1 file   4 lines', '  the rest           ░░░░░░░░                  1 file   not text'], 'a bar per kind of file, as long as its count; the app\'s code full, the rest lighter');
   });
   it('says the numbers a card states that no moved value holds', () => {
     const pairs = valuePairs([{ id: 'n1', path: 'a.ts', was: 'const WAIT_MS = 1500;', now: 'const WAIT_MS = 600;' }]);
@@ -190,5 +206,19 @@ describe('a figure\'s title is one fixed sentence', () => {
     assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: '"mtb"', when: 'off road', fresh: true }] }, nameOf, null), 'Off road now gets name needed');
     assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'BIKE_PROFILE', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride now gets name needed', 'a bare code value too');
     assert.equal(figureSentence({ kind: 'picks', key: 'p', options: [{ v: 'Bike rides', when: 'a ride', fresh: true }] }, nameOf, null), 'A ride now gets Bike rides', 'words stay words');
+  });
+});
+
+describe('a figure with much to say', () => {
+  it('stays within the width: a long title, many cases and a long condition go on the next line, never past 100 characters', () => {
+    const long = 'a case that says a good deal about when it counts';
+    const takes = { id: 'f', name: 'takes', kind: 'takes', otherwise: 'yes', sides: { no: Array.from({ length: 6 }, () => ({ t: long, st: 'new' })), yes: [{ t: 'anything else', st: 'same' }] },
+      title: 'Who it takes now, said in a sentence that goes on for a good deal longer than a single line of the figure can hold', why: ('it changed because ' + long + ', ').repeat(3) };
+    const picks = { id: 'f', name: 'picks', title: 'Kind', kind: 'picks', options: [{ v: '"a value with a very long name indeed"', when: (long + ' and ').repeat(3) + 'more', fresh: true }, { v: '"other"', when: '', fresh: false }] };
+    for (const f of [takes, picks]) {
+      const lines = figureText(f as never);
+      assert.ok(lines.every((l) => [...l].length <= 100), lines.filter((l) => [...l].length > 100).join('\n'));
+      assert.ok(lines.join(' ').replace(/\s+/g, ' ').includes(long), 'nothing is cut');
+    }
   });
 });

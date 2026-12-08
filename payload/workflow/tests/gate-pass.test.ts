@@ -38,8 +38,8 @@ describe('what the gate remembers', () => {
     writeFileSync(join(d, 'workflow/specs', 'hills.md'), '# Spec: hills, approved\n');
     assert.notEqual(untrackedInputs(d), arrived, 'the spec changed');
     const spec = untrackedInputs(d);
-    writeFileSync(join(d, 'workflow/specs', 'board.html'), '<p>a page the tools make</p>');
-    assert.equal(untrackedInputs(d), spec, 'a page the tools make is no input of the gate');
+    writeFileSync(join(d, 'workflow/specs', 'board.html'), '<p>a page an older kit made</p>');
+    assert.equal(untrackedInputs(d), spec, 'a page an older kit made is no input of the gate');
     writeFileSync(join(d, '.env'), 'PORT=1\n');
     assert.notEqual(untrackedInputs(d), spec);
     recordGatePass(d, 'the-key', ['advice: one', 'advice: two']);

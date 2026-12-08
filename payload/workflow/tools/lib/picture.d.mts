@@ -21,4 +21,3 @@ export function names(file: string, path: string): boolean;
 export function stepOf(jobs: FlowSteps['jobs'], file: string, isNew?: boolean): number;
 export interface Verdict { word: 'Fits' | 'Watch'; text: string }
 export function changePicture(input?: PictureInput): { mermaid: string | null; verdict: Verdict | null; inside: { title: string; mermaid: string } | null; line: string | null; facts: string[]; touched: string[]; shown: string[]; compared?: boolean };
-export function appPicture(input?: { files?: string[]; imports?: Map<string, string[]>; seams?: { name: string; kinds?: string[]; part?: string }[]; wrong?: { file: string; target: string; rule?: string }[]; names?: Record<string, string>; does?: Record<string, string>; most?: number; keep?: string[] }): { mermaid: string; ids: Record<string, string> };

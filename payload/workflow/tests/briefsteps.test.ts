@@ -4,7 +4,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { briefSections, fileNamed, sectionsAt, stepWords } from '../../workflow/tools/lib/briefsteps.mjs';
-import { briefOf } from '../../workflow/tools/lib/changepage.mjs';
+import { briefOf } from '../../workflow/tools/lib/changetext.mjs';
 
 const BRIEF = `Headline: Bike rides are planned by our router.
 Card: Bike rides
