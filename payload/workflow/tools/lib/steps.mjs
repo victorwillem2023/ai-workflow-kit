@@ -2,6 +2,7 @@
 // gone, the one that changed most read aloud in order against before (lib/codereader.mjs), where the code it lost went; and from
 // the imports, the way a request goes through the changed files and what leans on each one. Pure: texts and imports in.
 import { compareSteps, readFunctions } from './codereader.mjs';
+import { isRust, rustFunctions } from './rustreader.mjs';
 
 /**
  * Each file's functions against before. files: [{ path, was: old text | null, now: text | null }]. Gives { [path]: { fns:
@@ -11,7 +12,9 @@ import { compareSteps, readFunctions } from './codereader.mjs';
  */
 export function changeSteps(parse, files, words) {
   const per = files.map((f) => {
-    const A = f.was == null ? [] : readFunctions(parse, f.path, f.was, words), B = f.now == null ? [] : readFunctions(parse, f.path, f.now, words);
+    // Rust: its functions only (lib/rustreader.mjs); the rest through the parser
+    const fnsOf = (t) => (isRust(f.path) ? rustFunctions(t) : parse ? readFunctions(parse, f.path, t, words) : null);
+    const A = f.was == null ? [] : fnsOf(f.was), B = f.now == null ? [] : fnsOf(f.now);
     // a side the reader could not read: the file is said to be unread, not to have no functions
     // nothing compared, so nothing is said to be gone or moved
     return !A || !B ? { ...f, A: [], B: [], unread: true } : { ...f, A, B, unread: false };
@@ -24,9 +27,11 @@ export function changeSteps(parse, files, words) {
     for (const fn of f.B) {
       const o = old.get(fn.key);
       if (o) { if (o.body !== fn.body) fns.push({ fn, st: 'changed', was: o }); continue; }
-      const same = left.find((l) => l.body === fn.body && l.from !== f.path && !l.used);
+      // (only between files of one language: a Rust fn and a TypeScript function of one name are not one moved)
+      const kin = (l) => isRust(l.from) === isRust(f.path);
+      const same = left.find((l) => l.body === fn.body && l.from !== f.path && !l.used && kin(l));
       if (same) { same.used = f.path; fns.push({ fn, st: 'moved', from: same.from }); continue; }
-      const named = left.find((l) => l.name === fn.name && l.from !== f.path && !l.used);
+      const named = left.find((l) => l.name === fn.name && l.from !== f.path && !l.used && kin(l));
       if (named) { named.used = f.path; fns.push({ fn, st: 'movedChanged', from: named.from, was: named }); continue; }
       fns.push({ fn, st: 'new' });
     }
@@ -38,7 +43,8 @@ export function changeSteps(parse, files, words) {
     // the one that changed most, read in order: the most steps among the new and changed
     const pick = o.fns.filter((x) => x.st !== 'moved').sort((a, b) => b.fn.steps.length - a.fn.steps.length)[0];
     let order = null;
-    if (pick) {
+    // (a function whose steps are not read, as Rust's, has no order to show)
+    if (pick && !pick.fn.noSteps) {
       // compared and kept whole (a written step may name any of them); the page shows the first 40 and counts the rest
       const c = compareSteps(pick.was?.steps ?? null, pick.fn.steps);
       order = { key: pick.fn.key, title: pick.fn.title, st: pick.st, steps: c.steps, more: Math.max(0, c.steps.length - 40), changed: c.steps.filter((s) => s.st !== 'same').length, total: c.steps.length, gone: c.gone, quiet: pick.st !== 'new' && !c.gone.length && c.steps.every((s) => s.st === 'same') };

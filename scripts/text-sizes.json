@@ -65,7 +65,7 @@
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORDS.md": 4383,
     "payload/workflow/guides/WORKFLOW.md": 15345,
-    "payload/workflow/tools/README.md": 85282,
+    "payload/workflow/tools/README.md": 87144,
     "starter/CLAUDE.md": 16081,
     "starter/src/core/CLAUDE.md": 625
   },
@@ -104,7 +104,7 @@
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
     "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
-    "payload/workflow/tools/README.md": "4.85.1: the style drift check's entry, beside the other checks",
+    "payload/workflow/tools/README.md": "4.91.0: a package and its release, a part into a repo of its own (the recipe), and Rust files listed on the change page",
     "starter/CLAUDE.md": "4.73.0: One rule that what the owner reads runs as sentences, pointing to WORDS.md"
   }
 }

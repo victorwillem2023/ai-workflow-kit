@@ -10,7 +10,7 @@ export interface FileSteps {
   unread: boolean;
 }
 /** Each file's functions against before, with where the code that left a file went. */
-export function changeSteps(parse: Parse, files: { path: string; was: string | null; now: string | null }[], words: Partial<Words>): Record<string, FileSteps>;
+export function changeSteps(parse: Parse | null, files: { path: string; was: string | null; now: string | null }[], words: Partial<Words>): Record<string, FileSteps>;
 /** Who imports each file. */
 export function importersOf(imports: Map<string, string[]>): Map<string, string[]>;
 /** The import chain through the most changed files (two at least), led in from a screen; null when there is none. */

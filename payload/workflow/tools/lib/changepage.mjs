@@ -714,10 +714,18 @@ function client(D) {
     for (const l of badOf(n.id)) { const a = link('#details=' + encodeURIComponent(l.from), null, 'row fault wide'); const t = el('span', 't'); t.append(el('span', 'pill fault', 'Breaks a rule'), el('span', null, l.bad.why || l.bad.rule)); a.append(el('span'), t); box.append(a); }
     if (box.children.length) stepBox.append(box);
     const other = (s.moved || []).length + (s.fns || []).length + (s.movedOut || []).length;
-    if (!w && !o && !(D.reader && !s.unread && other)) stepBox.append(el('p', 'from', !D.reader ? 'Its steps are not read aloud: this project has no code reader yet.' : s.unread ? 'The code reader could not read this file: read the code.' : /[.](m|c)?[jt]sx?$/.test(n.path) ? 'No function in it changed: what changed is outside them (settings, types, the order of things).' : 'Its steps are read aloud for JavaScript and TypeScript files only.'));
+    // a file whose functions are listed but not read aloud (Rust): what changed in it, by their titles
+    const listed = !o && !/[.](m|c)?[jt]sx?$/.test(n.path) && (s.fns || []).some((x) => x.st !== 'moved');
+    if (!w && listed) stepBox.append(el('p', 'from', 'Its steps are read aloud for JavaScript and TypeScript files only: what changed in it, by its parts, is below.'));
+    // (Rust's functions are compared without the project's reader: lib/rustreader.mjs)
+    else if (!w && !o && !((D.reader || /[.]rs$/.test(n.path)) && !s.unread && other)) stepBox.append(el('p', 'from', /[.]rs$/.test(n.path) ? 'No function in it changed: what changed is outside them (types, settings, the order of things).' : !D.reader ? 'Its steps are not read aloud: this project has no code reader yet.' : s.unread ? 'The code reader could not read this file: read the code.' : /[.](m|c)?[jt]sx?$/.test(n.path) ? 'No function in it changed: what changed is outside them (settings, types, the order of things).' : 'Its steps are read aloud for JavaScript and TypeScript files only.'));
     else if (!w) stepBox.append(el('p', 'from', 'The builder did not describe these steps: the code shows them.'));
     // its other functions that changed, came or went, counted (their names are the code's), and where its code went or came from
-    if (!w) {
+    if (!w && listed) {
+      const box2 = el('div', 'rows');
+      for (const [k, t] of [['new', 'New'], ['changed', 'Changed'], ['movedChanged', 'Moved and changed'], ['removed', 'Removed']]) { const fs = (s.fns || []).filter((x) => x.st === k); if (fs.length) box2.append(el('p', 'aside', t + ': ' + fs.map((x) => x.title).join('; ') + '.')); }
+      stepBox.append(box2);
+    } else if (!w) {
       const by = {}; for (const f of (s.fns || []).filter((x) => (!o || x.key !== o.key) && x.st !== 'moved')) by[f.st] = (by[f.st] || 0) + 1;
       const said = [['new', 'new'], ['changed', 'changed'], ['movedChanged', 'moved and changed'], ['removed', 'removed']].filter(([k]) => by[k]).map(([k, t], i) => by[k] + ' ' + t + (i ? '' : by[k] === 1 ? ' helper' : ' helpers'));
       if (said.length) stepBox.append(link('#details=' + encodeURIComponent(n.id), cap(said.join(', ')) + ': see the code', 'aside'));

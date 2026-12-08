@@ -23,6 +23,8 @@ export const split = (s) => String(s).replace(/^[_#]+/, '').replace(/([a-z0-9])(
 // a comment's first plain words, as a title: no card numbers, cut at the first sentence or bracket, short
 const cut = (s) => { const t = String(s ?? '').replace(/\s*\((cards?) #[^)]*\)/g, '').split(/[:;.]\s| — | \(|, (?:so|as|which|or) /)[0].replace(/[.:;]$/, '').trim(); return t && t.length < 70 && (t.match(/"/g) ?? []).length % 2 === 0 && (t.match(/`/g) ?? []).length % 2 === 0 ? t[0].toLowerCase() + t.slice(1) : null; };
 const docText = (c) => c.replace(/^\*+/, '').replace(/^\s*\*+ ?/gm, ' ').replace(/\s+/g, ' ').trim();
+/** A doc comment's first plain words as a title (short, no card numbers), or null: for the readers of other languages. */
+export const titleOf = (comment) => cut(docText(String(comment ?? '')));
 
 // a function, a method or a function held in a name: what calls can reach by that name
 const DEF = /(?:function\s*\*?\s*(\w+)\s*[<(]|(?:^|\n)[ \t]*(?:(?:export|default|private|public|protected|static|readonly|async|override|get|set)\s+)*(\w+)\s*(?:<[^>\n]*>)?\([^)\n]*\)\s*(?::[^{=\n;]+)?\{|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:\(|function|\w+\s*=>)|(?:^|[{,\n])\s*(\w+)\s*:\s*(?:async\s*)?(?:\([^)\n]*\)\s*=>|function))/g;

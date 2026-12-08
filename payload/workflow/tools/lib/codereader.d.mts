@@ -4,6 +4,8 @@ export type Parse = (path: string, text: string) => Tree;
 export const readable: (f: string) => boolean;
 /** Babel's parser from the project's packages, or null when the project has none. */
 export function loadParser(root: string): Promise<Parse | null>;
+/** A doc comment's first plain words as a title, or null. */
+export const titleOf: (comment: string | null | undefined) => string | null;
 /** A name in words: ownMaxLegKm -> own max leg km. */
 export const split: (s: string) => string;
 export interface Words { doc: Map<string, string>; consts: Map<string, string>; fields?: Map<string, string> }

@@ -33,6 +33,7 @@ import { briefOf, changePageHtml, findingsOf, looksOf, openingWords, parsePatch,
 import { loadParser, projectWords, readable, readFunctions } from './lib/codereader.mjs';
 import { CODE_VALUE, figureSentence, figuresOf, sayValue, settingsOf, sizeOf } from './lib/figures.mjs';
 import { changeSteps, importersOf, leaning, wayThrough } from './lib/steps.mjs';
+import { isRust } from './lib/rustreader.mjs';
 import { showPage } from './lib/showpage.mjs';
 import { troubleMermaid, troublePageHtml, troubleParts } from './lib/troublemap.mjs';
 import { shippedRecords } from './lib/codestate.mjs';
@@ -332,10 +333,11 @@ function changeData() {
   for (const x of brief.named.filter((y) => y.t && !ownNames.has(y.code))) console.log('brief: Name: ' + x.code + ': names go in ' + NAMES_FILE + ' now, as "' + x.code + '": "' + x.t + '"');
   for (const l of brief.long) console.log('brief: too long, shorten it and hand over again: ' + l);
   // each changed file as a step: read aloud against before, where its code went, what leans on it; the way a request goes
-  const reading = nodes.filter((n) => n.kind !== 'affected' && n.app && readable(n.path));
-  if (reading.length && !parser) console.log('steps: not read aloud: the project has no code reader (npm i -D @babel/parser)');
-  const words = parser && reading.length ? projectWords(codeFiles.filter(readable).map((f) => [f, read(f) ?? '']), codeFiles.filter((f) => /\.d\.(m|c)?ts$/.test(f)).map((f) => [f, read(f) ?? ''])) : null;
-  const per = words ? changeSteps(parser, reading.map((n) => ({ path: n.path, was: n.kind === 'added' ? null : raw('show', base + ':' + n.path), now: n.kind === 'removed' ? null : read(n.path) })), words) : {};
+  // (Rust's functions are listed, not read aloud: lib/rustreader.mjs)
+  const reading = nodes.filter((n) => n.kind !== 'affected' && n.app && (readable(n.path) || isRust(n.path)));
+  if (reading.some((n) => readable(n.path)) && !parser) console.log('steps: not read aloud: the project has no code reader (npm i -D @babel/parser)');
+  const words = parser && reading.some((n) => readable(n.path)) ? projectWords(codeFiles.filter(readable).map((f) => [f, read(f) ?? '']), codeFiles.filter((f) => /\.d\.(m|c)?ts$/.test(f)).map((f) => [f, read(f) ?? ''])) : null;
+  const per = words || reading.some((n) => isRust(n.path)) ? changeSteps(parser, reading.filter((n) => isRust(n.path) || words).map((n) => ({ path: n.path, was: n.kind === 'added' ? null : raw('show', base + ':' + n.path), now: n.kind === 'removed' ? null : read(n.path) })), words ?? {}) : {};
   const titles = new Map();
   // the steps the agent wrote (lib/briefsteps.mjs): each on one changed file, its title used wherever the file is named
   if (brief.sections.late) console.log('brief: ' + brief.sections.late + ' Headline:/Card:/Name: lines come after the sections and are not read: put them first');
@@ -393,6 +395,12 @@ function changeData() {
   // for the writer: each changed file's steps as the code reads them, numbered as a Step's rows name them
   if (args.includes('--steps')) for (const n of reading) {
     const o = per[n.path]?.order;
+    if (isRust(n.path)) {
+      // Rust: its functions that changed, by title; the Step's rows say them with new:/changed:/same: (not checked)
+      const fs = (per[n.path]?.fns ?? []).filter((f) => f.st !== 'moved');
+      console.log('steps: ' + n.path + ': not read aloud (Rust); write its Step with new:, changed: and same: rows' + (fs.length ? ', for: ' + fs.map((f) => f.title + ' ' + (f.st === 'movedChanged' ? 'moved and changed' : f.st)).join('; ') : ': no function in it changed'));
+      continue;
+    }
     console.log('steps: ' + n.path + (o ? ' (' + o.title + ')' : !parser ? ': not read (no code reader: npm i -D @babel/parser)' : per[n.path]?.unread ? ': the reader could not read it' : ': no function in its order changed'));
     o?.steps.forEach((s, i) => console.log('  ' + String(i + 1).padStart(2) + ' ' + (o.st === 'new' ? 'new' : s.st).padEnd(7) + ' ' + '  '.repeat(s.d) + s.t));
     const other = (per[n.path]?.fns ?? []).filter((f) => f.key !== o?.key && f.st !== 'moved');
