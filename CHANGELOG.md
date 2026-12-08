@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.89.0**: **a package other apps use is a project type of its own.** `project.surfaces: ["package"]` (an engine, a
+  library) has no screens: the page weight, speed and app-starts checks pass with "no web pages", and `/setup` asks what it
+  gives the apps that use it. `npm run release -- patch|minor|major` raises the version in package.json and the lock file on a
+  clean main, prints the commit and tag to run on your yes, and in each app beside it (or in `project.usedBy`) the line to
+  change. `/ship` offers it once a package's change is on main. After updating: a package sets `project.surfaces` to
+  `["package"]` (and `project.usedBy` to its apps' folders when they are not beside it).
 - **4.88.2**: **a card in another repo is read as one, and two install fixes.** A dependency written as `owner/repo#852` or
   as its GitHub link counts as a card in that repo: the board shows "waits on another repo" for it instead of mixing it up with
   its own #852, and `--depends` / `--undepend` keep it on the line (this repo's own name still means this board). The gate's
