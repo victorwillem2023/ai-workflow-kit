@@ -164,6 +164,28 @@ export function knipEntries(target, kitKnip = null) {
   return entries.length ? entries : null;
 }
 
+/** The path an ignore line is about, with its "!", the leading "/" and a trailing "/", "/*" or "/**" taken off: "dist" for "/dist/**". */
+const ignoredPath = (l) => l.trim().replace(/^!/, '').replace(/^\//, '').replace(/\/(?:\*\*?)?$/, '');
+/**
+ * The kit's .gitignore lines a project's .gitignore lacks (`add`), and the kit's lines left out because the project already has a
+ * rule of its own for that path (`kept`): "!dist/engine.js" or "/dist" means the project decided what of dist/ is committed (a
+ * package commits its built file), so the kit's "dist/" would undo that. A comment goes in only with a line of its group that is added.
+ */
+export function gitignoreAdditions(existing, lines) {
+  const mine = existing.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith('#'));
+  const have = new Set(mine);
+  // the same path, or a "!" line inside it (what of the folder is committed); "dist/*.map" ignores less, so dist/ still goes in
+  const ruled = (l) => { const p = ignoredPath(l); return !/[*?[]/.test(p) && mine.some((m) => { const q = ignoredPath(m); return q === p || (m.startsWith('!') && q.startsWith(`${p}/`)); }); };
+  const kept = lines.filter((l) => !l.startsWith('#') && !have.has(l.trim()) && ruled(l));
+  const wanted = (l) => !have.has(l.trim()) && !kept.includes(l);
+  const add = lines.filter((l, i) => {
+    if (!l.startsWith('#')) return wanted(l);
+    for (let j = i + 1; j < lines.length && !lines[j].startsWith('#'); j++) if (wanted(lines[j])) return !existing.split(/\r?\n/).some((x) => x.trim() === l.trim());
+    return false;
+  });
+  return { add, kept };
+}
+
 export function writeProjectFiles({ target, kit, lang, langs, modules, update, done, projectNode }) {
   let knipNote = '';
   const kitKnip = existsSync(join(kit, 'starter-ts', 'knip.json')) ? readFileSync(join(kit, 'starter-ts', 'knip.json'), 'utf8') : null;
@@ -199,14 +221,9 @@ function writeProjectFilesRest({ target, kit, lang, langs, modules, update, done
     done.added.push('.github/dependabot.yml');
   }
   const giPath = join(target, '.gitignore');
-  const have = new Set((existsSync(giPath) ? readFileSync(giPath, 'utf8') : '').split(/\r?\n/).map((l) => l.trim()));
   const lines = [...readFileSync(join(kit, 'starter', 'gitignore.txt'), 'utf8').split(/\r?\n/), ...(langs[lang].gitignore ?? [])].filter((l) => l.trim());
-  // a comment goes in only with a line of its own group (the lines under it, up to the next comment) that is added too
-  const add = lines.filter((l, i) => {
-    if (!l.startsWith('#')) return !have.has(l.trim());
-    for (let j = i + 1; j < lines.length && !lines[j].startsWith('#'); j++) if (!have.has(lines[j].trim())) return !have.has(l.trim());
-    return false;
-  });
+  const { add, kept } = gitignoreAdditions(existsSync(giPath) ? readFileSync(giPath, 'utf8') : '', lines);
+  done.gitignoreKept = kept;
   if (add.length) writeFileSync(giPath, `${existsSync(giPath) ? readFileSync(giPath, 'utf8').replace(/\n?$/, '\n') : ''}${add.join('\n')}\n`);
   // line endings: LF everywhere, in the repository and on disk, whatever git's own setting says (Git for Windows sets
   // core.autocrlf=true, which made every `git add` warn "LF will be replaced by CRLF"); Windows scripts are the one exception

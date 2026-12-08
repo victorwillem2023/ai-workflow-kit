@@ -2,7 +2,7 @@
 // Pure apart from the runner: every call is `run(args, input)` with an argument list (never a shell string),
 // so tests pass a fake and the real one is in workflow/tools/board.mjs. Columns and type labels come from the config.
 
-import { addDepends, dependsOn, dependsOnLines, removeDepends } from './cardgraph.mjs';
+import { addDepends, dependsElsewhere, dependsOn, dependsOnLines, ownRefs, ownRefsOnLines, removeDepends } from './cardgraph.mjs';
 import { looksLikeFile, setTouches, touchedPaths } from './claims.mjs';
 
 /** A failure said as one plain sentence, safe to print as is. */
@@ -238,14 +238,16 @@ export function unlabelCard(board, run, number, label) {
 }
 
 /** Card #number depends on the cards `on` (they must be done first): a "Depends on: #a, #b" line in its text, kept in one line. */
-/** Adds (or with remove takes off) what card `number` depends on; returns the full list it ends up with. */
+/** Adds (or with remove takes off) what card `number` depends on; returns the full list it ends up with ("#3", "owner/repo#852"). */
 export function dependCard(board, run, number, on, { remove = false } = {}) {
   if (!on.length) throw new BoardError(`Name what #${number} depends on, for example --depends ${number} 1,3.`);
   if (on.includes(number)) throw new BoardError(`#${number} cannot depend on itself.`);
   const c = readCard(board, run, number);
-  const body = remove ? removeDepends(c.body, on) : addDepends(c.body, on);
+  // this repo's own name before a number is this board's card, as the graph reads it (ownRefs)
+  const mine = ownRefsOnLines(c.body, board.repo);
+  const body = remove ? removeDepends(mine, on) : addDepends(mine, on);
   gh(run, `writing the dependencies of #${number}`, ['issue', 'edit', String(number), '--repo', board.repo, '--body-file', '-'], body);
-  return dependsOn(body);
+  return [...dependsOn(body).map((n) => `#${n}`), ...dependsElsewhere(body)];
 }
 
 /** Sets the files card #number will change (its "Touches" line: the plan and today's work read it); returns the paths written. */
@@ -278,7 +280,8 @@ export function listCards(board, run, { wholeText = false } = {}) {
       column: (c.projectItems ?? []).find((p) => p.status?.name)?.status.name ?? null, createdAt: c.createdAt ?? null, updatedAt: c.updatedAt ?? null, closedAt: c.closedAt ?? null,
       // otherwise only the "Depends on: #n" lines are kept from the text (lib/cardgraph.mjs), not the whole body
       // (and its "Touches" line: what it changes, for today's plan, lib/today.mjs; and its "Sized up for its area" line, for the ranking)
-      body: wholeText ? (c.body ?? '') : [dependsOnLines(c.body), /^\W*touches\W*[:.].*$/im.exec(String(c.body ?? ''))?.[0] ?? '', /^\W*sized (?:up|down) for its area\b.*$/im.exec(String(c.body ?? ''))?.[0] ?? ''].filter(Boolean).join('\n') }));
+      // (a card that names this repo in a dependency, "owner/repo#852", means its own board's #852: ownRefs)
+      body: wholeText ? (ownRefs(c.body, board.repo) ?? '') : [dependsOnLines(ownRefs(c.body, board.repo)), /^\W*touches\W*[:.].*$/im.exec(String(c.body ?? ''))?.[0] ?? '', /^\W*sized (?:up|down) for its area\b.*$/im.exec(String(c.body ?? ''))?.[0] ?? ''].filter(Boolean).join('\n') }));
 }
 
 /** Closes card #number with the reason as its last comment (a duplicate, out of date, won't do: the owner said so). */

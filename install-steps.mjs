@@ -139,6 +139,7 @@ export function printReport(r) {
   // a kit file the project's ignore rules hide is never committed (a rule like *UCT.md hid docs/PRODUCT.md): written now or there before
   const hidden = (spawnSync('git', ['check-ignore', '--stdin'], { cwd: target, input: [...done.added, ...done.replaced, ...done.kept].map((f) => f.replace(/\\/g, '/')).join('\n'), encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean);
   if (hidden.length) console.log(`  hidden by .gitignore, so git will not commit them (add a !<path> line, or narrow the rule):\n${hidden.map((f) => `    ${f}`).join('\n')}`);
+  if (done.gitignoreKept?.length) console.log(`  .gitignore: your own rule for ${done.gitignoreKept.map((l) => l.trim()).join(', ')} kept, so the kit's line for it was not added`);
   console.log(`  ${r.harnessLine}`);
   const tsInstall = (biome) => `npm i -D tsx typescript ${r.nodeTypes} knip @babel/parser${biome ? ' @biomejs/biome' : ''}${r.happyDom}${r.aiLibs}`;
   if (update) {

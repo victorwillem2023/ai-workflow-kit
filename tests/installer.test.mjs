@@ -6,7 +6,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { formatJson, rewriteJson } from '../install-config.mjs';
+import { formatJson, gitignoreAdditions, rewriteJson } from '../install-config.mjs';
 import { detectLang, detectProject, inList, readChoices, recorded, recordLines, repoFromRemote } from '../install-choices.mjs';
 import { mergeKitBlocks, rewriteChangedRules, unmarkInstalled } from '../install-docs.mjs';
 import { movePaths, movePathsBack, oldPaths } from '../doc-layout.mjs';
@@ -500,5 +500,17 @@ describe('tests never reach the network (4.2.0)', () => {
     assert.equal(OLD_SCRIPTS.test, guarded(OLD_TESTS[0]));
     assert.equal(OLD_SCRIPTS['test:full'], guarded(OLD_TESTS[1]));
     assert.equal(config.commands.testFiles, guarded(OLD_TESTS[2]));
+  });
+});
+
+describe('the kit\'s .gitignore lines', () => {
+  it('adds the lines a project lacks, each comment only with a line of its group', () => {
+    assert.deepEqual(gitignoreAdditions('node_modules\n', ['# deps', 'node_modules', '# build', 'dist/']), { add: ['# build', 'dist/'], kept: [] });
+  });
+  it('leaves out dist/ when the project has its own rule for it (a package commits its built file), and says which', () => {
+    assert.deepEqual(gitignoreAdditions('!dist/engine.js\n', ['# build', 'dist/', '# secrets', '.env']), { add: ['# secrets', '.env'], kept: ['dist/'] });
+    assert.deepEqual(gitignoreAdditions('/dist\n', ['dist/']).kept, ['dist/']);
+    assert.deepEqual(gitignoreAdditions('.env.example\n', ['.env']).add, ['.env'], 'another path that only starts the same is no rule for it');
+    assert.deepEqual(gitignoreAdditions('dist/*.map\nnode_modules/.cache\n', ['dist/', 'node_modules']).add, ['dist/', 'node_modules'], 'a line that ignores less inside it is no rule for the folder');
   });
 });

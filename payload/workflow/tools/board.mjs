@@ -53,7 +53,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
 import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
-import { freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
+import { dependsElsewhere, freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
 import { ghRun } from './lib/gh.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
@@ -457,7 +457,7 @@ function anatomyPlans() {
  */
 function unlockedLines(all) {
   const shippedAt = Object.fromEntries(shippedRecords(root).flatMap((r) => r.cards.map((n) => [n, r.at])));
-  return freshlyUnlocked(all, { startable: STARTABLE, shippedAt }).map(({ card, by }) => `unlocked: #${by.join(', #')} ${by.length === 1 ? 'is' : 'are'} done, so #${card.number} ${card.title} can start${card.labels.includes(TO_SORT) ? ` (still to sort: /work ${card.number} lets it in and starts it)` : ''}`);
+  return freshlyUnlocked(all, { startable: STARTABLE, shippedAt }).map(({ card, by }) => `unlocked: #${by.join(', #')} ${by.length === 1 ? 'is' : 'are'} done, so #${card.number} ${card.title} can start${dependsElsewhere(card.body).length ? ` once ${dependsElsewhere(card.body).join(', ')} in the other repo is done` : ''}${card.labels.includes(TO_SORT) ? ` (still to sort: /work ${card.number} lets it in and starts it)` : ''}`);
 }
 
 /** The stopping note (board --stopped "<text>") and, asked of git now, the finished features not pushed (lib/stopped.mjs). */
@@ -816,8 +816,10 @@ async function main() {
     const code = codeLines(config, shown, all);
     for (const c of shown) console.log(`${tied.has(c.number) ? '= ' : ''}#${c.number} ${c.title} | ${c.column} | ${c.why} (score ${c.score})${code.has(c.number) ? `\n  ${code.get(c.number)}` : ''}`);
     // the graph first: cards that wait for an open card are not offered, but said, with what they wait for
-    const { waiting: held, loops } = waitingCards(all, { columns: board.columns.filter((c) => STARTABLE.includes(c)) });
+    const { waiting: held, loops, elsewhere: away } = waitingCards(all, { columns: board.columns.filter((c) => STARTABLE.includes(c)) });
     if (held.length) console.log(`(waiting for other cards: ${held.map((c) => `#${c.number} for ${c.waitsFor.map((d) => `#${d}`).join(', ')}`).join('; ')}; the tree: npm run board -- --graph)`);
+    // a card in another repo is never read here (it may be done there): said, so the owner checks it before starting
+    if (away.length) console.log(`(waits on another repo: ${away.map((c) => `#${c.number} on ${c.on.join(', ')}`).join('; ')}; check those are done before starting)`);
     for (const l of loops) console.log(`(LOOP: ${l.map((x) => `#${x}`).join(' -> ')} -> #${l[0]} wait for each other, so none can start)`);
     const noEdges = all.filter((c) => c.state === 'open' && c.column).every((c) => !c.body);
     if (noEdges && ranked.length > 1) console.log('(no card says what it depends on: a card that needs another first gets "Depends on: #n" (npm run board -- --depends <n> <m>), or the order can start one too early)');
@@ -913,7 +915,7 @@ async function main() {
     const number = cardNumber(value(flag));
     const on = String(argv[argv.indexOf(flag) + 2] ?? '').split(/[\s,]+/).filter(Boolean).map(cardNumber);
     const now = dependCard(board, run, number, on, { remove: flag === '--undepend' });
-    console.log(`board: #${number} ${now.length ? `now depends on ${now.map((x) => `#${x}`).join(', ')}` : 'depends on no card now'} (written in its text)`);
+    console.log(`board: #${number} ${now.length ? `now depends on ${now.join(', ')}` : 'depends on no card now'} (written in its text)`);
   } else if (argv.includes('--rate')) {
     const number = cardNumber(value('--rate'));
     const at = argv.indexOf('--rate');

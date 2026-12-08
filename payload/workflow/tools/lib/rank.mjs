@@ -81,13 +81,15 @@ export function topTie(ranked) {
   return tie.length > 1 ? tie : [];
 }
 
-/** The startable open cards that wait for another open card: [{ number, title, waitsFor: [n...] }], and the loops. */
+/** The startable open cards that wait for another open card: [{ number, title, waitsFor: [n...] }], the loops, and the cards
+ *  that wait on a card in another repo (`elsewhere`: [{ number, on: ["owner/repo#852"] }]). */
 export function waitingCards(cards, { columns = STARTABLE, built = BUILT } = {}) {
-  const { loops, unknown } = cardGraph(cards);
+  const { loops, unknown, elsewhere } = cardGraph(cards);
   const { parts } = split(cards, built);
   const waiting = cards.filter((c) => c.state === 'open' && columns.includes(c.column) && (parts.get(c.number)?.waits ?? []).length)
     .map((c) => ({ number: c.number, title: c.title, waitsFor: parts.get(c.number).waits }));
-  return { waiting, loops, unknown };
+  const away = cards.filter((c) => c.state === 'open' && columns.includes(c.column) && elsewhere.has(c.number)).map((c) => ({ number: c.number, on: elsewhere.get(c.number) }));
+  return { waiting, loops, unknown, elsewhere: away };
 }
 
 /** The issues tools keep open for themselves, by title: Renovate's Dependency Dashboard (its default title; a project that

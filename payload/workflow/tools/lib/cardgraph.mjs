@@ -4,13 +4,35 @@
 
 // the colon outside or inside the bold ("Depends on: #1", "**Depends on**: #1", "**Depends on:** #1"), or the card number right
 // after the words ("Depends on #1"); never a sentence that only starts with them ("Needs its own spec ... (#380)")
-const LINE = /^\s*(?:[-*]\s*)?\**(?:depends on|after|needs|blocked by)(?:\**\s*:|\s*:\s*\**|\**\s+(?=#\d))\s*(.+)$/gim;
+const LINE = /^\s*(?:[-*]\s*)?\**(?:depends on|after|needs|blocked by)(?:\**\s*:|\s*:\s*\**|\**\s+(?=#\d|[\w.-]+\/[\w.-]+#\d|https:\/\/github\.com\/))\s*(.+)$/gim;
 
-/** The card numbers a card's text says it depends on. */
+// a card in another repo: "owner/repo#852" or its GitHub link; every other "#852" is this board's (ownRefs makes this repo's own
+// name or link a bare number first, so a card that names its own repo still waits for its own card)
+const ELSEWHERE = /(?:https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|(?<![\w.-])([\w.-]+\/[\w.-]+)#)(\d+)/g;
+
+/** The card's dependency lines with this repo's own cards written as "#852" (the rest of the text, links too, as it was). */
+export const ownRefsOnLines = (body, repo) => (body ? String(body).replace(LINE, (l) => ownRefs(l, repo)) : body);
+
+/** The text with this repo's own cards written as "#852" ("owner/repo#852" and its link name this board too). */
+export function ownRefs(body, repo) {
+  // only a full owner/name: a bare name ("app") would also match someone-else/app#8
+  if (!body || !/^[\w.-]+\/[\w.-]+$/.test(repo ?? '')) return body;
+  const r = repo.replace(/[.]/g, '\\.');
+  return String(body).replace(new RegExp(`(?:https://github\\.com/${r}/issues/|(?<![\\w./-])${r}#)(\\d+)`, 'gi'), '#$1');
+}
+
+/** The card numbers on this board a card's text says it depends on (a card in another repo is not one: dependsElsewhere). */
 export function dependsOn(body) {
   const out = new Set();
-  for (const m of String(body ?? '').matchAll(LINE)) for (const n of m[1].matchAll(/#(\d+)/g)) out.add(Number(n[1]));
+  for (const m of String(body ?? '').matchAll(LINE)) for (const n of m[1].replace(ELSEWHERE, '').matchAll(/#(\d+)/g)) out.add(Number(n[1]));
   return [...out].sort((a, b) => a - b);
+}
+
+/** The cards in other repos a card's text says it depends on, as "owner/repo#852" (written the way the card wrote the repo). */
+export function dependsElsewhere(body) {
+  const out = new Set();
+  for (const m of String(body ?? '').matchAll(LINE)) for (const n of m[1].matchAll(ELSEWHERE)) out.add(`${n[1] ?? n[2]}#${n[3]}`);
+  return [...out].sort();
 }
 
 /** Only the dependency lines of a card's text (what the board keeps, so it never carries whole card texts around). */
@@ -29,15 +51,17 @@ function setDepends(body, numbers) {
   const text = String(body ?? '');
   // [ \t] and not \s at the start: \s would swallow the blank line above the existing line
   const existing = /^[ \t]*\**depends on\**[ \t]*:?.*$/im;
-  if (!all.length) return text.replace(/\n*^[ \t]*\**depends on\**[ \t]*:?.*$/im, '');
-  const line = `Depends on: ${all.map((n) => `#${n}`).join(', ')}`;
+  // the line's cards in other repos stay on it: --depends only ever names this board's
+  const elsewhere = dependsElsewhere(existing.exec(text)?.[0]);
+  if (!all.length && !elsewhere.length) return text.replace(/\n*^[ \t]*\**depends on\**[ \t]*:?.*$/im, '');
+  const line = `Depends on: ${[...all.map((n) => `#${n}`), ...elsewhere].join(', ')}`;
   return existing.test(text) ? text.replace(existing, line) : `${text.replace(/\s*$/, '')}\n\n${line}\n`;
 }
 
 /** The graph as text: each card that nothing waits on at the top, what depends on it indented below, so the order reads down. */
 export function renderTree(cards) {
   const open = cards.filter((c) => !isDone(c));
-  const { waitsFor, loops } = cardGraph(cards);
+  const { waitsFor, loops, elsewhere } = cardGraph(cards);
   const byNo = new Map(cards.map((c) => [c.number, c]));
   const children = new Map();
   for (const [n, ws] of waitsFor) for (const d of ws) children.set(d, [...(children.get(d) ?? []), n]);
@@ -45,7 +69,8 @@ export function renderTree(cards) {
   const shown = new Set();
   const draw = (n, depth) => {
     const c = byNo.get(n);
-    lines.push(`${'  '.repeat(depth)}${depth ? '└ ' : ''}#${n} ${c?.title ?? ''}${shown.has(n) ? ' (above)' : ''}`);
+    const away = elsewhere.get(n) ? ` (waits on another repo: ${elsewhere.get(n).join(', ')})` : '';
+    lines.push(`${'  '.repeat(depth)}${depth ? '└ ' : ''}#${n} ${c?.title ?? ''}${shown.has(n) ? ' (above)' : away}`);
     if (shown.has(n)) return;
     shown.add(n);
     for (const k of (children.get(n) ?? []).sort((a, b) => a - b)) draw(k, depth + 1);
@@ -58,12 +83,15 @@ export function renderTree(cards) {
 /** A card counts as done when it is closed or in the Done column (--finish moves it there; GitHub may never close it). */
 export const isDone = (c) => !c || c.state !== 'open' || c.column === 'Done';
 
-/** The graph of the open cards: { waitsFor: Map<n, [open deps]>, unlocks: Map<n, count>, unknown: Map<n, [missing #]>, loops: [[n...]] }. */
+/** The graph of the open cards: { waitsFor: Map<n, [open deps]>, unlocks: Map<n, count>, unknown: Map<n, [missing #]>,
+ *  elsewhere: Map<n, ["owner/repo#852"]> (cards in other repos: whether they are done is not read here), loops: [[n...]] }. */
 export function cardGraph(cards) {
   const byNo = new Map(cards.map((c) => [c.number, c]));
   const deps = new Map(cards.map((c) => [c.number, dependsOn(c.body).filter((d) => d !== c.number)]));
-  const waitsFor = new Map(), unknown = new Map();
+  const waitsFor = new Map(), unknown = new Map(), elsewhere = new Map();
   for (const c of cards.filter((x) => !isDone(x))) {
+    const away = dependsElsewhere(c.body);
+    if (away.length) elsewhere.set(c.number, away);
     const ds = deps.get(c.number);
     waitsFor.set(c.number, ds.filter((d) => byNo.has(d) && !isDone(byNo.get(d))));
     const missing = ds.filter((d) => !byNo.has(d));
@@ -80,7 +108,7 @@ export function cardGraph(cards) {
     unlocks.set(n, seen.size);
     unlocked.set(n, seen);
   }
-  return { waitsFor, unlocks, unlocked, unknown, loops: findLoops(waitsFor) };
+  return { waitsFor, unlocks, unlocked, unknown, elsewhere, loops: findLoops(waitsFor) };
 }
 
 /** Cards that wait for each other in a circle (none of them can ever start): each loop once, smallest number first. */

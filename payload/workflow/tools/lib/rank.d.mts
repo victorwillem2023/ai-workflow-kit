@@ -7,6 +7,6 @@ type Measured = { cost?: { small: number; medium: number; large: number; measure
 export function scoreCard(card: Card, firstVersion?: string, measured?: Measured): Ranked;
 export function rankCards(cards: Card[], o?: { firstVersion?: string; columns?: string[]; built?: string[]; measured?: Measured }): Ranked[];
 export function topTie(ranked: Ranked[]): Ranked[];
-export function waitingCards(cards: Card[], o?: { columns?: string[]; built?: string[] }): { waiting: { number: number; title: string; waitsFor: number[] }[]; loops: number[][]; unknown: Map<number, number[]> };
+export function waitingCards(cards: Card[], o?: { columns?: string[]; built?: string[] }): { waiting: { number: number; title: string; waitsFor: number[] }[]; loops: number[][]; unknown: Map<number, number[]>; elsewhere: { number: number; on: string[] }[] };
 export const TOOL_ISSUES: string[];
 export function inbox(cards: Card[], ignoreLabels?: string[], ignoreTitles?: string[]): Card[];

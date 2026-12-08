@@ -638,9 +638,10 @@ const steps = [
     return r;
   }],
   // a test line this change adds that waits a fixed time holds on an idle computer and fails on a busy one (lib/waits.mjs); the
-  // old waits of a touched test are not this change's (they are a card of their own), a new test file is all new
+  // old waits of a touched test are not this change's (they are a card of their own), a new test file is all new; the kit's own
+  // tests (a fresh install adds them all) are the kit's to fix, not the project's
   ['waits', () => {
-    const tests = changed.filter((f) => isTest(f) && existsSync(f));
+    const tests = changed.filter((f) => isTest(f) && !matchesAny(f, config.kitTests ?? KIT_TESTS) && existsSync(f));
     if (!tests.length) return { ok: true };
     const added = addedLineNumbers(gitOk('diff', '-U0', '--diff-filter=d', base, '--', ...tests) ?? '');
     const fresh = new Set(git('ls-files', '--others', '--exclude-standard', '--', ...tests).split('\n').filter(Boolean));

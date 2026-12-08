@@ -1,7 +1,7 @@
 // Which cards need which (lib/cardgraph.mjs) and the order it gives (lib/rank.mjs): the graph first, then value for the effort.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addDepends, cardGraph, dependsOn, freshlyUnlocked, removeDepends, renderTree } from '../../workflow/tools/lib/cardgraph.mjs';
+import { addDepends, cardGraph, dependsElsewhere, dependsOn, freshlyUnlocked, ownRefs, ownRefsOnLines, removeDepends, renderTree } from '../../workflow/tools/lib/cardgraph.mjs';
 import { rankCards, topTie, waitingCards } from '../../workflow/tools/lib/rank.mjs';
 
 const card = (number: number, title: string, deps = '', labels: string[] = [], column = 'Backlog', state = 'open') =>
@@ -20,6 +20,26 @@ describe('the card graph', () => {
   it('reads the dependency lines, in the ways people write them', () => {
     assert.deepEqual(dependsOn('Some text.\n\nDepends on: #3, #1\n- After: #7\n**Blocked by:** #9 and #9'), [1, 3, 7, 9]);
     assert.deepEqual(dependsOn('This card is about #4 and nothing else.'), [], 'a number in the text is not a dependency');
+  });
+  it('reads a card in another repo as that repo\'s, never as this board\'s card with the same number', () => {
+    const body = 'Depends on: #3, victorwillem2023/trailsmith#852, https://github.com/a/b/issues/7';
+    assert.deepEqual(dependsOn(body), [3]);
+    assert.deepEqual(dependsElsewhere(body), ['a/b#7', 'victorwillem2023/trailsmith#852']);
+    assert.deepEqual(dependsOn('Depends on: #3/#4, card#5'), [3, 4, 5], 'only "owner/repo#" names another repo');
+    assert.equal(ownRefs('Depends on: me/app#8, https://github.com/me/app/issues/9, me/app2#1', 'me/app'), 'Depends on: #8, #9, me/app2#1', 'this repo\'s own name is this board');
+    assert.equal(ownRefs('Depends on: other/app#8', 'app'), 'Depends on: other/app#8', 'a repo without its owner is never guessed');
+    assert.equal(ownRefsOnLines('See https://github.com/me/app/issues/4.\nDepends on: me/app#8', 'me/app'), 'See https://github.com/me/app/issues/4.\nDepends on: #8', 'a link elsewhere in the text stays a link');
+    const g = cardGraph([card(3, 'x'), card(852, 'same number, this board'), card(9, 'y', body)]);
+    assert.deepEqual(g.waitsFor.get(9), [3], '#852 here is not what #9 waits for');
+    assert.equal(g.unknown.get(9), undefined, 'and no missing card either');
+    assert.deepEqual(g.elsewhere.get(9), dependsElsewhere(body));
+    assert.match(renderTree([card(9, 'y', 'Depends on: o/r#852')]), /#9 y \(waits on another repo: o\/r#852\)/);
+    assert.deepEqual(waitingCards([card(9, 'y', 'Depends on: o/r#852')]).elsewhere, [{ number: 9, on: ['o/r#852'] }]);
+  });
+  it('keeps the cards in other repos on the line when --depends adds or takes off one of this board\'s', () => {
+    assert.equal(addDepends('Depends on: o/r#852', [2]), 'Depends on: #2, o/r#852');
+    assert.equal(removeDepends('T.\n\nDepends on: #2, o/r#852\n', [2]), 'T.\n\nDepends on: o/r#852\n');
+    assert.equal(addDepends('Depends on o/r#852', [2]), 'Depends on: #2, o/r#852', 'written without the colon too');
   });
   it('knows what each card waits for, how many it unlocks further down, and a number that is no card', () => {
     const g = cardGraph([...board, card(6, 'x', 'Depends on: #42')]);
