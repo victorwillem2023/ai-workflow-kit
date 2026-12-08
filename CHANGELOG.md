@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.92.0**: **the change page says what changed in an engine (Rust) file.** Its functions are listed by their `///`
+  titles, new, changed or removed, where the page said it reads JavaScript and TypeScript only; `--steps` names them for
+  the Step: the builder writes (`new:`/`changed:`/`same:` rows). Their steps are not read aloud: that needs a Rust parser.
+  After updating: nothing to do.
 - **4.91.0**: **a first version says how far it reaches, and a part another app could use is offered as a package.**
   `/shape` asks the area, data or people the first version covers (Europe, not the world) and what the next step out takes,
   and `docs/PRODUCT.md` gets a "How far it reaches first" section. A new library guide, `split`, says when a part pays as its
