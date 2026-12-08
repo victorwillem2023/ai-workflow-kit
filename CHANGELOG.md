@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.93.0**: **figures are text in the answer, and no page opens in a browser.** The change page, the plan's picture, the
+  board page and the trouble-spot map are gone. A hand-over, a plan, `/next` and a card on a part that keeps changing now show
+  a figure in the chat instead: where a request goes as a row of boxes, the app's parts with the changed files, each value
+  that moved as bars or a line, what is worth checking; the board as lanes; the files that keep coming back as bars.
+  `npm run picture -- <topic> --built --words` says each changed file in words. The brief's `Open:` and `Try:` lines are no
+  longer read. After updating: nothing to do (the update removes the old pages from `workflow/specs`).
 - **4.92.0**: **the change page says what changed in an engine (Rust) file.** Its functions are listed by their `///`
   titles, new, changed or removed, where the page said it reads JavaScript and TypeScript only; `--steps` names them for
   the Step: the builder writes (`new:`/`changed:`/`same:` rows). Their steps are not read aloud: that needs a Rust parser.
