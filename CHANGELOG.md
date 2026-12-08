@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.90.1**: **finished work waiting for a push is no longer part of your change, and a card in another repo is waited
+  for.** The gate measures a change from where its branch left main, the local main or GitHub's copy, whichever is newer: a
+  fix is no longer counted with every unpushed feature on main. A card that depends on `owner/repo#n` waits until that card is
+  closed there (the board reads it): not offered, not called unlocked, and named when it closes. After a move, the stopping note
+  names a moved card by where it is now. After updating: nothing to do.
 - **4.90.0**: **cards move to another repo's board in one command.** `npm run board -- --move-to <owner/name> <n,m>` says
   what would move; with `--go` each card is made on that repo's board in the same column with its labels, the links on both
   boards are rewritten to name the same cards, and the old cards are closed with where they went and taken off this board.
