@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.88.2**: **a card in another repo is read as one, and two install fixes.** A dependency written as `owner/repo#852` or
+  as its GitHub link counts as a card in that repo: the board shows "waits on another repo" for it instead of mixing it up with
+  its own #852, and `--depends` / `--undepend` keep it on the line (this repo's own name still means this board). The gate's
+  fixed-waits check skips the kit's own test files. The installer no longer adds a `.gitignore` line the project already has a
+  rule of its own for (`!dist/engine.js` keeps `dist/` out) and says so. After updating: nothing to do; a package that
+  commits a built file writes a `!dist/<file>` line.
 - **4.88.1**: **the test time budget is held against your own tests only.** `testSeconds` is compared with the time of the
   project's own tests: after a kit update the kit's own tests run after them with their own time on the gate's tests line
   ("the project's tests 78 s, the kit's 112 s"), and no longer count against the budget. A run while another session's gate ran
