@@ -44,6 +44,8 @@
 //   --rate <number> value high   set one label of a group (value, effort, feasibility) and take off its others
 //   --undepend <number> <n,m>    takes #n and #m off that line (both print the full list the card ends up with)
 //   --close <number> "<reason>"  close a card the owner decided against, the reason as its last comment
+//   --move-to <owner/name> <n,m> [--project <number>] [--go]   cards to another repo's board (a part split off): what would move;
+//                                with --go made there in the same columns, links rewritten both ways, the old ones closed and taken off
 //   --inbox                      open issues not on the board yet (feedback, error alerts); --adopt <number> --label <type>... puts one on it
 // A failure prints one plain sentence and exits 1.
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -55,6 +57,7 @@ import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCa
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
 import { dependsElsewhere, freshlyUnlocked, isDone, renderTree } from './lib/cardgraph.mjs';
 import { ghRun } from './lib/gh.mjs';
+import { moveCards } from './lib/cardmove.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
 import { codeHotspots, recentFixes, shippedRecords } from './lib/codestate.mjs';
@@ -935,6 +938,17 @@ async function main() {
     // the picked goal's next card, as --next says it (withinFocus), so the two commands agree
     const all = listCards(board, run);
     console.log(renderTriage(triage(all, { ...triageOptions(), goal: goalOf(await withinFocus(config, all, rankedOf(board, all))) })));
+  } else if (argv.includes('--move-to')) {
+    // cards to another repo's board, for a part split off into its own repo (lib/cardmove.mjs): first what would move, then --go
+    const to = value('--move-to');
+    const numbers = String(argv[argv.indexOf('--move-to') + 2] ?? '').split(/[\s,]+/).filter(Boolean).map(cardNumber);
+    if (!numbers.length) throw new BoardError('Name the cards: --move-to owner/name 12,14,15.');
+    const go = argv.includes('--go');
+    const r = moveCards(board, run, { to, numbers, project: value('--project'), go });
+    for (const c of r.cards) console.log(`${go ? `moved: #${c.number} -> ${to}#${c.to}` : `to move: #${c.number}`} ${c.title} (${c.column}${c.was && c.was !== c.column ? `: that board has no ${c.was}` : ''})`);
+    for (const s of r.skipped) console.log(`left: #${s.number}, ${s.why}`);
+    if (!go) console.log(r.cards.length ? `board: ${r.cards.length} card${r.cards.length === 1 ? '' : 's'} to ${to}'s board ${r.board}, each in the column of the same name; the "Depends on" lines on both boards are rewritten, the old cards closed with where they went and taken off this board. On the owner's yes: the same command with --go` : 'board: nothing to move');
+    else console.log(`board: ${r.cards.length} moved; links rewritten on ${r.relinked.length} card${r.relinked.length === 1 ? '' : 's'}${r.relinked.length ? ` (${r.relinked.join(', ')})` : ''}; their comments stay on the old cards`);
   } else if (argv.includes('--close')) {
     const number = cardNumber(value('--close'));
     closeCard(board, run, number, argv[argv.indexOf('--close') + 2]);

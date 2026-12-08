@@ -430,6 +430,15 @@ a clean `main`, prints the commit and tag to run on the owner's yes, and for eac
 beside this one) the line in its package.json to change. It never commits, tags or pushes itself. A project with its own
 `release` script keeps it: then call `node workflow/tools/release.mjs` by name.
 
+## A part into a repo of its own
+For a part another app could use (an engine split off its first app), in this order:
+1. **The history**: in the app, `git subtree split --prefix=<folder> -b <name>-split` makes a branch of only that folder's
+   commits, the folder as its root. The owner makes the new repo on GitHub; `git push <its url> <name>-split:main`.
+2. **The kit there**: in a clone of it, `node <kit>/install.mjs .`, then `/setup` with "a package other apps use".
+3. **The cards**: in the app, `npm run board -- --move-to <owner/name> <n,m,...>` says what would move; `--go` moves them.
+4. **The app takes it**: tag `v0.1.0` there; the app's package.json gets `"<name>": "github:<owner/name>#v0.1.0"`, its
+   imports point at the package and the folder goes, in one card. Later versions: `npm run release` there.
+
 ## Board
 The backlog (ideas, known bugs, what waits for the owner's check) is a GitHub Projects board over the repo's issues,
 one card per item. `workflow/tools/lib/board.mjs` is the only code that talks to it: it runs `gh` with an argument list,

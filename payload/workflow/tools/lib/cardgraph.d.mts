@@ -4,6 +4,8 @@ export function addDepends(body: string | null | undefined, numbers: number[]): 
 export function removeDepends(body: string | null | undefined, numbers: number[]): string;
 export function renderTree(cards: Card[] & { title?: string }[]): string;
 export function dependsOn(body: string | null | undefined): number[];
+export function mapRefs<T extends string | null | undefined>(body: T, fn: (ref: { repo: string | null; n: number }) => string | null): T;
+export function mapDepends<T extends string | null | undefined>(body: T, fn: (ref: { repo: string | null; n: number }) => string | null): T;
 export function ownRefsOnLines<T extends string | null | undefined>(body: T, repo: string | null | undefined): T;
 export function ownRefs<T extends string | null | undefined>(body: T, repo: string | null | undefined): T;
 export function dependsElsewhere(body: string | null | undefined): string[];

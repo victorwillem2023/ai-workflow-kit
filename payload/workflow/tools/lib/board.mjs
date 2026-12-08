@@ -290,6 +290,24 @@ export function closeCard(board, run, number, reason) {
   gh(run, `closing card #${number}`, ['issue', 'close', String(number), '--repo', board.repo, '--comment', reason]);
 }
 
+/** Every card's number, state and whole text as GitHub has it (nothing rewritten), for a change written back to many cards. */
+export function rawCards(board, run, { state = 'all' } = {}) {
+  return ghJson(run, 'reading the cards', ['issue', 'list', '--repo', board.repo, '--state', state, '--limit', '1000', '--json', 'number,state,body'])
+    .map((c) => ({ number: c.number, state: String(c.state).toLowerCase(), body: c.body ?? '' }));
+}
+
+/** Takes card #number off the board (the issue itself stays). */
+export function removeFromBoard(board, run, number, cache = boardCache()) {
+  gh(run, `taking card #${number} off the board`, ['project', 'item-delete', String(board.project), '--owner', board.owner, '--id', itemId(board, run, number, cache)]);
+}
+
+/** The boards (projects) linked to a repo: [{ number, title, owner }] (owner: the user or organisation the board belongs to). */
+export function repoProjects(run, repo) {
+  const [o, r] = repo.split('/');
+  const res = ghJson(run, `reading the boards of ${repo}`, ['api', 'graphql', '-f', 'query=query($o:String!,$r:String!){repository(owner:$o,name:$r){projectsV2(first:20){nodes{number title owner{... on User{login} ... on Organization{login}}}}}}', '-f', `o=${o}`, '-f', `r=${r}`]);
+  return (res.data?.repository?.projectsV2?.nodes ?? []).map((p) => ({ number: p.number, title: p.title, owner: p.owner?.login ?? o }));
+}
+
 /** Which columns from the config the project lacks (empty when it has them all), the ones it has, and the
  *  open cards with no type label from the config (`untyped`, empty when the config lists no types), and the labels the config
  *  names (types, areas, effort, feasibility) that the repo does not have (`unknownLabels`). */

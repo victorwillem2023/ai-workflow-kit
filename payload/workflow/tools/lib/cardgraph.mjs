@@ -21,6 +21,22 @@ export function ownRefs(body, repo) {
   return String(body).replace(new RegExp(`(?:https://github\\.com/${r}/issues/|(?<![\\w./-])${r}#)(\\d+)`, 'gi'), '#$1');
 }
 
+// any card on a dependency line: another repo's (as in ELSEWHERE) or this board's bare "#n"
+const ANY = /(?:https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/|(?<![\w.-])([\w.-]+\/[\w.-]+)#)(\d+)|#(\d+)/g;
+
+/** Every card named anywhere in the text ("#5", "owner/repo#5", its link) passed to `fn({ repo, n })`, as mapDepends does on its lines. */
+export function mapRefs(body, fn) {
+  if (!body) return body;
+  return String(body).replace(ANY, (m, a, b, n1, n2) => fn({ repo: a ?? b ?? null, n: Number(n1 ?? n2) }) ?? m);
+}
+
+/** The text with each card on its dependency lines passed to `fn({ repo, n })` (repo null: this board's); what it returns
+ *  replaces that card's text, null keeps it. The rest of the text is left as it is. */
+export function mapDepends(body, fn) {
+  if (!body) return body;
+  return String(body).replace(LINE, (line) => line.replace(ANY, (m, a, b, n1, n2) => fn({ repo: a ?? b ?? null, n: Number(n1 ?? n2) }) ?? m));
+}
+
 /** The card numbers on this board a card's text says it depends on (a card in another repo is not one: dependsElsewhere). */
 export function dependsOn(body) {
   const out = new Set();
