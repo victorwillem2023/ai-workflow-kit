@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.94.0**: **the kit measures whether its own text still pays, and what a card costs comes first.** `npm run
+  test:quality -- --bare` runs the quality scenarios with CLAUDE.md and the skills cut to their front matter (`--without <path>`
+  cuts one text), kept apart from the full kit's scores, so a new model can show which rules it no longer needs.
+  `npm run shipped` and `/retro` lead with new tokens per card and the share of input read from the cache; `npm run cost`
+  says that share too, and `-- --unused` names the skills and npm scripts nothing used in two weeks. `board --show` prints a
+  `needs first:` line, so `/work` reads what a card waits for without the whole tree, and runs its two opening commands in one
+  call. CLAUDE.md loses two repeated rules and gains one on fewer turns. After updating: nothing to do.
 - **4.93.0**: **figures are text in the answer, and no page opens in a browser.** The change page, the plan's picture, the
   board page and the trouble-spot map are gone. A hand-over, a plan, `/next` and a card on a part that keeps changing now show
   a figure in the chat instead: where a request goes as a row of boxes, the app's parts with the changed files, each value
