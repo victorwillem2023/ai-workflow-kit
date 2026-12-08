@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.90.0**: **cards move to another repo's board in one command.** `npm run board -- --move-to <owner/name> <n,m>` says
+  what would move; with `--go` each card is made on that repo's board in the same column with its labels, the links on both
+  boards are rewritten to name the same cards, and the old cards are closed with where they went and taken off this board.
+  Safe to run again after a stop. The tools README has the recipe for a part into a repo of its own (history, kit, cards, the
+  app taking the package). After updating: nothing to do.
 - **4.89.0**: **a package other apps use is a project type of its own.** `project.surfaces: ["package"]` (an engine, a
   library) has no screens: the page weight, speed and app-starts checks pass with "no web pages", and `/setup` asks what it
   gives the apps that use it. `npm run release -- patch|minor|major` raises the version in package.json and the lock file on a
