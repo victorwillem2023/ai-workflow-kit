@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.97.1**: **`/setup` chooses the architecture with you for a team or customers.** On a new project for a team or
+  customers, `/setup` runs `/arch design` right after `/shape`, and no first card starts before the map is approved. A
+  personal project keeps the short folder proposal; `/next` asks for a map from 30 code files. After updating: nothing to do.
 - **4.97.0**: **`/next` says when the architecture needs you, and a rule a module owns stays in one place.** `/next` says
   `arch:` when a project has no module map yet, a proposal waits for your answer, or the map keeps being bent; `npm run
   health` has a *module map* row. The `/work` plan says whether a change fits the map or needs a proposal first. An `owns`
