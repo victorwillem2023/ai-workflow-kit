@@ -2,6 +2,14 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.96.0**: **the app's architecture is chosen with you in rounds, and held by the gate.** `/arch design`: a board of
+  three architect agents each draws an option as a text figure (modules in tiers, plug-in points, what is an object and
+  what a plain function), a critic walks three future features through each, and you pick; the result is a proposal.
+  `modules` in `workflow/config/rules.json` is the map; the gate's `modules` step fails an import outside a module's `uses`,
+  past its door, or of a package it may not load. `npm run arch` says where a file sits (`--where`), draws a first map from
+  the code (`--draft`), writes a proposal to change the map (`--propose`) and says when the app is outgrowing it (`--fit`);
+  only you approve or decline one, in your own terminal (`--approve <n>`, `--decline <n> "<why>"`). After updating:
+  nothing to do; run `/arch design` when you want a map (on an existing project it starts from `npm run arch -- --draft`).
 - **4.95.0**: **the gate stops a rule loosened without your OK, a second home for one job, and a fourth skip of one
   step back.** A new safety stop, `loosened`: a rule or pattern taken out, a file added to an `exclude` or `skipFiles`, a
   limit raised, or a new exception or lower quality score in the baseline fails the gate until you accept it with `npm run
