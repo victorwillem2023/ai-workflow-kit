@@ -63,7 +63,7 @@ import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
 import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
 import { codeHotspots, recentFixes, shippedRecords } from './lib/codestate.mjs';
 import { backLine, fixStreaks, scatterLine, streakLine } from './lib/hotspots.mjs';
-import { addSkip, partKey, quietParts, readSeen, readSkips } from './lib/stepskip.mjs';
+import { addSkip, MAX_SKIPS, partKey, quietParts, readSeen, readSkips, readSkipsSinceLook } from './lib/stepskip.mjs';
 import { readLevels } from './lib/levels.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
 import { codeTest } from './lib/lang.mjs';
@@ -756,6 +756,9 @@ async function main() {
     // the step back that is showing; else one found while its part is quiet: a better reason, or a second card
     try { const c = readCard(board, run, number); part = (stepBackOf(config, c) ?? stepBackOf(config, c, { quiet: false }))?.part ?? null; } catch { /* the records cannot be read: no step back to skip */ }
     if (!part) throw new BoardError(`no step back falls on #${number} now (npm run board -- --show ${number}): nothing to skip`);
+    // skipped again and again, a part never gets its look: after MAX_SKIPS the next card there waits for the short round
+    const before = readSkipsSinceLook(root, part, shippedRecords(root), { health: config.board.health ?? HEALTH });
+    if (before.length >= MAX_SKIPS && !before.some((x) => x.card === Number(number))) throw new BoardError(`${part}: its step back was skipped ${before.length} times since its shape was last looked at (${before.slice(-MAX_SKIPS).map((x) => `#${x.card} on ${String(x.at).slice(0, 10)}`).join(', ')}). #${number} waits for the short round: npm run anatomy -- --short "${part}", then the owner picks: keep the shape (npm run anatomy -- --kept "${part}") or a reshape card first.`);
     commentCard(board, run, number, `Step back skipped by the owner: ${reason}`);
     addSkip(root, { card: number, part, reason });
     console.log(`board: #${number}: the step back is skipped, the reason kept on the card ("${reason}"); ${part} stays quiet until a new bug or code health fix lands there; npm run health counts it`);

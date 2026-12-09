@@ -1,5 +1,6 @@
 // The step back is a stop (/work step 1): a part that keeps coming back gets its reshape before the next fix there. The owner
-// may skip it with a written reason (board --skip-step-back <n> "<why>"): kept on the card as a comment and here,
+// may skip it with a written reason (board --skip-step-back <n> "<why>"), at most MAX_SKIPS times a part before its shape is
+// looked at (the short round, then anatomy --kept or a reshape card): kept on the card as a comment and here,
 // in git's common folder (workflow-stepback-skips.jsonl, a line each), so --show says it was skipped and npm run health counts
 // the skips. No commit, one file for every session folder. A shape the owner kept after the short round (anatomy --kept) is
 // kept there too ({ at, part, short: true }): after a skip or a kept shape a part stays quiet (quietParts) until a new repair.
@@ -47,6 +48,29 @@ export function quietParts(seen, records, { health = 'area: Code health' } = {})
   }).map(([k]) => k));
 }
 
+/** How many times a part's step back may be skipped before its shape is looked at: then the next card there waits for it. */
+export const MAX_SKIPS = 3;
+
+/**
+ * The cards whose step back on one part was skipped since its shape was last looked at, oldest first, the latest skip each
+ * (a second skip of a card, a better reason, is the same card): from the file's text. A kept shape (anatomy --kept) and a
+ * code health ship touching the part (a reshape, from shipped.jsonl: `records`) start the count again.
+ */
+export function skipsSinceLook(text, part, records = [], { health = 'area: Code health' } = {}) {
+  const key = partKey(part);
+  const time = (at) => Date.parse(at ?? '') || 0;
+  const reshaped = Math.max(0, ...records.filter((r) => r.type !== 'bug' && repairs(r, health) && touches(r, key)).map((r) => time(r.at)));
+  const out = new Map();
+  for (const l of String(text ?? '').split(/\r?\n/)) {
+    let r;
+    try { r = JSON.parse(l); } catch { continue; }
+    if (!r?.part || partKey(r.part) !== key) continue;
+    if (r.short) out.clear();
+    else if (r.card && r.reason && time(r.at) > reshaped) { out.delete(Number(r.card)); out.set(Number(r.card), r); }
+  }
+  return [...out.values()];
+}
+
 /** The skips of the last `days` days, newest first. */
 export const recentSkips = (skips, { days = 56, now = new Date() } = {}) => skips.filter((s) => now - new Date(s.at) <= days * 864e5).reverse();
 
@@ -62,6 +86,11 @@ export function readSkips(root) {
 export function readSeen(root) {
   const f = fileOf(root);
   try { return f ? parseSeen(readFileSync(f, 'utf8')) : []; } catch { return []; }
+}
+/** The skips of one part since its shape was last looked at, for this project (skipsSinceLook). */
+export function readSkipsSinceLook(root, part, records = [], o = {}) {
+  const f = fileOf(root);
+  try { return f ? skipsSinceLook(readFileSync(f, 'utf8'), part, records, o) : []; } catch { return []; }
 }
 /** Keeps that the owner kept a part's shape after its short round (anatomy --kept): the step back stays quiet there until a new repair. Whether it was kept. */
 export function addShortRound(root, { part, at = new Date() }) {

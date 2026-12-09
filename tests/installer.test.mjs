@@ -514,3 +514,17 @@ describe('the kit\'s .gitignore lines', () => {
     assert.deepEqual(gitignoreAdditions('dist/*.map\nnode_modules/.cache\n', ['dist/', 'node_modules']).add, ['dist/', 'node_modules'], 'a line that ignores less inside it is no rule for the folder');
   });
 });
+
+describe('an update loosens no rule behind the owner (4.95.0)', () => {
+  it('the budget the kit raises for its own text is accepted with the update, so the gate does not stop on it', async () => {
+    const { settleConfig } = await import('../install-config.mjs');
+    const { looserRules, notAccepted } = await import('../payload/workflow/tools/lib/loosened.mjs');
+    const d = folder({ 'workflow/config.json': '{ "budget": { "CLAUDE.md": 10 } }\n', 'CLAUDE.md': 'x'.repeat(15) });
+    settleConfig({ target: d, kit, fill: (t) => t, modules: [], update: true, justWritten: false, claudeGrowth: 5 });
+    const now = JSON.parse(readFileSync(join(d, 'workflow/config.json'), 'utf8'));
+    const lines = looserRules({ budget: { 'CLAUDE.md': 10 } }, now, ['budget']);
+    assert.deepEqual(lines, ['budget > CLAUDE.md: raised 10 -> 15']);
+    assert.deepEqual(notAccepted(lines, readFileSync(join(d, 'workflow/loosened-ok.json'), 'utf8')), []);
+    rmSync(d, { recursive: true, force: true });
+  });
+});

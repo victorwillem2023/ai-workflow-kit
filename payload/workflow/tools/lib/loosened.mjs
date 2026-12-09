@@ -1,0 +1,172 @@
+// What a change makes looser: the code rules (the `rules` settings: workflow/config/rules.json) and the baseline of accepted
+// exceptions (workflow/tools/baseline.json), against where the change started. A rule bent to fit the code (a file added to an
+// `exclude`, a pattern taken out, a limit raised) and an exception accepted with --allow-growth each need the owner's OK, the
+// same as workflow/levels.json: the agent proposes, the owner accepts in their own terminal (`npm run gate -- --ok-loosened`),
+// which writes OK_FILE. The gate's `loosened` step is a safety stop. No I/O here.
+import { createHash } from 'node:crypto';
+
+export const OK_FILE = 'workflow/loosened-ok.json';
+// the code settings that take files out of every check, compared beside the rules: the folders read, the files skipped
+export const CODE_KEYS = ['roots', 'skipFiles'];
+
+// keys that only explain a rule
+const TEXT = new Set(['$comment', 'say', 'why', 'about']);
+// a list that lets more through when it gains an entry; every other list holds what is checked, so losing one does
+const WIDER = new Set(['except', 'exclude', 'ignore', 'allow', 'skip', 'skipFiles']);
+// what an entry of a list of rules is known by, so a moved or reworded entry is still matched
+const keyOf = (x, i) => (x && typeof x === 'object' ? x.name ?? x.glob ?? x.file ?? x.from ?? `#${i + 1}` : JSON.stringify(x));
+const short = (v) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s.length > 70 ? `${s.slice(0, 67)}...` : s; };
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// a concrete file's path: no glob characters, a file name with an extension
+const isFile = (v) => typeof v === 'string' && !/[*?{[]/.test(v) && /\.[^./]+$/.test(tailOf(v));
+
+/**
+ * The ways `after` is looser than `before`, one line each, for the rule settings (`keys`: the top-level keys of the rules file).
+ * Looser: a rule or setting gone (or set to null), a number raised (every number there is a limit or an allowance), a check
+ * turned from true to false, an entry added to a list that skips (`except`, `exclude`, `ignore`...), an entry gone from a list
+ * that checks (`patterns`, `forbid`, `include`...), a text changed (a glob or a pattern). A new rule is never looser.
+ */
+export function looserRules(before, after, keys) {
+  const out = [];
+  for (const k of keys) walk(before?.[k], after?.[k], k, out);
+  return out;
+}
+
+function walk(b, a, path, out) {
+  if (b === undefined || b === null) return;
+  // a list that skips, gone: stricter
+  if ((a === undefined || a === null) && WIDER.has(path.split(' > ').pop() ?? '')) return;
+  if (a === undefined || a === null) { out.push(`${path}: taken out (was ${short(b)})`); return; }
+  if (Array.isArray(b)) {
+    const before = new Map(b.map((x, i) => [keyOf(x, i), x]));
+    const after = new Map((Array.isArray(a) ? a : []).map((x, i) => [keyOf(x, i), x]));
+    const last = path.split(' > ').pop();
+    // a list that skips: any new entry, plain or a rule, lets more through
+    if (WIDER.has(last ?? '')) { for (const [k, x] of after) if (!before.has(k)) out.push(`${path}: now skips ${short(x)}`); return; }
+    if (b.every((x) => !isObj(x))) {
+      // a file that moved (the same file name in another folder) is still checked; a glob or a pattern never moves
+      const added = [...after].filter(([k]) => !before.has(k)).map(([, x]) => x).filter(isFile).map(tailOf);
+      for (const [k, was] of before) {
+        if (after.has(k)) continue;
+        const i = isFile(was) ? added.indexOf(tailOf(was)) : -1;
+        if (i >= 0) added.splice(i, 1);
+        else out.push(`${path}: no longer has ${short(was)}`);
+      }
+      return;
+    }
+    for (const [k, x] of before) {
+      if (!after.has(k)) out.push(`${path}: "${k}" taken out`);
+      else walk(x, after.get(k), `${path} > ${k}`, out);
+    }
+    return;
+  }
+  if (isObj(b)) {
+    for (const [k, v] of Object.entries(b)) if (!TEXT.has(k)) walk(v, isObj(a) ? a[k] : undefined, `${path} > ${k}`, out);
+    // a list that skips, new to the rule: every entry is a skip
+    if (isObj(a)) for (const [k, v] of Object.entries(a)) if (b[k] == null && WIDER.has(k) && Array.isArray(v)) walk([], v, `${path} > ${k}`, out);
+    return;
+  }
+  if (typeof b === 'number') { if (typeof a !== 'number' || a > b) out.push(`${path}: raised ${b} -> ${short(a)}`); return; }
+  if (typeof b === 'boolean') { if (b && a !== true) out.push(`${path}: turned off`); return; }
+  if (a !== b) out.push(`${path}: changed from ${short(b)} to ${short(a)}`);
+}
+
+// baseline keys that are not accepted exceptions: how sizes are measured, the quality score (higher is better), the allowance's record
+const NOT_COUNTED = new Set(['sizeMeasure', 'quality', 'allowed']);
+// tables with one row per rule of the settings: a new row is a new rule's first count, not an exception
+const FIRST_COUNT = new Set(['ratchets', 'seams', 'shapes']);
+
+/**
+ * The accepted exceptions that grew from `before` to `after` (the baseline file's JSON). A list grew when it holds an entry it
+ * did not (paths compared by file name, so code moved is not growth); a table of numbers when it has more rows or a row rose. A
+ * file's size may rise by what the size allowance recorded for it (`allowed`). A section the old baseline did not have is a first
+ * count. The quality score accepted lower is a loosening too.
+ */
+export function grownBaseline(before, after, { exists = () => false } = {}) {
+  const out = [];
+  if (!isObj(before) || !isObj(after)) return out;
+  const q = qualityDrop(before.quality, after.quality);
+  if (q) out.push(`baseline quality: ${q}`);
+  for (const [k, b] of Object.entries(before)) {
+    const a = after[k];
+    if (NOT_COUNTED.has(k) || a === undefined) continue;
+    if (Array.isArray(b)) {
+      if (!Array.isArray(a)) continue;
+      const left = new Map();
+      for (const x of b) left.set(bare(x), (left.get(bare(x)) ?? 0) + 1);
+      const fresh = a.filter((x) => { const n = left.get(bare(x)) ?? 0; left.set(bare(x), n - 1); return n <= 0; }).map(short);
+      if (fresh.length) out.push(`baseline ${k}: newly accepted ${fresh.slice(0, 3).join(', ')}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ''}`);
+      continue;
+    }
+    if (!isObj(b) || !isObj(a)) continue;
+    // a row whose file moved (gone, and the same function or file name in another folder) is the same row
+    const gone = Object.keys(b).filter((r) => !(r in a) && !(r.includes('/') && exists(r.split(':')[0])));
+    const pairs = new Map();
+    // (a row at 0 accepts nothing; a new ratchet's or seam's row is the first count of a new rule)
+    const fresh = Object.keys(a).filter((r) => !(r in b) && a[r] !== 0 && !FIRST_COUNT.has(k)).filter((r) => {
+      const i = gone.findIndex((g) => tailOf(g) === tailOf(r));
+      if (i < 0) return true;
+      pairs.set(r, gone.splice(i, 1)[0]);
+      return false;
+    });
+    if (fresh.length) out.push(`baseline ${k}: newly accepted ${fresh.slice(0, 3).join(', ')}${fresh.length > 3 ? ` and ${fresh.length - 3} more` : ''}`);
+    for (const [r, now] of Object.entries(a)) {
+      const was = b[r] ?? b[pairs.get(r)];
+      if (typeof was !== 'number' || typeof now !== 'number' || now <= was) continue;
+      const allowed = k === 'sizes' ? allowedSince(before.allowed?.[r], after.allowed?.[r]) : 0;
+      if (now - was > allowed) out.push(`baseline ${k} > ${r}: ${was} -> ${now}`);
+    }
+  }
+  return out;
+}
+// a row's own name without its folder: `src/a/x.ts:run` -> `x.ts:run`
+const tailOf = (row) => row.split('/').pop();
+// a list entry with every path cut to its last segment: `src/a.ts <-> src/b.ts` -> `a.ts <-> b.ts`
+const bare = (x) => (typeof x === 'string' ? x : JSON.stringify(x)).replace(/[^\s|<>=:"]*\//g, '');
+// "pass 9 -> 7" when the accepted score fell (fewer passing, or a lower share of the cases), else null
+function qualityDrop(b, a) {
+  if (!isObj(b) || typeof b.pass !== 'number') return null;
+  if (!isObj(a) || typeof a.pass !== 'number') return `pass ${b.pass} -> none`;
+  const share = (s) => (typeof s.total === 'number' && s.total > 0 ? s.pass / s.total : null);
+  const fell = a.pass < b.pass || (share(b) != null && share(a) != null && share(a) < share(b));
+  if (!fell) return null;
+  return a.total !== b.total && a.total != null && b.total != null ? `pass ${b.pass}/${b.total} -> ${a.pass}/${a.total}` : `pass ${b.pass} -> ${a.pass}`;
+}
+const allowedSince = (b = [], a = []) => a.slice(b.length).reduce((n, x) => n + (Number(x?.lines) || 0), 0);
+
+/** A loosening's fingerprint, the same on every computer: what the OK file keeps. */
+export const fingerprint = (line) => createHash('sha256').update(line).digest('hex').slice(0, 16);
+
+/** The lines the owner has not accepted yet, given the OK file's text (null when there is none). */
+export function notAccepted(lines, okText) {
+  let oks = [];
+  try { oks = JSON.parse(okText ?? '{}').ok ?? []; } catch { oks = []; }
+  const known = new Set(oks.map((o) => o?.fingerprint));
+  return lines.filter((l) => !known.has(fingerprint(l)));
+}
+
+/** The OK file with these lines accepted on `day`, given its text now. */
+export function acceptText(lines, okText, day) {
+  let ok = [];
+  try { ok = JSON.parse(okText ?? '{}').ok ?? []; } catch { ok = []; }
+  const known = new Set(ok.map((o) => o?.fingerprint));
+  for (const line of lines) if (!known.has(fingerprint(line))) ok.push({ at: day, fingerprint: fingerprint(line), line });
+  return JSON.stringify({ $comment: 'The rule loosenings the owner accepted (npm run gate -- --ok-loosened, in their own terminal). Only the owner writes this file.', ok }, null, 2) + '\n';
+}
+
+/**
+ * The loosenings of the change from `base`: the rule settings (read through `configFrom`) and the baseline file.
+ * `show(path)` is a file's text at the base (null when it had none), `readText(path)` its text now.
+ */
+export function loosenedSince({ configFrom, ruleKeys, config, baselineFile, defaultBaseline = baselineFile, show, readText }) {
+  let before = null;
+  try { before = configFrom(show); } catch { before = null; }
+  const rules = before && Object.keys(before).length ? looserRules(before, config, [...ruleKeys, ...CODE_KEYS]) : [];
+  let grown = [];
+  try {
+    // the baseline the base used, should the change point the setting at another file
+    const was = show(before?.baseline ?? defaultBaseline), now = readText(baselineFile);
+    if (was && now) grown = grownBaseline(JSON.parse(was), JSON.parse(now), { exists: (p) => readText(p) != null });
+  } catch { grown = []; }
+  return [...rules, ...grown];
+}

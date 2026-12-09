@@ -95,7 +95,7 @@ export function needsWord(command) {
 
 // the owner's own files: the sign-off record, its signers, and this script's note; each by where it lives, so a glob is judged
 // by whether it could name it there
-const OWN_AT = { 'SIGNOFFS.md': 'docs/company/SIGNOFFS.md', 'SIGNERS.md': 'docs/company/SIGNERS.md', 'workflow-said.json': '.git/workflow-said.json', 'levels.json': 'workflow/levels.json' };
+const OWN_AT = { 'SIGNOFFS.md': 'docs/company/SIGNOFFS.md', 'SIGNERS.md': 'docs/company/SIGNERS.md', 'workflow-said.json': '.git/workflow-said.json', 'levels.json': 'workflow/levels.json', 'loosened-ok.json': 'workflow/loosened-ok.json' };
 const OWN = Object.keys(OWN_AT);
 // a command that writes files it names (a redirect is judged by where it points: reading the record into /tmp is fine)
 const WRITES = /(?:\btee\b|\bsed\s+(?:-\w*i|--in-place)|\bperl\s+-\w*i|\b(?:cp|mv|rm|truncate|dd|install|ln)\b|\b(?:write|append)File(?:Sync)?\b|\bcreateWriteStream\b|\bopen\s*\([^)]*['"][wa]|\bSet-Content\b|\bAdd-Content\b|\bOut-File\b|\bgit\s+(?:checkout|restore|apply|am)\b)/;
@@ -135,6 +135,7 @@ export function ownersOnly(command) {
   // say what was seen: a command that only reads the file but writes another one (sed -i on a source file) is refused as well
   const seen = intoOwn.length ? 'a redirect (>) into it' : `"${c.match(WRITES)?.[0]}" and the file's name in one command`;
   if (named.includes('levels.json')) return `this command looks like it writes workflow/levels.json (it has ${seen}). That file is the owner's: how strict the gate is. If the command only reads it, run that part on its own and the write as another command; if it means to change it, propose the change and let the owner make it`;
+  if (named.includes('loosened-ok.json')) return `this command looks like it writes workflow/loosened-ok.json (it has ${seen}). That file is the owner's: the rule loosenings they accepted, written by npm run gate -- --ok-loosened in their own terminal`;
   return named.includes('workflow-said.json') ? 'the stop points\' note is written only by the hook, from what the owner types'
     : `${named.join(' and ')} ${named.length === 1 ? 'is' : 'are'} written only by \`npm run signoff\`, in the owner's own terminal`;
 }

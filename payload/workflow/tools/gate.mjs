@@ -14,6 +14,7 @@
 //   (the gate also fails when docs/MAP.md is out of date: run npm run map; when an OpenCode command is missing or stale: npm run harness;
 //   or when a doc names a missing file or npm script)
 //   --advice      only print the advice lines (security-review, hostile-input test, SQL built from a value, a route with no refusal test, a missing push guard) (a full run prints them at the end; they never fail the gate)
+//   --ok-loosened the owner, in their own terminal: accept what this change loosens in the code rules (lib/loosened.mjs)
 //   --base <ref>  compare with this commit instead of where the branch left main (lib/branch.mjs changeBase)
 //   --only <files> one builder of several: the type errors in these files only, and the tests that reach them (lib/only.mjs)
 //   --ship        what /ship runs (the phase says how much); a pass is recorded, and a second --ship on the same files stops at once
@@ -32,7 +33,7 @@ import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, ove
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { securityAdvice, addedLines } from './lib/securityscan.mjs';
 import { hostileAdvice } from './lib/hostilecheck.mjs';
-import { addedRanges, reuseFindings, reuseLines } from './lib/likeness.mjs';
+import { addedRanges, reuseFails, reuseFindings, withoutOwnHome } from './lib/likeness.mjs';
 import { codeFiles } from './lib/flows.mjs';
 import { commentRefs, findStaleRefs, placesOf, newStaleRefs, staleKey } from './lib/docrefs.mjs';
 import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
@@ -56,13 +57,16 @@ import { dueChecks, missingPartners } from './lib/checks.mjs';
 import { secretsIn, envFiles } from './lib/secrets.mjs'; import { changeBase, MAIN } from './lib/branch.mjs';
 import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels } from './lib/levels.mjs';
 import { appsOf, onPhone, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
-import { configFrom, isConfigFile, readConfig } from './lib/config.mjs';
+import { configFrom, DEFAULTS, FILES as CONFIG_FILES, isConfigFile, readConfig } from './lib/config.mjs';
+import { OK_FILE, acceptText, loosenedSince, notAccepted } from './lib/loosened.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
 // the folder's .env decides, never a PORT or data folder left set in the shell: the tests and checks started below go by it (lib/folderenv.mjs)
 if (!process.env.CI) useFolderEnv(root);
 const config = readConfig();
+// the owner's accepted loosenings are a setting, like workflow/levels.json: no test is picked for them, also in an older config
+if (Array.isArray(config.ignoreChanged) && !config.ignoreChanged.includes(OK_FILE)) config.ignoreChanged = [...config.ignoreChanged, OK_FILE];
 const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 // (a --base git does not have, such as the commit before a forced push on GitHub, is left out and said: the usual base is used)
@@ -92,6 +96,24 @@ if (shipTree && !flag('--fresh') && shipPassOf('.') === shipTree && shipPassAdvi
 }
 // a session folder from where it left the local main, main itself from where it left GitHub's copy (lib/branch.mjs changeBase)
 const base = baseArg ?? changeBase(gitOk) ?? (gitOk('rev-parse', '--verify', 'HEAD') ? 'HEAD' : '4b825dc642cb6eb9a060e54bf8d69288fbee4904');
+// --ok-loosened: the owner accepts what this change loosens in the code rules (lib/loosened.mjs), typed in their own terminal
+if (flag('--ok-loosened')) await okLoosened();
+async function okLoosened() {
+  const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
+  const open = notAccepted(loosenedSince({ configFrom, ruleKeys: CONFIG_FILES.rules.keys, config, baselineFile: config.baseline, defaultBaseline: DEFAULTS.baseline,
+    show: (p) => gitOk('show', `${base}:${p}`), readText: read }), read(OK_FILE));
+  if (!open.length) { console.log('nothing loosened that you have not accepted'); process.exit(0); }
+  console.log(`This change loosens the code rules:\n${open.map((l) => `  ${l}`).join('\n')}`);
+  if (!process.stdin.isTTY || process.env.CI) { console.log('Only the owner accepts this, typing in their own terminal (no pipe, no agent).'); process.exit(1); }
+  const { createInterface } = await import('node:readline/promises');
+  const rl = createInterface({ input: process.stdin, output: process.stdout });
+  const answer = (await rl.question('Accept these? Type yes: ')).trim().toLowerCase();
+  rl.close();
+  if (answer !== 'yes') { console.log('not accepted'); process.exit(1); }
+  writeFileSync(OK_FILE, acceptText(open, read(OK_FILE), new Date().toISOString().slice(0, 10)));
+  console.log(`accepted: ${OK_FILE} records it; commit it with the change`);
+  process.exit(0);
+}
 // the plain gate on exactly the files, base, flags and .env it passed on before tells nothing new either; nor after gate:ship passed
 // on those files (it runs more). Said, and not run again: a session ran it six times, the same files four of them
 const quickKey = !flag('--ship') && !process.env.CI ? (() => {
@@ -304,7 +326,7 @@ function adviceLines() {
   // new files that git does not know yet count as added: the code, and the tests that say what it refuses
   const fresh0 = git('ls-files', '--others', '--exclude-standard', '--', codeDir, 'tests').split('\n').map((x) => x.trim());
   for (const f of fresh0.filter((x) => x && existsSync(x))) fresh.set(f, lines(readFileSync(f, 'utf8')));
-  return [...securityAdvice(diff, fresh, config.security), ...hostileAdvice(diff, fresh, config.security), ...dataAdvice(diff, fresh, config), ...notRead(changedFiles().filter((f) => existsSync(f))).advice, ...reuseAdvice(), ...testLines()];
+  return [...securityAdvice(diff, fresh, config.security), ...hostileAdvice(diff, fresh, config.security), ...dataAdvice(diff, fresh, config), ...notRead(changedFiles().filter((f) => existsSync(f))).advice, ...testLines()];
 }
 // the tests the change adds (lib/testadvice.mjs): one that reads the source as text, a small new file beside its feature's, and
 // in a prototype an assert on a whole sentence. The project's own tests only: the kit's are the kit's
@@ -320,13 +342,13 @@ function testLines() {
 }
 // reuse before new (lib/likeness.mjs): a function the change adds that looks like one already there, a named number written
 // again; every code file is read once (about half a second on 800 files), and only when code changed
-function reuseAdvice() {
+function reuseFound() {
   // its own diff: every code file the change adds lines to, wherever it lives (not only security.code)
   // the prefixes set, so a git config with other ones (diff.mnemonicPrefix, diff.noprefix) still names the files
   const added = addedRanges(gitOk('diff', '-U0', '--diff-filter=d', '--src-prefix=a/', '--dst-prefix=b/', '--no-color', base) ?? '');
   for (const f of git('ls-files', '--others', '--exclude-standard').split('\n').map((x) => x.trim()).filter((x) => x && isCode(x) && existsSync(x))) added.set(f, new Set(lines(readFileSync(f, 'utf8')).map((_, i) => i + 1)));
   if (![...added.keys()].some((f) => isCode(f))) return [];
-  try { return reuseLines(reuseFindings(new Map(codeFiles('.', config).map((f) => [f, readFileSync(f, 'utf8')])), added)); } catch { return []; }
+  try { return reuseFindings(new Map(codeFiles('.', config).map((f) => [f, readFileSync(f, 'utf8')])), added, { keep: (x) => withoutOwnHome([x], readText).length }); } catch { return []; }
 }
 // a library a change adds that docs/STACK.md does not name (only when the project has a STACK.md)
 function depsLines() {
@@ -513,6 +535,12 @@ const steps = [
     const fresh = naming.filter((n) => !(baseline.naming ?? []).includes(n.key));
     if (fresh.length) return { ok: false, out: `${fresh.map((n) => n.line).join('\n')}\nRename it to follow docs/CONVENTIONS.md (the rules are "naming" in workflow/config/rules.json).` };
     return { ok: true, note: `${naming.length} known` };
+  }],
+  // reuse before new: what the change adds that looks like code already there is a second home for one job (lib/likeness.mjs)
+  ['reuse', () => {
+    const found = reuseFound();
+    return found.length ? { ok: false, out: `${reuseFails(found).join('\n')}\nOne job, one home: use the home named, or keep the new one apart with a comment above it saying why ("// own home: <why>"). CLAUDE.md rules 13 and 15.` }
+      : { ok: true, note: 'nothing added that looks like code already there' };
   }],
   copies && ['copies', () => {
     const fresh = copies.filter((k) => !known(baseline.copies, k));

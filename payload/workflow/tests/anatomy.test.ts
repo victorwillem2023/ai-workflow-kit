@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { anatomyLine, codeKinds, comparisons, fixesPerFlow, flagsOf, namedFlows, pageSkeleton, pageStates, planCards, scoreFlows, shortLines } from '../../workflow/tools/lib/anatomy.mjs';
-import { addedRanges, lookAlikes, repeatedRules, reuseFindings, reuseLines } from '../../workflow/tools/lib/likeness.mjs';
+import { addedRanges, lookAlikes, repeatedRules, reuseFindings, reuseFails, withoutOwnHome } from '../../workflow/tools/lib/likeness.mjs';
 import { matchesAny } from '../../workflow/tools/lib/glob.mjs';
 
 const files = new Map([
@@ -98,8 +98,11 @@ describe('reuse before new, on what a change adds', () => {
     const added = new Map([['src/new.ts', new Set(Array.from({ length: 10 }, (_, i) => i + 1))]]);
     const found = reuseFindings(files, added);
     assert.deepEqual(found.map((x) => [x.fresh.file, x.home.file]), [['src/new.ts', 'src/old.ts'], ['src/new.ts', 'src/old.ts']]);
-    assert.match(reuseLines(found)[1], /^advice: src\/new\.ts:9 MAX_DAY_KM is written again, whose home is src\/old\.ts:9:/);
-    assert.match(reuseLines(found)[0], /^advice: src\/new\.ts:1 pickDays looks like chooseDays \(\d+% alike\), whose home is src\/old\.ts:1 \(chooseDays\): use that home, or say why not/);
+    assert.match(reuseFails(found)[1], /^src\/new\.ts:9 MAX_DAY_KM is written again, whose home is src\/old\.ts:9$/);
+    assert.match(reuseFails(found)[0], /^src\/new\.ts:1 pickDays looks like chooseDays \(\d+% alike\), whose home is src\/old\.ts:1 \(chooseDays\)$/);
+    const said = (t: string) => (f: string) => (f === 'src/new.ts' ? t : null);
+    assert.equal(withoutOwnHome(found, said(files.get('src/new.ts') ?? '')).length, 2, 'no reason given: both stay');
+    assert.deepEqual(withoutOwnHome(found, said('// own home: days on a trip are counted apart from a day\n' + (files.get('src/new.ts') ?? ''))).map((x) => x.fresh.line), [9], 'a reason by the function keeps it apart; the number, far below it, still fails');
     assert.deepEqual(reuseFindings(files, new Map()), [], 'nothing added: nothing said');
     const edited = new Map([['src/new.ts', new Set([2, 3, 4, 5, 6])]]);
     assert.deepEqual(reuseFindings(new Map([['src/old.ts', body('chooseDays')], ['src/new.ts', body('pickDays', ', fresh: true')]]), edited), [], 'an old function a fix rewrote is not new');
@@ -109,5 +112,15 @@ describe('reuse before new, on what a change adds', () => {
     assert.deepEqual(reuseFindings(other, new Map([['src/new.ts', new Set([1])]])), [], 'one name with two values is two rules, not a copy');
     const third = new Map([...other, ['src/b.ts', 'const MAX_DAY_KM = 60;\n']]);
     assert.deepEqual(reuseFindings(third, new Map([['src/new.ts', new Set([1])]])).map((x) => x.home.file), ['src/b.ts'], 'the copy of 60 is named against the file that holds 60');
+  });
+  it('a look-alike behind five that say why they keep their own home is still named', () => {
+    const text = [1, 2, 3, 4, 5, 6].map((i) => `${i <= 5 ? '// own home: apart\n' : ''}${body(`pick${i}`, `, n${i}: ${i}`)}`).join('\n');
+    const files = new Map([['src/old.ts', body('chooseDays')], ['src/new.ts', text]]);
+    const added = new Map([['src/new.ts', new Set(text.split('\n').map((_, i) => i + 1))]]);
+    assert.equal(reuseFindings(files, added).length, 5, 'six look-alikes, cut to five');
+    const keep = (x: { fresh: { file: string; line: number; name?: string } }) => withoutOwnHome([x], (f) => files.get(f) ?? null).length;
+    assert.deepEqual(reuseFindings(files, added, { keep }).map((x) => x.fresh.name), ['pick6']);
+    const doc = '// own home: trips count days apart\n/**\n * The days of a trip.\n * Counted apart.\n */\n' + body('pickDays');
+    assert.equal(withoutOwnHome([{ fresh: { file: 'src/new.ts', line: 6 } }], () => doc).length, 0, 'the reason above a doc block counts');
   });
 });

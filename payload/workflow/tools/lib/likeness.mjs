@@ -94,7 +94,7 @@ export function addedRanges(diff) {
  * values is two rules, not a copy). `files`: Map path -> text of
  * every code file; `added`: addedRanges() (a new file: all its lines). [{ what, fresh: { file, line, name }, home: { file, line, name } }]
  */
-export function reuseFindings(files, added, { minLines = 8, min = 0.6, max = 5 } = {}) {
+export function reuseFindings(files, added, { minLines = 8, min = 0.6, max = 5, keep = () => true } = {}) {
   // new: its first line and four in five of its lines are added (an old function a fix rewrote keeps its first line)
   const isNew = (file, from, to) => { const s = added.get(file); if (!s?.has(from)) return false; let n = 0; for (let i = from; i <= to; i++) if (s.has(i)) n++; return n * 5 >= (to - from + 1) * 4; };
   const fns = functionsOf(files, minLines);
@@ -120,8 +120,24 @@ export function reuseFindings(files, added, { minLines = 8, min = 0.6, max = 5 }
     // one copy, one line: a named list matches both by its name and by its numbers
     if (mine && home && !out.some((x) => x.fresh.file === mine.file && x.fresh.line === mine.line)) out.push({ what: `${r.value.startsWith('[') ? `the list ${r.value}` : r.value} is written again`, fresh: mine, home });
   }
-  return out.slice(0, max);
+  // the ones kept (keep: withoutOwnHome) before the cut, so findings let go never hide one cut off behind them
+  return out.filter(keep).slice(0, max);
 }
 
-/** The advice lines for reuseFindings(). */
-export const reuseLines = (found) => found.map((x) => `advice: ${x.fresh.file}:${x.fresh.line} ${x.what}, whose home is ${x.home.file}:${x.home.line}${x.home.name ? ` (${x.home.name})` : ''}: use that home, or say why not in the report (CLAUDE.md rules 13 and 15)`);
+
+/** The findings whose new code says why it keeps its own home: an `own home: <why>` comment on its line, the three above, or above its doc comment. */
+export function withoutOwnHome(found, readText) {
+  return found.filter((x) => {
+    const text = readText(x.fresh.file);
+    if (text == null) return true;
+    const all = text.split('\n');
+    let from = Math.max(0, x.fresh.line - 4);
+    // up over the comment lines and decorators right above it (a doc block), at most 20
+    while (from > 0 && from > x.fresh.line - 24 && /^\s*(\/\/|\/\*|\*|#|@)/.test(all[from - 1])) from--;
+    const ls = all.slice(from, x.fresh.line);
+    return !ls.some((l) => /own home:\s*\S/i.test(l));
+  });
+}
+
+/** The gate's lines for reuseFindings() that fail: each names the home, and how to keep the new one apart. */
+export const reuseFails = (found) => found.map((x) => `${x.fresh.file}:${x.fresh.line} ${x.what}, whose home is ${x.home.file}:${x.home.line}${x.home.name ? ` (${x.home.name})` : ''}`);

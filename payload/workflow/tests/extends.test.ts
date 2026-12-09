@@ -3,7 +3,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { extendsProblems } from '../../workflow/tools/lib/extends.mjs';
-import { parseSeen, parseSkips, partKey, quietParts, recentSkips, skipOf } from '../../workflow/tools/lib/stepskip.mjs';
+import { MAX_SKIPS, parseSeen, parseSkips, partKey, quietParts, recentSkips, skipOf, skipsSinceLook } from '../../workflow/tools/lib/stepskip.mjs';
 
 const seams = [{ name: 'sport', values: ['road', 'gravel'] }, { name: 'trip' }, { name: 'trip-type', values: ['day'] }];
 const spec = (lines: string, on = '2026-12-01') => `# Spec: x\n${lines}\nOwner approval: approved on ${on}\n`;
@@ -41,6 +41,35 @@ describe('the Extends line', () => {
 });
 
 describe('skipping a step back', () => {
+  it('counts a part\'s skips since its shape was last looked at, so the fourth waits for the look', () => {
+    const line = (o: object) => JSON.stringify(o);
+    const text = [
+      line({ at: '2026-12-01T10:00:00Z', card: 1, part: 'Routing', reason: 'later' }),
+      line({ at: '2026-12-02T10:00:00Z', part: 'routing', short: true }),
+      line({ at: '2026-12-03T10:00:00Z', card: 2, part: 'Routing', reason: 'later' }),
+      line({ at: '2026-12-03T10:01:00Z', card: 3, part: 'Trips', reason: 'later' }),
+      line({ at: '2026-12-03T10:02:00Z', card: 4, part: 'area: Routing', reason: 'later' }),
+      line({ at: '2026-12-03T10:03:00Z', card: 5, part: 'Routing', reason: 'later' }),
+    ].join('\n');
+    assert.deepEqual(skipsSinceLook(text, 'Routing').map((s) => s.card), [2, 4, 5]);
+    assert.ok(skipsSinceLook(text, 'Routing').length >= MAX_SKIPS);
+    assert.deepEqual(skipsSinceLook(text + '\n' + line({ at: '2026-12-04T10:00:00Z', part: 'Routing', short: true }), 'Routing'), []);
+  });
+  it('counts a card skipped twice once, and starts again after a code health ship there (a bug fix is no reshape)', () => {
+    const line = (o: object) => JSON.stringify(o);
+    const text = [
+      line({ at: '2026-12-01T10:00:00Z', card: 1, part: 'Routing', reason: 'later' }),
+      line({ at: '2026-12-02T10:00:00Z', card: 1, part: 'Routing', reason: 'a better reason' }),
+      line({ at: '2026-12-05T10:00:00Z', card: 2, part: 'Routing', reason: 'later' }),
+    ].join('\n');
+    assert.deepEqual(skipsSinceLook(text, 'Routing').map((s) => [s.card, s.reason]), [[1, 'a better reason'], [2, 'later']]);
+    const health = { at: '2026-12-03T10:00:00Z', type: 'feature', areas: ['Code health', 'Routing'], files: ['src/routing/plan.ts'], cards: [9] };
+    assert.deepEqual(skipsSinceLook(text, 'Routing', [health]).map((s) => s.card), [2]);
+    assert.deepEqual(skipsSinceLook(text, 'Routing', [{ ...health, areas: ['Code health'] }]).map((s) => s.card), [1, 2]);
+    assert.deepEqual(skipsSinceLook(text, 'Routing', [{ ...health, type: 'bug' }]).map((s) => s.card), [1, 2]);
+    const onFile = text.replace(/Routing/g, 'src/routing/plan.ts');
+    assert.deepEqual(skipsSinceLook(onFile, 'src/routing/plan.ts', [{ ...health, areas: ['Code health'] }]).map((s) => s.card), [2]);
+  });
   const text = [JSON.stringify({ at: '2026-11-01T10:00:00Z', card: 4, reason: 'demo' }), 'not json', JSON.stringify({ at: '2026-11-20T10:00:00Z', card: 4, reason: 'demo again' }), JSON.stringify({ at: '2026-11-25T10:00:00Z', card: 7 })].join('\n');
   it('keeps the owner\'s reasons, the latest per card, and the recent ones newest first', () => {
     const skips = parseSkips(text);

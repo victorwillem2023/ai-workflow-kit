@@ -11,6 +11,8 @@ export const OLD_COMMANDS = { unused: ['npx --no-install knip --no-progress'], a
 const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 export { formatJson, rewriteJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
 import { formatJson, rewriteJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
+import { FILES } from './payload/workflow/tools/lib/config.mjs';
+import { CODE_KEYS, OK_FILE, acceptText, looserRules } from './payload/workflow/tools/lib/loosened.mjs';
 const writeJson = (p, v) => writeFileSync(p, existsSync(p) ? rewriteJson(readFileSync(p, 'utf8'), v) : `${formatJson(v)}\n`);
 
 /** The kit's Claude Code settings: its allow and deny rules and its hooks (starter/settings.local.json in the kit). */
@@ -84,6 +86,7 @@ export function settleConfig({ target, kit, fill, langConfig, framework, modules
   }
   if (update && !justWritten) {
     const mine = readJson(cfgPath);
+    const was = structuredClone(mine);
     const kits = { ...JSON.parse(fill(readFileSync(join(kit, 'starter', 'workflow/config.json'), 'utf8'))), ...(langConfig ?? {}) };
     for (const [k, v] of Object.entries(kits)) {
       if (!(k in mine)) {
@@ -120,6 +123,13 @@ export function settleConfig({ target, kit, fill, langConfig, framework, modules
       added.push(`budget.CLAUDE.md ${budget} -> ${budget + claudeGrowth} (the ${claudeGrowth} bytes the kit's own text added)`);
     }
     if (added.length) writeJson(cfgPath, mine);
+    // what the kit itself loosened (an exception on its own rule, the budget for its own text) is accepted with it, so the
+    // gate's loosened stop never fails a project for the update (lib/loosened.mjs)
+    const loose = looserRules(was, mine, [...FILES.rules.keys, ...CODE_KEYS]);
+    if (loose.length) {
+      const okPath = join(target, OK_FILE);
+      writeFileSync(okPath, acceptText(loose, existsSync(okPath) ? readFileSync(okPath, 'utf8') : null, new Date().toISOString().slice(0, 10)));
+    }
   }
   // a module's own settings, on a new install and an update alike: a key the project lacks is added whole; "egress" adds its hosts
   // to security.egress when the project keeps an outbound allowlist

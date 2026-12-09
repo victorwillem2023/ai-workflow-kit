@@ -9,12 +9,21 @@ import { SIGNERS, SIGNOFFS, deadPaths, signoffVerdict } from './signoff.mjs';
 import { MAIN } from './branch.mjs';
 import { aiProblems } from './aicheck.mjs';
 import { editedMigrations } from './datacheck.mjs';
+import { configFrom, DEFAULTS, FILES } from './config.mjs';
+import { OK_FILE, loosenedSince, notAccepted } from './loosened.mjs';
 
 export { dataAdvice } from './datacheck.mjs';
 
 /** The steps, from what the gate already knows: the config, git, the base commit, the code files, the docs. */
 export function policySteps({ config, git, gitOk, base, files, isTest, matchesAny, readText, docTexts, phase }) {
   return [
+  ['loosened', () => {
+    // a rule bent to fit the code, or an exception accepted into the baseline, is the owner's call (lib/loosened.mjs)
+    const lines = notAccepted(loosenedSince({ configFrom, ruleKeys: FILES.rules.keys, config, baselineFile: config.baseline, defaultBaseline: DEFAULTS.baseline,
+      show: (p) => gitOk('show', `${base}:${p}`), readText }), readText(OK_FILE));
+    return lines.length ? { ok: false, out: `${lines.join('\n')}\nThe code rules got looser in this change. That is the owner's call, as workflow/levels.json is: put the code where the rule wants it, or tell the owner what you would loosen and why. They accept it with npm run gate -- --ok-loosened in their own terminal.` }
+      : { ok: true, note: 'no rule loosened' };
+  }],
   ['spikes', () => {
     // a spike's code is thrown away (node workflow/scripts/session.mjs --drop spike-<topic>); what it taught is in docs/decisions/
     if (/^spike-/.test(gitOk('branch', '--show-current') ?? '')) return { ok: true, note: 'a spike: its code never lands' };

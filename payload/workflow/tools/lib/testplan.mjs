@@ -7,11 +7,11 @@
 export const KIT_TESTS = ['workflow/tests/**'];
 export const KIT_MACHINERY = ['workflow/**',
   'package.json', 'package-lock.json', '.claude/**', '.opencode/**', 'docs/flow/**'];
-// what the owner edits or the kit's scripts write under workflow/: how strict the gate is, the baselines (unused.mjs, speed,
+// what the owner edits or the kit's scripts write under workflow/: how strict the gate is, the loosenings accepted, the baselines (unused.mjs, speed,
 // page weight), the plain names, the waiting specs, the gate and rules settings. No kit test depends on them, so changing one is not a machinery
 // change (unused-baseline.json ran the kit's tests, and with no test naming it, the whole suite). The session tests copy the
 // other settings into their repos: those stay machinery.
-export const KIT_SETTINGS = ['workflow/levels.json', 'workflow/tools/*baseline.json', 'workflow/names.json', 'workflow/specs/**',
+export const KIT_SETTINGS = ['workflow/levels.json', 'workflow/loosened-ok.json', 'workflow/tools/*baseline.json', 'workflow/names.json', 'workflow/specs/**',
   'workflow/config/{gate,rules}.json'];
 const SKIPPED = 'the kit\'s own tests skipped: no machinery changed (--kit runs them)';
 

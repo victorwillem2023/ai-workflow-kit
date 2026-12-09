@@ -8,7 +8,7 @@ import { findViolations, newViolations, violationLine } from '../../workflow/too
 import { allowanceUsed, byKind, isPlumbing, limitOf, namedTextFiles, plumbingIn, measureOf, oversize, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from '../../workflow/tools/lib/size.mjs';
 import { securityAdvice } from '../../workflow/tools/lib/securityscan.mjs';
 import { hostileAdvice } from '../../workflow/tools/lib/hostilecheck.mjs';
-import { addedRanges, reuseFindings, reuseLines } from '../../workflow/tools/lib/likeness.mjs';
+import { addedRanges, reuseFindings, reuseFails } from '../../workflow/tools/lib/likeness.mjs';
 import { sourceReaders, sourceRoots, testAdvice, testsAdded } from '../../workflow/tools/lib/testadvice.mjs';
 import { countPatterns } from '../../workflow/tools/lib/ratchet.mjs';
 import { spawnSync } from 'node:child_process';
@@ -360,9 +360,9 @@ describe('reuse-before-new advice', () => {
   it('a function the diff adds that looks like one already there is one advice line naming that home', () => {
     const files = new Map([['src/core/exit.ts', fn('chooseExit').join('\n')], ['src/core/to-route.ts', fn('pickExit').join('\n')]]);
     const diff = ['diff --git a/src/core/to-route.ts b/src/core/to-route.ts', '--- a/src/core/to-route.ts', '+++ b/src/core/to-route.ts', '@@ -0,0 +1,8 @@', ...fn('pickExit').map((l) => '+' + l)].join('\n');
-    const lines = reuseLines(reuseFindings(files, addedRanges(diff)));
+    const lines = reuseFails(reuseFindings(files, addedRanges(diff)));
     assert.equal(lines.length, 1);
-    assert.match(lines[0], /^advice: src\/core\/to-route\.ts:1 pickExit looks like chooseExit \(\d+% alike\), whose home is src\/core\/exit\.ts:1 \(chooseExit\): use that home, or say why not/);
+    assert.match(lines[0], /^src\/core\/to-route\.ts:1 pickExit looks like chooseExit \(\d+% alike\), whose home is src\/core\/exit\.ts:1 \(chooseExit\)$/);
   });
 });
 
