@@ -29,7 +29,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { buildGraph, affectedTests, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
 import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests, testTimeLines } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
 import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
-import { mapProblems, moduleLine, moduleViolations, ownsRatchets } from './lib/modules.mjs';
+import { mapProblems, moduleLine, moduleViolations, ownsRatchets, shapeLine, shapeProblems, staleNotes } from './lib/modules.mjs';
 import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { securityAdvice, addedLines } from './lib/securityscan.mjs';
@@ -184,6 +184,9 @@ const moduleBreaks = moduleMap ? moduleViolations(graph, moduleMap, { isTest }) 
 // a rule a module owns, written again outside it: each `owns` entry with patterns, counted like a ratchet (baseline `owns`)
 const ownsList = moduleMap ? ownsRatchets(moduleMap, { within: config.size?.include, tests: config.tests, files: files.keys() }) : [];
 const ownsCounts = ownsList.length ? countPatterns(files, ownsList) : null;
+// the folders follow the map: a module is one folder, and a code file beside the modules is in one (baseline `moduleShape`)
+const shape = moduleMap ? shapeProblems(moduleMap, files.keys(), { isTest }) : [];
+const newShape = moduleMap && 'moduleShape' in baseline ? shape.filter((k) => !baseline.moduleShape.includes(k)) : [];
 // the contract tests (tests/contracts/): each reaches every kind of its seam, or says why it skips one (lib/contracts.mjs)
 const contracts = config.seams?.length && config.tests ? contractsOf(graph, config.seams, isTest) : null;
 // names that break the project's conventions (only when `naming` is set): one key per name, a new one fails
@@ -197,7 +200,8 @@ const docFiles = repoFiles
 const docTexts = new Map(docFiles.map((f) => [f, readFileSync(f, 'utf8')]));
 const npmScripts = existsSync('package.json') ? Object.keys(JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {}) : [];
 // a path from the roots, or a short one (`core/geo.ts`) no file of the repo ends with
-const staleRefs = findStaleRefs(docTexts, (p) => existsSync(p), npmScripts, { roots: config.roots ?? [], tracked: repoFiles });
+// the kit's own guides (workflow/) name example paths (`src/core`) a project may not have: their size is held, their paths are not
+const staleRefs = findStaleRefs(new Map([...docTexts].filter(([f]) => !f.startsWith('workflow/'))), (p) => existsSync(p), npmScripts, { roots: config.roots ?? [], tracked: repoFiles });
 // comments in the code that name a path that is gone (the kit's own workflow/ files left out): kept by the same docs baseline;
 // a path is looked for from the repository's root and, in a monorepo, from the root of the app the file is in
 const appRoots = (config.apps ?? []).map((a) => a.root).filter(Boolean);
@@ -264,6 +268,8 @@ if (flag('--update-baseline')) {
       if (up.length && !reason) { console.log('baseline not written: a rule a module owns was written again outside it (call it from its module, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
       next.owns = ownsCounts;
     }
+    if (newShape.length && !reason) { console.log('baseline not written: the folders no longer follow the module map (or --allow-growth "<reason>"):\n' + newShape.map((k) => `  ${shapeLine(k, moduleMap)}`).join('\n')); process.exit(1); }
+    next.moduleShape = shape;
   }
   if (ruleText) next.ruleRows = ruleRows.reduce((o, r) => ({ ...o, [r.key]: Math.max(o[r.key] ?? 0, r.length) }), {});
   if (funcs) {
@@ -480,8 +486,12 @@ const steps = [
     if (!('modules' in baseline)) return { ok: true, note: `${moduleBreaks.length} imports depart from the map, no baseline yet: npm run gate -- --update-baseline` };
     const fresh = newViolations(moduleBreaks, baseline.modules);
     const again = ownsCounts ? risen(ownsCounts, baseline.owns) : [];
-    if (fresh.length || again.length) return { ok: false, out: [...fresh.map((v) => moduleLine(v, moduleMap)), ...again.map((x) => `${x.name}: written again outside the module that owns it (${x.now} copies, the baseline is ${x.was}). Call it from its module instead`)].join('\n') };
-    return { ok: true, note: `${moduleMap.list.length} modules, ${moduleBreaks.length} known departures` };
+    // each module folder's CLAUDE.md says what the map says (an agent reads it with every file there)
+    const notes = staleNotes(moduleMap, (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null));
+    if (notes.length) return { ok: false, out: `${notes.map((x) => x.file).join(', ')}: ${notes.length === 1 ? 'does' : 'do'} not say what the module map says: npm run arch -- --notes` };
+    if (fresh.length || again.length || newShape.length) return { ok: false, out: [...fresh.map((v) => moduleLine(v, moduleMap)), ...again.map((x) => `${x.name}: written again outside the module that owns it (${x.now} copies, the baseline is ${x.was}). Call it from its module instead`), ...newShape.map((k) => shapeLine(k, moduleMap))].join('\n') };
+    const shapeNote = !('moduleShape' in baseline) ? `; ${shape.length} places where the folders differ from the map, not counted yet: npm run gate -- --update-baseline` : shape.length ? `; ${shape.length} known places where the folders differ from the map (npm run arch lists them)` : '';
+    return { ok: true, note: `${moduleMap.list.length} modules, ${moduleBreaks.length} known departures${shapeNote}` };
   }],
   ['size', () => {
     const v = ALLOW.verdict = sizeVerdict(sizes, baseline.sizes, baseline.reasons ?? {}, ALLOW);
@@ -665,7 +675,7 @@ const steps = [
     const branch = gitOk('branch', '--show-current') ?? '';
     const own = specs.filter(([n]) => n === `${branch}.md`);
     // (looked for in every code file the gate reads and in any test file elsewhere: an e2e/ folder, a .tsx test)
-    const elsewhere = () => git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => !files.has(f) && !/\.(?:md|json)$/.test(f) && !f.startsWith('workflow/') && /(?:^|\/)(?:tests?|e2e|specs?)\/|\.(?:test|spec)\.\w+$|_test\.\w+$|(?:^|\/)test_\w+\.py$/.test(f))
+    const elsewhere = () => git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => !files.has(f) && !/\.(?:md|json)$/.test(f) && !f.startsWith('workflow/') && /(?:^|\/)(?:tests?|e2e|specs?)\/|\.(?:test|spec)\.\w+$|_tests?\.\w+$|(?:^|\/)test_\w+\.py$/.test(f))
       .map(readText).filter((t) => t != null);
     const built = flag('--ship') ? missingTests(own.length ? own : specs.length === 1 && branch && branch !== MAIN ? specs : [], { testTexts: [...files.values(), ...elsewhere()],
       walks: smokeWalks() }) : [];

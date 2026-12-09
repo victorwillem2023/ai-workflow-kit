@@ -203,6 +203,8 @@ function copyTree(from, overwrite) {
     // --update: the example code of the starter (src, tests) is for a new project; an existing one gets only docs and settings it lacks
     // (a helper the kit's rules name, like the request id and the error answer, is not an example: it is added when missing, never replaced)
     if (update && !overwriteOnly(from) && /^(src|tests|cmd|internal|pkg)[\\/]/.test(rel) && !existsSync(join(target, rel)) && !HELPERS.includes(rel.replace(/\\/g, '/'))) continue;
+    // --update: a folder's where-things-are page (docs/code/<folder>.md) only for a folder the project has
+    if (update && /^docs[\\/]code[\\/][^\\/]+\.md$/.test(rel) && !existsSync(join(target, rel)) && !existsSync(join(target, 'src', rel.replace(/\\/g, '/').slice('docs/code/'.length, -3)))) continue;
     const dest = join(target, rel);
     const exists = existsSync(dest);
     const raw = readFileSync(src);

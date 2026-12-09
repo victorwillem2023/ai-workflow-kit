@@ -43,7 +43,8 @@ option's figure, and your recommendation. They pick one or mix (AskUserQuestion)
 ## 4. The map, concrete
 
 `npm run arch -- --propose "<title>"` (on code that exists and has no map yet, add `--from-draft`: the draft as the start).
-Edit the map in it to the chosen shape: each module's `path`, `tier`, `door`, `uses`, `owns` (the rules from the
+Edit the map in it to the chosen shape: each module one folder (its `path`; the folder tree is the map, so a new file lands
+in a module by where it is made), its `tier`, `door`, `uses`, `owns` (the rules from the
 *Rules and where each lives* table it holds; written `{ "rule": "...", "patterns": ["<regex>"] }`, the gate fails a second
 copy of it outside the module), the `packages` and who may load them, the `wiring` files. Fill each part of the
 proposal; in *The case*, walk the three features through the map file by file. Each plug-in point is a seam the proposal names
@@ -59,7 +60,9 @@ one interface, never by a check on the kind in a shared step; no inheritance dee
 
 They read it and run `npm run arch -- --approve <n>` in their own terminal (or `--decline <n> "<why>"`). After an approval:
 `npm run gate -- --update-baseline --allow-growth "proposal <n>"` takes the code's departures once, and each group of them
-becomes a refactor card (lowest tier first; `npm run board -- --depends` between them). Report: the shape in two lines, the cards.
+becomes a refactor card (lowest tier first; `npm run board -- --depends` between them). The first card moves the files into
+the modules' folders (`npm run arch` lists where the folders differ from the map; the gate holds that count): moves and import
+paths only, the tests unchanged, before any other card. Report: the shape in two lines, the cards.
 
 ## After it: every card
 

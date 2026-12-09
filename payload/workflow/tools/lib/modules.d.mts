@@ -11,3 +11,12 @@ export function draftMap(graph: { files: Map<string, unknown>; imports: Map<stri
 export function whereLines(file: string, map: ModuleMap | null | undefined): string[];
 export function ownsRatchets(map: ModuleMap | null | undefined, opts?: { within?: string[]; tests?: string | null; files?: Iterable<string> | null }): { name: string; include: string[]; exclude: string[]; patterns: string[] }[];
 export function ownsText(o: string | { rule: string }): string;
+export function shapeProblems(map: ModuleMap | null | undefined, files?: Iterable<string>, opts?: { isTest?: (f: string) => boolean }): string[];
+export function shapeLine(key: string, map?: ModuleMap | null): string;
+export function namedTest(file: string): boolean;
+export const NOTE_START: string;
+export const NOTE_END: string;
+export function moduleFolders(map: ModuleMap | null | undefined): { module: Module; folder: string }[];
+export function moduleNote(m: Module, map?: ModuleMap | null): string;
+export function withModuleNote(text: string | null, m: Module, map: ModuleMap | null | undefined, folder: string): string;
+export function staleNotes(map: ModuleMap | null | undefined, read: (file: string) => string | null): { module: Module; folder: string; file: string }[];

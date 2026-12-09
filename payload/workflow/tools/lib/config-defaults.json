@@ -29,7 +29,7 @@
     }
   ],
   "width": { "max": 25 },
-  "budget": { "CLAUDE.md": 20000, "src/**/CLAUDE.md": 4500 },
+  "budget": { "CLAUDE.md": 20000, "**/CLAUDE.md": 4500 },
   "testSeconds": 120,
   "scope": "advice",
   "copies": { "minLines": 6, "tests": ["tests/**/*.test.ts"] },
@@ -70,7 +70,7 @@
     "include": [
       "README.md",
       "CLAUDE.md",
-      "src/**/CLAUDE.md",
+      "**/CLAUDE.md",
       "docs/*.md",
       "workflow/guides/*.md",
       "docs/run/*.md",

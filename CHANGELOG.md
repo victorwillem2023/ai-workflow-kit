@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.98.0**: **The folder tree is the module map.** A module is one folder with its front door in it, so a new file lands
+  in a module by where it is made. The gate's *modules* step counts a module whose path is a list of files and a code file
+  beside the modules in none (baseline `moduleShape`); a new one fails. `npm run arch` lists them, and after a map is approved
+  `/arch design` makes the move into the folders the first card. Each module folder's `CLAUDE.md` says what the map says about
+  it (what it is, what it may use, what it owns): `npm run arch -- --notes` and every approval write it, the update writes it
+  for a map you have, and the gate fails one that says something else. Every folder's `CLAUDE.md` is now size- and path-checked,
+  not only those under `src/`; the kit's own guides are no longer checked for paths a project may not have (`src/core`). After updating: `npm run gate -- --update-baseline` counts them.
 - **4.97.1**: **`/setup` chooses the architecture with you for a team or customers.** On a new project for a team or
   customers, `/setup` runs `/arch design` right after `/shape`, and no first card starts before the map is approved. A
   personal project keeps the short folder proposal; `/next` asks for a map from 30 code files. After updating: nothing to do.

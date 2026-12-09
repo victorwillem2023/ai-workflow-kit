@@ -2,7 +2,7 @@
 // problems, a first map from the code, and the signs that the app outgrows its map. Pure, with in-memory files.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftMap, mapProblems, moduleOf, moduleViolations, ownsRatchets, whereLines } from '../../workflow/tools/lib/modules.mjs';
+import { draftMap, mapProblems, moduleOf, moduleViolations, ownsRatchets, shapeLine, shapeProblems, staleNotes, whereLines, withModuleNote, NOTE_START } from '../../workflow/tools/lib/modules.mjs';
 import { countPatterns } from '../../workflow/tools/lib/ratchet.mjs';
 import { archHealth, archLine, fitLines, listProposals, proposalText, readProposal, setState } from '../../workflow/tools/lib/proposals.mjs';
 import { looserRules } from '../../workflow/tools/lib/loosened.mjs';
@@ -144,5 +144,42 @@ describe('proposals', () => {
     const bent = fitLines({ map, proposals: [approved(1, '2026-11-01'), approved(2, '2026-11-20'), approved(3, '2026-12-01')], today: '2026-12-09' });
     assert.match(bent.at(-1) ?? '', /re-architecture round.*today|today.*re-architecture/);
     assert.match(fitLines({ map: null, today: '2026-12-09' })[0], /no module map yet/);
+  });
+  it('says where the folders differ from the map: a module that is not one folder, a file beside the modules in none', () => {
+    const shaped = { list: [
+      { name: 'core', path: 'src/core' },
+      { name: 'map', path: ['src/a.ts', 'src/b.ts'] },
+      { name: 'one', path: 'src/one.ts' },
+    ], wiring: ['src/main.ts'] };
+    const files = ['src/core/x.ts', 'src/a.ts', 'src/b.ts', 'src/one.ts', 'src/main.ts', 'src/loose.ts', 'src/x.test.ts', 'src/leg_tests.rs', 'src/tests.rs', 'tools/t.mjs'];
+    const keys = shapeProblems(shaped, files);
+    assert.deepEqual(keys, ['loose|map', 'loose|one', 'stray|src/loose.ts']);
+    assert.match(shapeLine('loose|map', shaped), /^map: a module is one folder.*2 paths/);
+    assert.match(shapeLine('stray|src/loose.ts', shaped), /^src\/loose\.ts: in no module/);
+    assert.deepEqual(shapeProblems({ list: [{ name: 'core', path: 'src/core' }] }, ['src/core/x.ts']), []);
+    // a Rust test beside the code may reach any module, as tests do
+    const rust = { list: [{ name: 'graph', path: 'engine/src/network', uses: [] }, { name: 'routing', path: 'engine/src/routing', uses: ['graph'] }] };
+    const g = buildGraph(new Map([['engine/src/network/cue_tests.rs', 'use crate::routing::leg::Leg;\n'], ['engine/src/routing/leg.rs', 'pub struct Leg;\n'], ['engine/src/network/graph.rs', 'use crate::routing::leg::Leg;\n']]));
+    assert.deepEqual(moduleViolations(g, rust).map((v) => v.file), ['engine/src/network/graph.rs']);
+  });
+  it('writes what the map says into each module folder\'s CLAUDE.md, keeping the owner\'s rules beside it', () => {
+    const m2 = { list: [
+      { name: 'map', path: 'src/map', tier: 1, door: 'src/map/index.ts', uses: ['basics'], about: 'the squares on the device', owns: [{ rule: 'only the map fetches', patterns: ['fetch\\('] }] },
+      { name: 'basics', path: 'src/basics', tier: 0 },
+      { name: 'loose', path: ['src/a.ts', 'src/b.ts'] },
+    ] };
+    const fresh = withModuleNote(null, m2.list[0], m2, 'src/map');
+    assert.match(fresh, /^# src\/map: notes/);
+    assert.match(fresh, /\*\*Module map\*\* \(tier 1\): the squares on the device/);
+    assert.match(fresh, /May use: basics\. Used by: no module\./);
+    assert.match(fresh, /Owns: only the map fetches/);
+    const mine = '# src/map: notes\r\n\r\n- Rules here: bytes are hostile.\r\n';
+    const both = withModuleNote(mine, m2.list[0], m2, 'src/map');
+    assert.ok(both.includes('- Rules here: bytes are hostile.') && both.includes(NOTE_START) && both.includes('\r\n'));
+    assert.equal(withModuleNote(both, m2.list[0], m2, 'src/map'), both, 'written once, the same again');
+    const files: Record<string, string> = { 'src/map/CLAUDE.md': both };
+    assert.deepEqual(staleNotes(m2, (f) => files[f] ?? null).map((x) => x.file), ['src/basics/CLAUDE.md'], 'a list of files has no folder note');
+    const changed = { list: [{ ...m2.list[0], uses: [] }, m2.list[1]] };
+    assert.deepEqual(staleNotes(changed, (f) => files[f] ?? null).map((x) => x.file), ['src/map/CLAUDE.md', 'src/basics/CLAUDE.md']);
   });
 });

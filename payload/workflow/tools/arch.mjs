@@ -4,6 +4,7 @@
 // written as a proposal (docs/architecture/proposals/) and the owner approves or declines it in their own terminal.
 //   npm run arch -- --where <file>             the file's module, tier, what it may use and who uses it
 //   npm run arch -- --draft [--depth 2]       a first map from the code as it is, with the loops to cut (writes nothing)
+//   npm run arch -- --notes                              each module folder's CLAUDE.md gets the map's part (what it may use, owns)
 //   npm run arch -- --propose "<title>" [--from-draft]   a new proposal with the map to edit in it (the first map: --from-draft)
 //   npm run arch -- --proposals               every proposal and its state
 //   npm run arch -- --fit                     whether the app is outgrowing its map
@@ -17,7 +18,7 @@ import { configFrom, readConfig, updateConfig } from './lib/config.mjs';
 import { execFileSync } from 'node:child_process';
 import { changeBase } from './lib/branch.mjs';
 import { globToRegExp } from './lib/glob.mjs';
-import { draftMap, mapProblems, moduleOf, whereLines } from './lib/modules.mjs';
+import { draftMap, mapProblems, moduleOf, shapeLine, shapeProblems, staleNotes, whereLines, withModuleNote } from './lib/modules.mjs';
 import { PROPOSALS_DIR, fitLines, listProposals, proposalText, setState } from './lib/proposals.mjs';
 import { OK_FILE, acceptText, looserRules } from './lib/loosened.mjs';
 
@@ -50,6 +51,8 @@ function unreadLines() {
   const exts = [...new Set(out.map((f) => f.slice(f.lastIndexOf('.'))))];
   return [`${out.length} code files the gate does not read (${exts.join(', ')}; ${out.slice(0, 3).join(', ')}${out.length > 3 ? ', ...' : ''}): the map cannot hold them. Add their folders to size.include (and their ending to code) in workflow/config/, on the owner's yes`];
 }
+// each module folder's CLAUDE.md: the map's part written in, the owner's rules beside it kept
+const writeNotes = (m) => staleNotes(m, read).map((x) => { writeFileSync(x.file, withModuleNote(read(x.file), x.module, m, x.folder)); return x.file; });
 const find = (n) => proposals().find((p) => p.number === Number(n)) ?? (console.log(`no proposal ${n} in ${DIR}`), process.exit(1));
 
 if (flag('--where')) {
@@ -57,6 +60,10 @@ if (flag('--where')) {
   if (!file) { console.log('--where needs a file'); process.exit(1); }
   if (!map?.list?.length) { console.log('no module map yet (modules in workflow/config/rules.json): /arch design draws the first one'); process.exit(0); }
   console.log(whereLines(file, map).join('\n'));
+} else if (flag('--notes')) {
+  if (!map?.list?.length) { console.log('no module map yet: /arch design draws the first one'); process.exit(0); }
+  const done = writeNotes(map);
+  console.log(done.length ? `wrote the map's part in ${done.length} CLAUDE.md: ${done.join(', ')}` : 'each module folder\'s CLAUDE.md holds the map as it is');
 } else if (flag('--draft')) {
   for (const l of unreadLines()) console.log(l);
   const d = draftMap(graph(), { roots: config.roots?.length ? config.roots : ['src'], depth: Number(value('--depth') ?? 2), isTest });
@@ -100,6 +107,8 @@ if (flag('--where')) {
   if (moved.length) console.log(`Files that change module (${moved.length}):\n${moved.slice(0, 15).map((l) => `  ${l}`).join('\n')}${moved.length > 15 ? `\n  and ${moved.length - 15} more` : ''}`);
   if ((await ask('Approve it and write the map? Type yes: ')) !== 'yes') { console.log('not approved'); process.exit(1); }
   updateConfig('.', (c) => ({ ...c, modules: p.map }));
+  const notes = writeNotes(p.map);
+  if (notes.length) console.log(`the map's part written in ${notes.length} module folders' CLAUDE.md`);
   if (looser.length) writeFileSync(OK_FILE, acceptText(looser, read(OK_FILE), today));
   writeFileSync(p.path, setState(readFileSync(p.path, 'utf8'), `approved ${today}`));
   console.log(`approved: the map is in workflow/config/rules.json${looser.length ? `, ${OK_FILE} records what it loosens` : ''}. Then npm run gate -- --update-baseline --allow-growth "proposal ${p.number}" takes the code's departures from it once`);
@@ -118,4 +127,8 @@ if (flag('--where')) {
   // the tiers, highest first, as the map reads top down: what plugs in where
   const tiers = [...new Set(map.list.map((m) => m.tier ?? 0))].sort((a, b) => b - a);
   for (const t of tiers) console.log(`  tier ${t}: ${map.list.filter((m) => (m.tier ?? 0) === t).map((m) => m.name).join(', ')}`);
+  // where the folders differ from the map: each a refactor card (a module into its own folder, a file into its module's)
+  const shape = shapeProblems(map, codeFiles('.', config), { isTest });
+  if (shape.length) console.log(`the folders differ from the map in ${shape.length} places (the gate holds this count; each goes on a refactor card):\n${shape.slice(0, 20).map((k) => `  ${shapeLine(k, map)}`).join('\n')}${shape.length > 20 ? `\n  and ${shape.length - 20} more` : ''}`);
+  else console.log('the folders follow the map: each module is one folder');
 }

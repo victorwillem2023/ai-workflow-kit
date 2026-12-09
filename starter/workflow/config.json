@@ -24,7 +24,7 @@
     }
   ],
   "width": { "max": 25 },
-  "budget": { "CLAUDE.md": 20000, "src/**/CLAUDE.md": 4500 },
+  "budget": { "CLAUDE.md": 20000, "**/CLAUDE.md": 4500 },
   "testSeconds": 120,
   "scope": "advice",
   "copies": { "minLines": 6, "tests": ["tests/**/*.test.ts"] },
@@ -60,7 +60,7 @@
     { "name": "starts", "command": "node workflow/tools/starts.mjs", "when": ["src/server/**", "src/web/**", "package.json", "vite.config.*", "next.config.*"], "ship": true }
   ],
   "docs": {
-    "include": ["README.md", "CLAUDE.md", "src/**/CLAUDE.md", "docs/*.md", "workflow/guides/*.md", "docs/run/*.md", "docs/market/*.md", "docs/company/*.md", "docs/guide/*.md", "docs/code/*.md"],
+    "include": ["README.md", "CLAUDE.md", "**/CLAUDE.md", "docs/*.md", "workflow/guides/*.md", "docs/run/*.md", "docs/market/*.md", "docs/company/*.md", "docs/guide/*.md", "docs/code/*.md"],
     "exclude": ["docs/run/INFRA-MAP.md", "docs/MAP.md", "docs/README.md"]
   },
   "boundaries": [

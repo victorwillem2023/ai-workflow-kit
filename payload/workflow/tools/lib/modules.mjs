@@ -10,6 +10,8 @@ import { matchesAny } from './glob.mjs';
 
 const pathsOf = (m) => (Array.isArray(m.path) ? m.path : m.path ? [m.path] : []).map((p) => String(p).replace(/\\/g, '/').replace(/\/+$/, ''));
 const isFilePath = (p) => /\.[^./]+$/.test(p.split('/').pop() ?? '');
+/** A test by its name, as the gate's own test search reads them: a Rust `leg_tests.rs` or `tests.rs` beside the code, a `x.test.ts`. */
+export const namedTest = (f) => /(?:^|\/)(?:tests?|e2e|specs?)\/|\.(?:test|spec)\.\w+$|_tests?\.\w+$|(?:^|\/)tests?\.\w+$|(?:^|\/)test_\w+\.py$/.test(f);
 
 /** The module a file belongs to (the one whose path matches it most closely), or null. */
 export function moduleOf(file, list = []) {
@@ -86,7 +88,7 @@ const pastDoor = (to, m) => {
  *   'door'   the target is in a used module, past its front door
  *   'package' an outside package the file's module may not load (or may only name for its types)
  * Type-only imports count as uses between modules (a dependency is one either way); for a package, a module in `types` may
- * import it for its types only. Tests (`isTest`) and wiring files are not checked.
+ * import it for its types only. Tests (`isTest`, or a test by its name) and wiring files are not checked.
  */
 export function moduleViolations(graph, map, { isTest = () => false } = {}) {
   const list = map?.list ?? [];
@@ -95,7 +97,7 @@ export function moduleViolations(graph, map, { isTest = () => false } = {}) {
   const out = [];
   const add = (file, target, from, to, why) => out.push({ rule: `module ${from.name}`, file, target, key: `module|${file}|${target}`, from: from.name, to, why });
   for (const file of graph.files.keys()) {
-    if (isTest(file) || matchesAny(file, wiring)) continue;
+    if (isTest(file) || namedTest(file) || matchesAny(file, wiring)) continue;
     const from = moduleOf(file, list);
     if (!from) continue;
     const uses = new Set(from.uses ?? []);
@@ -199,3 +201,74 @@ export function ownsRatchets(map, { within = ['**'], tests = null, files = null 
 
 /** What a module owns, in words: a text entry as it is, a checked one by its rule. */
 export const ownsText = (o) => (o && typeof o === 'object' ? o.rule : String(o));
+
+/**
+ * Where the folders and the map differ, so the folder tree is the map: a module whose path is not one folder (`loose|<name>`),
+ * and a code file in no module beside the modules (`stray|<file>`: under a folder that holds a module's folder; not a test, not
+ * wiring). Held like a ratchet (the baseline's `moduleShape`): a new loose module or stray file fails, the ones counted shrink.
+ */
+export function shapeProblems(map, files = [], { isTest = () => false } = {}) {
+  const list = map?.list ?? [];
+  const loose = list.filter((m) => { const ps = pathsOf(m); return ps.length !== 1 || isFilePath(ps[0]); }).map((m) => `loose|${m.name}`);
+  const parent = (p) => p.split('/').slice(0, -1).join('/');
+  const roots = [...new Set(list.flatMap((m) => pathsOf(m).map(parent)).filter(Boolean))];
+  const strays = [...files].filter((f) => !isTest(f) && !namedTest(f) && !matchesAny(f, map?.wiring ?? []) && !moduleOf(f, list) && roots.some((r) => f.startsWith(`${r}/`)))
+    .map((f) => `stray|${f}`);
+  return [...loose, ...strays].sort();
+}
+
+/** A shapeProblems key in words, with the way out. */
+export function shapeLine(key, map) {
+  const [kind, what] = [key.slice(0, key.indexOf('|')), key.slice(key.indexOf('|') + 1)];
+  if (kind === 'loose') {
+    const m = (map?.list ?? []).find((x) => x.name === what);
+    const n = m ? pathsOf(m).length : 0;
+    return `${what}: a module is one folder, with its front door in it; its path is ${n === 1 ? 'a file' : `${n} paths`}. Move its files into one folder and point its path there`;
+  }
+  return `${what}: in no module. Move it into the folder of the module it belongs to, or name it in the map's wiring if it puts the app together`;
+}
+
+/** The part of a module folder's CLAUDE.md the map writes (`npm run arch -- --notes`; the rest of the file is the owner's). */
+export const NOTE_START = '<!-- the module map: npm run arch -- --notes writes this part from workflow/config/rules.json -->';
+export const NOTE_END = '<!-- end of the module map part -->';
+
+/** The modules that are one folder: [{ module, folder }] (a file or a list of paths has no folder of its own). */
+export function moduleFolders(map) {
+  return (map?.list ?? []).map((m) => ({ module: m, paths: pathsOf(m) })).filter((x) => x.paths.length === 1 && !isFilePath(x.paths[0])).map((x) => ({ module: x.module, folder: x.paths[0] }));
+}
+
+/** A module's part of its folder's CLAUDE.md: what it is, what it may use, who uses it, what it owns. Short: it loads on every read there. */
+export function moduleNote(m, map) {
+  const list = map?.list ?? [];
+  const doorOf = (n) => { const x = list.find((y) => y.name === n); return x?.door ? `${n} (through ${x.door})` : n; };
+  const usedBy = list.filter((x) => (x.uses ?? []).includes(m.name)).map((x) => x.name);
+  const pk = (map?.packages ?? []).filter((p) => (p.usedBy ?? []).includes(m.name) || (p.types ?? []).includes(m.name)).map((p) => ((p.usedBy ?? []).includes(m.name) ? p.name : `${p.name} (types only)`));
+  return [
+    NOTE_START,
+    `**Module ${m.name}**${typeof m.tier === 'number' ? ` (tier ${m.tier})` : ''}${m.about ? `: ${m.about}` : ''}`,
+    `- May use: ${(m.uses ?? []).length ? m.uses.map(doorOf).join(', ') : 'no other module'}${pk.length ? `; packages: ${pk.join(', ')}` : ''}. Used by: ${usedBy.length ? usedBy.join(', ') : 'no module'}.`,
+    ...(m.door ? [`- Others import it through ${m.door}: what it offers is listed there.`] : []),
+    ...((m.owns ?? []).length ? [`- Owns: ${m.owns.map(ownsText).join('; ')}. Nowhere else does this; the gate counts a second copy.`] : []),
+    '- A new file made in this folder belongs to this module. Something that needs another use: `npm run arch -- --propose`.',
+    NOTE_END,
+  ].join('\n');
+}
+
+/** A folder's CLAUDE.md with the module's part written in (a new file when there is none), the rest kept as it is. */
+export function withModuleNote(text, m, map, folder) {
+  const note = moduleNote(m, map);
+  if (text == null || !text.trim()) return `# ${folder}: notes for AI coding agents\n\n${note}\n`;
+  const nl = text.includes('\r\n') ? '\r\n' : '\n';
+  const t = text.replace(/\r\n/g, '\n');
+  const a = t.indexOf(NOTE_START), b = t.indexOf(NOTE_END);
+  const out = a >= 0 && b > a ? t.slice(0, a) + note + t.slice(b + NOTE_END.length)
+    // after the title (its first line) when it has one, else on top
+    : /^#[^\n]*\n/.test(t) ? t.replace(/^(#[^\n]*\n)\n?/, `$1\n${note}\n\n`) : `${note}\n\n${t}`;
+  return out.replace(/\n/g, nl);
+}
+
+/** The module folders whose CLAUDE.md lacks the map's part or holds an older one: [{ module, folder, file }]. `read(file)` is its text or null. */
+export function staleNotes(map, read) {
+  return moduleFolders(map).map(({ module, folder }) => ({ module, folder, file: `${folder}/CLAUDE.md` }))
+    .filter((x) => { const t = read(x.file); return t == null || withModuleNote(t, x.module, map, x.folder).replace(/\r\n/g, '\n') !== t.replace(/\r\n/g, '\n'); });
+}
