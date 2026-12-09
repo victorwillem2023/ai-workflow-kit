@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.97.0**: **`/next` says when the architecture needs you, and a rule a module owns stays in one place.** `/next` says
+  `arch:` when a project has no module map yet, a proposal waits for your answer, or the map keeps being bent; `npm run
+  health` has a *module map* row. The `/work` plan says whether a change fits the map or needs a proposal first. An `owns`
+  entry with patterns fails the gate when the rule is written again outside its module. `npm run arch` names code the gate
+  does not read (a Rust engine), so the map can cover it. After updating: nothing to do.
 - **4.96.0**: **the app's architecture is chosen with you in rounds, and held by the gate.** `/arch design`: a board of
   three architect agents each draws an option as a text figure (modules in tiers, plug-in points, what is an object and
   what a plain function), a critic walks three future features through each, and you pick; the result is a proposal.
