@@ -72,9 +72,12 @@ If it would reuse a part of the owner's other app (an engine), offer that part a
   - Never ask the owner to pick a technology they cannot judge: choose it and say why. The owner changes a line or says yes;
     only then write `docs/STACK.md`.
   - An existing project: fill `docs/STACK.md` from what the code already uses.
-- **A new project: the architecture.** Propose the folders and what each may import, fitted to the app, and show it before
-  writing anything: a pure core (the rules, no files or network), a folder per outside service, and the app on top (server,
-  command line or screen), two or three lines per folder. The owner confirms or changes it; it becomes answer 2.
+- **A new project: the architecture.** For `project.audience` `team` or `customers`: run `/arch design`
+  (`.claude/skills/arch/design.md`) here, with `docs/PRODUCT.md` as its brief; the map the owner approves sets the folders and
+  answer 2, and no first card starts before it. For `me`: propose the folders and what each may import, fitted to the app, and
+  show it before writing anything: a pure core (the rules, no files or network), a folder per outside service, and the app on
+  top (server, command line or screen), two or three lines per folder. The owner confirms or changes it; it becomes answer 2,
+  and `/next` asks for a module map once the code reaches 30 files.
 
 **2. The layers**: show the folders you found and the import rules you would propose ("`src/core` imports nothing with I/O;
 `src/web` never imports `src/server`"). The owner confirms or corrects.

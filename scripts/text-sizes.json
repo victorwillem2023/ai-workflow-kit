@@ -33,7 +33,7 @@
     "payload/.claude/skills/retro/SKILL.md": 4843,
     "payload/.claude/skills/review/SKILL.md": 8394,
     "payload/.claude/skills/secops/SKILL.md": 3101,
-    "payload/.claude/skills/setup/SKILL.md": 14052,
+    "payload/.claude/skills/setup/SKILL.md": 14370,
     "payload/.claude/skills/setup/stack.md": 18170,
     "payload/.claude/skills/setup/when.md": 6035,
     "payload/.claude/skills/shape/SKILL.md": 4863,
@@ -65,7 +65,7 @@
     "payload/workflow/guides/TOKENS.md": 6788,
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORDS.md": 4383,
-    "payload/workflow/guides/WORKFLOW.md": 15345,
+    "payload/workflow/guides/WORKFLOW.md": 15700,
     "payload/workflow/tools/README.md": 89760,
     "starter/CLAUDE.md": 16001,
     "starter/src/core/CLAUDE.md": 625
@@ -89,7 +89,7 @@
     "payload/.claude/skills/next/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
     "payload/.claude/skills/retro/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
     "payload/.claude/skills/review/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
-    "payload/.claude/skills/setup/SKILL.md": "4.90.1: the package project type, and a new app that would reuse a part of another is offered that part as a package",
+    "payload/.claude/skills/setup/SKILL.md": "4.97.0: /setup runs /arch design for a team or customers",
     "payload/.claude/skills/setup/stack.md": "4.20.0: the heavy work asked at setup: where it runs, its wall, the limit per person (4.21)",
     "payload/.claude/skills/shape/SKILL.md": "4.90.1: how far the first version reaches (Europe, not the world): the realistic first scope, the bigger aim kept as a later goal",
     "payload/.claude/skills/ship/SKILL.md": "4.88.2: a package other apps use is released after /ship: the one step that tells the agent when and with which command",
@@ -107,7 +107,7 @@
     "payload/workflow/guides/TESTS-CLEANUP.md": "4.88.0: the clean-up recipe, read only when /retro says the tests grow faster than the app or health lists tests that read the source; TESTING.md and /retro point to it and did not grow",
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
     "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
-    "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
+    "payload/workflow/guides/WORKFLOW.md": "4.97.0: the /arch design row",
     "payload/workflow/tools/README.md": "4.95.0: the module map: the gate's modules step and npm run arch",
     "starter/CLAUDE.md": "4.73.0: One rule that what the owner reads runs as sentences, pointing to WORDS.md"
   }

@@ -38,6 +38,7 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Start | `/setup` | Once, after the kit is installed: interviews you and writes the rules, config, first docs and the board. |
 | Idea | `/idea <a sentence>` | Adds a card to Backlog. Checks for a duplicate first, picks the labels, answers `#<n> made in Backlog: <url>`. Works in any folder. |
 | Idea | `/shape <n>` | Is it worth building: the questions, fitted to who it is for; sets the card's value. |
+| Idea | `/arch design` | The shape every feature plugs into, chosen with you in rounds (a board of architects, a critic), then held by the gate; part of `/setup` for a team or customers, `/next` asks for it otherwise. |
 | Idea | `/spike <n>` | A throwaway try of the riskiest part, ending in a decision note. |
 | Plan | `/tidy` | When the board piles up: one batch of tidy-ups for your yes, then the focus block. |
 | Plan | `/sweep [theme]` | The full clean-up, when `/tidy` is not enough: every open card, one theme at a time, 25 per round. What to close, merge or split, and the area, value and effort each card lacks; you approve each round. |
