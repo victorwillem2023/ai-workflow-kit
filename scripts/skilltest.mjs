@@ -311,7 +311,12 @@ export function runScenario(name, { agent = 'claude', deps = true, keep = false,
     fakeGh(join(tmp, 'bin'), log, s.ghCards);
     const before = state(dir);
     // WORKFLOW_GH too: the kit's scripts run gh with no shell (lib/gh.mjs), so on Windows they would find the real gh.exe, not gh.cmd
-    const env = { ...process.env, PATH: `${join(tmp, 'bin')}${win ? ';' : ':'}${process.env.PATH}`, WORKFLOW_GH: join(tmp, 'bin', 'gh.mjs') };
+    // without the Claude session's own variables this script may run in (the desktop app's): with them the agent takes itself for
+    // that session's child, and every write in the project is refused, so a plan or spec never reaches the file that is graded.
+    // How the owner signs in and where Git Bash is stay: without them every scenario fails at startup.
+    const setup = /^CLAUDE_(?:CONFIG_DIR|CODE_OAUTH_TOKEN|CODE_USE_\w+|CODE_SKIP_\w+_AUTH|CODE_GIT_BASH_PATH)$/i;
+    const own = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^CLAUDE/i.test(k) || setup.test(k)));
+    const env = { ...own, PATH: `${join(tmp, 'bin')}${win ? ';' : ':'}${process.env.PATH}`, WORKFLOW_GH: join(tmp, 'bin', 'gh.mjs') };
     // the agent as the owner would start it in that folder; its own settings (permissions, hooks) come from the project
     // a shell only on Windows, where the CLI is a .cmd file; the arguments are fixed here, never outside input
     // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
