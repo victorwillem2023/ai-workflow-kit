@@ -76,7 +76,7 @@ function walk(b, a, path, out) {
 // baseline keys that are not accepted exceptions: how sizes are measured, the quality score (higher is better), the allowance's record
 const NOT_COUNTED = new Set(['sizeMeasure', 'quality', 'allowed']);
 // tables with one row per rule of the settings: a new row is a new rule's first count, not an exception
-const FIRST_COUNT = new Set(['ratchets', 'seams', 'shapes']);
+const FIRST_COUNT = new Set(['ratchets', 'seams', 'shapes', 'owns']);
 
 /**
  * The accepted exceptions that grew from `before` to `after` (the baseline file's JSON). A list grew when it holds an entry it

@@ -29,7 +29,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { buildGraph, affectedTests, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
 import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests, testTimeLines } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
 import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
-import { mapProblems, moduleLine, moduleViolations } from './lib/modules.mjs';
+import { mapProblems, moduleLine, moduleViolations, ownsRatchets } from './lib/modules.mjs';
 import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { securityAdvice, addedLines } from './lib/securityscan.mjs';
@@ -181,6 +181,9 @@ const violations = findViolations(graph, [...(config.boundaries ?? []), ...doorR
 // the module map the owner chose (`modules`, /arch design; lib/modules.mjs): imports outside a module's `uses`, past a door, or of a package it may not load
 const moduleMap = config.modules?.list?.length ? config.modules : null;
 const moduleBreaks = moduleMap ? moduleViolations(graph, moduleMap, { isTest }) : [];
+// a rule a module owns, written again outside it: each `owns` entry with patterns, counted like a ratchet (baseline `owns`)
+const ownsList = moduleMap ? ownsRatchets(moduleMap, { within: config.size?.include, tests: config.tests, files: files.keys() }) : [];
+const ownsCounts = ownsList.length ? countPatterns(files, ownsList) : null;
 // the contract tests (tests/contracts/): each reaches every kind of its seam, or says why it skips one (lib/contracts.mjs)
 const contracts = config.seams?.length && config.tests ? contractsOf(graph, config.seams, isTest) : null;
 // names that break the project's conventions (only when `naming` is set): one key per name, a new one fails
@@ -256,6 +259,11 @@ if (flag('--update-baseline')) {
       process.exit(1);
     }
     next.modules = moduleBreaks.map((v) => v.key).sort();
+    if (ownsCounts) {
+      const up = 'owns' in baseline ? risen(ownsCounts, baseline.owns) : [];
+      if (up.length && !reason) { console.log('baseline not written: a rule a module owns was written again outside it (call it from its module, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+      next.owns = ownsCounts;
+    }
   }
   if (ruleText) next.ruleRows = ruleRows.reduce((o, r) => ({ ...o, [r.key]: Math.max(o[r.key] ?? 0, r.length) }), {});
   if (funcs) {
@@ -471,7 +479,8 @@ const steps = [
     if (bad.length) return { ok: false, out: bad.map((l) => `module map (workflow/config/rules.json, modules): ${l}`).join('\n') };
     if (!('modules' in baseline)) return { ok: true, note: `${moduleBreaks.length} imports depart from the map, no baseline yet: npm run gate -- --update-baseline` };
     const fresh = newViolations(moduleBreaks, baseline.modules);
-    if (fresh.length) return { ok: false, out: fresh.map((v) => moduleLine(v, moduleMap)).join('\n') };
+    const again = ownsCounts ? risen(ownsCounts, baseline.owns) : [];
+    if (fresh.length || again.length) return { ok: false, out: [...fresh.map((v) => moduleLine(v, moduleMap)), ...again.map((x) => `${x.name}: written again outside the module that owns it (${x.now} copies, the baseline is ${x.was}). Call it from its module instead`)].join('\n') };
     return { ok: true, note: `${moduleMap.list.length} modules, ${moduleBreaks.length} known departures` };
   }],
   ['size', () => {

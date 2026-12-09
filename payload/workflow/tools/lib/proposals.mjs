@@ -4,6 +4,14 @@
 // app is outgrowing its map (--fit). Pure: no I/O here.
 
 const MAP_HEADING = '## The new map';
+export const PROPOSALS_DIR = 'docs/architecture/proposals';
+
+/** Every proposal in `dir`, oldest first, read through the file functions handed in (`fs`: existsSync, readdirSync, readFileSync). */
+export function listProposals(fs, dir = PROPOSALS_DIR) {
+  if (!fs.existsSync(dir)) return [];
+  return fs.readdirSync(dir).filter((f) => /^\d{3,}-.*\.md$/.test(f)).sort((a, b) => parseInt(a, 10) - parseInt(b, 10))
+    .map((f) => readProposal(`${dir}/${f}`, fs.readFileSync(`${dir}/${f}`, 'utf8')));
+}
 
 /** A new proposal's text: the parts the owner reads, and the map to edit. */
 export function proposalText({ number, title, day, map }) {
@@ -81,4 +89,23 @@ export function fitLines({ map, proposals = [], baseline = {}, today, days = 90,
   if (hot.length || recent.length >= bentAll) out.push(`the map keeps being bent${hot.length ? `, most on ${hot[0][0]}` : ''}: time for a re-architecture round (/arch design, starting from this map)`);
   else out.push('the map still fits');
   return out;
+}
+
+/**
+ * For /next: one "arch: ..." line when the architecture needs the owner, or null. No map yet in a project of `minFiles` code files
+ * or more; a proposal waiting for their answer; the map bent again and again (fitLines' last line).
+ */
+export function archLine({ map, proposals = [], baseline = {}, today, codeFiles = 0, minFiles = 30 }) {
+  if (!map?.list?.length) return codeFiles >= minFiles ? `arch: no module map yet (${codeFiles} code files): /arch design chooses the shape every feature plugs into, with you` : null;
+  const waiting = proposals.filter((p) => p.state === 'waiting');
+  if (waiting.length) return `arch: proposal ${waiting.map((p) => p.number).join(', ')} waits for your answer (npm run arch -- --proposals; then --approve <n> or --decline <n> "<why>" in your own terminal)`;
+  const last = fitLines({ map, proposals, baseline, today }).at(-1) ?? '';
+  return last.includes('re-architecture') ? `arch: ${last}` : null;
+}
+
+/** For npm run health: the module map in a few words. */
+export function archHealth({ map, proposals = [], baseline = {} }) {
+  if (!map?.list?.length) return 'none yet (/arch design)';
+  const waiting = proposals.filter((p) => p.state === 'waiting').length;
+  return `${map.list.length} modules, ${(baseline.modules ?? []).length} imports departing in the baseline, ${waiting} proposal${waiting === 1 ? '' : 's'} waiting`;
 }

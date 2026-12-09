@@ -66,6 +66,7 @@ import { backLine, fixStreaks, scatterLine, streakLine } from './lib/hotspots.mj
 import { addSkip, MAX_SKIPS, partKey, quietParts, readSeen, readSkips, readSkipsSinceLook } from './lib/stepskip.mjs';
 import { readLevels } from './lib/levels.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
+import { archLine, listProposals } from './lib/proposals.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
 import { areaFiles, calibrate, comingBack, sizedEffort as sizedEffortOf, smallAreas, withSized } from './lib/shipped.mjs';
@@ -476,12 +477,26 @@ function stoppedLine(all = []) {
  * (lib/anatomy.mjs anatomyLine); only where /anatomy is installed. Counting the code files is one `git ls-files`.
  */
 function anatomyNote(config) {
-  if (!existsSync(join(root, '.claude', 'skills', 'anatomy'))) return [];
+  const code = codeCount(config);
+  if (!existsSync(join(root, '.claude', 'skills', 'anatomy'))) return archNote(config, code);
   const dir = join(root, 'docs', 'anatomy');
   const pages = existsSync(dir) ? pageStates(readdirSync(dir).filter((f) => f.endsWith('.md')).map((f) => ({ name: f.replace(/\.md$/, ''), text: readFileSync(join(dir, f), 'utf8') }))) : [];
-  let code = 0;
-  try { const isCode = codeTest(config); code = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true }).split('\n').filter((f) => f && isCode(f) && matchesAny(f, config.size?.include ?? ['src/**'])).length; } catch { /* no git: no count */ }
   const line = anatomyLine(pages, code, { every: config.anatomy?.every ?? 60 });
+  return [...(line ? [line] : []), ...archNote(config, code)];
+}
+
+/** The project's code files the gate reads, counted with one `git ls-files` (0 without git). */
+function codeCount(config) {
+  try { const isCode = codeTest(config); return execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true }).split('\n').filter((f) => f && isCode(f) && matchesAny(f, config.size?.include ?? ['src/**'])).length; } catch { return 0; }
+}
+
+/** For --next: "arch: ..." when the architecture needs the owner (lib/proposals.mjs archLine); only where /arch is installed. */
+function archNote(config, code) {
+  if (!existsSync(join(root, '.claude', 'skills', 'arch'))) return [];
+  let baseline = {};
+  try { baseline = JSON.parse(readFileSync(join(root, config.baseline ?? 'workflow/tools/baseline.json'), 'utf8')); } catch { /* none yet */ }
+  const fs = { existsSync: (p) => existsSync(join(root, p)), readdirSync: (p) => readdirSync(join(root, p)), readFileSync: (p) => readFileSync(join(root, p), 'utf8') };
+  const line = archLine({ map: config.modules, proposals: listProposals(fs), baseline, today: new Date().toISOString().slice(0, 10), codeFiles: code });
   return line ? [line] : [];
 }
 

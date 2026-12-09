@@ -12,7 +12,8 @@ which starts from the map there is).
 
 `docs/PRODUCT.md` (what `/shape` found: the smallest version, how far it reaches, the later goals); `docs/ARCHITECTURE.md` by
 section; the seams in `workflow/config/code.json`. On code that exists: `npm run arch -- --draft` (each folder as a module and
-the loops between them), `npm run anatomy` (the three worst flows), and with a map, `npm run arch -- --fit`.
+the loops between them; it also names code the gate does not read, such as a Rust engine: the map must cover it, so its folders
+go in `size.include` on the owner's yes), `npm run anatomy` (the three worst flows), and with a map, `npm run arch -- --fit`.
 
 ## 2. The forces, confirmed
 
@@ -43,7 +44,8 @@ option's figure, and your recommendation. They pick one or mix (AskUserQuestion)
 
 `npm run arch -- --propose "<title>"` (on code that exists and has no map yet, add `--from-draft`: the draft as the start).
 Edit the map in it to the chosen shape: each module's `path`, `tier`, `door`, `uses`, `owns` (the rules from the
-*Rules and where each lives* table it holds), the `packages` and who may load them, the `wiring` files. Fill each part of the
+*Rules and where each lives* table it holds; written `{ "rule": "...", "patterns": ["<regex>"] }`, the gate fails a second
+copy of it outside the module), the `packages` and who may load them, the `wiring` files. Fill each part of the
 proposal; in *The case*, walk the three features through the map file by file. Each plug-in point is a seam the proposal names
 (interface, implementations), added to `code.json` on the owner's yes. Draft the top of `docs/ARCHITECTURE.md` beside it:
 *The shape*, at most 30 lines, with the tiers' figure, the plug-in points and the rules below.

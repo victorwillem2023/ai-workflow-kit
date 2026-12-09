@@ -65,6 +65,9 @@ line is an offer of its own: cards that go in one session, one after another, or
 
 ## 2. Plan by type, then stop for a yes
 
+**With a module map** (`npm run arch` lists one): the plan says in a sentence that the change fits it (`npm run arch -- --where <file>`
+for each file it adds or changes), or that it needs a change to the map first: then `npm run arch -- --propose`, and the card waits for the owner's answer.
+
 The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
 **How the plan reads**: the owner reads it in half a minute and answers in a word: at most 120 words, in whole sentences that run on like a colleague explaining it, no labels in front of fragments and no kit words (`workflow/guides/WORDS.md`, *How a report reads*). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;

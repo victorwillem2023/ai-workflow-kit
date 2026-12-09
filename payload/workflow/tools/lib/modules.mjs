@@ -175,6 +175,27 @@ export function whereLines(file, map) {
   return [
     `${file} is in ${m.name}${typeof m.tier === 'number' ? `, tier ${m.tier}` : ''}${m.about ? `: ${m.about}` : ''}`,
     `it may use: ${(m.uses ?? []).length ? m.uses.map(doorOf).join(', ') : 'no other module'}${pk.length ? `; packages: ${pk.join(', ')}` : ''}`,
-    `used by: ${usedBy.length ? usedBy.join(', ') : 'no module'}${(m.owns ?? []).length ? `; owns the rules: ${m.owns.join('; ')}` : ''}`,
+    `used by: ${usedBy.length ? usedBy.join(', ') : 'no module'}${(m.owns ?? []).length ? `; owns the rules: ${m.owns.map(ownsText).join('; ')}` : ''}`,
   ];
 }
+
+/**
+ * The rules the map's modules own, as ratchets (lib/ratchet.mjs): an entry of `owns` written as { rule, patterns } counts each
+ * pattern outside its module (and the tests), so a second home for a rule shows as a count that rose. A plain text entry is only
+ * said (`--where`); patterns make it checked.
+ */
+export function ownsRatchets(map, { within = ['**'], tests = null, files = null } = {}) {
+  const out = [];
+  const list = map?.list ?? [];
+  for (const m of list) for (const o of m.owns ?? []) {
+    const patterns = !o || typeof o !== 'object' ? [] : Array.isArray(o.patterns) ? o.patterns : o.patterns ? [String(o.patterns)] : [];
+    if (!patterns.length) continue;
+    // the module's own files: with the file list, exactly those moduleOf puts in it (a module nested inside it is not its own)
+    const own = files ? [...files].filter((f) => moduleOf(f, list) === m) : pathsOf(m).map((p) => (isFilePath(p) ? p : `${p}/**`));
+    out.push({ name: `${o.rule} (${m.name})`, include: within, exclude: [...own, ...(tests ? [tests] : [])], patterns });
+  }
+  return out;
+}
+
+/** What a module owns, in words: a text entry as it is, a checked one by its rule. */
+export const ownsText = (o) => (o && typeof o === 'object' ? o.rule : String(o));

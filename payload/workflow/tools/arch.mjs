@@ -18,10 +18,10 @@ import { execFileSync } from 'node:child_process';
 import { changeBase } from './lib/branch.mjs';
 import { globToRegExp } from './lib/glob.mjs';
 import { draftMap, mapProblems, moduleOf, whereLines } from './lib/modules.mjs';
-import { proposalText, readProposal, setState, fitLines } from './lib/proposals.mjs';
+import { PROPOSALS_DIR, fitLines, listProposals, proposalText, setState } from './lib/proposals.mjs';
 import { OK_FILE, acceptText, looserRules } from './lib/loosened.mjs';
 
-const DIR = 'docs/architecture/proposals';
+const DIR = PROPOSALS_DIR;
 const args = process.argv.slice(2);
 const flag = (f) => args.includes(f);
 const value = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
@@ -31,9 +31,25 @@ const today = new Date().toISOString().slice(0, 10);
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
 const isTest = (f) => (config.tests ? globToRegExp(config.tests).test(f) : false);
 const graph = () => buildGraph(new Map(codeFiles('.', config).map((f) => [f, readFileSync(f, 'utf8')])), [], { aliases: projectAliases(config.apps, read) });
-const proposals = () => (existsSync(DIR) ? readdirSync(DIR).filter((f) => /^\d{3,}-.*\.md$/.test(f)).sort().map((f) => readProposal(join(DIR, f).replace(/\\/g, '/'), readFileSync(join(DIR, f), 'utf8'))) : []);
+const proposals = () => listProposals({ existsSync, readdirSync, readFileSync }, DIR);
 const ownerOnly = () => { if (!process.stdin.isTTY || process.env.CI) { console.log('Only the owner does this, typing in their own terminal (no pipe, no agent).'); process.exit(1); } };
 const ask = async (q) => { const { createInterface } = await import('node:readline/promises'); const rl = createInterface({ input: process.stdin, output: process.stdout }); const a = (await rl.question(q)).trim().toLowerCase(); rl.close(); return a; };
+// code under the project's roots that the gate does not read (size.include leaves it out): a language the map cannot hold yet
+const SOURCE = /\.(?:ts|tsx|js|mjs|cjs|jsx|rs|py|go|kt|swift|java|cs)$/;
+function unreadLines() {
+  let listed = [];
+  try { listed = execFileSync('git', ['ls-files'], { encoding: 'utf8', maxBuffer: 64 << 20, windowsHide: true }).split('\n'); } catch { return []; }
+  const read = new Set(codeFiles('.', config));
+  // a file at the top (vite.config.ts), a tool's config, a hidden or test folder is not app code; a folder counts from three files
+  const candidates = listed.filter((f) => SOURCE.test(f) && f.includes('/') && !read.has(f) && !isTest(f) && !/\.config\.[^/]+$/.test(f) && !f.endsWith('.d.ts')
+    && !/(^|\/)(\.[^/]+|node_modules|dist|build|target|workflow|tests?|e2e|scripts|tools|examples?|docs)\//.test(f));
+  const perFolder = new Map();
+  for (const f of candidates) { const d = f.slice(0, f.lastIndexOf('/')); perFolder.set(d, (perFolder.get(d) ?? 0) + 1); }
+  const out = candidates.filter((f) => perFolder.get(f.slice(0, f.lastIndexOf('/'))) >= 3);
+  if (!out.length) return [];
+  const exts = [...new Set(out.map((f) => f.slice(f.lastIndexOf('.'))))];
+  return [`${out.length} code files the gate does not read (${exts.join(', ')}; ${out.slice(0, 3).join(', ')}${out.length > 3 ? ', ...' : ''}): the map cannot hold them. Add their folders to size.include (and their ending to code) in workflow/config/, on the owner's yes`];
+}
 const find = (n) => proposals().find((p) => p.number === Number(n)) ?? (console.log(`no proposal ${n} in ${DIR}`), process.exit(1));
 
 if (flag('--where')) {
@@ -42,6 +58,7 @@ if (flag('--where')) {
   if (!map?.list?.length) { console.log('no module map yet (modules in workflow/config/rules.json): /arch design draws the first one'); process.exit(0); }
   console.log(whereLines(file, map).join('\n'));
 } else if (flag('--draft')) {
+  for (const l of unreadLines()) console.log(l);
   const d = draftMap(graph(), { roots: config.roots?.length ? config.roots : ['src'], depth: Number(value('--depth') ?? 2), isTest });
   console.log(`${d.list.length} folders as modules, each using what it imports today; ${d.loops.length} loops to cut:`);
   for (const l of d.loops) console.log(`  ${l.length} modules: ${l.join(', ')}`);
@@ -96,6 +113,7 @@ if (flag('--where')) {
 } else {
   if (!map?.list?.length) { console.log('no module map yet: /arch design draws the first one with you (npm run arch -- --draft shows the code as it is)'); process.exit(0); }
   const bad = mapProblems(map);
+  for (const l of unreadLines()) console.log(l);
   console.log(`${map.list.length} modules, ${(map.packages ?? []).length} packages, ${(map.wiring ?? []).length} wiring files${bad.length ? `; the map has problems:\n${bad.map((l) => `  ${l}`).join('\n')}` : ', no loops'}`);
   // the tiers, highest first, as the map reads top down: what plugs in where
   const tiers = [...new Set(map.list.map((m) => m.tier ?? 0))].sort((a, b) => b - a);

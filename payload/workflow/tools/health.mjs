@@ -18,6 +18,8 @@ import { hookProblem } from './lib/hookcheck.mjs';
 import { codeHotspots } from './lib/codestate.mjs';
 import { hotspotLines } from './lib/hotspots.mjs';
 import { readConfig } from './lib/config.mjs';
+import { archHealth, listProposals } from './lib/proposals.mjs';
+import { readdirSync } from 'node:fs';
 import { namePathsInOutput } from './lib/names.mjs';
 import { sourceReaders, sourceRoots, testAndSource, testsAdded } from './lib/testadvice.mjs';
 
@@ -93,6 +95,7 @@ const readers = sourceReaders(new Map(tests.map(([f]) => [f, readFileSync(f, 'ut
 row('tests that read the source as text', readers.length ? `${readers.length}: ${readers.slice(0, 8).map((r) => r.file).join(', ')}${readers.length > 8 ? `, and ${readers.length - 8} more` : ''} (a clean-up starts here: workflow/guides/TESTS-CLEANUP.md)` : 0);
 row('import circles / untested files', `${(baseline.cycles ?? []).length} / ${(baseline.untested ?? []).length} in the baseline`);
 row('layer exceptions in the baseline', (baseline.boundaries ?? []).length);
+row('module map', archHealth({ map: config.modules, proposals: listProposals({ existsSync, readdirSync, readFileSync }), baseline }));
 row('stale doc references in the baseline', (baseline.docs ?? []).length);
 // the prices in docs/STACK.md (hosts, AI models) go stale: say when they were last looked up
 const checked = existsSync('docs/STACK.md') ? /Prices checked:\s*(\d{4}-\d{2}-\d{2})/.exec(readFileSync('docs/STACK.md', 'utf8'))?.[1] : null;

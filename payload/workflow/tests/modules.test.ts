@@ -2,8 +2,9 @@
 // problems, a first map from the code, and the signs that the app outgrows its map. Pure, with in-memory files.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftMap, mapProblems, moduleOf, moduleViolations, whereLines } from '../../workflow/tools/lib/modules.mjs';
-import { fitLines, proposalText, readProposal, setState } from '../../workflow/tools/lib/proposals.mjs';
+import { draftMap, mapProblems, moduleOf, moduleViolations, ownsRatchets, whereLines } from '../../workflow/tools/lib/modules.mjs';
+import { countPatterns } from '../../workflow/tools/lib/ratchet.mjs';
+import { archHealth, archLine, fitLines, listProposals, proposalText, readProposal, setState } from '../../workflow/tools/lib/proposals.mjs';
 import { looserRules } from '../../workflow/tools/lib/loosened.mjs';
 import { buildGraph } from '../../workflow/tools/lib/graph.mjs';
 
@@ -85,6 +86,16 @@ describe('module map', () => {
     assert.match(lines[2], /owns the rules: the best start time/);
     assert.match(whereLines('src/main.ts', map)[0], /wiring/);
   });
+  it('counts a rule a module owns where it is written again outside the module, and says the rule by name', () => {
+    const owned = { list: [...map.list.slice(0, 2), { ...map.list[2], owns: ['plain words only', { rule: 'one sun', patterns: ['sun \\+'] }] }, map.list[3]] };
+    const r = ownsRatchets(owned, { within: ['src/**'] });
+    assert.equal(r.length, 1, 'a plain text entry is only said');
+    assert.deepEqual(countPatterns(new Map([...files, ['src/plan/x.ts', 'const a = sun + 1;\n']]), r), { 'one sun (today)': 1 }, 'today/pick.ts is its own, plan/x.ts is a second copy');
+    assert.match(whereLines('src/core/today/pick.ts', owned)[2], /owns the rules: plain words only; one sun/);
+    const nested = { list: [{ name: 'core', path: 'src/core', owns: [{ rule: 'one sun', patterns: 'sun \\+' }] }, { name: 'today', path: 'src/core/today' }] };
+    const inside = new Map([['src/core/geo.ts', 'sun + 1'], ['src/core/today/x.ts', 'sun + 1']]);
+    assert.deepEqual(countPatterns(inside, ownsRatchets(nested, { within: ['src/**'], files: inside.keys() })), { 'one sun (core)': 1 }, 'a module nested inside the owner is not its own; one pattern as a string is read');
+  });
   it('a module that gains a use, a package that gains a user or a new wiring file loosens the map', () => {
     const wider = {
       list: map.list.map((m) => (m.name === 'plan' ? { ...m, uses: [...(m.uses ?? []), 'weather'] } : m)),
@@ -109,6 +120,21 @@ describe('proposals', () => {
     const done = readProposal(p.path, setState(text, 'declined 2026-12-10: weather stays below today'));
     assert.equal(done.state, 'declined');
     assert.equal(done.day, '2026-12-10');
+  });
+  it('lists the proposals in number order and says on /next what waits for the owner', () => {
+    const texts: Record<string, string> = {
+      'p/002-b.md': proposalText({ number: 2, title: 'b', day: '2026-12-01', map }),
+      'p/010-c.md': setState(proposalText({ number: 10, title: 'c', day: '2026-12-01', map }), 'approved 2026-12-02'),
+      'p/notes.md': 'x',
+    };
+    const fs = { existsSync: (d: string) => d === 'p', readdirSync: () => ['010-c.md', 'notes.md', '002-b.md'], readFileSync: (f: string) => texts[f] ?? '' };
+    const all = listProposals(fs, 'p');
+    assert.deepEqual(all.map((p) => p.number), [2, 10]);
+    assert.match(archLine({ map, proposals: all, today: '2026-12-09' }) ?? '', /^arch: proposal 2 waits/);
+    assert.equal(archLine({ map, proposals: all.slice(1), today: '2026-12-09' }), null, 'nothing waits, the map fits');
+    assert.match(archLine({ map: null, today: '2026-12-09', codeFiles: 40 }) ?? '', /no module map yet \(40 code files\)/);
+    assert.equal(archLine({ map: null, today: '2026-12-09', codeFiles: 5 }), null, 'a small project is not asked');
+    assert.equal(archHealth({ map, proposals: all, baseline: { modules: ['a'] } }), '4 modules, 1 imports departing in the baseline, 1 proposal waiting');
   });
   it('says the map is outgrown when it is bent again and again on one module', () => {
     const approved = (n: number, day: string) => ({ path: '', number: n, title: '', state: 'approved' as const, day, modules: ['today'], map: null });
