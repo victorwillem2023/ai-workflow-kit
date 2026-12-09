@@ -1,0 +1,122 @@
+// The module map (workflow/tools/lib/modules.mjs) and its proposals (lib/proposals.mjs): what a file may import, the map's own
+// problems, a first map from the code, and the signs that the app outgrows its map. Pure, with in-memory files.
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { draftMap, mapProblems, moduleOf, moduleViolations, whereLines } from '../../workflow/tools/lib/modules.mjs';
+import { fitLines, proposalText, readProposal, setState } from '../../workflow/tools/lib/proposals.mjs';
+import { looserRules } from '../../workflow/tools/lib/loosened.mjs';
+import { buildGraph } from '../../workflow/tools/lib/graph.mjs';
+
+const files = new Map(Object.entries({
+  'src/core/geo.ts': 'export const d = 1;\n',
+  'src/core/weather/index.ts': "export * from './sun';\n",
+  'src/core/weather/sun.ts': "import { d } from '../geo';\nexport const sun = d;\n",
+  'src/core/today/pick.ts': "import { sun } from '../weather/sun';\nimport { d } from '../geo';\nimport type { Leg } from 'engine/leg';\nexport const p = sun + d;\n",
+  'src/core/today/near.ts': "import { sun } from '../weather';\nexport const n = sun;\n",
+  'src/plan/run.ts': "import { p } from '../core/today/pick';\nimport { load } from 'engine/load';\nexport const r = p + load;\n",
+  'src/main.ts': "import { r } from './plan/run';\nimport { sun } from './core/weather/sun';\nexport { r, sun };\n",
+  'tests/a.test.ts': "import { sun } from '../src/core/weather/sun';\n",
+}));
+const graph = buildGraph(files);
+const map = {
+  list: [
+    { name: 'core', path: 'src/core', tier: 0 },
+    { name: 'weather', path: 'src/core/weather', tier: 1, door: 'src/core/weather', uses: ['core'] },
+    { name: 'today', path: 'src/core/today', tier: 2, uses: ['core', 'weather'], owns: ['the best start time'] },
+    { name: 'plan', path: 'src/plan', tier: 3, uses: ['today'] },
+  ],
+  packages: [{ name: 'engine', usedBy: [], types: ['today'] }],
+  wiring: ['src/main.ts'],
+};
+const isTest = (f: string) => f.startsWith('tests/');
+
+describe('module map', () => {
+  it('puts a file in the module whose path matches it most closely', () => {
+    assert.equal(moduleOf('src/core/weather/sun.ts', map.list)?.name, 'weather');
+    assert.equal(moduleOf('src/core/geo.ts', map.list)?.name, 'core');
+    assert.equal(moduleOf('src/other.ts', map.list), null);
+    assert.equal(moduleOf('src/core/x.ts', [...map.list, { name: 'x', path: 'src/core/x.ts' }])?.name, 'x', 'a file named on its own wins over its folder');
+  });
+  it('fails an import past a door, outside `uses`, or of a package a module may not load; wiring, tests and types-only uses pass', () => {
+    const got = moduleViolations(graph, map, { isTest }).map((v) => `${v.why} ${v.file} ${v.target}`).sort();
+    assert.deepEqual(got, ['door src/core/today/pick.ts src/core/weather/sun.ts', 'package src/plan/run.ts engine/load']);
+    assert.ok(!got.some((l) => l.includes('src/main.ts')), 'wiring may import any module');
+    assert.ok(!got.some((l) => l.includes('tests/')), 'tests are not held');
+    assert.ok(!got.some((l) => l.includes('engine/leg')), 'today may name the package\'s types');
+    assert.ok(!got.some((l) => l.includes('near.ts')), 'through the door is fine');
+  });
+  it('a package loaded only later (`import()`) is still loaded', () => {
+    const g = buildGraph(new Map([...files, ['src/plan/late.ts', "export const l = () => import('engine/late');\n"]]));
+    assert.ok(moduleViolations(g, map, { isTest }).some((v) => v.why === 'package' && v.target === 'engine/late'));
+  });
+  it('a module not in `uses` fails, with the way out in the line', () => {
+    const narrow = { ...map, list: map.list.map((m) => (m.name === 'today' ? { ...m, uses: ['weather'] } : m)) };
+    const v = moduleViolations(graph, narrow, { isTest }).find((x) => x.why === 'uses');
+    assert.equal(v?.file, 'src/core/today/pick.ts');
+    assert.equal(v?.to, 'core');
+  });
+  it('names the problems of the map itself: a loop, a higher tier, an unknown module, a name twice', () => {
+    assert.deepEqual(mapProblems(map), []);
+    const bad = mapProblems({ list: [
+      { name: 'a', path: 'src/a', tier: 0, uses: ['b'] }, { name: 'b', path: 'src/b', tier: 0, uses: ['a'] },
+      { name: 'c', path: 'src/c', tier: 0, uses: ['d', 'zz'] }, { name: 'd', path: 'src/d', tier: 1 },
+    ] });
+    assert.ok(bad.some((l) => l.includes('loop') && l.includes('a') && l.includes('b')));
+    assert.ok(bad.some((l) => l.includes('higher tier')));
+    assert.ok(bad.some((l) => l.includes('"zz"')));
+    assert.deepEqual(mapProblems({ list: [{ name: 'd', path: 'src/d' }, { name: 'd', path: 'src/e' }] }), ['two modules are named "d"']);
+  });
+  it('draws a first map from the code: each folder, what it imports today, tiers in order', () => {
+    const d = draftMap(graph, { roots: ['src'], depth: 2, isTest });
+    const by = Object.fromEntries(d.list.map((m) => [m.name, m]));
+    assert.deepEqual(by['core/today'].uses, ['core', 'core/weather']);
+    assert.ok(by['core/today'].tier > by['core/weather'].tier);
+    assert.deepEqual(d.loops, []);
+  });
+  it('keeps the root in a draft module\'s name when there are several roots', () => {
+    const g = buildGraph(new Map([['src/util/a.ts', 'export const a = 1;\n'], ['lib/util/b.ts', 'export const b = 1;\n']]));
+    assert.deepEqual(draftMap(g, { roots: ['src', 'lib'] }).list.map((m) => m.name), ['lib/util', 'src/util']);
+  });
+  it('tells an agent where a file sits and what it may use', () => {
+    const lines = whereLines('src/core/today/pick.ts', map);
+    assert.match(lines[0], /today, tier 2/);
+    assert.match(lines[1], /weather \(through src\/core\/weather\)/);
+    assert.match(lines[1], /engine \(types only\)/);
+    assert.match(lines[2], /owns the rules: the best start time/);
+    assert.match(whereLines('src/main.ts', map)[0], /wiring/);
+  });
+  it('a module that gains a use, a package that gains a user or a new wiring file loosens the map', () => {
+    const wider = {
+      list: map.list.map((m) => (m.name === 'plan' ? { ...m, uses: [...(m.uses ?? []), 'weather'] } : m)),
+      packages: [{ name: 'engine', usedBy: ['plan'], types: ['today'] }],
+      wiring: [...map.wiring, 'src/server.ts'],
+    };
+    const lines = looserRules({ modules: map }, { modules: wider }, ['modules']);
+    assert.equal(lines.length, 3);
+    assert.deepEqual(looserRules({ modules: wider }, { modules: map }, ['modules']), [], 'narrowing is never looser');
+  });
+});
+
+describe('proposals', () => {
+  it('reads back the map, the state and the modules a proposal names', () => {
+    const text = proposalText({ number: 7, title: 'weather may read today', day: '2026-12-09', map }).replace('Modules: <the modules this changes, comma separated>', 'Modules: weather, today');
+    const p = readProposal('docs/architecture/proposals/007-weather.md', text);
+    assert.equal(p.number, 7);
+    assert.equal(readProposal('docs/architecture/proposals/1004-x.md', text).number, 1004);
+    assert.equal(p.state, 'waiting');
+    assert.deepEqual(p.modules, ['weather', 'today']);
+    assert.deepEqual(p.map, map);
+    const done = readProposal(p.path, setState(text, 'declined 2026-12-10: weather stays below today'));
+    assert.equal(done.state, 'declined');
+    assert.equal(done.day, '2026-12-10');
+  });
+  it('says the map is outgrown when it is bent again and again on one module', () => {
+    const approved = (n: number, day: string) => ({ path: '', number: n, title: '', state: 'approved' as const, day, modules: ['today'], map: null });
+    const ok = fitLines({ map, proposals: [approved(1, '2026-11-01')], baseline: { modules: ['a', 'b'] }, today: '2026-12-09' });
+    assert.match(ok.at(-1) ?? '', /still fits/);
+    assert.match(ok[2], /^2 imports/);
+    const bent = fitLines({ map, proposals: [approved(1, '2026-11-01'), approved(2, '2026-11-20'), approved(3, '2026-12-01')], today: '2026-12-09' });
+    assert.match(bent.at(-1) ?? '', /re-architecture round.*today|today.*re-architecture/);
+    assert.match(fitLines({ map: null, today: '2026-12-09' })[0], /no module map yet/);
+  });
+});

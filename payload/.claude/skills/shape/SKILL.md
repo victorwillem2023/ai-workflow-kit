@@ -63,7 +63,7 @@ Nothing fits: say nothing.
   - `first version`, when it belongs in the smallest useful version: `gh issue edit <n> --repo <board.repo> --add-label "first version"`.
 - **A new product** (from `/setup`): the answers become `docs/PRODUCT.md`, and the smallest version becomes the first cards.
   Each gets its `Depends on: #n` line where it needs another first: the rules before the screen that shows them, the store and
-  sign-in before anything is saved. Then show the owner `npm run board -- --graph`: the order of work is that tree.
+  sign-in before anything is saved. Then show the owner `npm run board -- --graph`: the order of work is that tree. Before the first card, `/arch design` chooses the shape it plugs into.
 - **Shaping a card**: say what it needs first, and write it down (`npm run board -- --depends <n> <m>`).
 
 ## 5. Report

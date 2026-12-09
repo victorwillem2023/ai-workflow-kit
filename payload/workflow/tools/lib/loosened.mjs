@@ -12,7 +12,9 @@ export const CODE_KEYS = ['roots', 'skipFiles'];
 // keys that only explain a rule
 const TEXT = new Set(['$comment', 'say', 'why', 'about']);
 // a list that lets more through when it gains an entry; every other list holds what is checked, so losing one does
-const WIDER = new Set(['except', 'exclude', 'ignore', 'allow', 'skip', 'skipFiles']);
+const WIDER = new Set(['except', 'exclude', 'ignore', 'allow', 'skip', 'skipFiles', 'uses', 'usedBy', 'types', 'wiring']);
+// of those, the module map's (lib/modules.mjs): a new entry lets a module use more
+const ALLOWS = new Set(['uses', 'usedBy', 'types', 'wiring']);
 // what an entry of a list of rules is known by, so a moved or reworded entry is still matched
 const keyOf = (x, i) => (x && typeof x === 'object' ? x.name ?? x.glob ?? x.file ?? x.from ?? `#${i + 1}` : JSON.stringify(x));
 const short = (v) => { const s = typeof v === 'string' ? v : JSON.stringify(v); return s.length > 70 ? `${s.slice(0, 67)}...` : s; };
@@ -42,7 +44,7 @@ function walk(b, a, path, out) {
     const after = new Map((Array.isArray(a) ? a : []).map((x, i) => [keyOf(x, i), x]));
     const last = path.split(' > ').pop();
     // a list that skips: any new entry, plain or a rule, lets more through
-    if (WIDER.has(last ?? '')) { for (const [k, x] of after) if (!before.has(k)) out.push(`${path}: now skips ${short(x)}`); return; }
+    if (WIDER.has(last ?? '')) { for (const [k, x] of after) if (!before.has(k)) out.push(`${path}: now ${ALLOWS.has(last) ? 'allows' : 'skips'} ${short(x)}`); return; }
     if (b.every((x) => !isObj(x))) {
       // a file that moved (the same file name in another folder) is still checked; a glob or a pattern never moves
       const added = [...after].filter(([k]) => !before.has(k)).map(([, x]) => x).filter(isFile).map(tailOf);

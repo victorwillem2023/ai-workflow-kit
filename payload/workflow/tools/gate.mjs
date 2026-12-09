@@ -29,6 +29,7 @@ import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from '
 import { buildGraph, affectedTests, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
 import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests, testTimeLines } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
 import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
+import { mapProblems, moduleLine, moduleViolations } from './lib/modules.mjs';
 import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
 import { globToRegExp, matchesAny } from './lib/glob.mjs';
 import { securityAdvice, addedLines } from './lib/securityscan.mjs';
@@ -177,6 +178,9 @@ const untested = config.untested && config.testPicking !== false ? untestedFiles
 const copies = config.copies ? copiedFunctions(new Map([...files].filter(([f]) => matchesAny(f, config.copies.include ?? config.functions?.include ?? config.size.include))), config.copies.minLines ?? 6).map((g) => [...g].sort().join(' = '))
   .concat(config.copies.tests ? copiedTests(only(config.copies.tests), config.copies.minLines ?? 6).map((g) => g.join(' ~ ')) : []).sort() : null;
 const violations = findViolations(graph, [...(config.boundaries ?? []), ...doorRules(config.seams, { tests: config.tests })]); // a seam's door is a layer rule
+// the module map the owner chose (`modules`, /arch design; lib/modules.mjs): imports outside a module's `uses`, past a door, or of a package it may not load
+const moduleMap = config.modules?.list?.length ? config.modules : null;
+const moduleBreaks = moduleMap ? moduleViolations(graph, moduleMap, { isTest }) : [];
 // the contract tests (tests/contracts/): each reaches every kind of its seam, or says why it skips one (lib/contracts.mjs)
 const contracts = config.seams?.length && config.tests ? contractsOf(graph, config.seams, isTest) : null;
 // names that break the project's conventions (only when `naming` is set): one key per name, a new one fails
@@ -232,7 +236,7 @@ if (flag('--update-baseline')) {
   }
   if (upd.message) console.log(upd.message);
   // a new broken import rule or a doc naming a file that does not exist is fixed, not accepted (after the first baseline)
-  const newRules = newViolations(violations, baseline.boundaries ?? []);
+  const newRules = [...newViolations(violations, baseline.boundaries ?? []), ...('modules' in baseline ? newViolations(moduleBreaks, baseline.modules) : [])];
   const newRefs = [...newStaleRefs(staleRefs, baseline.docs ?? []), ...freshComments()];
   const newNames = naming && 'naming' in baseline ? naming.filter((n) => !baseline.naming.includes(n.key)) : [];
   if ((newRules.length || newRefs.length || newNames.length || newRuleRows.length) && !reason) {
@@ -245,6 +249,14 @@ if (flag('--update-baseline')) {
   }
   const next = { boundaries: violations.map((v) => v.key).sort(), sizeMeasure: 'work', sizes: upd.next, ...(baseline.allowed ? { allowed: Object.fromEntries(Object.entries(baseline.allowed).filter(([f]) => f in upd.next)) } : {}), docs: [...new Set([...staleRefs, ...staleComments].map(staleKey))].sort() };
   if (naming) next.naming = naming.map((n) => n.key).sort();
+  if (moduleMap) {
+    // the first count after a map is approved takes the code's departures once, and only with a reason (`--allow-growth "proposal <n>"`)
+    if (!('modules' in baseline) && 'cycles' in baseline && moduleBreaks.length && !owned) {
+      console.log(`baseline not written: ${moduleBreaks.length} imports depart from the module map, with no count of them yet. Take them once with --allow-growth "proposal <n>" (the one that set the map), after reading them: npm run gate`);
+      process.exit(1);
+    }
+    next.modules = moduleBreaks.map((v) => v.key).sort();
+  }
   if (ruleText) next.ruleRows = ruleRows.reduce((o, r) => ({ ...o, [r.key]: Math.max(o[r.key] ?? 0, r.length) }), {});
   if (funcs) {
     const fu = updateSizes(funcs, baseline.functions ?? {}, reason);
@@ -453,6 +465,14 @@ const steps = [
     const fresh = newViolations(violations, baseline.boundaries);
     if (fresh.length) return { ok: false, out: fresh.map(violationLine).join('\n') };
     return { ok: true, note: `${violations.length} known exceptions` };
+  }],
+  moduleMap && ['modules', () => {
+    const bad = mapProblems(moduleMap);
+    if (bad.length) return { ok: false, out: bad.map((l) => `module map (workflow/config/rules.json, modules): ${l}`).join('\n') };
+    if (!('modules' in baseline)) return { ok: true, note: `${moduleBreaks.length} imports depart from the map, no baseline yet: npm run gate -- --update-baseline` };
+    const fresh = newViolations(moduleBreaks, baseline.modules);
+    if (fresh.length) return { ok: false, out: fresh.map((v) => moduleLine(v, moduleMap)).join('\n') };
+    return { ok: true, note: `${moduleMap.list.length} modules, ${moduleBreaks.length} known departures` };
   }],
   ['size', () => {
     const v = ALLOW.verdict = sizeVerdict(sizes, baseline.sizes, baseline.reasons ?? {}, ALLOW);

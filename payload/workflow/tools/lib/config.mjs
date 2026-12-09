@@ -22,7 +22,7 @@ export const FILES = {
   },
   rules: {
     about: 'What the code may look like: the import rules, names, sizes, the escape-hatch ratchets and the other structure checks of the gate.',
-    keys: ['boundaries', 'naming', 'size', 'functions', 'width', 'untested', 'copies', 'ratchets', 'shapes', 'views', 'together', 'budget'],
+    keys: ['boundaries', 'modules', 'naming', 'size', 'functions', 'width', 'untested', 'copies', 'ratchets', 'shapes', 'views', 'together', 'budget'],
   },
   gate: {
     about: 'What the gate runs and how: the commands, your own checks, which changes it ignores, test picking, page weight and speed goals.',

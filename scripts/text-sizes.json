@@ -15,7 +15,8 @@
     "payload/.claude/skills/advise/SKILL.md": 5356,
     "payload/.claude/skills/anatomy/example.md": 2608,
     "payload/.claude/skills/anatomy/SKILL.md": 6932,
-    "payload/.claude/skills/arch/SKILL.md": 1305,
+    "payload/.claude/skills/arch/design.md": 4636,
+    "payload/.claude/skills/arch/SKILL.md": 1666,
     "payload/.claude/skills/build/several.md": 3697,
     "payload/.claude/skills/build/SKILL.md": 8812,
     "payload/.claude/skills/build/try-it.md": 9481,
@@ -65,7 +66,7 @@
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORDS.md": 4383,
     "payload/workflow/guides/WORKFLOW.md": 15345,
-    "payload/workflow/tools/README.md": 87144,
+    "payload/workflow/tools/README.md": 89760,
     "starter/CLAUDE.md": 16001,
     "starter/src/core/CLAUDE.md": 625
   },
@@ -78,6 +79,8 @@
     "payload/.claude/skills/advise/SKILL.md": "4.94.0: advisors get a subagent when they have reading to do, not always (Anthropic's 'Unhobbling agent harnesses': no mandatory delegation)",
     "payload/.claude/skills/anatomy/example.md": "4.14.0: the worked example, read on a project's first round only",
     "payload/.claude/skills/anatomy/SKILL.md": "4.90.1: a part another app could use may become its own package: one line pointing at the split guide",
+    "payload/.claude/skills/arch/design.md": "4.95.0: the architecture rounds (/arch design), read only in that mode",
+    "payload/.claude/skills/arch/SKILL.md": "4.95.0: /arch design: the pointer to the architecture rounds, and the description that names it",
     "payload/.claude/skills/build/SKILL.md": "4.17.1: a refused start (another session holds the files), the builder reads --beside first, and open points are sorted instead of all becoming cards",
     "payload/.claude/skills/build/try-it.md": "4.72.0: a server or screen change hands over only once the page opens on the dev server and the built app (npm run starts)",
     "payload/.claude/skills/debug/SKILL.md": "4.29.0: The owner had to ask what the skill meant and what it needed: a short sample answer ending in Needed from you",
@@ -105,7 +108,7 @@
     "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
     "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
     "payload/workflow/guides/WORKFLOW.md": "4.14.0: the /anatomy row",
-    "payload/workflow/tools/README.md": "4.91.0: a package and its release, a part into a repo of its own (the recipe), and Rust files listed on the change page",
+    "payload/workflow/tools/README.md": "4.95.0: the module map: the gate's modules step and npm run arch",
     "starter/CLAUDE.md": "4.73.0: One rule that what the owner reads runs as sentences, pointing to WORDS.md"
   }
 }

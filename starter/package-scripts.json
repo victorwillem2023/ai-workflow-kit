@@ -13,6 +13,7 @@
   "harness": "node workflow/tools/harness.mjs",
   "health": "node workflow/tools/health.mjs",
   "anatomy": "node workflow/tools/anatomy.mjs",
+  "arch": "node workflow/tools/arch.mjs",
   "measure": "node workflow/tools/measure.mjs",
   "move": "node workflow/tools/move.mjs",
   "protect": "node workflow/tools/protect.mjs",
