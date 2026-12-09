@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.95.0**: **the gate stops a rule loosened without your OK, a second home for one job, and a fourth skip of one
+  step back.** A new safety stop, `loosened`: a rule or pattern taken out, a file added to an `exclude` or `skipFiles`, a
+  limit raised, or a new exception or lower quality score in the baseline fails the gate until you accept it with `npm run
+  gate -- --ok-loosened` in your own terminal. The `reuse` step fails in every phase: new code that looks like code already
+  there names its home, or says why not (`// own home: <why>`). A part's step back may be skipped 3 times; the next card
+  there waits until you keep its shape (`anatomy --kept`) or a code health ship lands there. `/advise` starts an agent per
+  advisor only when they have reading to do. After updating: nothing to do.
 - **4.94.0**: **the kit measures whether its own text still pays, and what a card costs comes first.** `npm run
   test:quality -- --bare` runs the quality scenarios with CLAUDE.md and the skills cut to their front matter (`--without <path>`
   cuts one text), kept apart from the full kit's scores, so a new model can show which rules it no longer needs.
