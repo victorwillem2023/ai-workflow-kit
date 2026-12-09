@@ -37,12 +37,14 @@ or leaves the app.
   cost per use and a month, from the price page; and why code alone would not do.
 - "none for now" is a full answer.
 
-## 2. The advisors, in parallel and apart
+## 2. The advisors, apart
 
 At most three, chosen from the panel's roles (`docs/company/ADVISORS.md`) for what this question needs most; say which and
 why in one line. More only when the owner asks for them or names them.
 
-One subagent per advisor, all in one message, model `sonnet`, each given the brief and its role. Each one:
+Each view is written apart, so no advisor leans on another's. Advisors with reading to do (docs, price pages) each get a
+subagent, all in one message, on Sonnet, with the brief and its role; when the brief holds all they need, write the views
+yourself, one at a time. Each one:
 - before answering, looks up every platform or product fact it relies on in the official docs (a docs MCP server when the
   project has one, otherwise the docs pages) and cites the link; a fact it could not check is marked "not checked";
 - answers in 25 lines at most: what it recommends and why; the two biggest risks of each option; the cost a month now and at
