@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.99.1**: **Approving a new module no longer crashes.** `npm run arch -- --approve` makes the folder of a module that
+  has no code yet, with its `CLAUDE.md`, instead of stopping halfway. After updating: an approval that crashed is finished
+  by `npm run arch -- --approve <n>` again, in your own terminal.
 - **4.99.0**: **A card records only its own baseline exceptions.** `npm run gate -- --update-baseline --take modules,seams`
   checks and writes only the parts named, and says how many others stay unrecorded. `npm run health` lists each exception
   the baseline does not record yet (`node workflow/tools/gate.mjs --unrecorded`): in a prototype they gather unseen, as a
