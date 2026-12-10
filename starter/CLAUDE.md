@@ -159,7 +159,8 @@ style rules, the feedback rounds and the done checklist.
 - **A shape is a picture**, not a list (parts, steps, a path): a Mermaid flowchart in the doc, drawn by GitHub;
   one idea, at most 12 boxes, a few plain words a box (the gate's docs check counts them).
 - **One feature, one session, one commit; the owner says when it is done.** Commit and `--finish` only on "finish it" /
-  "commit and push"; push only when the owner says. A hook holds this (`workflow/scripts/stop-points.mjs`): a commit or push it refuses
+  "commit and push", asked for on a line of its own, never as an item in a numbered list (the hook cannot tell which "yes" was
+  about the commit); push only when the owner says. A hook holds this (`workflow/scripts/stop-points.mjs`): a commit or push it refuses
   is a reason to stop and ask, never to find another way. How strict the gate is (`workflow/levels.json`) is the owner's: propose a
   level, never change one. No tests-only or "fix after a check" commits (docs and settings left in the main folder go in first, on their own: `/ship` step 0); tests and
   typecheck pass at every commit. **Never** merge by hand in the main folder, `git push --force` or rewrite `main` (the

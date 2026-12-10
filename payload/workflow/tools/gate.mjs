@@ -10,6 +10,8 @@
 //   --fresh       run the picked tests even when they passed before with the same code (lib/testcache.mjs: skipped otherwise)
 //   node workflow/tools/gate.mjs --update-baseline   accept today's exceptions (rules and sizes) as the baseline
 //   --allow-growth "<reason>"   with --update-baseline: accept a bigger number (a pure refactor); the reason is printed
+//   --take <part,part>          with --update-baseline: record only these parts (a card's own exceptions; lib/baselineparts.mjs)
+//   --unrecorded                list what the baseline does not record yet, and write nothing (npm run health)
 //   (project steps from the config: `checks`, `together`, `copies`; a secret in the change fails too. See README.md, *What it checks*)
 //   (the gate also fails when docs/MAP.md is out of date: run npm run map; when an OpenCode command is missing or stale: npm run harness;
 //   or when a doc names a missing file or npm script)
@@ -60,6 +62,7 @@ import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels 
 import { appsOf, onPhone, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
 import { configFrom, DEFAULTS, FILES as CONFIG_FILES, isConfigFile, readConfig } from './lib/config.mjs';
 import { OK_FILE, acceptText, loosenedSince, notAccepted } from './lib/loosened.mjs';
+import { takeParts, unrecorded, withParts } from './lib/baselineparts.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
@@ -225,28 +228,36 @@ const freshComments = () => {
 // the generated lines are left out: facts the kit writes, which a project cannot shorten)
 const overBudget = config.budget ? docFiles.map((f) => [f, Object.entries(config.budget).find(([g]) => matchesAny(f, [g]))?.[1], Buffer.byteLength(bare(readFileSync(f, 'utf8').replace(/\r\n/g, '\n')))]).filter(([, max, size]) => max && size > max) : [];
 
-if (flag('--update-baseline')) {
-  let reason = null;
-  if (flag('--allow-growth')) {
+const listing = flag('--unrecorded'); // the count --update-baseline would write, compared with the baseline: nothing refused, nothing written
+if (flag('--update-baseline') || listing) {
+  let reason = listing ? 'listing' : null;
+  if (flag('--allow-growth') && !listing) {
     reason = (args[args.indexOf('--allow-growth') + 1] ?? '').trim();
     if (!reason || reason.startsWith('--')) { console.log('--allow-growth needs a reason: --allow-growth "<reason>"'); process.exit(1); }
   }
+  // --take: only these parts are checked and written, the rest of the baseline stays as it was (lib/baselineparts.mjs)
+  const taken = flag('--take') && !listing ? takeParts(args[args.indexOf('--take') + 1]) : null;
+  if (taken?.error) { console.log(taken.error); process.exit(1); }
+  if (taken && !('cycles' in baseline)) { console.log('--take: the first baseline takes every part at once: node workflow/tools/gate.mjs --update-baseline'); process.exit(1); }
+  const want = (part) => !taken || taken.parts.has(part);
+  const reasonFor = (part) => (want(part) ? reason : reason ?? 'not taken'); // a part not taken is still counted, never refused
   // the very first baseline of a project takes what is there (a framework starter's long demo function, say); after that only shrinking is free
   // (not CLAUDE.md's budget: a rules file every agent reads in every chat starts within it, or with a reason the owner gives)
   const owned = reason;
   if (!reason && !('cycles' in baseline)) reason = 'the first baseline';
   // counted as work lines from now on: the switch needs no reason, also for a file under the old line limit that joins the list
-  const upd = switchToWork(oversize(sizeFiles, limitOf(config.size), byKind(workLineCount, isCode)), baseline, new Map([...sizeFiles].map(([f, t]) => [f, lineCount(t)])), config.size.maxLines, reason);  if (!upd.ok) {
+  const upd = switchToWork(oversize(sizeFiles, limitOf(config.size), byKind(workLineCount, isCode)), baseline, new Map([...sizeFiles].map(([f, t]) => [f, lineCount(t)])), config.size.maxLines, reasonFor('sizes'));
+  if (!upd.ok) {
     console.log('baseline not written: these would grow (put the new code in its own file, or --allow-growth "<reason>" for a pure refactor):');
     for (const x of upd.raised) console.log(`  ${x.file} ${x.was ?? 'new'} -> ${x.now}`);
     process.exit(1);
   }
-  if (upd.message) console.log(upd.message);
+  if (upd.message && !listing && want('sizes')) console.log(upd.message);
   // a new broken import rule or a doc naming a file that does not exist is fixed, not accepted (after the first baseline)
-  const newRules = [...newViolations(violations, baseline.boundaries ?? []), ...('modules' in baseline ? newViolations(moduleBreaks, baseline.modules) : [])];
-  const newRefs = [...newStaleRefs(staleRefs, baseline.docs ?? []), ...freshComments()];
-  const newNames = naming && 'naming' in baseline ? naming.filter((n) => !baseline.naming.includes(n.key)) : [];
-  if ((newRules.length || newRefs.length || newNames.length || newRuleRows.length) && !reason) {
+  const newRules = [...(want('boundaries') ? newViolations(violations, baseline.boundaries ?? []) : []), ...(want('modules') && 'modules' in baseline ? newViolations(moduleBreaks, baseline.modules) : [])];
+  const newRefs = want('docs') ? [...newStaleRefs(staleRefs, baseline.docs ?? []), ...freshComments()] : [];
+  const newNames = want('naming') && naming && 'naming' in baseline ? naming.filter((n) => !baseline.naming.includes(n.key)) : [];
+  if ((newRules.length || newRefs.length || newNames.length || (want('ruleRows') && newRuleRows.length)) && !reason) {
     console.log('baseline not written: fix these instead of accepting them (or --allow-growth "<reason>"):');
     for (const v of newRules) console.log(`  ${violationLine(v)}`);
     for (const s of newRefs) console.log(`  ${s.doc}:${s.line} names ${s.ref}, which does not exist: write it, or take the name out`);
@@ -258,22 +269,22 @@ if (flag('--update-baseline')) {
   if (naming) next.naming = naming.map((n) => n.key).sort();
   if (moduleMap) {
     // the first count after a map is approved takes the code's departures once, and only with a reason (`--allow-growth "proposal <n>"`)
-    if (!('modules' in baseline) && 'cycles' in baseline && moduleBreaks.length && !owned) {
+    if (want('modules') && !('modules' in baseline) && 'cycles' in baseline && moduleBreaks.length && !owned) {
       console.log(`baseline not written: ${moduleBreaks.length} imports depart from the module map, with no count of them yet. Take them once with --allow-growth "proposal <n>" (the one that set the map), after reading them: npm run gate`);
       process.exit(1);
     }
     next.modules = moduleBreaks.map((v) => v.key).sort();
     if (ownsCounts) {
       const up = 'owns' in baseline ? risen(ownsCounts, baseline.owns) : [];
-      if (up.length && !reason) { console.log('baseline not written: a rule a module owns was written again outside it (call it from its module, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+      if (up.length && !reason && want('owns')) { console.log('baseline not written: a rule a module owns was written again outside it (call it from its module, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
       next.owns = ownsCounts;
     }
-    if (newShape.length && !reason) { console.log('baseline not written: the folders no longer follow the module map (or --allow-growth "<reason>"):\n' + newShape.map((k) => `  ${shapeLine(k, moduleMap)}`).join('\n')); process.exit(1); }
+    if (newShape.length && !reason && want('moduleShape')) { console.log('baseline not written: the folders no longer follow the module map (or --allow-growth "<reason>"):\n' + newShape.map((k) => `  ${shapeLine(k, moduleMap)}`).join('\n')); process.exit(1); }
     next.moduleShape = shape;
   }
   if (ruleText) next.ruleRows = ruleRows.reduce((o, r) => ({ ...o, [r.key]: Math.max(o[r.key] ?? 0, r.length) }), {});
   if (funcs) {
-    const fu = updateSizes(funcs, baseline.functions ?? {}, reason);
+    const fu = updateSizes(funcs, baseline.functions ?? {}, reasonFor('functions'));
     if (!fu.ok) {
       console.log('baseline not written: these functions are new or grew (split them into named steps, or --allow-growth "<reason>"):');
       for (const x of fu.raised) console.log(`  ${x.file} ${x.was ?? 'new'} -> ${x.now} lines`);
@@ -283,23 +294,23 @@ if (flag('--update-baseline')) {
   }
   if (config.ratchets?.length) {
     const up = risen(counts, baseline.ratchets);
-    if (up.length && !reason) { console.log('baseline not written: these counts rose (put the rule in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+    if (up.length && !reason && want('ratchets')) { console.log('baseline not written: these counts rose (put the rule in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
     next.ratchets = counts;
   }
   if (shapes) {
-    if (shapes.missing.length) { console.log('baseline not written: these shapes entries name no file or type the gate reads (fix them in workflow/config/rules.json): ' + shapes.missing.join(', ')); process.exit(1); }
+    if (shapes.missing.length && want('shapes') && !listing) { console.log('baseline not written: these shapes entries name no file or type the gate reads (fix them in workflow/config/rules.json): ' + shapes.missing.join(', ')); process.exit(1); }
     const up = grownShapes(shapes.counts, baseline.shapes);
-    if (up.length && !reason) { console.log('baseline not written: these shared types gained optional fields (give the kind its own type, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+    if (up.length && !reason && want('shapes')) { console.log('baseline not written: these shared types gained optional fields (give the kind its own type, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
     next.shapes = shapes.counts;
   }
   if (wide) {
     const up = 'width' in baseline ? widened(wide, baseline.width) : [];
-    if (up.length && !reason) { console.log('baseline not written: these folders got wider (group files by job in a sub-folder, or --allow-growth "<reason>"): ' + up.map((x) => `${x.folder} ${x.was ?? 'new'} -> ${x.now}`).join('; ')); process.exit(1); }
+    if (up.length && !reason && want('width')) { console.log('baseline not written: these folders got wider (group files by job in a sub-folder, or --allow-growth "<reason>"): ' + up.map((x) => `${x.folder} ${x.was ?? 'new'} -> ${x.now}`).join('; ')); process.exit(1); }
     next.width = wide;
   }
   if (seamCounts) {
     const up = risen(seamCounts, baseline.seams);
-    if (up.length && !reason) { console.log('baseline not written: these seams are asked about more outside their kinds (put what differs in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+    if (up.length && !reason && want('seams')) { console.log('baseline not written: these seams are asked about more outside their kinds (put what differs in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
     next.seams = seamCounts;
   }
   if (copies) next.copies = copies;
@@ -307,7 +318,7 @@ if (flag('--update-baseline')) {
   next.folderCycles = folderLoops.map((l) => l.folders.join(' <-> '));
   // a rules file over its budget is only taken as it is the first time; one that grew past what was recorded is refused
   const fatter = overBudget.filter(([f, , size]) => size > (baseline.budget?.[f] ?? 0));
-  if (fatter.length && !owned) {
+  if (fatter.length && !owned && want('budget')) {
     console.log('baseline not written: these rules files are over their budget and grew (every agent reads them in every chat: turn a rule into a check, move what only some work needs into a doc they point to, or --allow-growth "<reason>"):');
     for (const [f, max, size] of fatter) console.log(`  ${f} is ${size} bytes, the budget is ${max}${baseline.budget?.[f] ? `, it was ${baseline.budget[f]}` : ''}`);
     process.exit(1);
@@ -315,11 +326,11 @@ if (flag('--update-baseline')) {
   if (overBudget.length) next.budget = Object.fromEntries(overBudget.map(([f, , size]) => [f, size]));
   if (untested) next.untested = untested;
   if (depths) {
-    const d = updateSizes(depths, baseline.depths ?? {}, reason);
+    const d = updateSizes(depths, baseline.depths ?? {}, reasonFor('depths'));
     if (!d.ok) { console.log('baseline not written: these functions are nested deeper than before (return early, or move the inner part into a function of its own; or --allow-growth "<reason>"): ' + d.raised.map((x) => `${x.file} ${x.was ?? 'new'} -> ${x.now}`).join('; ')); process.exit(1); }
     next.depths = d.next;
   }
-  if (config.quality?.command) {
+  if (config.quality?.command && want('quality') && !listing) {
     // the score now becomes the number that may not drop; a lower one needs a reason, like a file that grew
     // the command comes from workflow/config/, the project's own file, never from outside input
     // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
@@ -328,8 +339,16 @@ if (flag('--update-baseline')) {
     next.quality = score ?? baseline.quality;
   }
   if (Object.keys(upd.nextReasons).length) next.reasons = upd.nextReasons;
-  writeFileSync(baselineFile, JSON.stringify(next, null, 2) + '\n');
-  console.log(`baseline written: ${next.boundaries.length} layer exceptions, ${Object.keys(next.sizes).length} big files, ${next.docs.length} stale doc references`);
+  if (listing) {
+    const open = unrecorded(baseline, next, groupKey);
+    console.log(open.length ? `unrecorded: ${open.length} exceptions the baseline does not record yet (each change passed, as it did not touch them)\n${open.map((x) => `  ${x.part}: ${x.line}`).join('\n')}` : 'unrecorded: none, the baseline records every exception today');
+    process.exit(0);
+  }
+  const written = taken ? withParts(baseline, next, taken.parts) : next;
+  writeFileSync(baselineFile, JSON.stringify(written, null, 2) + '\n');
+  const left = taken ? unrecorded(written, next, groupKey).length : 0; // what --take left out
+  console.log(taken ? `baseline written, only ${[...taken.parts].join(', ')}${left ? `; ${left} other exceptions stay unrecorded (npm run health lists them)` : ''}`
+    : `baseline written: ${written.boundaries.length} layer exceptions, ${Object.keys(written.sizes).length} big files, ${written.docs.length} stale doc references`);
   process.exit(0);
 }
 
