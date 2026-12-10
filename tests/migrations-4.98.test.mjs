@@ -21,6 +21,13 @@ describe('4.98.0 module notes', () => {
     assert.equal(existsSync(join(t, 'src/x.ts/CLAUDE.md')), false);
     assert.deepEqual(step.run({ target: t }).said, []);
   });
+  it('makes the folder of a module the map names before its code exists, with its notes (approving one crashed)', () => {
+    const t = mkdtempSync(join(tmpdir(), 'mig498-'));
+    mkdirSync(join(t, 'workflow/config'), { recursive: true });
+    writeFileSync(join(t, 'workflow/config/rules.json'), JSON.stringify({ modules: { list: [{ name: 'planner', path: 'src/planner', tier: 0 }] } }));
+    assert.match(step.run({ target: t }).said[0], /1 module folders/);
+    assert.match(readFileSync(join(t, 'src/planner/CLAUDE.md'), 'utf8'), /Module planner/);
+  });
   it('says nothing for a project with no map', () => {
     const t = mkdtempSync(join(tmpdir(), 'mig498-'));
     assert.deepEqual(step.run({ target: t }).said, []);

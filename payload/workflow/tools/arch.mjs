@@ -51,8 +51,9 @@ function unreadLines() {
   const exts = [...new Set(out.map((f) => f.slice(f.lastIndexOf('.'))))];
   return [`${out.length} code files the gate does not read (${exts.join(', ')}; ${out.slice(0, 3).join(', ')}${out.length > 3 ? ', ...' : ''}): the map cannot hold them. Add their folders to size.include (and their ending to code) in workflow/config/, on the owner's yes`];
 }
-// each module folder's CLAUDE.md: the map's part written in, the owner's rules beside it kept
-const writeNotes = (m) => staleNotes(m, read).map((x) => { writeFileSync(x.file, withModuleNote(read(x.file), x.module, m, x.folder)); return x.file; });
+// each module folder's CLAUDE.md: the map's part written in, the owner's rules beside it kept; a new module's folder is made
+// with it, so its first file has a home and the rules before it is written
+const writeNotes = (m) => staleNotes(m, read).map((x) => { mkdirSync(x.folder, { recursive: true }); writeFileSync(x.file, withModuleNote(read(x.file), x.module, m, x.folder)); return x.file; });
 const find = (n) => proposals().find((p) => p.number === Number(n)) ?? (console.log(`no proposal ${n} in ${DIR}`), process.exit(1));
 
 if (flag('--where')) {
