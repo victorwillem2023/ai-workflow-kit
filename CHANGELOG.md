@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.99.0**: **A card records only its own baseline exceptions.** `npm run gate -- --update-baseline --take modules,seams`
+  checks and writes only the parts named, and says how many others stay unrecorded. `npm run health` lists each exception
+  the baseline does not record yet (`node workflow/tools/gate.mjs --unrecorded`): in a prototype they gather unseen, as a
+  change passes on files it did not touch. The rules ask for "finish it" on a line of its own, never inside a numbered list.
+  After updating: `npm run health`, and record or fix what it lists on a card of its own.
 - **4.98.0**: **The folder tree is the module map.** A module is one folder with its front door in it, so a new file lands
   in a module by where it is made. The gate's *modules* step counts a module whose path is a list of files and a code file
   beside the modules in none (baseline `moduleShape`); a new one fails. `npm run arch` lists them, and after a map is approved
