@@ -1,7 +1,7 @@
 // How strict the kit is, written down where the owner can read it and see it change in a diff: workflow/levels.json. Three kinds
 // of rule, each treated its own way:
 //   safety stops     commit and push wait for the owner's word, the sign-off, secrets, migrations, the AI wrapper, the image, the
-//                    network, the packages, typecheck and the tests: no level. They are on, or their part is not installed.
+//                    network, the licences, the packages, typecheck and the tests: no level. They are on, or their part is not installed.
 //   quality checks   layers, untested code, sizes, docs...: each `fail` (the gate fails), `advise` (it says so and passes) or `off`
 //   process weight   from which size of card a spec, a pitch (/shape), a UI board and a fresh review are needed, the user
 //                    guide and app map are kept up in the card itself (below it they wait for one /docs catch-up pass), and
@@ -23,7 +23,7 @@ export const REACH = ['chain', 'direct'];
 export const CACHE = ['picked', 'all'];
 
 /** The safety stops: no level, ever (the gate refuses a file that gives one). */
-export const SAFETY = ['secrets', 'leaks', 'signoff', 'loosened', 'migrations', 'ai', 'image', 'network', 'packages', 'typecheck', 'tests'];
+export const SAFETY = ['secrets', 'leaks', 'signoff', 'loosened', 'migrations', 'ai', 'image', 'network', 'licences', 'packages', 'typecheck', 'tests'];
 
 /** The quality checks a level applies to (a project's own `checks` entries are quality checks too, by their names). */
 export const QUALITY = ['layers', 'size', 'functions', 'ratchets', 'seams', 'shapes', 'width', 'contracts', 'nesting', 'circles', 'untested', 'variants', 'budget', 'naming',

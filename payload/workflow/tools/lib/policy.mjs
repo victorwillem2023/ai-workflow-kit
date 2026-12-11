@@ -1,10 +1,12 @@
 // The gate's policy checks, kept apart so gate.mjs stays small: no spike code on main, an image that holds only what runs, model calls only through one wrapper,
-// outbound hosts and IP rules as code, a person's sign-off on sensitive files, migrations that never change once they ran, and docs that change with what they cover.
+// outbound hosts and IP rules as code, the licences of what the app uses, a person's sign-off on sensitive files, migrations that never change once they ran, and docs that change with what they cover.
 // Each entry is [name, () => { ok, out?, note? }] or false when it does not apply, the same shape as the gate's own steps.
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { staleDocs, parseNameStatus } from './doccovers.mjs';
 import { imageProblems } from './dockercheck.mjs';
 import { ipRuleProblems, unlistedEgress } from './network.mjs';
+import { licenceInputs, licenceVerdict } from './licences.mjs';
+import { forOthers } from './audience.mjs';
 import { SIGNERS, SIGNOFFS, deadPaths, signoffVerdict } from './signoff.mjs';
 import { MAIN } from './branch.mjs';
 import { aiProblems } from './aicheck.mjs';
@@ -15,7 +17,7 @@ import { OK_FILE, loosenedSince, notAccepted } from './loosened.mjs';
 export { dataAdvice } from './datacheck.mjs';
 
 /** The steps, from what the gate already knows: the config, git, the base commit, the code files, the docs. */
-export function policySteps({ config, git, gitOk, base, files, isTest, matchesAny, readText, docTexts, phase }) {
+export function policySteps({ config, git, gitOk, base, files, isTest, matchesAny, readText, docTexts, phase, advise = () => {} }) {
   return [
   ['loosened', () => {
     // a rule bent to fit the code, or an exception accepted into the baseline, is the owner's call (lib/loosened.mjs)
@@ -41,6 +43,14 @@ export function policySteps({ config, git, gitOk, base, files, isTest, matchesAn
     const p = [...(Array.isArray(config.security.egress) ? unlistedEgress(code, config.security.egress) : []),
       ...ipRuleProblems(config.security.ipRules).filter((x) => !/^ended on/.test(x.what)).map((x) => `${x.where} ${x.what}`)];
     return p.length ? { ok: false, out: p.join('\n') } : { ok: true, note: Array.isArray(config.security.egress) ? `${config.security.egress.length} hosts allowed out` : '' };
+  }],
+  forOthers(config) && ['licences', () => {
+    // every outside host and data file is on the licences list, and each one may be used in a product for others (lib/licences.mjs)
+    const paths = git('ls-files', '-z', '--cached', '--others', '--exclude-standard').split('\0').filter((f) => f && existsSync(f)); // -z: a name with é is not quoted
+    const v = licenceVerdict({ licences: config.licences, ...licenceInputs({ paths, read: readText, isCode: (f) => files.has(f), isTest }), matches: matchesAny, phase });
+    for (const line of v.advise) advise(`advice: licences: ${line}`);
+    const why = existsSync('workflow/guides/LICENCES.md') ? 'workflow/guides/LICENCES.md says how to check a licence and what to do when it does not' : 'workflow/tools/README.md, *licences*, says what it checks';
+    return v.fail.length ? { ok: false, out: `${v.fail.join('\n')}\nOther people use this app, so everything it is built on must allow that: ${why}. npm run licences lists it; -- --draft adds the entries to fill in.` } : { ok: true, note: v.note };
   }],
   config.sensitive?.paths?.length && ['signoff', () => {
     // a change to money, health, legal or personal-data files needs a person's sign-off for this exact version (npm run signoff)

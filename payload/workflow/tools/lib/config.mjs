@@ -29,8 +29,8 @@ export const FILES = {
     keys: ['commands', 'checks', 'quality', 'performance', 'starts', 'settings', 'testSeconds', 'failTailLines', 'testPicking', 'ignoreChanged', 'scope', 'scopeIgnore', 'kitTests', 'kitMachinery', 'coverageFile', 'baseline'],
   },
   security: {
-    about: 'What is protected and what may leave: the files that need a sign-off, the outbound allowlist, the AI wrapper, data migrations, held updates.',
-    keys: ['security', 'sensitive', 'data', 'ai', 'updates'],
+    about: 'What is protected and what may leave: the files that need a sign-off, the outbound allowlist, the licences of the data and services the app uses, the AI wrapper, data migrations, held updates.',
+    keys: ['security', 'sensitive', 'licences', 'data', 'ai', 'updates'],
   },
   board: { about: 'The GitHub board: where the cards live, its columns, card types and labels (npm run board).', keys: ['board'] },
   sessions: { about: 'Parallel work sessions: names, ports, how a finished feature reaches main, the orchestrator (workflow/scripts/session.mjs).', keys: ['session'] },

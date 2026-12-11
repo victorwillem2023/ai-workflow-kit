@@ -7,7 +7,7 @@
 //   npm run phase -- --ready [pilot|production]   what that phase still needs (default: the next one up)
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { FILE, PHASES, readLevels } from './lib/levels.mjs';
 import { PAYMENT, fitPhase, missingFor, phaseLines } from './lib/phase.mjs';
@@ -15,8 +15,12 @@ import { isProductionEnv } from './lib/production.mjs';
 import { hasWeb, surfacesOf } from './lib/surfaces.mjs';
 import { configFrom } from './lib/config.mjs';
 import { dueIn } from './lib/laterskills.mjs';
+import { forOthers } from './lib/audience.mjs';
+import { globToRegExp, matchesAny } from './lib/glob.mjs';
+import { codeTest } from './lib/lang.mjs';
+import { licenceVerdict, projectInputs } from './lib/licences.mjs';
 
-const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim(); } catch { return null; } };
+const git = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 }).trim(); } catch { return null; } };
 const root = git('rev-parse', '--show-toplevel');
 if (root) process.chdir(root);
 const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
@@ -52,9 +56,22 @@ function gather() {
     rollback: Boolean(d.rollback || envs.some(([n, e]) => isProductionEnv(n) && e?.rollback)),
     monitoring: existsSync('docs/run/MONITORING.md'), runDocs: existsSync('docs/run'),
     walkable: hasWeb(surfacesOf(config).names) && existsSync('workflow/scripts/walk.mjs'),
+    // read only when a phase's needs are listed (not for /next's line): every file the project has
+    get licences() { return licencesClear(); },
     criticalWalk: existsSync('tests/smoke') && readdirSync('tests/smoke').some((f) => f.endsWith('.json') && /"critical"\s*:\s*true/.test(read(join('tests/smoke', f)) ?? '')),
   };
   return { facts, has };
+}
+
+/** True when every outside host and data file is listed and allowed (lib/licences.mjs); a project for its owner alone needs none. */
+function licencesClear() {
+  if (!forOthers(config)) return true;
+  const paths = (git('ls-files', '-z', '--cached', '--others', '--exclude-standard') ?? '').split('\0').filter((f) => f && existsSync(f));
+  // (a big file, a data dump, is not read: the gate reads up to 2 MB too)
+  const small = (f) => (statSync(f).size < 2_000_000 ? read(f) : null);
+  const inputs = projectInputs({ config, paths, read: small, isCode: codeTest(config), isTest: (f) => globToRegExp(config.tests).test(f) });
+  // (no list yet is only advice for the gate, but a phase is not ready while anything found is unlisted)
+  return !licenceVerdict({ licences: Array.isArray(config.licences) ? config.licences : [], ...inputs, matches: matchesAny, phase: 'production' }).fail.length;
 }
 
 const { facts, has } = gather();

@@ -61,6 +61,7 @@ describe('what a phase still needs, and the production deploy', () => {
     assert.deepEqual(missingFor('production', all), []);
     assert.deepEqual(missingFor('production', { ...all, drill: false, rollback: false }).map((m) => m.id), ['backups', 'rollback']);
     assert.deepEqual(missingFor('prototype', {}), [], 'a prototype needs nothing');
+    assert.deepEqual(missingFor('pilot', { errorsSeen: true, securityDoc: true, licences: false }).map((m) => m.id), ['licences'], 'a source others may not use holds a pilot back');
   });
   it('asks a project with web pages for a critical walk from pilot on, and no other project', () => {
     const ready = { errorsSeen: true, securityDoc: true };

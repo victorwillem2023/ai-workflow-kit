@@ -11,7 +11,8 @@ The owner wants to understand and steer the project, not just receive features. 
   the project is, `workflow/tools/stage.mjs`, and `workflow/guides/WORKFLOW.md`, *The commands, by stage*), never improvised.
   The stage commands (`/setup`, `/launch`, `/market`, `/advise`, `/arch`, `/secops`) are typed by the owner: suggest one, never run it.
 - **The stack is decided**: `docs/STACK.md` says what the app is built with and why. A new library or service is the owner's
-  decision first: propose it in the plan with the reason, and add its line there in the same commit.
+  decision first: propose it in the plan with the reason, and add its line there in the same commit. Data or a service someone
+  else made: its licence too, read from its terms, in `licences` (`workflow/guides/LICENCES.md`); one that forbids this use is said first.
 - **Plan before code** for anything bigger than a small fix, and wait for the owner (`/work <n>`; the skills hold the steps).
 - **Anchor with Tests**: No behaviour change in `src/core` without a test whose name says what the app now does. Write the test first,
   in its feature's test file; it checks a fact, never a whole sentence. Code shape is a gate setting, never a test.

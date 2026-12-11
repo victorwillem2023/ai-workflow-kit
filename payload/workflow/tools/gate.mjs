@@ -633,8 +633,8 @@ const steps = [
     if (problems.length) return { ok: false, out: problems.join('\n') };
     return { ok: true, note: existsSync('.tool-versions') ? '' : 'no .tool-versions yet' };
   }],
-  // the policy checks (spikes, image, network, signoff, covers): lib/policy.mjs
-  ...policySteps({ config, git, gitOk, base, files, isTest, matchesAny, readText, docTexts, phase: levels.phase }),
+  // the policy checks (spikes, image, network, licences, signoff, covers): lib/policy.mjs
+  ...policySteps({ config, git, gitOk, base, files, isTest, matchesAny, readText, docTexts, phase: levels.phase, advise: (l) => specAdvice.push(l) }),
   config.together?.length && ['together', () => {
     const m = missingPartners(config.together, changed);
     if (m.length) return { ok: false, out: m.map((r) => `${r.name}: ${r.changed.join(', ')} changed and nothing under ${r.needs.join(', ')} did. These change together`).join('\n') };

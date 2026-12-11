@@ -99,6 +99,7 @@
     { "name": "variants use made-up data, never the server", "why": "A design try must never touch real data", "from": "src/variants/**", "forbid": ["src/server/**"] }
   ],
   "security": { "code": "src/", "server": "src/server/", "inputFolders": ["src/core/", "src/server/"], "signIn": false, "domains": [], "egress": [], "ipRules": [] },
+  "licences": [],
   "commits": { "notes": "own" },
   "session": {
     "orchestrator": "none",

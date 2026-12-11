@@ -55,7 +55,7 @@ export function phaseLines({ phase, facts, said = [] }) {
  * What a phase still needs, from what is in the project: [{ id, what }] of the missing ones (nothing missing: []).
  * @param {string} phase pilot or production (prototype needs nothing)
  * @param {{ personal?: boolean, privacyDoc?: boolean, errorsSeen?: boolean, securityDoc?: boolean, secops?: boolean,
- *   drill?: boolean, rollback?: boolean, monitoring?: boolean, runDocs?: boolean }} has
+ *   drill?: boolean, rollback?: boolean, monitoring?: boolean, runDocs?: boolean, licences?: boolean }} has
  */
 export function missingFor(phase, has) {
   return needsFor(phase, has).filter((n) => !n.done).map(({ id, what }) => ({ id, what }));
@@ -68,6 +68,7 @@ export function needsFor(phase, has) {
     ['errors', ['pilot', 'production'], !has.errorsSeen, 'errors you get to see: the logger and docs/PRODUCTION.md (the production module) or docs/run/MONITORING.md'],
     ['security', ['pilot', 'production'], !has.securityDoc, 'what is protected and what is open (docs/SECURITY.md, the security module)'],
     ['walks', ['pilot', 'production'], !has.criticalWalk, 'a walk through each path people cannot do without, marked "critical": true (tests/smoke/<name>.json): the gate then walks them on the dev server and the built app'],
+    ['licences', ['pilot', 'production'], has.licences === false, 'every outside service and data file on the licences list, each allowed in a product for others (npm run licences, workflow/guides/LICENCES.md)'],
     ['backups', ['production'], !has.drill, 'backups that were restored once: a restore drill on record (npm run drill, docs/run/RECOVERY.md)'],
     ['rollback', ['production'], !has.rollback, 'a way back: deploy.rollback (or the production environment\'s) in workflow/config/project.json'],
     ['monitoring', ['production'], !has.monitoring, 'who hears about it when it breaks, and how (docs/run/MONITORING.md)'],
@@ -75,8 +76,9 @@ export function needsFor(phase, has) {
     ['run', ['production'], !has.runDocs, 'where and how it runs (docs/run/, /launch)'],
   ];
   // the privacy page is a need only for a project that keeps personal data: without any, it is not "done", it does not apply;
-  // critical walks only for one with web pages and the walks of the ui module
-  return need.filter(([id, phases]) => phases.includes(phase) && (id !== 'privacy' || has.personal) && (id !== 'walks' || has.walkable))
+  // critical walks only for one with web pages and the walks of the ui module; the licences only when they were read
+  return need.filter(([id, phases]) => phases.includes(phase) && (id !== 'privacy' || has.personal) && (id !== 'walks' || has.walkable)
+    && (id !== 'licences' || has.licences !== undefined))
     .map(([id, , missing, what]) => ({ id, what, done: !missing }));
 }
 

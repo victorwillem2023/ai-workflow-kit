@@ -37,7 +37,8 @@ Say back in five lines:
 - where the data may live;
 - what must never be lost;
 - how long it may be down;
-- the budget a month, when the owner said one.
+- the budget a month, when the owner said one;
+- what it is built on that others may not use yet: `npm run licences` (a source not allowed or not checked; `workflow/guides/LICENCES.md`).
 
 Ask for what is missing, in one message.
 

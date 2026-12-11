@@ -140,6 +140,10 @@ Quiet on success (one line per check); after the checks one `advice:` line per c
   under `settings.include`, not tests, comments, local or schema addresses) is in `security.egress` (exact, or `*.domain`); every
   IP rule is a real address or range, has a `why` and an `until`, and no allowlist lets all of the internet in. A rule past its
   `until` is raised by the weekly security report, not the gate. `docs/run/NETWORK.md` shows both lists (generated blocks).
+- **licences** (unless `project.audience` is `me`): each outside host the code calls and each data file (heights, map data,
+  tracks, tables, fonts) has an entry in `licences` saying, from its terms, whether a product for others may use it. A gap, an
+  `unchecked` entry or one not allowed: advice in a prototype, a failure from the pilot on. `npm run licences` (`-- --draft`
+  adds the entries to fill in). Why: `workflow/guides/LICENCES.md`.
 - **reuse** (every phase): a function the change adds that looks like one already there, or a named number written again,
   fails, naming the home to use; new code that needs its own home says why in a comment above it (`// own home: <why>`)
   (`lib/likeness.mjs`). It sees code of 8 lines or more; a one-line rule written twice is still the review's to find.
