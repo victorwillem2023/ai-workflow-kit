@@ -22,8 +22,10 @@ The owner wants to understand and steer the project, not just receive features. 
 - **The backlog is the GitHub board**: one card at a time (`npm run board -- --show <n>`), never the whole list; "blocked,
   waiting for X" is `npm run board -- --block <n> "<reason>"`. The owner works towards one goal at a time
   (`npm run board -- --focus`); when they stop for now, leave one line for the next session: `npm run board -- --stopped "<line>"`.
-- **One change at a time**: no "while I was there" edits; what you notice is sorted as `/build` says. Small steps are about one
-  commit, never a reason for the smaller design.
+- **A finding that belongs to the card is fixed in it**: the same kind of problem, in the same part of the code or flow step,
+  within the card's size: same commit, its file and an `Also fixed:` line in the spec. A card only for unrelated work (sorted as
+  `/build` says); one that would make this card much bigger is asked when found, not left for the report. No other "while I was
+  there" edits; small steps are about one commit, never a reason for the smaller design.
 - **The best design, not the quickest patch**, for app code, infra and docs alike: every plan names the end state first (clean,
   easy to change, the version that scales). No special case beside a rule that could take it, no second way of doing one job:
   extend the rule's home, and split or refactor first when that is what it takes (`/spec` step 2).
@@ -35,7 +37,7 @@ The owner wants to understand and steer the project, not just receive features. 
 - **Settle what you can yourself**: an open point a test, a run or the code can answer is answered before you report (say what
   it showed). One left for the owner comes with the step ready and how sure you are ("the cause is shown: shall I apply the fix?").
 - After a change, report as *Writing style* says: what changed, what the test checks, then only what needs the owner (a decision
-  with your recommendation, work outside the card as a proposed card). Work inside the card is finished first.
+  with your recommendation, work unrelated to the card as a proposed card). Work inside the card is finished first.
 - **Fewer turns**: commands that do not depend on each other go in one call (`a; b`), and many like edits in one script: each
   call is a turn that re-reads the whole chat.
 <!-- /kit:how-we-work -->
@@ -88,7 +90,7 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
    That is about shapes, never about rules: a rule (how a total is worked out, what counts as valid) is not copied, see 11 to 14.
 9. A failing test is information. Change a test's expectation only for an intended behaviour change, naming the test and why; never just to pass.
    A test that fails with nothing changed under it is flaky: report it with its output, never run it again hoping for green.
-10. Anything else you notice goes in the report, not the commit.
+10. Anything else you notice: in the commit when it belongs to the card, else in the report.
 <!-- /kit:changing-code -->
 
 <!-- kit:rule-lives -->
@@ -96,7 +98,7 @@ Notes live in each folder's CLAUDE.md (rules only); where things are lives in `d
 11. Before a fix, name the rule that was broken, in one line, and find its row in `docs/ARCHITECTURE.md`, *Rules and where each
     lives* (`grep -n` the rule, don't read the doc whole). Fix it in the file that row names, not where the bug showed up.
 12. The plan and the report say which kinds of case share the rule (the kinds are listed above that table) and which you checked.
-13. A rule lives in one place. A second copy is a bug even when it works: say so in the report, it becomes a card. A new rule
+13. A rule lives in one place. A second copy is a bug even when it works: merged here when it belongs to the card, else a card. A new rule
     is a new row in that table, in the same commit; one every kind of a seam keeps is a test in `tests/contracts/` instead.
 14. A shared step doesn't ask what kind of thing it is handling where the kind's own file can hold what differs. A number that
     is a rule gets a name and a comment saying what it is.

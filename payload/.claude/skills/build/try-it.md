@@ -85,11 +85,11 @@ source line it names is where to look first, not proof the fault is there.
 Before the message, sort every *Later* item, every doubt and anything noticed and left out, without asking. Most are not new
 work, and a card for each makes the goal grow without end:
 
-1. **Inside the card** (the card or its spec says it, like "the day hike and the climb trip both use it"): back to the builder,
-   done before the hand-over, never listed as a doubt.
+1. **Inside the card**: the card or its spec says it ("the day hike and the climb trip both use it"), or it belongs to it
+   (CLAUDE.md, *How we work*): back to the builder, done before the hand-over, one `Also fixed:` line. Much bigger: asked when found; one still open here: first under *Needed from you*.
 2. **A decision** (a name, a wording, a trade-off): under *Needed from you*, with your recommendation.
 3. **Routine** (what `/docs catch-up`, the map or a check does by itself): no card, not mentioned.
-4. **New work**: search first (`npm run board -- --search "<2-3 main words>"`); an open card with the idea gets a comment, never a
+4. **Unrelated new work**: search first (`npm run board -- --search "<2-3 main words>"`); an open card with the idea gets a comment, never a
    twin. Otherwise one card (`.claude/skills/idea/SKILL.md` steps 2 to 4: your labels, no question, a short body,
    `Depends on: #<this card>` when it builds on it, a `Touches:` line, and its value and effort), never `--unsorted`: the owner
    trusts this sorting, so it is done, not asked. While a goal is picked (`npm run board -- --plan`), only work its finish

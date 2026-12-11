@@ -18,7 +18,7 @@ the rules the agent follows are in `CLAUDE.md`.
 - **The board is the only backlog.** Every idea, bug and wish is one card on the GitHub board.
 - **One goal at a time, few cards at once.** You pick a goal with a finish line (`/tidy focus`), and `/next` shows how far it
   is, with its plan in waves (what runs side by side). No more than `board.wip` pieces of work are in progress (the cards one session builds together count once): `/work` and `/build` stop and ask before one more starts. A
-  session on files another one is changing does not start. Only new work becomes a card: in the goal when its finish line
+  session on files another one is changing does not start. A finding that belongs to the card is fixed in it; only unrelated work becomes a card: in the goal when its finish line
   needs it, else a "maybe later" note, and you are told which ("drop #n" changes one). The last session's "where I stopped" line opens the next.
 - **You steer, the agent builds.** The agent plans and stops for your yes, builds and stops for you to try it,
   and commits only when you say it is done. (`CLAUDE.md` calls the person steering "the owner".)

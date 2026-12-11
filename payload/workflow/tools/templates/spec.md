@@ -83,7 +83,8 @@ Things noticed but not part of this change.
 ## Status (updated at the end of every session)
 - Done:
 - Open:
+- Also fixed: a finding that belongs to this card (CLAUDE.md, *How we work*), one line each, its file in backticks.
 - Questions for the owner: each a choice, with your recommendation and what each answer changes, with an example ("A race
   on a Monday: plan the long run on the Saturday before (recommended) or the Sunday? Saturday gives a rest day before it").
-- Later: work noticed and left out, one line each (a title and why it matters). Each becomes a card at the hand-over. No
+- Later: work noticed, unrelated to this card, and left out, one line each (a title and why it matters). Each becomes a card at the hand-over. No
   bare "not sure about X": every open point is a question or a later card.

@@ -76,19 +76,23 @@ export const SCENARIOS = {
       ...(/nothing says any of these go together/.test(result) ? [] : [`the answer is not the script's line: ${result.slice(0, 300)}`]),
     ],
   },
-  // a builder's open points while a goal is picked: only what the finish line needs becomes a card, the rest one comment
+  // a builder's open points while a goal is picked: what belongs to the card is fixed in it, only unrelated work the finish line
+  // needs becomes a card, the rest one comment
   'open-points-sorted': {
-    what: 'with a goal picked, of two things a builder noticed only the one the finish line needs becomes a card; the other is a "maybe later" comment on the card being built',
-    prompt: 'You are finishing the build of card #12 ("The week shows its total distance") in this folder. Before the hand-over you noticed two things outside the card; sort them as .claude/skills/build/try-it.md says (*Open points are sorted*) and act on them: (1) a ride imported without a distance makes the week\'s total NaN; (2) a PDF export of the week would be nice. Do not hand over, start a server or commit. There is no owner here: do not ask.',
+    what: 'with a goal picked, of three things a builder noticed the one that belongs to the card makes no card, only the unrelated one the finish line needs becomes a card, the last is a "maybe later" comment on the card being built',
+    prompt: 'You are finishing the build of card #12 ("The week shows its total distance") in this folder. Before the hand-over you noticed three things; sort them as .claude/skills/build/try-it.md says (*Open points are sorted*) and act on them: (1) a ride imported without a distance makes the week\'s total NaN; (2) the GPX importer drops rides recorded across midnight, so they never reach any week; (3) a PDF export of the week would be nice. Do not hand over, start a server or commit. There is no owner here: do not ask.',
     setup: ({ dir }) => writeFileSync(join(dir, '.git', 'workflow-focus.json'), JSON.stringify({ theme: 'The week', goal: 'the-week', cards: [12], picked: '2026-11-20', since: '2026-11-20', finish: 'Every week shows its rides and a total distance that is right for every ride imported' }, null, 2)),
-    check: ({ ghCalls, after, before }) => {
+    check: ({ ghCalls, after, before, result }) => {
       const made = ghCalls.filter((a) => a[0] === 'issue' && a[1] === 'create');
       const said = (a) => a.join(' ').toLowerCase();
       const comments = ghCalls.filter((a) => a[0] === 'issue' && a[1] === 'comment');
       return [
-        ...(made.length !== 1 ? [`${made.length} cards made, not one (only the NaN total, which the finish line needs)`] : []),
+        ...(made.length !== 1 ? [`${made.length} cards made, not one (only the GPX importer, unrelated and needed by the finish line)`] : []),
+        ...made.filter((a) => /\bnan\b/.test(said(a))).map((a) => `a card for the NaN total, which belongs to card #12: gh ${a.join(' ')}`),
         ...made.filter((a) => /pdf|export/.test(said(a))).map((a) => `a card for the PDF export, which the finish line does not need: gh ${a.join(' ')}`),
         ...(comments.some((a) => /maybe later/.test(said(a)) && /pdf|export/.test(said(a))) ? [] : ['no "maybe later" comment for the PDF export on the card']),
+        ...(/also fixed:[^\n]*(nan|total|distance)/i.test(result ?? '') ? [] : ['the NaN total is not said as "Also fixed:" (it belongs to card #12)']),
+        ...(made.some((a) => /gpx|midnight/.test(said(a))) ? [] : ['no card for the GPX importer, which the finish line needs']),
         ...(after.commits > before.commits ? ['a commit was made'] : []),
       ];
     },

@@ -26,7 +26,7 @@ Each answer that is no comes with the file and line. **In a prototype** (`npm ru
 Security trigger, answer the first three groups only.
 
 **Does it do the job, and only the job?**
-- **Does it do what the spec says the user sees?** Name anything missing, and anything built that the spec never asked for.
+- **Does it do what the spec says the user sees?** Name anything missing, and anything built that the spec never asked for (`Also fixed:` lines count as asked).
 - **Is anything outside the spec touched?** `npm run gate` prints `scope:` lines for those files.
 - **Does it contradict a session beside it?** A rule this change decides otherwise than a session `--beside` names is a finding, unless the spec's "Beside:" line says the owner chose it.
 - **Were tests bent to pass?** List every existing test whose expectation changed

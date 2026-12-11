@@ -83,6 +83,8 @@ tool, named `build-<topic>`.
 >   put it under Questions with its output, and never run the gate again hoping it turns green (the gate lists flaky tests
 >   by itself). An advice line saying another session changes the same file: a Question (who changes it), never settled alone.
 > - Update the spec's `## Status`.
+> - A finding that belongs to the card (CLAUDE.md, *How we work*) is fixed now, with an `Also fixed:` line in the spec's *Status*.
+>   One that would make the card much bigger: ask when found (a subagent: first under Questions), never under Later.
 > - Do NOT commit, push or run `--finish`: the owner says when it is done.
 > - A failure main has fixed since, or a fix the spec needs from main: `cd <folder> && node workflow/scripts/session.mjs --catch-up <topic>`
 >   brings main in and keeps your work (work in a file main also changed is saved as a checkpoint on the session's branch). When
@@ -93,15 +95,15 @@ tool, named `build-<topic>`.
 >
 > End with a short report in plain words, exactly these four parts and nothing before them:
 > - **Done**: what a person can now do; two or three examples with their real inputs and what each gives; the edge cases
->   with what they give.
+>   with what they give; `Also fixed:` in one line.
 > - **Tests**: one line per test, saying what it checks; an existing test you changed (rule 9): one line,
 >   `Existing tests changed: <file>: <what>`.
 > - **Questions**: only what needs the owner's decision (what the person sees, a design choice, a trade-off, a blocker outside
 >   the card), each a choice with your recommendation, how sure you are and the step ready ("shall I apply it?"); or "none".
 >   What a test or a run can settle is settled first, never asked. Unsure if it is in the card: ask.
-> - **Later**: outside the card, no decision needed (a cleanup, a copied rule, a slow test): a title and why; or "none".
+> - **Later**: unrelated to the card: a title and why; or "none".
 >
-> Work inside the card (its *Touches*, or needed for what it says) is done before this report, never listed; what is decided
+> Work inside the card (its *Touches*, what it needs, a finding that belongs to it) is done before this report, never listed as open; what is decided
 > or changes nothing is not written. Never a bare "not sure".
 
 ## 5. Hand it over
