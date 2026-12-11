@@ -70,7 +70,7 @@ describe('the record and the choices', () => {
     const d = folder({ 'workflow/record': 'version=2.9.11\nlang=go\nproject=Trail\nrepo=o/trail\nprefix=tr\nmodules=map\nlean=1\nparts=retro\n' });
     const plain = readChoices([d], kit);
     assert.equal(plain.update, true);
-    assert.deepEqual([plain.lang, plain.project, plain.repo, plain.prefix, plain.lean, plain.modules.join(), plain.parts.join()], ['go', 'Trail', 'o/trail', 'tr', true, 'map', 'retro']);
+    assert.deepEqual([plain.lang, plain.project, plain.repo, plain.prefix, plain.lean, plain.modules.join(), plain.parts.join()], ['go', 'Trail', 'o/trail', 'tr', true, 'map,ui,security,testing,dev', 'retro']);
     const renamed = readChoices([d, '--project', 'Trail Two'], kit);
     assert.deepEqual([renamed.project, renamed.lang, renamed.repo], ['Trail Two', 'go', 'o/trail']);
     assert.equal(readChoices([d, '--force'], kit).update, false, '--force replaces the machinery');
@@ -139,9 +139,13 @@ describe('profiles', () => {
     writeFileSync(join(d, 'workflow/record'), 'version=2.10.0\nrepo=o/x\nprofile=product\nwithout=market\nmodules=ui,map\n');
     assert.deepEqual([p().profile, p().parts.includes('market'), p().modules], ['product', false, ['ui', 'map']], 'the record keeps what was left out');
     assert.deepEqual([p('--with', 'market').parts.includes('market')], [true], '--with brings it back');
-    assert.deepEqual([p('--profile', 'solo').parts, p('--profile', 'solo').modules, p('--profile', 'solo').profileChanged], [[], [], true], 'solo starts from its own');
+    assert.deepEqual([p('--profile', 'solo').parts, p('--profile', 'solo').modules, p('--profile', 'solo').profileChanged], [[], ['ui', 'security', 'testing', 'dev'], true], 'solo starts from its own: the day-one modules, no later-stage part');
     writeFileSync(join(d, 'workflow/record'), 'version=2.9.11\nrepo=o/x\nlean=1\nparts=shape,retro\n');
     assert.deepEqual([p().profile, p().parts], ['solo', ['retro']], 'a lean project from before profiles is solo, its parts kept (a day-one one is no part now)');
+    writeFileSync(join(d, 'workflow/record'), 'version=4.101.0\nrepo=o/x\nprofile=solo\nmodules=\nparts=\n');
+    assert.deepEqual(p().modules, ['ui', 'security', 'testing', 'dev'], 'a solo project from before 4.102.0 gets the day-one modules once');
+    writeFileSync(join(d, 'workflow/record'), 'version=4.102.0\nrepo=o/x\nprofile=solo\nmodules=\nparts=\n');
+    assert.deepEqual(p().modules, [], 'after that, an empty list is its own choice');
     assert.match(p('--without', 'arch').error, /needed from day one/, 'what is needed from day one cannot be left out');
     assert.equal(p('--with', 'anatomy').error, undefined, 'and asking for it is fine');
     rmSync(d, { recursive: true, force: true });

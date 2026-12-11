@@ -6,10 +6,11 @@
 //       a machinery file the project never changed is replaced, one it changed is kept and listed (--take <path,path> takes the kit's
 //       for those), missing files are added, and a project's settings are kept in workflow/config/ (only what differs from the kit's defaults).
 //   --lean: only the build loop (the gate, the board, the map, sessions and the skills setup, next, idea, work, spec, build,
-//       ship, review, check, find, docs, lesson, and what is needed from day one: arch, anatomy, shape, spike, tidy), no modules
-//       unless --modules names them, and none of the later-stage parts (estimate, advise, launch, market, retro, secops,
+//       ship, review, check, find, docs, lesson, and what is needed from day one: arch, anatomy, shape, spike, tidy), the
+//       day-one modules (ui, security, testing, dev; --modules picks others), and none of the later-stage parts (estimate, advise, launch, market, retro, secops,
 //       setup-check) unless --with names them. Remembered: an update stays
-//       lean (--with <part> adds one, --full takes every part; modules stay as chosen), and a part or module left out is removed when unchanged.
+//       lean (--with <part> adds one, --full takes every part; modules stay as chosen, but a solo project from before 4.102.0
+//       gets the day-one modules once), and a part or module left out is removed when unchanged.
 //   --modules none: no modules at all.
 //   --lang ts (default) | rust | python | go: the check and test commands of starter/lang.json; a language other than ts
 //   leaves the TypeScript starter files out (tsconfig.json, the .ts examples of the modules).
@@ -82,7 +83,7 @@ function markAbsent(text) {
   let t = text;
   // a doc of a stage not reached yet: no backticks (the docs check would take it for a missing file), and the command that brings it
   for (const [doc, stage, by] of stageDocs) t = t.replaceAll(`\`${doc}\``, `${doc} (comes with the ${stage} stage: ${by})`);
-  // a doc of a module left out (a lean project has no security, ui or production module): the same, with the module that brings it.
+  // a doc of a module left out (a lean project has no production or deploy module): the same, with the module that brings it.
   // Not when the project has that doc as its own (its docs/SECURITY.md without the security module): the link is real, and the
   // update's unmarking (unmarkInstalled) would put it back after the stamp, so every update would call the file the project's own
   for (const [doc, m] of moduleDocs) if (!theirs(doc)) t = t.replaceAll(`\`${doc}\``, `${doc} (with the ${m} module, not installed)`);

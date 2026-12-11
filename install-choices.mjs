@@ -27,6 +27,9 @@ const MANIFESTS = moduleManifests(KIT);
 // the modules of a full install, and those only some apps need (added with --with <name>: an app that calls a model, --with ai)
 export const ALL = Object.values(MANIFESTS).filter((m) => m.default).map((m) => m.name);
 export const OPTIONAL = Object.values(MANIFESTS).filter((m) => !m.default).map((m) => m.name);
+// the modules a project needs from day one (screens, input guards, the fake clock, the dev scripts): solo takes them too; only
+// what a later stage needs (production, deploy) waits for product or --with. A project without screens: --without ui.
+export const DAY_ONE_MODULES = ['ui', 'security', 'testing', 'dev'].filter((m) => ALL.includes(m));
 
 /** What the chosen modules add: the helpers (TypeScript), the packages of the install line, Dependabot's ecosystems, CLAUDE.md tips. */
 export function moduleNeeds(modules, { framework = false } = {}) {
@@ -67,8 +70,8 @@ export { LIBRARY };
  */
 export const PROFILES = {
   minimal: { what: 'the gate and its checks only: no commands, no board, no sessions', lean: true, gateOnly: true },
-  solo: { what: 'the build loop: /next /idea /work /spec /build /ship and the helpers, /arch /anatomy /shape /spike /tidy, the board, sessions, the stop points', lean: true },
-  product: { what: 'solo and the later stages: estimate, advise, launch, market, retro, secops, and every module', lean: false },
+  solo: { what: 'the build loop: /next /idea /work /spec /build /ship and the helpers, /arch /anatomy /shape /spike /tidy, the modules ui, security, testing and dev, the board, sessions, the stop points', lean: true },
+  product: { what: 'solo and the later stages: estimate, advise, launch, market, retro, secops, the production and deploy modules', lean: false },
   team: { what: 'product, with pull requests and a required review, and the team roles', lean: false, team: true },
 };
 
@@ -162,7 +165,10 @@ export function readChoices(args, kit) {
   if (refused) return { error: `"${refused}" is needed from day one, so every install with commands has it: it cannot be left out.` };
   const without = [...new Set([...list(opt('--without')), ...(same ? list(recorded(mark, 'without')) : [])])].filter((w) => !list(opt('--with')).includes(w) && !DAY_ONE.includes(w));
   const withs = [...new Set([...list(opt('--with')), ...(same && lean ? list(recorded(mark, 'parts')) : [])])].filter((w) => !list(opt('--without')).includes(w) && !DAY_ONE.includes(w));
-  const picked = opt('--modules') === 'none' ? [] : opt('--modules') ? list(opt('--modules')) : same && /^modules=/m.test(mark) ? list(recorded(mark, 'modules')) : lean ? [] : ALL;
+  // a solo record from before 4.102.0 lacks the day-one modules because solo took none then, not by choice: they join its own once
+  const before = (v) => { const [a, b] = String(v ?? '0').split('.').map(Number); return a < 4 || (a === 4 && b < 102); };
+  const keptModules = [...new Set([...list(recorded(mark, 'modules')), ...(lean && !P.gateOnly && before(recorded(mark, 'version')) ? DAY_ONE_MODULES : [])])];
+  const picked = opt('--modules') === 'none' ? [] : opt('--modules') ? list(opt('--modules')) : same && /^modules=/m.test(mark) ? keptModules : P.gateOnly ? [] : lean ? DAY_ONE_MODULES : ALL;
   const modules = [...new Set([...picked, ...withs.filter((w) => !(w in PARTS))])].filter((m) => !without.includes(m));
   const unknown = [...modules, ...without].find((m) => ![...ALL, ...OPTIONAL].includes(m) && !(m in PARTS));
   if (unknown) return { error: `Unknown module or part "${unknown}". Modules: ${ALL.join(', ')}; with --with: ${OPTIONAL.join(', ')}; parts: ${Object.keys(PARTS).join(', ')}` };

@@ -352,8 +352,8 @@ Optional parts, each with machinery (kept up to date by the kit) and starter fil
 | Profile | What it is |
 |---|---|
 | `minimal` | The gate and its checks only. The safety net and nothing else. |
-| `solo` | The build loop: setup, next, idea, work, spec, build, ship, review, check, find, docs, debug, lesson; arch, anatomy, shape, spike, tidy; the board, sessions, the stop points. |
-| `product` | Solo plus the later stages and every module. |
+| `solo` | The build loop: setup, next, idea, work, spec, build, ship, review, check, find, docs, debug, lesson; arch, anatomy, shape, spike, tidy; the ui, security, testing and dev modules; the board, sessions, the stop points. |
+| `product` | Solo plus the later stages and the production and deploy modules. |
 | `team` | Product plus pull requests, a required review and team roles. |
 
 `--with <part>` and `--without <part>` adjust it. Only what a later stage needs is a part: what a project needs from day one
