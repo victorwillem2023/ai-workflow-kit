@@ -1,7 +1,7 @@
 // The licences check (lib/licences.mjs): every outside host and data file is on the list, and each may be used by a product for others.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { draftEntries, licenceInputs, licenceVerdict } from '../../workflow/tools/lib/licences.mjs';
+import { draftEntries, licenceInputs, licenceVerdict, notCommercial } from '../../workflow/tools/lib/licences.mjs';
 import { matchesAny } from '../../workflow/tools/lib/glob.mjs';
 
 const project = (files: Record<string, string>) => licenceInputs({
@@ -65,5 +65,27 @@ describe('licences', () => {
     assert.deepEqual(draftEntries({ licences: undefined, ...p, matches: matchesAny }).map((e) => [e.name, e.commercial, e.hosts ?? e.files]), [
       ['tiles.example-maps.org', 'unchecked', ['tiles.example-maps.org']], ['data/dem', 'unchecked', ['data/dem/**']]]);
     assert.deepEqual(draftEntries({ licences: [terrain], ...p, matches: matchesAny }).map((e) => e.name), ['data/dem']);
+  });
+  it('catches data files git does not hold from the code that reads them, never a property or a comment', () => {
+    const files = { ...code, 'src/maps.ts': "// squares come as <name>.rd5'\nconst url = \`/map/\${name}.rd5\`;\nthis.dem = pick(this.dem); // as <x>.hgt'\nconst h = \`\${tile}.hgt.zip\`;" };
+    const v = verdict([terrain], files);
+    assert.equal(v.fail.length, 2);
+    assert.match(v.fail[0], /src\/maps\.ts:2 reads \.rd5 files that git does not hold .*"\*\*\/\*\.rd5" to the "files"/);
+    assert.match(verdict([terrain, { name: 'Routing map', files: ['**/*.rd5'], licence: 'ODbL', terms: 'https://x.org', commercial: 'yes' }], files).fail.join(), /src\/maps\.ts:4 reads \.hgt files/);
+    const no = verdict([terrain, { name: 'Routing map', files: ['**/*.rd5'], licence: 'SRTM v4.1, no commercial use', terms: 'https://x.org', commercial: 'no' }], files);
+    assert.match(no.fail.join('\n'), /"Routing map" may not be used .*src\/maps\.ts:2 \(\.rd5\)/);
+    assert.deepEqual(draftEntries({ licences: [terrain], ...project(files), matches: matchesAny }).map((e) => e.files), [['**/*.rd5'], ['**/*.hgt']]);
+    assert.match(verdict(null, { 'src/maps.ts': "const url = \`/map/\${name}.rd5\`;\nconst up = f.endsWith('.tiff');" }).advise[0], /holds 0 data files and reads \.rd5 files git does not hold/);
+  });
+  it('reads "non-commercial" denied right before it as allowed, and plain refusals as not allowed', () => {
+    assert.equal(notCommercial('every source CC BY; none non-commercial'), null);
+    assert.equal(notCommercial('no non-commercial source'), null);
+    assert.equal(notCommercial('There is no charge for non-commercial use'), 'non-commercial');
+    assert.equal(notCommercial('Attribution required: no\nNon-commercial use only'), 'Non-commercial');
+    assert.equal(notCommercial('Public domain, no commercial use restrictions'), null);
+    assert.equal(notCommercial('Users are prohibited from any commercial resale'), 'prohibited from any commercial');
+    assert.equal(notCommercial('free for non-commercial use'), 'non-commercial');
+    assert.equal(notCommercial('Free to use, no warranty. CC BY-NC 4.0'), 'CC BY-NC');
+    assert.equal(notCommercial('No redistribution. Non-commercial use only'), 'Non-commercial');
   });
 });

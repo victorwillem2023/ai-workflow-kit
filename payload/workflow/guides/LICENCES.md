@@ -9,7 +9,7 @@ and swapping then costs most.
 ## The list
 `licences` in `workflow/config/security.json`: one entry per source. The gate fails from the pilot phase on (a prototype is
 told) when the code calls a host no entry covers, the project holds a data file none covers (heights, map data and tiles, tracks,
-tables, fonts: `lib/licences.mjs` names the kinds), an entry is still `unchecked`, or one that is not allowed is used.
+tables, fonts: `lib/licences.mjs` names the kinds; a height, routing or map file kept out of git counts when the code reads it, `"files": ["**/*.rd5"]`), an entry is still `unchecked`, or one that is not allowed is used.
 `npm run licences` lists it; `-- --draft` adds an `unchecked` entry per gap, to fill in.
 
 ```json

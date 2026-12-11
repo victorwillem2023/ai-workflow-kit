@@ -35,7 +35,7 @@ if (process.argv.includes('--draft')) {
 const list = Array.isArray(config.licences) ? config.licences : null;
 if (audienceOf(config) === 'me') console.log('This project is for you alone (project.audience "me"), so the gate does not check licences; the list still helps if that changes.');
 if (!list) console.log(`No list yet ("licences" in ${FILE}).`);
-else for (const e of list) console.log(`- ${e.name ?? '(no name)'}: ${e.commercial === 'yes' ? 'allowed' : e.commercial === 'no' ? 'NOT allowed' : 'not checked yet'}${e.licence ? `, ${e.licence}` : ''}${e.credit ? `, credit "${e.credit}"` : ''}`);
+else for (const e of list) console.log(`- ${e.name ?? '(no name)'}: ${e.data === false ? `takes no data${e.why ? ` (${e.why})` : ''}` : `${e.commercial === 'yes' ? 'allowed' : e.commercial === 'no' ? 'NOT allowed' : 'not checked yet'}${e.licence ? `, ${e.licence}` : ''}${e.credit ? `, credit "${e.credit}"` : ''}`}`);
 const v = licenceVerdict({ licences: config.licences, ...inputs, matches: matchesAny, phase: 'production' });
 const lines = [...v.fail, ...v.advise];
 console.log(lines.length ? lines.map((l) => `  ! ${l}`).join('\n')

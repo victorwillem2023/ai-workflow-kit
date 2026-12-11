@@ -12,7 +12,17 @@ import { matchesAny } from './glob.mjs';
 /** A file that holds data someone made: heights, map data and tiles, routes and tracks, tables, fonts. */
 export const DATA_FILE = /\.(hgt|tiff?|dem|asc|bil|dt[012]|rd5|pbf|osm|o5m|mbtiles|pmtiles|geojson|topojson|gpx|kml|kmz|fit|shp|gpkg|csv|tsv|parquet|ttf|otf|woff2?)$/i;
 /** Words in a licence that keep it out of a product for others. */
-export const NOT_COMMERCIAL = /\bnon[- ]?commercial\b|\bCC[- ]?BY[- ](?:SA[- ])?NC\b|\bBY-NC\b|\bnot for commercial\b|\bresearch (?:use |purposes )?only\b|\bpersonal use only\b/i;
+export const NOT_COMMERCIAL = /\bnon[- ]?commercial\b|\bCC[- ]?BY[- ](?:SA[- ])?NC\b|\bBY-NC\b|\bnot for commercial\b|\bresearch (?:use |purposes )?only\b|\bpersonal use only\b|\bprohibited from any commercial\b|\bno commercial use\b(?! restrictions?)|\bcommercial use (?:is )?(?:not (?:permitted|allowed)|prohibited|forbidden)\b/i;
+/** The words of NOT_COMMERCIAL in a text, or null; one denied right before it, in the same clause, does not count ("none non-commercial", "no non-commercial source"; never "no charge for non-commercial use"). */
+export function notCommercial(text) {
+  const s = String(text ?? '');
+  for (const m of s.matchAll(new RegExp(NOT_COMMERCIAL.source, 'gi'))) if (!/\b(?:no|none|not|never)[ \t]+$/i.test(s.slice(Math.max(0, m.index - 40), m.index))) return m[0];
+  return null;
+}
+/** Files of data others made that projects keep out of git (too big, downloaded by a script): the code naming one counts. */
+// (the name ends a string: "${square}.rd5`", '.pmtiles', "e.hgt?v=2"; never a property such as this.dem)
+// only kinds that are always someone's data: never .tif, .csv or .parquet, which an app also takes in or writes itself
+const KEPT_OUT = /\.(hgt|dem|bil|dt[012]|rd5|osm\.pbf|o5m|mbtiles|pmtiles)(?=(?:\.(?:zip|gz))?['"`?#])/gi;
 /** The answers `commercial` takes. */
 export const ANSWERS = ['yes', 'no', 'unchecked'];
 const NOTICE = /(?:^|\/)(?:licen[cs]e|notice|copying|attribution|readme)[^/]*$/i;
@@ -38,7 +48,16 @@ export function licenceInputs({ paths, read, isCode, isTest }) {
   // (a comment shows nothing: a credit only in one does not count)
   const shown = [...code.values(), ...mine.filter((f) => !isCode(f) && SHOWN.test(f) && !DATA_FILE.test(f)).map((f) => read(f) ?? '')].join('\n')
     .split('\n').filter((l) => !/^\s*(?:\/\/|\*|\/\*|#|<!--)/.test(l)).map((l) => l.replace(/\s\/\/\s.*$/, '')).join('\n');
-  return { hosts: outboundHosts(code), data, notices, shown };
+  // a kind of data file the code reads that git holds none of (kept in an ignored folder): ext -> [file:line]
+  const kinds = new Map();
+  for (const [f, text] of code) text.split('\n').forEach((l, i) => {
+    if (/^\s*(?:\/\/|\*|\/\*|#)/.test(l)) return; // a comment reads nothing
+    for (const m of l.replace(/\s\/\/\s.*$/, '').matchAll(KEPT_OUT)) {
+      const ext = m[1].toLowerCase();
+      if (!data.some((d) => d.toLowerCase().endsWith(`.${ext}`))) kinds.set(ext, [...(kinds.get(ext) ?? []), `${f}:${i + 1}`]);
+    }
+  });
+  return { hosts: outboundHosts(code), data, notices, shown, kinds };
 }
 
 /** licenceInputs for a project's settings, code counted as the gate counts it (gate.mjs listFiles): under `roots`, not in `skipFiles`. */
@@ -53,10 +72,10 @@ const said = (list, n = 3) => `${list.slice(0, n).join(', ')}${list.length > n ?
  * The verdict: { fail: [line], advise: [line], note }. `licences` is the list from the settings (not an array: none yet, which
  * is advice in every phase, so a project updated to this kit is told, never stopped); in a prototype every gap is advice.
  */
-export function licenceVerdict({ licences: sources, hosts, data, notices, shown = '', matches, phase }) {
+export function licenceVerdict({ licences: sources, hosts, data, notices, shown = '', kinds = new Map(), matches, phase }) {
   if (!Array.isArray(sources)) {
-    if (!hosts.size && !data.length) return { fail: [], advise: [], note: 'no outside host or data file' };
-    return { fail: [], advise: [`nobody has checked the licences yet: the code calls ${hosts.size} outside host${hosts.size === 1 ? '' : 's'} and the project holds ${data.length} data file${data.length === 1 ? '' : 's'}, and none of them is on a list saying who made it and whether a product for others may use it. npm run licences -- --draft writes the list to fill in`], note: '' };
+    if (!hosts.size && !data.length && !kinds.size) return { fail: [], advise: [], note: 'no outside host or data file' };
+    return { fail: [], advise: [`nobody has checked the licences yet: the code calls ${hosts.size} outside host${hosts.size === 1 ? '' : 's'} and the project holds ${data.length} data file${data.length === 1 ? '' : 's'}${kinds.size ? ` and reads ${[...kinds.keys()].map((x) => `.${x}`).join(', ')} files git does not hold` : ''}, and none of them is on a list saying who made it and whether a product for others may use it. npm run licences -- --draft writes the list to fill in`], note: '' };
   }
   const gaps = [], advise = [];
   const name = (e, i) => (e?.name ? `"${e.name}"` : `entry ${i + 1}`);
@@ -71,24 +90,26 @@ export function licenceVerdict({ licences: sources, hosts, data, notices, shown 
   for (const [h, at] of hosts) if (!uses.some((u) => u.hosts.includes(h))) gaps.push(`${at[0]} calls ${h}, which no entry in licences covers: read its terms and add it`);
   const loose = new Map();
   for (const f of data) if (!uses.some((u) => u.files.includes(f))) loose.set(folderOf(f), [...(loose.get(folderOf(f)) ?? []), f]);
-  const ncNotice = (folder) => [...notices].find(([n, t]) => (folder === folderOf(n) || folder.startsWith(`${folderOf(n)}/`)) && NOT_COMMERCIAL.test(t));
+  const ncNotice = (folder) => [...notices].find(([n, t]) => (folder === folderOf(n) || folder.startsWith(`${folderOf(n)}/`)) && notCommercial(t));
   for (const [folder, files] of loose) {
     const nc = ncNotice(folder);
-    gaps.push(`${folder || 'the top folder'} holds ${files.length} data file${files.length === 1 ? '' : 's'} (${said(files.map((f) => f.slice(folder ? folder.length + 1 : 0)))}) that no entry in licences covers${nc ? `, and ${nc[0]} says "${NOT_COMMERCIAL.exec(nc[1])[0]}"` : ''}`);
+    gaps.push(`${folder || 'the top folder'} holds ${files.length} data file${files.length === 1 ? '' : 's'} (${said(files.map((f) => f.slice(folder ? folder.length + 1 : 0)))}) that no entry in licences covers${nc ? `, and ${nc[0]} says "${notCommercial(nc[1])}"` : ''}`);
   }
+  for (const [ext, at] of kinds) if (!sources.some((e) => covers(e, ext, matches))) gaps.push(`${said(at, 2)} reads .${ext} files that git does not hold (a folder kept out of it) and no entry in licences covers: read where they come from and add "**/*.${ext}" to the "files" of their entry (a folder alone does not say what it holds)`);
   for (const [i, { e, hosts: hs, files }] of uses.entries()) {
     if (e?.data === false) continue;
-    const where = [...hs.map((h) => `${hosts.get(h)[0]} (${h})`), ...(files.length ? [said(files)] : [])];
+    const read = [...kinds].filter(([ext]) => covers(e, ext, matches)).map(([ext, at]) => `${at[0]} (.${ext})`);
+    const where = [...hs.map((h) => `${hosts.get(h)[0]} (${h})`), ...(files.length ? [said(files)] : []), ...read];
     if (e?.commercial === 'no') {
       if (where.length) gaps.push(`${name(e, i)} may not be used in a product for others (${e.licence}, ${e.terms}), and ${said(where, 2)} uses it: swap it for a source that allows it, or take it out`);
       else advise.push(`${name(e, i)} is listed as not allowed and nothing uses it any more: take its entry out`);
     }
     if (e?.commercial === 'unchecked') gaps.push(`${name(e, i)}: nobody has read its licence yet: read its terms and set commercial to yes or no`);
     if (e?.commercial === 'yes') {
-      const nc = NOT_COMMERCIAL.exec(String(e.licence ?? ''));
-      if (nc) gaps.push(`${name(e, i)} is marked as allowed, but its licence says "${nc[0]}": read its terms again`);
+      const nc = notCommercial(e.licence);
+      if (nc) gaps.push(`${name(e, i)} is marked as allowed, but its licence says "${nc}": read its terms again`);
       const notice = [...new Set(files.map(folderOf))].map(ncNotice).find(Boolean);
-      if (notice) advise.push(`${notice[0]} says "${NOT_COMMERCIAL.exec(notice[1])[0]}", and ${name(e, i)} is marked as allowed: make sure the part you ship is not under it`);
+      if (notice) advise.push(`${notice[0]} says "${notCommercial(notice[1])}", and ${name(e, i)} is marked as allowed: make sure the part you ship is not under it`);
     }
     if (e?.credit && where.length && !shown.includes(e.credit)) advise.push(`${name(e, i)} asks for the credit "${e.credit}", which the app never shows: put it where its data is shown (the map's corner, an About page)`);
   }
@@ -96,8 +117,11 @@ export function licenceVerdict({ licences: sources, hosts, data, notices, shown 
   return { fail: gaps, advise, note: `${sources.length} listed, each allowed` };
 }
 
-/** The entries to fill in for what no entry covers: one per host, one per folder of data (commercial "unchecked"). */
-export function draftEntries({ licences: sources, hosts, data, matches }) {
+/** An entry covers a kind of file git does not hold when its files name that kind ("**\/*.rd5", "data/maps/*.rd5"). */
+const covers = (e, ext, matches) => (e?.files ?? []).some((g) => g.toLowerCase().endsWith(`.${ext}`)) || matches(`any/file.${ext}`, e?.files ?? []);
+
+/** The entries to fill in for what no entry covers: one per host, one per folder of data, one per kind of data git does not hold (commercial "unchecked"). */
+export function draftEntries({ licences: sources, hosts, data, kinds = new Map(), matches }) {
   const list = Array.isArray(sources) ? sources : [];
   const out = [];
   for (const h of hosts.keys()) if (!list.some((e) => allowed(h, e?.hosts ?? [])) && !out.some((e) => e.hosts.includes(h))) out.push({ name: h, hosts: [h], licence: '', terms: '', commercial: 'unchecked' });
@@ -106,5 +130,6 @@ export function draftEntries({ licences: sources, hosts, data, matches }) {
     const glob = folderOf(f) ? `${folderOf(f)}/**` : f;
     if (!out.some((e) => e.files?.includes(glob))) out.push({ name: folderOf(f) || f, files: [glob], licence: '', terms: '', commercial: 'unchecked' });
   }
+  for (const ext of kinds.keys()) if (!list.some((e) => covers(e, ext, matches))) out.push({ name: `.${ext} files`, files: [`**/*.${ext}`], licence: '', terms: '', commercial: 'unchecked' });
   return out;
 }
