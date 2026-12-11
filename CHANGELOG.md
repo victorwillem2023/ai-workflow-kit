@@ -2,6 +2,16 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.100.0**: **The gate checks that you may use what the app is built on.** Data and services someone else made (map
+  tiles, heights, datasets, an API, fonts) go on a list, `licences` in `workflow/config/security.json`, each with its licence,
+  its terms page and whether a product for others may use it. The gate's *licences* check finds every outside host the code
+  calls and every data file the project holds, and says what no entry covers, what nobody checked yet and what is not allowed
+  (an entry marked allowed whose licence says non-commercial too): advice in a prototype, a failure from the pilot on. A
+  non-commercial notice beside the data is named with it, and is advice when an entry marked allowed covers it. A project for
+  you alone is not checked. `npm run licences` lists it, `-- --draft` adds the entries to fill in; the guide
+  `workflow/guides/LICENCES.md` says how to read a licence and what to do when it forbids your use; specs, `/launch` and the
+  phase readiness ask for it. After updating: `npm run licences -- --draft`, then have the agent read each terms page and fill
+  the list in (until there is a list, it is advice).
 - **4.99.1**: **Approving a new module no longer crashes.** `npm run arch -- --approve` makes the folder of a module that
   has no code yet, with its `CLAUDE.md`, instead of stopping halfway. After updating: an approval that crashed is finished
   by `npm run arch -- --approve <n>` again, in your own terminal.
