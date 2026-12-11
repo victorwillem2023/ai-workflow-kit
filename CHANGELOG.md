@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.102.0**: **A solo project gets the modules it needs from day one.** Solo now takes the ui, security, testing and dev
+  modules (the screens and the browser walks the gate runs, the input guards, the fake clock, the dev scripts); only production
+  and deploy wait for the product profile or `--with`. A solo project from before 4.102.0 gets the four on its next update. A
+  project with no screens leaves the ui module out with `--without ui`. After updating: `npm i` for the packages the install
+  line names, then the walks a spec names run in the gate.
 - **4.101.0**: **Every project gets what it needs from day one, whatever its profile.** /arch (the code's shape, held by the
   gate), /anatomy, /shape, /spike and /tidy with /sweep are no longer parts a solo install leaves out: only what a later stage
   needs is (estimate, advise, launch, market, retro, secops, the setup check). `--without arch` (or one of the others) is
