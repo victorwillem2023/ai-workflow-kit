@@ -6,8 +6,9 @@
 //       a machinery file the project never changed is replaced, one it changed is kept and listed (--take <path,path> takes the kit's
 //       for those), missing files are added, and a project's settings are kept in workflow/config/ (only what differs from the kit's defaults).
 //   --lean: only the build loop (the gate, the board, the map, sessions and the skills setup, next, idea, work, spec, build,
-//       ship, review, check, find, docs, lesson), no modules unless --modules names them, and none of the parts (shape, spike,
-//       tidy, estimate, advise, launch, market, retro, secops, setup-check) unless --with names them. Remembered: an update stays
+//       ship, review, check, find, docs, lesson, and what is needed from day one: arch, anatomy, shape, spike, tidy), no modules
+//       unless --modules names them, and none of the later-stage parts (estimate, advise, launch, market, retro, secops,
+//       setup-check) unless --with names them. Remembered: an update stays
 //       lean (--with <part> adds one, --full takes every part; modules stay as chosen), and a part or module left out is removed when unchanged.
 //   --modules none: no modules at all.
 //   --lang ts (default) | rust | python | go: the check and test commands of starter/lang.json; a language other than ts

@@ -116,7 +116,7 @@ The biggest gap is in planning: asked to spec a feature, the bare agent never on
 - **Agents**: Claude Code as is; OpenCode through `npm run harness`, which writes its commands and permissions from the same skills.
 - **Languages**: TypeScript gets everything. Python (through uv), Go and Rust get the gate, tests and the main checks; the
   kit's own tools are plain Node.
-- **Profiles**: `minimal` (the gate only), `solo` (the build loop), `product` (every stage, the default), `team` (pull
+- **Profiles**: `minimal` (the gate only), `solo` (the build loop, with the code's shape), `product` (every stage, the default), `team` (pull
   requests and required reviews). `--with` and `--without` pick single parts.
 - **Existing projects**: install into them. Your files are kept, the kit's rules go at the end of your `CLAUDE.md` between
   markers, and today's state becomes the baseline, so you are only held to not getting worse.

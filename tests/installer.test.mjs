@@ -67,10 +67,10 @@ describe('the record and the choices', () => {
     rmSync(d, { recursive: true, force: true });
   });
   it('a project with the record is updated by a plain run, and a flag changes only its own choice', () => {
-    const d = folder({ 'workflow/record': 'version=2.9.11\nlang=go\nproject=Trail\nrepo=o/trail\nprefix=tr\nmodules=map\nlean=1\nparts=shape\n' });
+    const d = folder({ 'workflow/record': 'version=2.9.11\nlang=go\nproject=Trail\nrepo=o/trail\nprefix=tr\nmodules=map\nlean=1\nparts=retro\n' });
     const plain = readChoices([d], kit);
     assert.equal(plain.update, true);
-    assert.deepEqual([plain.lang, plain.project, plain.repo, plain.prefix, plain.lean, plain.modules.join(), plain.parts.join()], ['go', 'Trail', 'o/trail', 'tr', true, 'map', 'shape']);
+    assert.deepEqual([plain.lang, plain.project, plain.repo, plain.prefix, plain.lean, plain.modules.join(), plain.parts.join()], ['go', 'Trail', 'o/trail', 'tr', true, 'map', 'retro']);
     const renamed = readChoices([d, '--project', 'Trail Two'], kit);
     assert.deepEqual([renamed.project, renamed.lang, renamed.repo], ['Trail Two', 'go', 'o/trail']);
     assert.equal(readChoices([d, '--force'], kit).update, false, '--force replaces the machinery');
@@ -140,8 +140,10 @@ describe('profiles', () => {
     assert.deepEqual([p().profile, p().parts.includes('market'), p().modules], ['product', false, ['ui', 'map']], 'the record keeps what was left out');
     assert.deepEqual([p('--with', 'market').parts.includes('market')], [true], '--with brings it back');
     assert.deepEqual([p('--profile', 'solo').parts, p('--profile', 'solo').modules, p('--profile', 'solo').profileChanged], [[], [], true], 'solo starts from its own');
-    writeFileSync(join(d, 'workflow/record'), 'version=2.9.11\nrepo=o/x\nlean=1\nparts=shape\n');
-    assert.deepEqual([p().profile, p().parts], ['solo', ['shape']], 'a lean project from before profiles is solo, its parts kept');
+    writeFileSync(join(d, 'workflow/record'), 'version=2.9.11\nrepo=o/x\nlean=1\nparts=shape,retro\n');
+    assert.deepEqual([p().profile, p().parts], ['solo', ['retro']], 'a lean project from before profiles is solo, its parts kept (a day-one one is no part now)');
+    assert.match(p('--without', 'arch').error, /needed from day one/, 'what is needed from day one cannot be left out');
+    assert.equal(p('--with', 'anatomy').error, undefined, 'and asking for it is fine');
     rmSync(d, { recursive: true, force: true });
   });
 });

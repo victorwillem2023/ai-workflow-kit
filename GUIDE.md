@@ -352,11 +352,12 @@ Optional parts, each with machinery (kept up to date by the kit) and starter fil
 | Profile | What it is |
 |---|---|
 | `minimal` | The gate and its checks only. The safety net and nothing else. |
-| `solo` | The build loop: setup, next, idea, work, spec, build, ship, review, check, find, docs, debug, lesson; the board, sessions, the stop points. |
-| `product` | Solo plus every stage and every module. |
+| `solo` | The build loop: setup, next, idea, work, spec, build, ship, review, check, find, docs, debug, lesson; arch, anatomy, shape, spike, tidy; the board, sessions, the stop points. |
+| `product` | Solo plus the later stages and every module. |
 | `team` | Product plus pull requests, a required review and team roles. |
 
-`--with <part>` and `--without <part>` adjust it. Fewer skills is cheaper: every agent reads every skill's description.
+`--with <part>` and `--without <part>` adjust it. Only what a later stage needs is a part: what a project needs from day one
+(the code's shape with /arch and /anatomy too) is in every profile with commands.
 
 **Updating** is the same command again. Files you never changed are replaced, files you changed are kept and named
 (`--take <path>` takes the kit's), and migrations since your version run once. `--check` says how far behind you are;

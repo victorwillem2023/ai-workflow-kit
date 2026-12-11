@@ -11,7 +11,8 @@ disable-model-invocation: true
 rounds with the owner and a board of architects: follow `.claude/skills/arch/design.md`. Everything below is the panel.
 
 This is `/advise architecture <question>`: follow `.claude/skills/advise/SKILL.md` with the architecture panel
-(`docs/company/ADVISORS.md`, `docs/run/SCALING.md`, *The architecture board*).
+(`docs/company/ADVISORS.md`, `docs/run/SCALING.md`, *The architecture board*). Where the advise part is not installed (solo),
+only `/arch design` is here: answer a question directly, and say the panel comes with `--with advise`.
 
 - **Use it for what is hard to undo**: a new service or datastore, a platform or provider, a boundary, the repository shape.
 - **A small or easily undone question** does not need it: say so, and answer it directly.

@@ -39,19 +39,23 @@ export function moduleNeeds(modules, { framework = false } = {}) {
     claudeTips: of.map((m) => m.claudeTip).filter(Boolean).join(''),
   };
 }
-// the parts of the core past the build loop (skills an agent sees in every chat, and workflows that run by themselves): all in a
-// full install; with --lean none, unless named with --with (--lean --with shape,tidy). The build loop itself (setup, next, idea,
-// work, spec, build, ship, review, check, find, docs, debug, lesson, the gate, the board, the map, sessions) is always there.
+// the parts of the core a project needs only at a later stage (skills an agent sees in every chat, and workflows that run by
+// themselves): all in a full install; with --lean none, unless named with --with (--lean --with retro). What a project needs
+// from day one is never a part, so no profile leaves it out: the build loop (setup, next, idea, work, spec, build, ship, review,
+// check, find, docs, debug, lesson, the gate, the board, the map, sessions) and DAY_ONE below.
 // A part's guides and tools travel with it (a lean project without /market has no GROWTH.md either).
 const CORE_PARTS = {
-  shape: ['.claude/skills/shape/'], spike: ['.claude/skills/spike/'], tidy: ['.claude/skills/tidy/', '.claude/skills/sweep/'],
-  estimate: ['.claude/skills/estimate/'], anatomy: ['.claude/skills/anatomy/'],
-  advise: ['.claude/skills/advise/', '.claude/skills/arch/', 'docs/run/BUY-OR-HOST.md', 'docs/run/SCALING.md', 'docs/company/STAGES.md', 'docs/company/ROADMAP.md'],
+  estimate: ['.claude/skills/estimate/'],
+  advise: ['.claude/skills/advise/', 'docs/run/BUY-OR-HOST.md', 'docs/run/SCALING.md', 'docs/company/STAGES.md', 'docs/company/ROADMAP.md'],
   launch: ['.claude/skills/launch/', 'docs/run/CICD.md', 'docs/run/LAUNCH.md', 'docs/run/MONITORING.md', 'docs/run/RELEASES.md'],
   market: ['.claude/skills/market/', 'docs/market/GROWTH.md', 'docs/market/MARKET.md', 'workflow/tools/launchcheck.mjs', 'workflow/tools/lib/launchcheck.mjs', 'workflow/tools/lib/launchcheck.d.mts', 'workflow/tests/launchcheck.test.ts'],
   retro: ['.claude/skills/retro/'],
   secops: ['.claude/skills/secops/', '.github/workflows/secops.yml'], 'setup-check': ['.github/workflows/setup.yml'],
 };
+// needed from day one, so in every install with commands (parts before 4.101.0): the shape of the code (/arch design, /anatomy),
+// whether an idea is worth it (/shape, /spike), a board that stays clear (/tidy, /sweep). A record's or a --with's is taken as
+// there; a --without of one is refused.
+export const DAY_ONE = ['arch', 'anatomy', 'shape', 'spike', 'tidy'];
 // the library's guides are parts too (so leaving one out, marking the text that names it and bringing it in work as for any
 // part), but no profile takes them: a project takes one when it needs it (npm run library -- --add <name>; lib/library.mjs)
 export const PARTS = { ...CORE_PARTS, ...Object.fromEntries(Object.entries(LIBRARY).map(([n, g]) => [n, g.files])) };
@@ -63,8 +67,8 @@ export { LIBRARY };
  */
 export const PROFILES = {
   minimal: { what: 'the gate and its checks only: no commands, no board, no sessions', lean: true, gateOnly: true },
-  solo: { what: 'the build loop: /next /idea /work /spec /build /ship and the helpers, the board, sessions, the stop points', lean: true },
-  product: { what: 'solo and the stages: shape, spike, tidy, anatomy, estimate, advise, launch, market, retro, secops, and every module', lean: false },
+  solo: { what: 'the build loop: /next /idea /work /spec /build /ship and the helpers, /arch /anatomy /shape /spike /tidy, the board, sessions, the stop points', lean: true },
+  product: { what: 'solo and the later stages: estimate, advise, launch, market, retro, secops, and every module', lean: false },
   team: { what: 'product, with pull requests and a required review, and the team roles', lean: false, team: true },
 };
 
@@ -154,8 +158,10 @@ export function readChoices(args, kit) {
   const lean = P.lean;
   // what the project added or left out before counts while it stays on the same profile; a new profile starts from its own
   const same = was === profile;
-  const without = [...new Set([...list(opt('--without')), ...(same ? list(recorded(mark, 'without')) : [])])].filter((w) => !list(opt('--with')).includes(w));
-  const withs = [...new Set([...list(opt('--with')), ...(same && lean ? list(recorded(mark, 'parts')) : [])])].filter((w) => !list(opt('--without')).includes(w));
+  const refused = list(opt('--without')).find((w) => DAY_ONE.includes(w));
+  if (refused) return { error: `"${refused}" is needed from day one, so every install with commands has it: it cannot be left out.` };
+  const without = [...new Set([...list(opt('--without')), ...(same ? list(recorded(mark, 'without')) : [])])].filter((w) => !list(opt('--with')).includes(w) && !DAY_ONE.includes(w));
+  const withs = [...new Set([...list(opt('--with')), ...(same && lean ? list(recorded(mark, 'parts')) : [])])].filter((w) => !list(opt('--without')).includes(w) && !DAY_ONE.includes(w));
   const picked = opt('--modules') === 'none' ? [] : opt('--modules') ? list(opt('--modules')) : same && /^modules=/m.test(mark) ? list(recorded(mark, 'modules')) : lean ? [] : ALL;
   const modules = [...new Set([...picked, ...withs.filter((w) => !(w in PARTS))])].filter((m) => !without.includes(m));
   const unknown = [...modules, ...without].find((m) => ![...ALL, ...OPTIONAL].includes(m) && !(m in PARTS));
