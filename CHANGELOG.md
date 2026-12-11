@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.101.0**: **Every project gets what it needs from day one, whatever its profile.** /arch (the code's shape, held by the
+  gate), /anatomy, /shape, /spike and /tidy with /sweep are no longer parts a solo install leaves out: only what a later stage
+  needs is (estimate, advise, launch, market, retro, secops, the setup check). `--without arch` (or one of the others) is
+  refused. In a solo project /arch is `/arch design` only; its question panel comes with `--with advise`. After updating: a
+  solo project has the five skills; one with code and no module map yet, type `/arch design`.
 - **4.100.0**: **The gate checks that you may use what the app is built on.** Data and services someone else made (map
   tiles, heights, datasets, an API, fonts) go on a list, `licences` in `workflow/config/security.json`, each with its licence,
   its terms page and whether a product for others may use it. The gate's *licences* check finds every outside host the code

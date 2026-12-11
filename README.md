@@ -6,7 +6,7 @@ A kit for building real apps with Claude Code (or OpenCode) that keeps the agent
 approve, tests first, a gate of about 50 deterministic checks, one commit only when you say "done", and an architecture the
 agent cannot quietly bend.
 
-> Latest release: **`v4.100.0`**. What changed and why, version by version: [`CHANGELOG.md`](CHANGELOG.md).
+> Latest release: **`v4.101.0`**. What changed and why, version by version: [`CHANGELOG.md`](CHANGELOG.md).
 > The full tour of every part: **[`GUIDE.md`](GUIDE.md)**.
 
 ---
