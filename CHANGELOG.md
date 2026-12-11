@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.102.1**: **The licences check finds data kept out of git, and reads licences more carefully.** The code reading height,
+  routing or map files that git does not hold (`${square}.rd5`, `.hgt`, `.pmtiles`, `.mbtiles`, an `.osm.pbf`) now counts: an entry
+  names them with `"files": ["**/*.rd5"]`, and `--draft` adds one. Trailsmith's BRouter map files, whose heights may not be
+  used for paid use, were missed because they sit in an ignored folder. "None non-commercial" no longer reads as non-commercial;
+  "prohibited from any commercial" and "commercial use not permitted" now do. `npm run licences` shows an entry the app takes no
+  data from as such, not as "not checked yet". After updating: `npm run licences` names any such files; add them to their entry.
 - **4.102.0**: **A solo project gets the modules it needs from day one.** Solo now takes the ui, security, testing and dev
   modules (the screens and the browser walks the gate runs, the input guards, the fake clock, the dev scripts); only production
   and deploy wait for the product profile or `--with`. A solo project from before 4.102.0 gets the four on its next update. A
