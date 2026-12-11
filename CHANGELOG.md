@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.103.0**: **A finding that belongs to the card is fixed in the card.** A problem the builder finds that is the same
+  kind, in the same part of the code or step of the flow, and fits the card's size goes in the same commit, with one
+  `Also fixed:` line in the spec (its file in backticks, so the scope guard counts it) and in the report. Only unrelated work
+  becomes a card; a related finding that would make the card much bigger is asked when it is found. After updating: nothing
+  to do.
 - **4.102.1**: **The licences check finds data kept out of git, and reads licences more carefully.** The code reading height,
   routing or map files that git does not hold (`${square}.rd5`, `.hgt`, `.pmtiles`, `.mbtiles`, an `.osm.pbf`) now counts: an entry
   names them with `"files": ["**/*.rd5"]`, and `--draft` adds one. Trailsmith's BRouter map files, whose heights may not be
