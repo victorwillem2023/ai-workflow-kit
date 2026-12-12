@@ -387,12 +387,33 @@ function checkEdit(cwd, target) {
 const agyReply = (obj) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exit(0); };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  const mode = process.argv[2];
+  let mode = process.argv[2];
   const agy = mode === '--agy-prompt' || mode === '--agy-tool' || mode === '--agy-edit';
   let input = {};
   try { input = mode === '--status' ? {} : JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { /* no input: nothing to hold */ }
   // the folder the agent says the command runs in, else the hook's own (Antigravity runs hooks from .agents/, so step up when cwd is omitted)
   const cwd = input.cwd && existsSync(input.cwd) ? input.cwd : agy && basename(process.cwd()) === '.agents' ? resolve(process.cwd(), '..') : process.cwd();
+  if (mode === '--codex') {
+    const refuse = (why) => { process.stderr.write(why + '\n'); process.exit(2); };
+    if (!input.session_id) refuse('Missing Codex session id.');
+    if (input.hook_event_name === 'UserPromptSubmit') {
+      mode = '--prompt';
+      // Skill arguments are topics, never approval. Store only the session note.
+      if (/^\s*\$/.test(input.prompt)) input.prompt = '/skill';
+    } else if (input.tool_name === 'apply_patch') {
+      const paths = [...String(input.tool_input?.command).matchAll(/^[ \t]*\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)];
+      if (!paths.length) refuse('Unable to verify Codex patch paths.');
+      for (const [, path] of paths) {
+        const why = checkEdit(cwd, path.trim());
+        if (why) refuse(why);
+      }
+      process.exit(0);
+    } else if (input.tool_name === 'Bash' && typeof input.tool_input?.command === 'string') {
+      mode = '--tool';
+      // Codex rollouts differ from Claude transcripts. Use the UserPromptSubmit note for this session.
+      delete input.transcript_path;
+    } else refuse('Unsupported Codex hook input.');
+  }
   if (mode === '--edit' || mode === '--agy-edit') {
     const args = agy ? (input.toolCall?.args ?? {}) : (input.tool_input ?? {});
     const target = agy ? (args.Path ?? args.TargetFile ?? args.file_path ?? args.path) : (args.file_path ?? args.notebook_path);

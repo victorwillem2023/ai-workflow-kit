@@ -127,6 +127,7 @@
     },
     "gemini": true,
     "private": [".env", "data/"],
+    "codex": false,
     "agentsMd": false
   },
   "baseline": "workflow/tools/baseline.json",

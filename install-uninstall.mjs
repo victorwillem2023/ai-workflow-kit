@@ -8,6 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { codexHooks, managedFiles } from './payload/workflow/tools/lib/codex.mjs';
 import { rewriteJson } from './install-config.mjs';
 
 const TEXT = /(\.(md|mjs|js|ts|json|mts|txt|html|css|toml|cmd|ya?ml|tpl)|Dockerfile)$/;
@@ -33,6 +34,19 @@ export function uninstall({ target, kit }) {
     if (hash(readFileSync(p, TEXT.test(f) ? 'utf8' : 'latin1')) === h) { remove(target, p); removed.push(f); } else changed.push(f);
   }
   // 2. the generated harness files: OpenCode's commands and stop-point plugin, and only the kit's entries in Antigravity's manifests
+  for (const file of managedFiles(target)) {
+    remove(target, join(target, file));
+    removed.push(file);
+  }
+  const hooksPath = join(target, '.codex/hooks.json');
+  const hooksConfig = readJson(hooksPath);
+  if (hooksConfig?.hooks && typeof hooksConfig.hooks === 'object' && !Array.isArray(hooksConfig.hooks) && ['PreToolUse', 'UserPromptSubmit'].every(k => Array.isArray(hooksConfig.hooks[k] ?? []))) {
+    const before = JSON.stringify(hooksConfig);
+    if (JSON.stringify(codexHooks(hooksConfig, true)) !== before) {
+      if (!Object.keys(hooksConfig).length) { remove(target, hooksPath); removed.push('.codex/hooks.json'); }
+      else { writeFileSync(hooksPath, JSON.stringify(hooksConfig, null, 2) + '\n'); cleaned.push('.codex/hooks.json'); }
+    }
+  }
   const kitSkills = new Set([join(kit, 'payload', '.claude', 'skills'), ...readdirSync(join(kit, 'modules')).map((m) => join(kit, 'modules', m, 'payload', '.claude', 'skills'))]
     .filter((d) => existsSync(d)).flatMap((d) => readdirSync(d)));
   const oc = join(target, '.opencode', 'commands');
@@ -99,7 +113,7 @@ export function uninstall({ target, kit }) {
   remove(target, markFile);
   removed.push('workflow/record');
   spawnSync('git', ['-C', target, 'config', '--unset', 'workflow.kit'], { stdio: 'ignore' });
-  const left = ['workflow/config', 'workflow/config.json', 'docs', 'workflow/specs', 'opencode.jsonc', 'GEMINI.md', 'renovate.json', '.github/dependabot.yml'].filter((f) => existsSync(join(target, f)));
+  const left = ['workflow/config', 'workflow/config.json', 'docs', 'workflow/specs', 'opencode.jsonc', 'GEMINI.md', 'AGENTS.md', 'renovate.json', '.github/dependabot.yml'].filter((f) => existsSync(join(target, f)));
   return [
     `The kit is out of ${target}: ${removed.length} of its files removed, as it wrote them.`,
     ...cleaned.map((l) => `  ${l}`),

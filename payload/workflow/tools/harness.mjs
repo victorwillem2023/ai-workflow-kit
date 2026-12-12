@@ -2,16 +2,17 @@
 // Writes what other coding agents need to run the skills in .claude/skills (see lib/harness.mjs).
 //   node workflow/tools/harness.mjs           writes .opencode/commands/<skill>.md, .opencode/plugins/stop-points.js,
 //                                             .agents/skills.json and .agents/hooks.json (replaced each time: they are generated),
-//                                             and opencode.jsonc, GEMINI.md (and AGENTS.md when harness.agentsMd is true) only when
+//                                             and opencode.jsonc, GEMINI.md (and AGENTS.md when agentsMd or codex is enabled) only when
 //                                             missing (yours to edit). AGENTS.md is opt-in: OpenCode reads it instead of CLAUDE.md.
 //   node workflow/tools/harness.mjs --check   says which generated files are missing or out of date, writes nothing (exit 1 when any)
 // Settings: the "harness" block of workflow/config/project.json: { "opencode": { model, cheapModel, smallModel, exploreModel } | false,
 // "gemini": true | false, "private": [".env", "data/"], "agentsMd": false }. No "harness" block: OpenCode and Gemini on with defaults.
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { addMissingRules, agentsMd, commandFile, geminiMd, mergeAgyHooks, mergeAgySkills, OPENCODE_PLUGIN, opencodeConfig } from './lib/harness.mjs';
+import { codexFiles, codexHooks, managedFiles } from './lib/codex.mjs';
 import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -40,7 +41,9 @@ const syncMerge = (file, mergeFn) => {
 // `null` in workflow/config/project.json deletes the key via withDefaults; legacy workflow/config.json with no harness block keeps OpenCode on
 const ocOn = (hasConfigDir ? config.harness != null && h.opencode !== undefined : true) && h.opencode !== false;
 const agyOn = h.gemini === true;
-if (!ocOn && !agyOn && h.agentsMd !== true) { console.log('harness: OpenCode and Gemini are off in workflow/config/project.json'); process.exit(0); }
+const codexOn = h.codex === true;
+const wantAgents = codexOn || h.agentsMd === true;
+if (!ocOn && !agyOn && !wantAgents) { console.log('harness: all agents are off in workflow/config/project.json'); process.exit(0); }
 const skillsDir = join('.claude', 'skills');
 const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((n) => existsSync(join(skillsDir, n, 'SKILL.md'))).sort() : [];
 // the stop points for OpenCode and Antigravity, and OpenCode's commands (only with skills: the minimal profile has no flow)
@@ -52,9 +55,37 @@ if (agyOn && skills.length) {
   syncMerge(join('.agents', 'skills.json'), mergeAgySkills);
   syncMerge(join('.agents', 'hooks.json'), mergeAgyHooks);
 }
-const parts = [ocOn && `${skills.length} OpenCode commands`, agyOn && skills.length && 'Antigravity skills + hooks'].filter(Boolean).join(', ') || 'nothing to generate';
+const codexReady = codexOn && skills.length > 0 && existsSync('workflow/scripts/stop-points.mjs');
+if (codexOn && !codexReady) console.warn('harness: Codex skills and hooks require an installed workflow with stop points. Skipping them.');
+if (codexReady) {
+  const files = codexFiles(skills, read);
+  const owned = new Set(managedFiles('.'));
+  const hooks = '.codex/hooks.json';
+  try {
+    const config = JSON.parse(read(hooks) ?? '{}');
+    if (!config || typeof config !== 'object' || Array.isArray(config)) throw Error('expected a JSON object');
+    const before = JSON.stringify(config);
+    if (JSON.stringify(codexHooks(config)) !== before) sync(hooks, JSON.stringify(config, null, 2) + '\n');
+  } catch (error) {
+    console.error('harness: could not configure ' + hooks + '. Check its JSON and hook groups. ' + error.message);
+    process.exitCode = 1;
+  }
+  for (const [file, content] of files) {
+    if (existsSync(file) && !owned.has(file)) {
+      console.error('harness: kept conflicting project file ' + file);
+      process.exitCode = 1;
+    } else sync(file, content);
+  }
+  for (const file of owned) if (!files.has(file)) {
+    stale.push(file);
+    if (!check) unlinkSync(file);
+  }
+  if (check && existsSync('CLAUDE.md') && !existsSync('AGENTS.md')) stale.push('AGENTS.md');
+}
+const parts = [codexReady && 'ChatGPT (Codex) skills + agents + hooks', ocOn && `${skills.length} OpenCode commands`, agyOn && skills.length && 'Antigravity skills + hooks'].filter(Boolean).join(', ') || 'nothing to generate';
 if (check) {
   if (stale.length) { console.log(`harness: out of date (npm run harness rewrites them): ${stale.join(', ')}`); process.exit(1); }
+  if (process.exitCode) process.exit(process.exitCode);
   console.log(`harness: ${parts}, all current`);
   process.exit(0);
 }
@@ -75,6 +106,6 @@ if (ocOn) {
   }
 }
 if (agyOn && existsSync('CLAUDE.md') && !existsSync('GEMINI.md')) { writeFileSync('GEMINI.md', geminiMd(config.name ?? 'This project')); made.push('GEMINI.md'); }
-if (h.agentsMd === true && existsSync('CLAUDE.md') && !existsSync('AGENTS.md')) { writeFileSync('AGENTS.md', agentsMd(config.name ?? 'This project')); made.push('AGENTS.md'); }
+if (wantAgents && existsSync('CLAUDE.md') && !existsSync('AGENTS.md')) { writeFileSync('AGENTS.md', agentsMd(config.name ?? 'This project')); made.push('AGENTS.md'); }
 const wrote = stale.length - manual.length;
 console.log(`harness: ${wrote ? `wrote ${wrote} files (${parts})` : `${parts}, all current`}${made.length ? `; ${made.map((m) => (m.includes(' ') ? m : `made ${m}`)).join('; ')}` : ''}`);

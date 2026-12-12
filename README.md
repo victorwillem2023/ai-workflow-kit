@@ -113,6 +113,7 @@ The biggest gap is in planning: asked to spec a feature, the bare agent never on
 
 ## Fits your setup
 
+- **ChatGPT (Codex)** in a local checkout. Set `"codex": true` inside `harness` in `workflow/config/project.json`, run `npm run harness` and start a fresh session. Review and trust the project hooks in `/hooks` before relying on them. Try `$next`, `$spec <topic>` or `$ai-workflow` for the installed list. See [Codex setup](payload/workflow/guides/CODEX.md).
 - **Agents**: Claude Code as is; OpenCode and Antigravity (Gemini) through `npm run harness`, which writes their commands, skills bridge, permissions and stop-point hooks from the same skills.
 - **Languages**: TypeScript gets everything. Python (through uv), Go and Rust get the gate, tests and the main checks; the
   kit's own tools are plain Node.
