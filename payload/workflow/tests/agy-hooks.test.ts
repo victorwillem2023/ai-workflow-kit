@@ -1,6 +1,6 @@
 // The Antigravity hooks npm run harness writes (.agents/hooks.json, AGY_HOOKS): runs the exact hook commands from .agents/
 // (matching Antigravity's cwd contract) with Antigravity's camelCase stdin payloads against the real stop-points.mjs in a
-// throwaway repository, verifying exit code 0 and strict JSON stdout ({} or { decision: "deny", reason }).
+// throwaway repository, verifying exit code 0 and strict JSON stdout (a tool call always gets a decision: "allow", or "deny" with a reason).
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -78,12 +78,23 @@ describe('Antigravity stop-point hooks (.agents/hooks.json)', () => {
     assert.equal(runCmd('git commit -m x', 'c1').decision, 'deny');
 
     assert.deepEqual(prompt('looks good, done', 'c1', 0), {});
-    assert.deepEqual(runCmd('git commit -m x', 'c1'), {});
+    assert.deepEqual(runCmd('git commit -m x', 'c1'), { decision: 'allow' });
     assert.equal(runCmd('git commit -m x', 'c2').decision, 'deny', "one chat's done is not another's");
 
     assert.equal(runCmd('git push', 'c1').decision, 'deny');
     assert.deepEqual(prompt('push it', 'c1', 0), {});
-    assert.deepEqual(runCmd('git push', 'c1'), {});
+    assert.deepEqual(runCmd('git push', 'c1'), { decision: 'allow' });
+  });
+
+  it('answers allow outside a git repository, where there is nothing to hold', () => {
+    const outside = mkdtempSync(join(tmpdir(), 'agy-hooks-none-'));
+    after(() => rmSync(outside, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
+    const script = join(dir, 'workflow', 'scripts', 'stop-points.mjs');
+    for (const [mode, want] of [['--agy-tool', { decision: 'allow' }], ['--agy-edit', { decision: 'allow' }], ['--agy-prompt', {}]] as const) {
+      const r = spawnSync(process.execPath, [script, mode], { cwd: outside, input: JSON.stringify({ conversationId: 'c9', cwd: outside }), encoding: 'utf8' });
+      assert.equal(r.status, 0, r.stderr);
+      assert.deepEqual(JSON.parse(r.stdout), want, mode);
+    }
   });
 
   it('reads Antigravity transcript.jsonl when transcriptPath is given and ignores model output', () => {
@@ -93,7 +104,7 @@ describe('Antigravity stop-point hooks (.agents/hooks.json)', () => {
     assert.equal(runCmd('git commit -m x', 'c3', tpath).decision, 'deny');
 
     writeFileSync(tpath, `${JSON.stringify({ step_index: 0, source: 'USER_EXPLICIT', type: 'USER_INPUT', created_at: now, content: '<USER_REQUEST>\ndone, looks good\n</USER_REQUEST>' })}\n`);
-    assert.deepEqual(runCmd('git commit -m x', 'c3', tpath), {});
+    assert.deepEqual(runCmd('git commit -m x', 'c3', tpath), { decision: 'allow' });
   });
 
   it('refuses force push, --no-verify, signoff and writing owner files even after done + push', () => {
@@ -102,7 +113,7 @@ describe('Antigravity stop-point hooks (.agents/hooks.json)', () => {
       const res = runCmd(cmd, 'c4');
       assert.equal(res.decision, 'deny', cmd);
     }
-    assert.deepEqual(runCmd('npm test', 'c4'), {});
+    assert.deepEqual(runCmd('npm test', 'c4'), { decision: 'allow' });
   });
 
   it('refuses code edits in the main folder and owner-only file edits, while allowing docs and other folders', () => {
@@ -113,9 +124,9 @@ describe('Antigravity stop-point hooks (.agents/hooks.json)', () => {
     const ide = edit(join(dir, 'src', 'app.ts'), 'replace_file_content', 'TargetFile');
     assert.equal(ide.decision, 'deny', 'supports IDE TargetFile argument name too');
 
-    assert.deepEqual(edit(join(dir, 'docs', 'GUIDE.md')), {});
-    assert.deepEqual(edit(join(dir, '.agents', 'hooks.json')), {});
-    assert.deepEqual(edit(join(wtDir, 'src', 'app.ts')), {}, 'code edit in sibling session worktree is allowed');
+    assert.deepEqual(edit(join(dir, 'docs', 'GUIDE.md')), { decision: 'allow' });
+    assert.deepEqual(edit(join(dir, '.agents', 'hooks.json')), { decision: 'allow' });
+    assert.deepEqual(edit(join(wtDir, 'src', 'app.ts')), { decision: 'allow' }, 'code edit in sibling session worktree is allowed');
 
     // parent/non-repo input.cwd still resolves the repo and refuses main-folder code edits
     const outsideCwd = edit(join(dir, 'src', 'app.ts'), 'edit_file', 'Path', tmpdir());

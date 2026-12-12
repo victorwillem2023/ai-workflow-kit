@@ -5,8 +5,8 @@
 //   node workflow/scripts/stop-points.mjs --tool         (Claude Code PreToolUse, Bash) refuse commit/push without that word (exit 2)
 //   node workflow/scripts/stop-points.mjs --edit         (Claude Code PreToolUse, Edit/Write) refuse code in main / owner files (exit 2)
 //   node workflow/scripts/stop-points.mjs --agy-prompt   (Antigravity PreInvocation) note lastUserInput on invocationNum 0; stdout {}
-//   node workflow/scripts/stop-points.mjs --agy-tool     (Antigravity PreToolUse, run_command) exit 0 with {} or { decision: "deny", reason }
-//   node workflow/scripts/stop-points.mjs --agy-edit     (Antigravity PreToolUse, edit/write tools) exit 0 with {} or { decision: "deny", reason }
+//   node workflow/scripts/stop-points.mjs --agy-tool     (Antigravity PreToolUse, run_command) exit 0 with { decision: "allow" } or { decision: "deny", reason }
+//   node workflow/scripts/stop-points.mjs --agy-edit     (Antigravity PreToolUse, edit/write tools) exit 0 with { decision: "allow" } or { decision: "deny", reason }
 //   node workflow/scripts/stop-points.mjs --status       what is noted now
 // Where the owner's words are read: in Claude Code, from the chat's own transcript (`transcript_path` in the hook's input: the
 // person's messages as Claude Code recorded them, never a tool's output), so a file the agent writes cannot say "done" for the
@@ -384,6 +384,8 @@ function checkEdit(cwd, target) {
   return editVerdict(main, file, { ignored, mainEdits, worktrees });
 }
 
+// Antigravity's PreToolUse must answer with a decision: {} is taken as a refusal. "allow" still leaves its own approval rules in force
+const AGY_ALLOW = { decision: 'allow' };
 const agyReply = (obj) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exit(0); };
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
@@ -418,14 +420,14 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     const args = agy ? (input.toolCall?.args ?? {}) : (input.tool_input ?? {});
     const target = agy ? (args.Path ?? args.TargetFile ?? args.file_path ?? args.path) : (args.file_path ?? args.notebook_path);
     const why = checkEdit(cwd, target);
-    if (agy) agyReply(why ? { decision: 'deny', reason: why } : {});
+    if (agy) agyReply(why ? { decision: 'deny', reason: why } : AGY_ALLOW);
     if (why) { process.stderr.write(`${why}\n`); process.exit(2); }
     process.exit(0);
   }
   // Antigravity PreInvocation fires on every model call in a turn; only invocation 0 carries a new user turn
   if (mode === '--agy-prompt' && input.invocationNum != null && input.invocationNum !== 0) agyReply({});
   const file = noteFile(cwd) ?? noteFile(process.cwd());
-  if (!file) { if (agy) agyReply({}); process.exit(0); } // not in a git repository: nothing to hold
+  if (!file) { if (agy) agyReply(mode === '--agy-tool' ? AGY_ALLOW : {}); process.exit(0); } // not in a git repository: nothing to hold
   const all = existsSync(file) ? readNote(file) : {};
   const key = noteKey(agy ? { session_id: input.conversationId } : input, cwd);
   if (mode === '--prompt' || mode === '--agy-prompt') {
@@ -444,7 +446,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
     const typed = new Set((all[key]?.typed ?? []).map((t) => t.h));
     const command = agy ? (input.toolCall?.args?.CommandLine ?? input.toolCall?.args?.command) : input.tool_input?.command;
     const v = verdict(command, transcript != null ? notedFromTranscript(transcript, typed) : all[key]);
-    if (agy) agyReply(v.ok ? {} : { decision: 'deny', reason: v.why });
+    if (agy) agyReply(v.ok ? AGY_ALLOW : { decision: 'deny', reason: v.why });
     if (!v.ok) { process.stderr.write(`${v.why}\n`); process.exit(2); }
     process.exit(0);
   }
