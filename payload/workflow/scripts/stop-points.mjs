@@ -1,10 +1,13 @@
 #!/usr/bin/env node
-// The kit's stop points, held by Claude Code hooks instead of by the skills' wording alone (.claude/settings.json, hooks):
+// The kit's stop points, held by agent hooks instead of by the skills' wording alone (.claude/settings.json, .agents/hooks.json):
 // a commit waits for the owner's own "done" and a push for the owner's own "push".
-//   node workflow/scripts/stop-points.mjs --prompt   (UserPromptSubmit) the owner said done / commit / push: noted, with the time
-//   node workflow/scripts/stop-points.mjs --tool     (PreToolUse, Bash) a commit or push without that word in the last hours: refused
-//   node workflow/scripts/stop-points.mjs --edit     (PreToolUse, Edit/Write) code written in the main folder: refused (sessions only)
-//   node workflow/scripts/stop-points.mjs --status   what is noted now
+//   node workflow/scripts/stop-points.mjs --prompt       (Claude Code UserPromptSubmit) note the owner's words
+//   node workflow/scripts/stop-points.mjs --tool         (Claude Code PreToolUse, Bash) refuse commit/push without that word (exit 2)
+//   node workflow/scripts/stop-points.mjs --edit         (Claude Code PreToolUse, Edit/Write) refuse code in main / owner files (exit 2)
+//   node workflow/scripts/stop-points.mjs --agy-prompt   (Antigravity PreInvocation) note lastUserInput on invocationNum 0; stdout {}
+//   node workflow/scripts/stop-points.mjs --agy-tool     (Antigravity PreToolUse, run_command) exit 0 with {} or { decision: "deny", reason }
+//   node workflow/scripts/stop-points.mjs --agy-edit     (Antigravity PreToolUse, edit/write tools) exit 0 with {} or { decision: "deny", reason }
+//   node workflow/scripts/stop-points.mjs --status       what is noted now
 // Where the owner's words are read: in Claude Code, from the chat's own transcript (`transcript_path` in the hook's input: the
 // person's messages as Claude Code recorded them, never a tool's output), so a file the agent writes cannot say "done" for the
 // owner. The note in git's own folder (one entry per chat) is only for agents that give no transcript (OpenCode's plugin).
@@ -140,10 +143,80 @@ export function ownersOnly(command) {
     : `${named.join(' and ')} ${named.length === 1 ? 'is' : 'are'} written only by \`npm run signoff\`, in the owner's own terminal`;
 }
 
+/** Splits a shell command into segments on ;, &, | and newlines outside single/double quotes. */
+function shellSegments(command) {
+  const out = [];
+  let cur = '', quote = '';
+  const s = String(command ?? '');
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) {
+      cur += ch;
+      if (ch === '\\' && quote === '"' && i + 1 < s.length) cur += s[++i];
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === "'" || ch === '"') { quote = ch; cur += ch; continue; }
+    if (/[;&|\n]/.test(ch)) { if (cur.trim()) out.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) out.push(cur.trim());
+  return out;
+}
+
+const binRe = (names) => new RegExp(`^(?:"[^"]*(?:${names})(?:\\.(?:exe|cmd))?"|'[^']*(?:${names})(?:\\.(?:exe|cmd))?'|(?:[^\\s]*[/\\\\])?(?:${names})(?:\\.(?:exe|cmd))?)(?=\\s|$)`, 'i');
+const GIT_CMD = binRe('git');
+const NPM_CMD = binRe('npm');
+const NODE_CMD = binRe('node');
+const INFRA_CMD = binRe('tofu|terraform');
+const PULUMI_CMD = binRe('pulumi');
+const ENV_PRE = /^(?:[\w.]+=[^\s]+\s+)*/;
+
+/**
+ * Shell commands no agent may run whatever the owner said (mirrors .claude/settings.json's deny list for agents without
+ * settings.json permission enforcement, such as Antigravity): skipping the push guard, force-pushing, sign-offs, --ok-loosened,
+ * and applying or destroying infrastructure. Returns the reason, or null.
+ */
+export function deniedShell(command) {
+  for (const raw of shellSegments(command)) {
+    const seg = raw.replace(ENV_PRE, '');
+    if (!seg) continue;
+    if (GIT_CMD.test(seg)) {
+      const rest = seg.replace(GIT_CMD, '');
+      // parse pre-subcommand git options so a flag or "config core.hooksPath" inside a commit message or grep never triggers
+      const m = /^((?:\s+(?:-[Cc]\s+(?:"[^"]*"|'[^']*'|\S+)|--?[\w-]+(?:=(?:"[^"]*"|'[^']*'|\S+))?))*)\s+([\w-]+)(.*)$/.exec(rest);
+      if (m) {
+        const [, opts, sub, args] = m;
+        if (/(?:^|\s)-c\s+["']?core\.hooksPath\b/i.test(opts)) return 'changing git core.hooksPath is refused (it bypasses the push guard)';
+        if (sub === 'config' && /\bcore\.hooksPath\b/i.test(args)) return 'changing git core.hooksPath is refused (it bypasses the push guard)';
+        if (sub === 'push' && /(?:^|\s)(?:--no-verify|--force|-f)(?=\s|$)/.test(args)) return 'force-pushing or skipping the push guard (--no-verify, --force, -f) is refused';
+      }
+      continue;
+    }
+    const npmRest = NPM_CMD.test(seg) ? seg.replace(NPM_CMD, '').trim() : null;
+    const nodeRest = NODE_CMD.test(seg) ? seg.replace(NODE_CMD, '').trim() : null;
+    if ((npmRest && /^run\s+signoff\b/i.test(npmRest)) || (nodeRest && /\bsignoff\.mjs\b/i.test(nodeRest))) {
+      return '`npm run signoff` runs only in the owner\'s own terminal';
+    }
+    if ((npmRest && /^run\s+gate\b[^\n]*--ok-loosened\b/i.test(npmRest)) || (nodeRest && /\bgate\.mjs\b[^\n]*--ok-loosened\b/i.test(nodeRest))) {
+      return '`--ok-loosened` runs only in the owner\'s own terminal';
+    }
+    if ((npmRest && (/^run\s+infra-apply\b/i.test(npmRest) || /^run\s+infra-plan\b[^\n]*--allow-destroy\b/i.test(npmRest)))
+      || (nodeRest && /\binfraplan\.mjs\b[^\n]*(?:--apply\b|--allow-destroy\b)/i.test(nodeRest))
+      || (INFRA_CMD.test(seg) && /^\s+apply\b/i.test(seg.replace(INFRA_CMD, '')))
+      || (PULUMI_CMD.test(seg) && /^\s+up\b/i.test(seg.replace(PULUMI_CMD, '')))) {
+      return 'applying or destroying infrastructure runs only in the owner\'s own terminal';
+    }
+  }
+  return null;
+}
+
 /** The verdict on a command, given what the owner said and when: { ok, why }. */
 export function verdict(command, noted, now = Date.now()) {
   const mine = ownersOnly(command);
   if (mine) return { ok: false, why: `Refused: ${mine}. It is the owner's to write: tell them what it waits for, or what you would change and why (a sign-off: workflow/guides/SENSITIVE.md). (workflow/scripts/stop-points.mjs)` };
+  const denied = deniedShell(command);
+  if (denied) return { ok: false, why: `Refused: ${denied}. (workflow/scripts/stop-points.mjs)` };
   const word = needsWord(command);
   if (!word) return { ok: true };
   const at = noted?.[word];
@@ -154,16 +227,31 @@ export function verdict(command, noted, now = Date.now()) {
 
 /**
  * The verdict on an agent's Edit or Write of `file` (absolute) in a project whose main folder is `main`: null when it may, else
- * why not. Code is written only in a session folder; the main folder takes docs and settings (notes.mjs). A file outside the
- * main folder (a session folder, the scratchpad), one git ignores, or a project that says `session.mainEdits: true` is let through.
+ * why not. Owner-only files (SIGNOFFS.md, SIGNERS.md, workflow/levels.json, workflow/loosened-ok.json, .git/workflow-said.json)
+ * are refused everywhere, even in a session folder or with mainEdits. Other code is written only in a session folder; the main
+ * folder takes docs and settings (notes.mjs). A file outside the main folder, one git ignores, or `session.mainEdits: true` passes.
  */
-export function editVerdict(main, file, { ignored = false, mainEdits = false } = {}) {
-  if (!main || !file || mainEdits || ignored) return null;
+export function editVerdict(main, file, { ignored = false, mainEdits = false, worktree = '', worktrees = [] } = {}) {
+  if (!file) return null;
   const norm = (p) => p.replace(/\\/g, '/').replace(/\/+$/, '');
-  const root = norm(main);
   const at = norm(file);
-  if (at.toLowerCase() !== root.toLowerCase() && !at.toLowerCase().startsWith(`${root.toLowerCase()}/`)) return null;
-  const rel = at.slice(root.length + 1);
+  const relIn = (dir) => {
+    if (!dir) return null;
+    const r = norm(dir);
+    return at.toLowerCase().startsWith(`${r.toLowerCase()}/`) ? at.slice(r.length + 1) : null;
+  };
+  if (/(?:^|\/)\.git\/workflow-said\.json$/i.test(at)) {
+    return 'Refused: the stop points\' note (.git/workflow-said.json) is written only by the hook, from what the owner types. (workflow/scripts/stop-points.mjs)';
+  }
+  for (const dir of [...worktrees, worktree, main]) {
+    const r = relIn(dir)?.toLowerCase();
+    if (!r) continue;
+    if (r === 'docs/company/signoffs.md' || r === 'docs/company/signers.md') return `Refused: ${relIn(dir)} is written only by \`npm run signoff\`, in the owner's own terminal. (workflow/scripts/stop-points.mjs)`;
+    if (r === 'workflow/levels.json') return 'Refused: workflow/levels.json is the owner\'s (how strict the gate is). Propose the change and let the owner make it. (workflow/scripts/stop-points.mjs)';
+    if (r === 'workflow/loosened-ok.json') return 'Refused: workflow/loosened-ok.json is the owner\'s (the rule loosenings they accepted, written by `npm run gate -- --ok-loosened` in their own terminal). (workflow/scripts/stop-points.mjs)';
+  }
+  if (!main || mainEdits || ignored) return null;
+  const rel = relIn(main);
   if (!rel || NOTE.test(rel)) return null;
   return `Refused: ${rel} is code in the main folder. Code is written only in a session folder (\`node workflow/scripts/session.mjs <topic>\`, then every path under ../<prefix>-<topic>); the main folder takes docs and settings only. If you are building in this chat, write the same file under the session folder instead. (workflow/scripts/stop-points.mjs; a project that edits code here sets "session": { "mainEdits": true } in workflow/config/sessions.json)`;
 }
@@ -182,8 +270,14 @@ function relayedWords(entry, text) {
   return own.length ? own.map(([, , body]) => unescaped(body)).join('\n') : null;
 }
 
-/** The text a person typed, from one line of Claude Code's transcript; null for anything else (a tool's result, the harness's own). */
+/** The text a person typed, from one line of a transcript (Claude Code or Antigravity); null for anything else. */
 export function typedText(entry) {
+  // Antigravity's transcript: explicit user turns carry type 'USER_INPUT' and source 'USER_EXPLICIT', with the text in <USER_REQUEST>
+  if (entry?.type === 'USER_INPUT') {
+    if (entry.source !== 'USER_EXPLICIT' || typeof entry.content !== 'string') return null;
+    const req = /<USER_REQUEST>\r?\n?([\s\S]*?)\r?\n?<\/USER_REQUEST>/.exec(entry.content);
+    return req ? req[1].trim() : entry.content.trim();
+  }
   if (entry?.type !== 'user' || entry.message?.role !== 'user') return null;
   // what the harness writes as a user turn: a summary after /compact, a subagent's own chat, meta lines
   if (entry.isMeta || entry.isCompactSummary || entry.isSidechain || entry.isVisibleInTranscriptOnly) return null;
@@ -216,10 +310,11 @@ export function notedFromTranscript(jsonl, typed = new Set()) {
     let entry;
     try { entry = JSON.parse(line); } catch { continue; }
     const text = typedText(entry);
-    // Claude Code's own mark that the person typed it is enough (the recorded text can differ from what the prompt hook saw: an
-    // image, an @file); a turn without that mark needs its fingerprint among the ones the prompt hook noted
-    if (text == null || !(entry.origin?.kind === 'human' || typed.has(typedPrint(text)))) continue;
-    const at = Date.parse(entry.timestamp ?? '') || 0;
+    // the harness's own mark that the person typed it is enough (Claude Code origin: human, Antigravity USER_EXPLICIT; the recorded
+    // text can differ from what the prompt hook saw: an image, an @file); a turn without that mark needs its fingerprint
+    const human = entry.origin?.kind === 'human' || (entry.type === 'USER_INPUT' && entry.source === 'USER_EXPLICIT');
+    if (text == null || !(human || typed.has(typedPrint(text)))) continue;
+    const at = Date.parse(entry.timestamp ?? entry.created_at ?? '') || 0;
     const said = saidInPrompt(text); // a slash command ("/ship done-button") is never the word: saidInPrompt says so
     if (said.clear) noted = {};
     if (said.commit) noted.commit = at;
@@ -253,56 +348,91 @@ export function nextNote(all, key, said, now = Date.now(), print = null) {
   return kept;
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
-  const mode = process.argv[2];
-  let input = {};
-  try { input = mode === '--status' ? {} : JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { /* no input: nothing to hold */ }
-  // the folder Claude Code says the command runs in, else the hook's own (a path it cannot use is no reason to let a commit through)
-  const cwd = input.cwd && existsSync(input.cwd) ? input.cwd : process.cwd();
-  if (mode === '--edit') {
-    // an agent's Edit or Write: code in the main folder is refused (editVerdict); anything it cannot tell is let through
-    const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
-    if (!target) process.exit(0);
-    const file = resolve(cwd, target);
-    let main = null;
-    try { main = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split('\n')[0].replace(/^worktree /, '').trim(); } catch { process.exit(0); }
-    if (!main || !existsSync(join(main, 'workflow', 'scripts', 'session.mjs'))) process.exit(0); // no sessions here: nothing to hold
-    let mainEdits = false;
+function worktreesOf(dirs) {
+  for (const d of dirs) {
+    if (!d || !existsSync(d)) continue;
+    try {
+      const out = execFileSync('git', ['worktree', 'list', '--porcelain'], { cwd: d, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const list = out.split(/\r?\n/).filter((l) => l.startsWith('worktree ')).map((l) => l.slice('worktree '.length).trim()).filter(Boolean);
+      if (list.length) return list;
+    } catch { /* try next candidate directory */ }
+  }
+  return [];
+}
+
+function checkEdit(cwd, target) {
+  if (!target) return null;
+  const file = resolve(cwd, target);
+  // try cwd, the hook's own repo root (in case input.cwd is a multi-repo parent folder), and the target file's existing ancestor
+  const hookRoot = basename(process.cwd()) === '.agents' ? resolve(process.cwd(), '..') : process.cwd();
+  let ancestor = resolve(file, '..');
+  while (ancestor && !existsSync(ancestor)) { const p = resolve(ancestor, '..'); if (p === ancestor) break; ancestor = p; }
+  const worktrees = worktreesOf([cwd, hookRoot, ancestor]);
+  const main = worktrees[0] ?? null;
+  if (!main) return editVerdict('', file); // still catches .git/workflow-said.json outside any discovered repo
+  const hasSessions = existsSync(join(main, 'workflow', 'scripts', 'session.mjs'));
+  let mainEdits = !hasSessions;
+  if (hasSessions) {
     // read here, not through lib/config.mjs: the hook loads nothing it can do without, since a hook that cannot start lets
     // everything through (mainEdits has no kit default, so the project's own file is the whole answer)
     for (const at of ['workflow/config/sessions.json', 'workflow/config.json']) {
       try { mainEdits = JSON.parse(readFileSync(join(main, at), 'utf8')).session?.mainEdits === true; break; } catch { /* the next, else the default */ }
     }
-    let ignored = false;
-    try { execFileSync('git', ['check-ignore', '-q', file], { cwd: main, stdio: 'ignore' }); ignored = true; } catch { /* not ignored, or outside */ }
-    const why = editVerdict(main, file, { ignored, mainEdits });
+  }
+  let ignored = false;
+  try { execFileSync('git', ['check-ignore', '-q', file], { cwd: main, stdio: 'ignore' }); ignored = true; } catch { /* not ignored, or outside */ }
+  return editVerdict(main, file, { ignored, mainEdits, worktrees });
+}
+
+const agyReply = (obj) => { process.stdout.write(`${JSON.stringify(obj)}\n`); process.exit(0); };
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
+  const mode = process.argv[2];
+  const agy = mode === '--agy-prompt' || mode === '--agy-tool' || mode === '--agy-edit';
+  let input = {};
+  try { input = mode === '--status' ? {} : JSON.parse(readFileSync(0, 'utf8') || '{}'); } catch { /* no input: nothing to hold */ }
+  // the folder the agent says the command runs in, else the hook's own (Antigravity runs hooks from .agents/, so step up when cwd is omitted)
+  const cwd = input.cwd && existsSync(input.cwd) ? input.cwd : agy && basename(process.cwd()) === '.agents' ? resolve(process.cwd(), '..') : process.cwd();
+  if (mode === '--edit' || mode === '--agy-edit') {
+    const args = agy ? (input.toolCall?.args ?? {}) : (input.tool_input ?? {});
+    const target = agy ? (args.Path ?? args.TargetFile ?? args.file_path ?? args.path) : (args.file_path ?? args.notebook_path);
+    const why = checkEdit(cwd, target);
+    if (agy) agyReply(why ? { decision: 'deny', reason: why } : {});
     if (why) { process.stderr.write(`${why}\n`); process.exit(2); }
     process.exit(0);
   }
+  // Antigravity PreInvocation fires on every model call in a turn; only invocation 0 carries a new user turn
+  if (mode === '--agy-prompt' && input.invocationNum != null && input.invocationNum !== 0) agyReply({});
   const file = noteFile(cwd) ?? noteFile(process.cwd());
-  if (!file) process.exit(0); // not in a git repository: nothing to hold
+  if (!file) { if (agy) agyReply({}); process.exit(0); } // not in a git repository: nothing to hold
   const all = existsSync(file) ? readNote(file) : {};
-  const key = noteKey(input, cwd);
-  if (mode === '--prompt') {
-    // every message is noted by its fingerprint (the tool hook counts only those in the transcript); its words, when it has some
-    writeFileSync(file, `${JSON.stringify(nextNote(all, key, saidInPrompt(input.prompt), Date.now(), typedPrint(input.prompt)))}\n`);
+  const key = noteKey(agy ? { session_id: input.conversationId } : input, cwd);
+  if (mode === '--prompt' || mode === '--agy-prompt') {
+    const prompt = agy ? input.lastUserInput : input.prompt;
+    if (!agy || (typeof prompt === 'string' && prompt.trim())) {
+      // every message is noted by its fingerprint (the tool hook counts only those in the transcript); its words, when it has some
+      writeFileSync(file, `${JSON.stringify(nextNote(all, key, saidInPrompt(prompt), Date.now(), typedPrint(prompt)))}\n`);
+    }
+    if (agy) agyReply({});
     process.exit(0);
   }
-  if (mode === '--tool') {
-    // Claude Code: the owner's words from the chat's transcript, only the messages the prompt hook saw; another agent (no
-    // transcript): the note its plugin wrote
-    const transcript = input.transcript_path && existsSync(input.transcript_path) ? readFileSync(input.transcript_path, 'utf8') : null;
+  if (mode === '--tool' || mode === '--agy-tool') {
+    // Claude Code & Antigravity: the owner's words from the chat's transcript; another agent (no transcript): the note its hook/plugin wrote
+    const tpath = agy ? input.transcriptPath : input.transcript_path;
+    const transcript = tpath && existsSync(tpath) ? readFileSync(tpath, 'utf8') : null;
     const typed = new Set((all[key]?.typed ?? []).map((t) => t.h));
-    const v = verdict(input.tool_input?.command, transcript != null ? notedFromTranscript(transcript, typed) : all[key]);
+    const command = agy ? (input.toolCall?.args?.CommandLine ?? input.toolCall?.args?.command) : input.tool_input?.command;
+    const v = verdict(command, transcript != null ? notedFromTranscript(transcript, typed) : all[key]);
+    if (agy) agyReply(v.ok ? {} : { decision: 'deny', reason: v.why });
     if (!v.ok) { process.stderr.write(`${v.why}\n`); process.exit(2); }
     process.exit(0);
   }
   if (mode === '--status') {
     const age = (t) => (t ? `${Math.round((Date.now() - t) / 60000)} minutes ago` : 'not said');
     const rows = Object.entries(all).map(([k, v]) => `${k}: commit ${age(v?.commit)}; push ${age(v?.push)}`);
-    console.log(`${rows.length ? rows.join('\n') : 'nothing noted'}\n(each holds ${HOLDS_MS / 3600000} hours, for its own chat only; in Claude Code the hook reads the chat's transcript instead)`);
+    console.log(`${rows.length ? rows.join('\n') : 'nothing noted'}\n(each holds ${HOLDS_MS / 3600000} hours, for its own chat only; in Claude Code and Antigravity the hook reads the chat's transcript instead)`);
     process.exit(0);
   }
-  console.error('usage: node workflow/scripts/stop-points.mjs --prompt | --tool | --status (the hooks call it with the agent\'s JSON on stdin)');
+  console.error('usage: node workflow/scripts/stop-points.mjs --prompt | --tool | --edit | --agy-prompt | --agy-tool | --agy-edit | --status');
   process.exit(1);
 }

@@ -63,11 +63,11 @@
     "payload/workflow/guides/TEAM.md": 4140,
     "payload/workflow/guides/TESTING.md": 10306,
     "payload/workflow/guides/TESTS-CLEANUP.md": 2716,
-    "payload/workflow/guides/TOKENS.md": 6788,
+    "payload/workflow/guides/TOKENS.md": 7102,
     "payload/workflow/guides/TOOLS.md": 10725,
     "payload/workflow/guides/WORDS.md": 4383,
     "payload/workflow/guides/WORKFLOW.md": 15700,
-    "payload/workflow/tools/README.md": 89760,
+    "payload/workflow/tools/README.md": 91820,
     "starter/CLAUDE.md": 16634,
     "starter/src/core/CLAUDE.md": 625
   },
@@ -107,10 +107,10 @@
     "payload/workflow/guides/SPLIT.md": "4.90.1: library guide: when a part pays as its own package, when to wait, what it costs, the cards; read from /anatomy and /setup",
     "payload/workflow/guides/TESTING.md": "4.16.0: measuring before and after with npm run measure",
     "payload/workflow/guides/TESTS-CLEANUP.md": "4.88.0: the clean-up recipe, read only when /retro says the tests grow faster than the app or health lists tests that read the source; TESTING.md and /retro point to it and did not grow",
-    "payload/workflow/guides/TOKENS.md": "4.8.0: two lines on comparing what a command and a card cost across kit versions (npm run cost -- --by-kit)",
+    "payload/workflow/guides/TOKENS.md": "4.103.0: add Antigravity model and subagent column to Which model for which job",
     "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
     "payload/workflow/guides/WORKFLOW.md": "4.97.0: the /arch design row",
-    "payload/workflow/tools/README.md": "4.95.0: the module map: the gate's modules step and npm run arch",
+    "payload/workflow/tools/README.md": "4.103.0: document Antigravity (Gemini) harness support in Agents and models",
     "starter/CLAUDE.md": "4.103.0: the rule that a finding belonging to the card is fixed in it, not made a new card (the owner's main pain point)"
   }
 }

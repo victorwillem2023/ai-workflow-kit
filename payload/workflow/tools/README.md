@@ -550,6 +550,7 @@ The skills live once, in `.claude/skills/<name>/SKILL.md`; every agent reads tho
   `workflow/config/project.json` (`harness.opencode`), and `--check` (part of the gate) fails when one is missing or out of date.
   `opencode.jsonc` sets the models and mirrors the permissions of `.claude/settings.json` and `settings.local.json` (the shell asks, the workflow's own
   commands don't; `.env` and the data folders can't be read, so they are never sent to a model provider).
+- **Antigravity (Gemini)** loads `GEMINI.md` (which includes `CLAUDE.md` and maps Opus/Sonnet/Haiku to Neon High/Medium/Flash and `invoke_subagent` `research`/`self` + `pro`/`inherit`/`flash`), `.agents/skills.json` (pointing to `.claude/skills`) and `.agents/hooks.json` (wired to `stop-points.mjs` for commits, pushes, main-folder code edits and owner-only files). `npm run harness` writes all three (`"gemini": false` in `harness` turns it off).
 - **Model rule**: the flow (`/work /spec /build /ship /ui`, Plan, Build, subagents) runs on a paid model. Free models only for
   jobs you start yourself and can rerun (`/idea /docs /check /find`, session titles): they are promotions with no published
   limits, and OpenCode retries a rate-limited model instead of switching, which would stall a build.

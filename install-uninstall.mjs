@@ -32,14 +32,30 @@ export function uninstall({ target, kit }) {
     if (!existsSync(p)) continue;
     if (hash(readFileSync(p, TEXT.test(f) ? 'utf8' : 'latin1')) === h) { remove(target, p); removed.push(f); } else changed.push(f);
   }
-  // 2. the OpenCode commands made from the kit's skills (npm run harness writes them again from the skills each time)
+  // 2. the generated harness files: OpenCode's commands and stop-point plugin, and only the kit's entries in Antigravity's manifests
   const kitSkills = new Set([join(kit, 'payload', '.claude', 'skills'), ...readdirSync(join(kit, 'modules')).map((m) => join(kit, 'modules', m, 'payload', '.claude', 'skills'))]
     .filter((d) => existsSync(d)).flatMap((d) => readdirSync(d)));
   const oc = join(target, '.opencode', 'commands');
   if (existsSync(oc)) for (const f of readdirSync(oc)) if (kitSkills.has(f.replace(/\.md$/, ''))) { remove(target, join(oc, f)); removed.push(`.opencode/commands/${f}`); }
-  // and the stop-point plugin npm run harness writes (generated too: the kit's own whatever is in it)
   const plugin = join(target, '.opencode', 'plugins', 'stop-points.js');
   if (existsSync(plugin)) { remove(target, plugin); removed.push('.opencode/plugins/stop-points.js'); }
+  // .agents/skills.json: drop only the kit's `.claude/skills` entry; keep any project-owned entries/inherits
+  const agySkillsAt = join(target, '.agents', 'skills.json');
+  const agySkills = readJson(agySkillsAt);
+  if (agySkills && Array.isArray(agySkills.entries) && agySkills.entries.some((e) => e?.path === '.claude/skills')) {
+    agySkills.entries = agySkills.entries.filter((e) => e?.path !== '.claude/skills');
+    const empty = !agySkills.entries.length && Object.keys(agySkills).every((k) => k === 'entries');
+    if (empty) { remove(target, agySkillsAt); removed.push('.agents/skills.json'); }
+    else { writeFileSync(agySkillsAt, `${JSON.stringify(agySkills, null, 2)}\n`); cleaned.push('.agents/skills.json: the kit\'s .claude/skills entry taken out'); }
+  }
+  // .agents/hooks.json: drop only the kit's `stop-points` hook (when it runs stop-points.mjs); keep project-owned hooks
+  const agyHooksAt = join(target, '.agents', 'hooks.json');
+  const agyHooks = readJson(agyHooksAt);
+  if (agyHooks && agyHooks['stop-points'] && JSON.stringify(agyHooks['stop-points']).includes('stop-points.mjs')) {
+    delete agyHooks['stop-points'];
+    if (!Object.keys(agyHooks).length) { remove(target, agyHooksAt); removed.push('.agents/hooks.json'); }
+    else { writeFileSync(agyHooksAt, `${JSON.stringify(agyHooks, null, 2)}\n`); cleaned.push('.agents/hooks.json: the kit\'s stop-points hook taken out'); }
+  }
   // 3. the kit's parts of every CLAUDE.md (the root one and the folder notes), between their markers; the project's own text stays
   const notes = (spawnSync('git', ['-C', target, 'ls-files', '--cached', '--others', '--exclude-standard', 'CLAUDE.md', '*/CLAUDE.md'], { encoding: 'utf8' }).stdout ?? '')
     .split('\n').filter((f) => f && existsSync(join(target, f)));
@@ -83,7 +99,7 @@ export function uninstall({ target, kit }) {
   remove(target, markFile);
   removed.push('workflow/record');
   spawnSync('git', ['-C', target, 'config', '--unset', 'workflow.kit'], { stdio: 'ignore' });
-  const left = ['workflow/config', 'workflow/config.json', 'docs', 'workflow/specs', 'opencode.jsonc', 'renovate.json', '.github/dependabot.yml'].filter((f) => existsSync(join(target, f)));
+  const left = ['workflow/config', 'workflow/config.json', 'docs', 'workflow/specs', 'opencode.jsonc', 'GEMINI.md', 'renovate.json', '.github/dependabot.yml'].filter((f) => existsSync(join(target, f)));
   return [
     `The kit is out of ${target}: ${removed.length} of its files removed, as it wrote them.`,
     ...cleaned.map((l) => `  ${l}`),

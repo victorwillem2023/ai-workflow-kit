@@ -1,7 +1,8 @@
 // Multi-agent support: the skills live once in .claude/skills/<name>/SKILL.md; this writes what other agents need to run them.
 // OpenCode gets one short command file per skill (.opencode/commands/<name>.md: the skill, the agent, the model) and, once, an
-// opencode.jsonc whose permissions mirror .claude/settings.local.json. Other agents that read AGENTS.md get a pointer to CLAUDE.md.
-// Pure: text in, text out. workflow/tools/harness.mjs does the file reading and writing.
+// opencode.jsonc whose permissions mirror .claude/settings.local.json. Antigravity (Gemini) gets .agents/skills.json pointing
+// at .claude/skills, .agents/hooks.json wired to stop-points.mjs, and once a GEMINI.md that includes CLAUDE.md. Other agents
+// that read AGENTS.md get an opt-in pointer to CLAUDE.md. Pure: text in, text out. workflow/tools/harness.mjs does the I/O.
 
 // The short line OpenCode shows for each kit skill, and what its command adds to the skill. Other skills take their description.
 const KNOWN = {
@@ -170,6 +171,103 @@ export function agentsMd(project) {
     'Read `CLAUDE.md` in this folder now, before anything else, and follow it: it holds all the rules for this repo.',
     '',
   ].join('\n');
+}
+
+/**
+ * GEMINI.md, for Antigravity (and Gemini agents that read it). Written once when missing: Antigravity expands @[CLAUDE.md](CLAUDE.md)
+ * inline (staying under its 24 KB rule cap alongside CLAUDE.md's 20 KB budget), and the fallback line points any other reader to
+ * CLAUDE.md and the folder notes. OpenCode ignores GEMINI.md, so having it never interferes with OpenCode reading CLAUDE.md.
+ */
+export function geminiMd(project) {
+  return [
+    `# ${project}`,
+    '',
+    'Follow all rules in `CLAUDE.md` (included below) and read each folder\'s `CLAUDE.md` before editing files there.',
+    '',
+    '## Antigravity models and subagents',
+    'When a skill or spec names a Claude model or the `Task` tool, map it to Antigravity:',
+    '- **Main chat**: Opus -> **Gemini 4 Neon High** (plans, `/spec`, `/review`, `/arch`, sensitive builds); Sonnet -> **Gemini 4 Neon Medium** (`/build`, `/ship`, `/debug`, `/tidy`); Haiku -> **Flash** (`/next`, `/idea`, `/check`, `/find`, `/docs`, `/lesson`).',
+    '- **Subagents (`invoke_subagent`)**: `TypeName: "research"` for read-only work (reviews, code searches, `/advise` and `/arch` advisors); `TypeName: "self"` for builds that edit files. Map `Model`: Opus -> `"pro"`, Sonnet -> `"inherit"` (on a Neon Medium chat), Haiku / explore -> `"flash"` (`"flash_lite"` for trivial lookups). Send follow-ups to the same subagent via `send_message`.',
+    '',
+    '@[CLAUDE.md](CLAUDE.md)',
+    '',
+  ].join('\n');
+}
+
+/**
+ * .agents/skills.json (written by `npm run harness`): registers .claude/skills with Antigravity without copying any SKILL.md.
+ * Relative paths in .agents/skills.json resolve against the project root (the folder containing .agents/).
+ */
+export const AGY_SKILLS = `${JSON.stringify({
+  entries: [
+    { path: '.claude/skills' },
+  ],
+}, null, 2)}\n`;
+
+/**
+ * Merges the kit's `.claude/skills` entry into an existing `.agents/skills.json` without dropping project-owned entries or
+ * `inherits`: returns `{ text, changed, manual }`. Malformed JSON is never overwritten (`manual: true`).
+ */
+export function mergeAgySkills(existing) {
+  if (existing == null) return { text: AGY_SKILLS, changed: true, manual: false };
+  let json;
+  try { json = JSON.parse(existing); } catch { return { text: existing, changed: false, manual: true }; }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { text: existing, changed: false, manual: true };
+  const entries = Array.isArray(json.entries) ? json.entries : [];
+  if (entries.some((e) => e && typeof e === 'object' && e.path === '.claude/skills')) return { text: existing, changed: false, manual: false };
+  const next = { ...json, entries: [...entries, { path: '.claude/skills' }] };
+  return { text: `${JSON.stringify(next, null, 2)}\n`, changed: true, manual: false };
+}
+
+/** The kit's own named hook block inside `.agents/hooks.json`. */
+export const AGY_STOP_POINTS_HOOK = {
+  PreInvocation: [
+    {
+      type: 'command',
+      command: 'node ../workflow/scripts/stop-points.mjs --agy-prompt',
+    },
+  ],
+  PreToolUse: [
+    {
+      matcher: 'run_command',
+      hooks: [
+        {
+          type: 'command',
+          command: 'node ../workflow/scripts/stop-points.mjs --agy-tool',
+        },
+      ],
+    },
+    {
+      matcher: 'edit_file|write_file|write_to_file|replace_file_content|multi_replace_file_content',
+      hooks: [
+        {
+          type: 'command',
+          command: 'node ../workflow/scripts/stop-points.mjs --agy-edit',
+        },
+      ],
+    },
+  ],
+};
+
+/**
+ * .agents/hooks.json (written by `npm run harness`): holds the kit's stop points in Antigravity via the same stop-points.mjs
+ * script Claude Code and OpenCode use. Antigravity runs hook commands with cwd set to the folder containing hooks.json (.agents/),
+ * so the script path is relative to .agents/ (../workflow/scripts/stop-points.mjs).
+ */
+export const AGY_HOOKS = `${JSON.stringify({ 'stop-points': AGY_STOP_POINTS_HOOK }, null, 2)}\n`;
+
+/**
+ * Merges the kit's `stop-points` hook into an existing `.agents/hooks.json` while keeping any other project hooks intact:
+ * returns `{ text, changed, manual }`. Malformed JSON is never overwritten (`manual: true`).
+ */
+export function mergeAgyHooks(existing) {
+  if (existing == null) return { text: AGY_HOOKS, changed: true, manual: false };
+  let json;
+  try { json = JSON.parse(existing); } catch { return { text: existing, changed: false, manual: true }; }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) return { text: existing, changed: false, manual: true };
+  if (JSON.stringify(json['stop-points']) === JSON.stringify(AGY_STOP_POINTS_HOOK)) return { text: existing, changed: false, manual: false };
+  const next = { ...json, 'stop-points': AGY_STOP_POINTS_HOOK };
+  return { text: `${JSON.stringify(next, null, 2)}\n`, changed: true, manual: false };
 }
 
 /**

@@ -370,7 +370,9 @@ markers, and `workflow/guides/TAKEOVER.md` is the path from there.
 and the main checks; TypeScript and Rust also get layer rules from their imports.
 
 **Agents**: Claude Code uses the skills as they are. For OpenCode, `npm run harness` writes one command per skill (with the
-model from its front matter) and an `opencode.jsonc` whose permissions mirror Claude Code's. Free models are only used for
+model from its front matter), a stop-points plugin and an `opencode.jsonc` whose permissions mirror Claude Code's. For
+Antigravity (Gemini), `npm run harness` writes `.agents/skills.json` pointing at `.claude/skills`, `.agents/hooks.json` wired to
+`stop-points.mjs` and a `GEMINI.md` that includes `CLAUDE.md`. Free models are only used for
 the cheap helpers: a free model that runs out mid-build stalls it.
 
 All settings live in `workflow/config/`, one file per kind, holding only what you changed from the kit's defaults.

@@ -102,7 +102,7 @@ be reachable by other people (a tunnel, a deploy)?
 **7. The quality score**: is there a set of real cases whose pass count should never drop (typed requests and what must come
 out, sample files, recorded inputs)? If yes: the command that runs them and prints "N of M", for `quality` in the config.
 
-**8. Agents and models**: Claude Code only, or OpenCode too, and which paid and free models (the kit's defaults:
+**8. Agents and models**: Claude Code only, or OpenCode / Antigravity too, and which paid and free models (the kit's defaults:
 `npm run config -- harness`, the models in `workflow/tools/lib/harness.mjs` DEFAULTS)? Which folders hold private data that must never be read or sent to a model provider?
 
 ## 3. Write
@@ -116,7 +116,7 @@ Show a short summary of each before writing it.
   - `security.inputFolders` and `security.server` from answer 3;
   - `session.mainPort` from answer 4;
   - `board.labels.areas` from answer 5 (keep the effort and feasibility lists unless the owner changes them);
-  - `harness` from answer 8 (`"opencode": false` for Claude Code only; `private`: the data folders);
+  - `harness` from answer 8 (`"opencode": false` / `"gemini": false` to turn either off; `private`: the data folders);
   - `docs.include` with any other doc folder.
 - **`CLAUDE.md`**: replace every `<...>` with the answers, short. Keep the rest of the file as it is: those are the working rules.
   - *How a request flows*: one line per step, with the file that does it.
@@ -157,7 +157,7 @@ npm run board -- --check
 npm run protect                # main can no longer be deleted or rewritten: a guard on this computer, and the rule on GitHub
 npx biome check --write src tests   # TypeScript, once: a framework starter's files into the kit's format; fix what it cannot
 npm run map
-npm run harness                 # .opencode/commands from the skills; opencode.jsonc when missing (AGENTS.md only with harness.agentsMd)
+npm run harness                 # OpenCode + Antigravity files from the skills; opencode.jsonc and GEMINI.md when missing
 node workflow/tools/gate.mjs --update-baseline
 npm run gate
 ```

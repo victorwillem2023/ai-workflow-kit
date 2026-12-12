@@ -125,6 +125,7 @@
     "opencode": {
       "$comment": "the models are the kit's (DEFAULTS in workflow/tools/lib/harness.mjs); name model, planModel, cheapModel, smallModel or exploreModel here only to choose another"
     },
+    "gemini": true,
     "private": [".env", "data/"],
     "agentsMd": false
   },

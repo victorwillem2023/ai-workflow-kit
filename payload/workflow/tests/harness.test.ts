@@ -1,7 +1,7 @@
 // Multi-agent support: the OpenCode command files, the first opencode.jsonc and AGENTS.md are written from the skills.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMissingRules, frontMatter, commandFile, shellPatterns, opencodeConfig, agentsMd, DEFAULTS } from '../../workflow/tools/lib/harness.mjs';
+import { addMissingRules, AGY_HOOKS, AGY_SKILLS, agentsMd, commandFile, DEFAULTS, frontMatter, geminiMd, mergeAgyHooks, mergeAgySkills, opencodeConfig, shellPatterns } from '../../workflow/tools/lib/harness.mjs';
 
 const skill = (name: string, description: string, model = '') =>
   `---\nname: ${name}\ndescription: ${description}\n${model ? `model: ${model}\n` : ''}---\n\n# /${name}\n`;
@@ -91,5 +91,50 @@ describe('harness: opencode.jsonc and AGENTS.md', () => {
     assert.match(t, /^# Demo/);
     assert.match(t, /Read `CLAUDE\.md`/);
     assert.equal(t.trim().split('\n').filter((l) => l.trim()).length, 2, 'a title and the pointer, nothing else');
+  });
+  it('GEMINI.md includes CLAUDE.md inline and maps models and subagents for Antigravity', () => {
+    const t = geminiMd('Demo');
+    assert.match(t, /^# Demo/);
+    assert.match(t, /@\[CLAUDE\.md\]\(CLAUDE\.md\)/);
+    assert.match(t, /folder's `CLAUDE\.md`/);
+    assert.match(t, /Neon High/);
+    assert.match(t, /Neon Medium/);
+    assert.match(t, /invoke_subagent/);
+    assert.match(t, /"research"/);
+    assert.match(t, /"self"/);
+    assert.match(t, /"pro"/);
+    assert.match(t, /"inherit"/);
+    assert.match(t, /"flash"/);
+  });
+  it('Antigravity skills.json points at .claude/skills and hooks.json wires stop-points from .agents/', () => {
+    const skills = JSON.parse(AGY_SKILLS);
+    assert.deepEqual(skills, { entries: [{ path: '.claude/skills' }] });
+    const hooks = JSON.parse(AGY_HOOKS);
+    const sp = hooks['stop-points'];
+    assert.equal(sp.PreInvocation[0].command, 'node ../workflow/scripts/stop-points.mjs --agy-prompt');
+    assert.equal(sp.PreToolUse[0].matcher, 'run_command');
+    assert.equal(sp.PreToolUse[0].hooks[0].command, 'node ../workflow/scripts/stop-points.mjs --agy-tool');
+    assert.match(sp.PreToolUse[1].matcher, /edit_file/);
+    assert.match(sp.PreToolUse[1].matcher, /write_file/);
+    assert.equal(sp.PreToolUse[1].hooks[0].command, 'node ../workflow/scripts/stop-points.mjs --agy-edit');
+  });
+  it('merges Antigravity skills.json and hooks.json without clobbering project entries or malformed JSON', () => {
+    const customSkills = JSON.stringify({ inherits: [{ path: '~/shared/skills.json' }], entries: [{ path: 'tools/skills' }] });
+    const ms = mergeAgySkills(customSkills);
+    assert.equal(ms.changed, true);
+    const parsedSkills = JSON.parse(ms.text ?? '');
+    assert.deepEqual(parsedSkills.inherits, [{ path: '~/shared/skills.json' }]);
+    assert.deepEqual(parsedSkills.entries, [{ path: 'tools/skills' }, { path: '.claude/skills' }]);
+    assert.equal(mergeAgySkills(ms.text).changed, false, 'idempotent');
+    assert.equal(mergeAgySkills('{ bad').manual, true);
+
+    const customHooks = JSON.stringify({ 'my-lint': { PostToolUse: [] } });
+    const mh = mergeAgyHooks(customHooks);
+    assert.equal(mh.changed, true);
+    const parsedHooks = JSON.parse(mh.text ?? '');
+    assert.deepEqual(parsedHooks['my-lint'], { PostToolUse: [] });
+    assert.ok(parsedHooks['stop-points']);
+    assert.equal(mergeAgyHooks(mh.text).changed, false, 'idempotent');
+    assert.equal(mergeAgyHooks('{ bad').manual, true);
   });
 });

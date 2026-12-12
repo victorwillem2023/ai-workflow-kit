@@ -158,6 +158,12 @@ describe('uninstall', () => {
     spawnSync('git', ['init', '-q'], { cwd: d });
     const installed = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--repo', 'o/x'], { encoding: 'utf8' });
     assert.equal(installed.status, 0, installed.stderr);
+    assert.ok(existsSync(join(d, 'GEMINI.md')) && existsSync(join(d, '.agents', 'skills.json')) && existsSync(join(d, '.agents', 'hooks.json')), 'install writes Antigravity harness files');
+    // a project-owned hook in .agents/hooks.json survives --uninstall while stop-points is removed
+    const hooksFile = join(d, '.agents', 'hooks.json');
+    const hooksJson = JSON.parse(readFileSync(hooksFile, 'utf8'));
+    hooksJson['my-hook'] = { PostToolUse: [] };
+    writeFileSync(hooksFile, `${JSON.stringify(hooksJson, null, 2)}\n`);
     writeFileSync(join(d, 'workflow', 'tools', 'README.md'), 'changed by the project\n');
     const said = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--uninstall'], { encoding: 'utf8' }).stdout;
     assert.match(said, /The kit is out of/);
@@ -165,6 +171,9 @@ describe('uninstall', () => {
     assert.deepEqual(JSON.parse(readFileSync(join(d, 'package.json'), 'utf8')).scripts, { dev: 'vite' });
     assert.ok(existsSync(join(d, 'workflow', 'tools', 'README.md')) && !existsSync(join(d, 'workflow', 'tools', 'gate.mjs')), 'the changed one stays, the rest goes');
     assert.ok(!existsSync(join(d, 'workflow/record')) && !existsSync(join(d, '.claude', 'skills')));
+    assert.ok(!existsSync(join(d, '.agents', 'skills.json')), 'generated Antigravity skills.json removed when empty');
+    assert.deepEqual(JSON.parse(readFileSync(hooksFile, 'utf8')), { 'my-hook': { PostToolUse: [] } }, 'only stop-points removed from hooks.json');
+    assert.ok(existsSync(join(d, 'GEMINI.md')) && /GEMINI\.md/.test(said), 'GEMINI.md stays as the project\'s own and is named');
     assert.match(said, /kept, because you changed them[\s\S]*workflow\/tools\/README\.md/);
     rmSync(d, { recursive: true, force: true });
   });

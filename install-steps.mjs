@@ -151,8 +151,8 @@ export function printReport(r) {
 Next, in ${target}:
   1. ${lang === 'ts' ? tsInstall(true) : `Install ${langs[lang].name}: ${langs[lang].needs}`}
   2. gh auth login && gh auth refresh -s project   (once per computer, for the board)
-  3. Open Claude Code (or OpenCode) in the folder and type /setup: it asks about the app, then fills CLAUDE.md, the config,
-     the guide and docs/ARCHITECTURE.md, writes the OpenCode commands (npm run harness), makes the board (npm run board -- --init)
+  3. Open Claude Code (or OpenCode, or Antigravity) in the folder and type /setup: it asks about the app, then fills CLAUDE.md, the config,
+     the guide and docs/ARCHITECTURE.md, writes the agent harness files (npm run harness), makes the board (npm run board -- --init)
      and runs the gate.
   4. Then type /next whenever you are not sure what to do: it tells you which command (the first time: /idea, then /work <n>).`);
 }

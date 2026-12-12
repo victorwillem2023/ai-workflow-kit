@@ -2,7 +2,7 @@
 
 **Scripts check. The AI reads the result. You decide.**
 
-A kit for building real apps with Claude Code (or OpenCode) that keeps the agent honest, cheap and on track: plans you
+A kit for building real apps with Claude Code (or OpenCode, or Antigravity / Gemini) that keeps the agent honest, cheap and on track: plans you
 approve, tests first, a gate of about 50 deterministic checks, one commit only when you say "done", and an architecture the
 agent cannot quietly bend.
 
@@ -47,7 +47,7 @@ Not sure what to type? **`/next`** reads the board, the security alerts and wher
 
 ## Quick start
 
-Needs Node 26+, git, the [GitHub CLI](https://cli.github.com/) and [Claude Code](https://claude.com/claude-code) (or OpenCode).
+Needs Node 26+, git, the [GitHub CLI](https://cli.github.com/) and [Claude Code](https://claude.com/claude-code) (or OpenCode, or Antigravity).
 
 ```sh
 git clone https://github.com/victorwillem2023/ai-workflow-kit
@@ -113,7 +113,7 @@ The biggest gap is in planning: asked to spec a feature, the bare agent never on
 
 ## Fits your setup
 
-- **Agents**: Claude Code as is; OpenCode through `npm run harness`, which writes its commands and permissions from the same skills.
+- **Agents**: Claude Code as is; OpenCode and Antigravity (Gemini) through `npm run harness`, which writes their commands, skills bridge, permissions and stop-point hooks from the same skills.
 - **Languages**: TypeScript gets everything. Python (through uv), Go and Rust get the gate, tests and the main checks; the
   kit's own tools are plain Node.
 - **Profiles**: `minimal` (the gate only), `solo` (the build loop, with the code's shape), `product` (every stage, the default), `team` (pull
