@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.104.1**: **Antigravity can edit and run commands again.** The stop-point hook answered nothing when there was nothing to
+  hold, and Antigravity took that as a refusal, so it blocked every edit and command. It now answers "allow", which leaves
+  Antigravity's own approval rules in force; commits still wait for "done" and pushes for "push". Also in this version, made
+  after 4.104.0: ChatGPT (Codex) skills, agent roles and hooks (off until `harness.codex` is true), model routing
+  (`npm run models`), `npm run doctor`, and `--backup` and `--rollback` for updates. After updating: nothing to do.
 - **4.104.0**: **Antigravity (Gemini) support, with stop-point hooks and model/subagent mapping.** `npm run harness` now
   writes `GEMINI.md` once (including `CLAUDE.md` inline and mapping Opus/Sonnet/Haiku and `Task` subagents to Neon
   High/Medium/Flash and `invoke_subagent`) and merges `.claude/skills` into `.agents/skills.json` and the `stop-points`
