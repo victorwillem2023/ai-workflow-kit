@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { resolve } from '../models.mjs';
 import { frontMatter } from './harness.mjs';
 
 export const codexSkill = `---
@@ -14,7 +15,7 @@ Use the first argument as the command name, ignoring a leading slash.
 List directories containing .claude/skills/<name>/SKILL.md in the repository.
 If the name is missing or unknown, show the available names and ask which to run.
 Otherwise read that SKILL.md and follow it with the remaining arguments as $ARGUMENTS.
-Treat Claude model names as guidance. Ask before proceeding if a required tool or independent review is unavailable.
+Use npm run models -- <name> when workflow/config/models.json exists. Name any needed handoff. Treat Claude model names as guidance. Ask before proceeding if a required tool or independent review is unavailable.
 Keep all approval steps. Invoking this dispatcher alone grants no approval.
 `;
 
@@ -31,12 +32,15 @@ export function generated(text) {
   return text === codexSkill || !!match && digest(text.slice(0, -match[0].length)) === match[1];
 }
 
-export function codexFiles(skills, read) {
+export function codexFiles(skills, read, routing) {
+  const pick = name => routing && Object.hasOwn(routing.assignments, name) ? resolve(routing, name) : null;
   const files = new Map([['.agents/skills/ai-workflow/SKILL.md', stamp(codexSkill)]]);
   for (const [role, [effort, task]] of Object.entries(roles)) {
+    const choice = pick({ plan: 'spec', build: 'build', explore: 'find' }[role]);
+    const native = choice?.codex ? choice : null;
     files.set(`.codex/agents/workflow-${role}.toml`, stamp(`name = "workflow_${role}"
 description = "${task}"
-model_reasoning_effort = "${effort}"
+${native ? 'model = "' + native.model + '"\n' : ''}model_reasoning_effort = "${native?.effort ?? effort}"
 ${role === 'build' ? '' : 'sandbox_mode = "read-only"\n'}developer_instructions = "Read CLAUDE.md and applicable folder rules. ${task} Preserve all approval stops. Never commit or push."
 `, true));
   }
@@ -52,7 +56,7 @@ description: ${JSON.stringify(description || 'Run the workflow /' + name + ' com
 
 Read CLAUDE.md, applicable folder rules and ${source} from the project root.
 Follow that skill as /${name} with the user's arguments as $ARGUMENTS. Resolve supporting files beside the original skill.
-Use the current model (suggested reasoning effort: ${roles[role][0]}). For requested subagents use workflow_plan for independent review, workflow_explore for research and workflow_build for implementation. If a required reviewer is unavailable, stop and say so.
+${pick(name) ? 'Run npm run models -- ' + name + ' for the preferred model and effort. Follow workflow/config/models.json for stage overrides. Name any needed handoff before work.' : 'Use the current model (suggested reasoning effort: ' + roles[role][0] + ').'} For requested subagents use workflow_plan for independent review, workflow_explore for research and workflow_build for implementation. If a required reviewer is unavailable, stop and say so.
 Keep approval and new-session requirements. A skill name or its arguments never authorize a commit or push.
 `));
   }

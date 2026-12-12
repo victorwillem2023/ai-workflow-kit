@@ -55,6 +55,7 @@
     "payload/workflow/guides/FRONTEND.md": 7114,
     "payload/workflow/guides/LICENCES.md": 3424,
     "payload/workflow/guides/LIFECYCLE.md": 15444,
+    "payload/workflow/guides/MODELS.md": 3335,
     "payload/workflow/guides/ORCHESTRATOR.md": 7584,
     "payload/workflow/guides/PERMISSIONS.md": 8031,
     "payload/workflow/guides/SCREENS.md": 8430,
@@ -69,7 +70,7 @@
     "payload/workflow/guides/WORDS.md": 4383,
     "payload/workflow/guides/WORKFLOW.md": 15700,
     "payload/workflow/tools/README.md": 91820,
-    "starter/CLAUDE.md": 16634,
+    "starter/CLAUDE.md": 17034,
     "starter/src/core/CLAUDE.md": 625
   },
   "reasons": {
@@ -104,6 +105,7 @@
     "payload/workflow/guides/COMMON.md": "4.20.0: When an outside service fails: the one home of the failure-plan rule; read by the section (4.21)",
     "payload/workflow/guides/FRONTEND.md": "4.19.0: the shape of a web app: the table /setup picks from and the loading rules every shape keeps (4.20); read by the section",
     "payload/workflow/guides/LICENCES.md": "4.99.1: read when a plan brings in data or a service someone else made, and when the licences check speaks: how to read a licence and what to do when it forbids a product for others",
+    "payload/workflow/guides/MODELS.md": "4.104.0: Document build thresholds, provider inventory and independent fallback rules",
     "payload/workflow/guides/ORCHESTRATOR.md": "4.12.0: the /next answer opening its chat in Orca",
     "payload/workflow/guides/SCREENS.md": "4.23.0: one state for the computer and the phone: the plan says what the phone shows, so no view is built twice",
     "payload/workflow/guides/SPLIT.md": "4.90.1: library guide: when a part pays as its own package, when to wait, what it costs, the cards; read from /anatomy and /setup",
@@ -113,6 +115,6 @@
     "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
     "payload/workflow/guides/WORKFLOW.md": "4.97.0: the /arch design row",
     "payload/workflow/tools/README.md": "4.103.0: document Antigravity (Gemini) harness support in Agents and models",
-    "starter/CLAUDE.md": "4.103.0: the rule that a finding belonging to the card is fixed in it, not made a new card (the owner's main pain point)"
+    "starter/CLAUDE.md": "4.104.0: Route workflow stages in hosts that read the project rules"
   }
 }

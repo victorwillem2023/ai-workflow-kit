@@ -53,7 +53,7 @@ export function commandFile(name, skillText, cfg = {}) {
   const fm = frontMatter(skillText);
   const k = KNOWN[name] ?? {};
   const models = { ...DEFAULTS, ...cfg };
-  const cheap = CHEAP.has(fm.model);
+  const cheap = !cfg.commandModel && CHEAP.has(fm.model);
   const readOnly = k.readOnly ?? /\bread-only\b/i.test(fm.description);
   const says = (k.says ?? shortSays(fm.description || name)) + (cheap ? ' (free model)' : '');
   const extra = [k.extra, readOnly ? 'Change no file.' : ''].filter(Boolean).join(' ');
@@ -61,7 +61,7 @@ export function commandFile(name, skillText, cfg = {}) {
     '---',
     `description: ${says}`,
     `agent: ${readOnly ? 'plan' : 'build'}`,
-    `model: ${cheap ? models.cheapModel : fm.model === 'opus' ? models.planModel ?? models.model : models.model}`,
+    `model: ${cfg.commandModel ?? (cheap ? models.cheapModel : fm.model === 'opus' ? models.planModel ?? models.model : models.model)}`,
     '---',
     '',
     `Load the skill \`${name}\` with the skill tool (it is \`.claude/skills/${name}/SKILL.md\`) and follow it step by step, exactly as written, with CLAUDE.md's rules. Arguments: $ARGUMENTS`,
@@ -185,6 +185,7 @@ export function geminiMd(project) {
     'Follow all rules in `CLAUDE.md` (included below) and read each folder\'s `CLAUDE.md` before editing files there.',
     '',
     '## Antigravity models and subagents',
+    'For workflow commands follow workflow/config/models.json when present. If the selected model is unavailable, name the handoff. The mapping below is the fallback.',
     'When a skill or spec names a Claude model or the `Task` tool, map it to Antigravity:',
     '- **Main chat**: Opus -> **Gemini 4 Neon High** (plans, `/spec`, `/review`, `/arch`, sensitive builds); Sonnet -> **Gemini 4 Neon Medium** (`/build`, `/ship`, `/debug`, `/tidy`); Haiku -> **Flash** (`/next`, `/idea`, `/check`, `/find`, `/docs`, `/lesson`).',
     '- **Subagents (`invoke_subagent`)**: `TypeName: "research"` for read-only work (reviews, code searches, `/advise` and `/arch` advisors); `TypeName: "self"` for builds that edit files. Map `Model`: Opus -> `"pro"`, Sonnet -> `"inherit"` (on a Neon Medium chat), Haiku / explore -> `"flash"` (`"flash_lite"` for trivial lookups). Send follow-ups to the same subagent via `send_message`.',

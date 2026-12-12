@@ -13,11 +13,20 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFile
 import { dirname, join } from 'node:path';
 import { addMissingRules, agentsMd, commandFile, geminiMd, mergeAgyHooks, mergeAgySkills, OPENCODE_PLUGIN, opencodeConfig } from './lib/harness.mjs';
 import { codexFiles, codexHooks, managedFiles } from './lib/codex.mjs';
+import { readModels, resolve } from './models.mjs';
 import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
 const config = readConfig();
+const routing = readModels();
+function commandModel(name) {
+  if (!routing || !Object.hasOwn(routing.assignments, name)) return {};
+  // The actual builder is only known at review time.
+  if (routing.assignments[name] === 'opposite') return {};
+  const pick = resolve(routing, name);
+  return pick.opencode ? { commandModel: pick.opencode + '#' + pick.effort } : {};
+}
 const hasConfigDir = existsSync(join('workflow', 'config', 'project.json'));
 const h = config.harness ?? {};
 const check = process.argv.includes('--check');
@@ -49,7 +58,7 @@ const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((n) => exis
 // the stop points for OpenCode and Antigravity, and OpenCode's commands (only with skills: the minimal profile has no flow)
 if (ocOn) {
   if (skills.length) sync(join('.opencode', 'plugins', 'stop-points.js'), OPENCODE_PLUGIN);
-  for (const name of skills) sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'), h.opencode || {}));
+  for (const name of skills) sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'), { ...h.opencode, ...commandModel(name) }));
 }
 if (agyOn && skills.length) {
   syncMerge(join('.agents', 'skills.json'), mergeAgySkills);
@@ -58,7 +67,7 @@ if (agyOn && skills.length) {
 const codexReady = codexOn && skills.length > 0 && existsSync('workflow/scripts/stop-points.mjs');
 if (codexOn && !codexReady) console.warn('harness: Codex skills and hooks require an installed workflow with stop points. Skipping them.');
 if (codexReady) {
-  const files = codexFiles(skills, read);
+  const files = codexFiles(skills, read, routing);
   const owned = new Set(managedFiles('.'));
   const hooks = '.codex/hooks.json';
   try {

@@ -15,6 +15,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { answerUse, costLines, kitLines, sumUse, unusedLines, usedIn, useByKit } from './lib/sessioncost.mjs'; import { MAIN } from './lib/branch.mjs';
 import { recordFiles } from './lib/sessionfiles.mjs';
+import { shippedRecords } from './lib/codestate.mjs';
+import { efficiency, readCounts } from './lib/efficiency.mjs';
 import { readConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -28,6 +30,7 @@ const unused = process.argv.includes('--unused');
 const days = Number(daysAt >= 0 ? process.argv[daysAt + 1] : byKit ? 60 : unused ? 14 : 7) || 7;
 
 const since = new Date(Date.now() - days * 86400000);
+const reads = process.argv.includes('--efficiency') ? readCounts() : null;
 const answers = [];
 const used = { skills: new Set(), scripts: new Set() };
 const files = recordFiles(main, since);
@@ -37,9 +40,16 @@ for (const f of files) { // lib/sessionfiles.mjs: Claude Code's folders for this
     if (unused && /command-name|"tool_use"|attributionSkill/.test(text)) {
       try { const line = JSON.parse(text); if (!line.timestamp || new Date(line.timestamp) >= since) { const u = usedIn(line); u.skills.forEach((x) => used.skills.add(x)); u.scripts.forEach((x) => used.scripts.add(x)); } } catch { /* a line being written */ }
     }
+    if (reads && text.includes('"Read"')) {
+      try { const line = JSON.parse(text); if (new Date(line.timestamp) >= since) reads.add(line, f); } catch { /* incomplete line */ }
+    }
     if (!text.includes('"usage"')) continue;
     try { const a = answerUse(JSON.parse(text)); if (a) answers.push(a); } catch { /* a line being written */ }
   }
+}
+if (reads) {
+  console.log(efficiency(answers, since, reads.repeats, shippedRecords(main)).join('\n'));
+  process.exit(0);
 }
 if (unused) {
   const skillsDir = join(main, '.claude', 'skills');

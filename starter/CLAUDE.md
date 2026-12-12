@@ -4,6 +4,8 @@
 User docs live in `README.md` and the guide (`docs/GUIDE.md` is its index, one file per part in `docs/guide/`); read only the
 part a change touches. Where every other doc is (product, company, build, run, decisions, the kit's guides): `docs/README.md`.
 
+For workflow commands use `npm run models -- <skill>` when `workflow/config/models.json` exists. Append `complexBuild` for complex builds, `designBoard` or `browserIteration` for /ui, and `independentReview builder=<actual model or role>` for independent reviews. Prefer these over skill model hints. If unavailable, name the handoff. Never claim a switch or independent review that did not happen.
+
 <!-- kit:how-we-work -->
 ## How we work (the owner decides what gets built)
 The owner wants to understand and steer the project, not just receive features. So:

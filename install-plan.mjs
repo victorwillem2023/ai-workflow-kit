@@ -1,21 +1,42 @@
 // install.mjs --dry-run: what the installer would do, without touching the project. The same installer runs on a copy of the
-// project in a temporary folder (its files as git sees them, not the ignored ones; its record; its origin, so the same choices are
-// found), and what changed there is the plan: the files it would add, change, move and remove, and the installer's own report.
-// Exact by construction (it is the same code, not a second idea of it). The copy is removed after.
+// project in a temporary folder. Include ignored settings and generated kit files.
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, lstatSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative } from 'node:path';
 
 const git = (cwd, ...a) => spawnSync('git', a, { cwd, encoding: 'utf8', maxBuffer: 64 << 20 });
 
-/** The project's files as git sees them (tracked, and new ones that are not ignored); without git, every file but node_modules. */
-function projectFiles(target) {
-  const listed = git(target, 'ls-files', '--cached', '--others', '--exclude-standard');
-  if (listed.status === 0) return listed.stdout.split('\n').filter((f) => f && existsSync(join(target, f)) && statSync(join(target, f)).isFile());
-  const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.name === 'node_modules' || e.name === '.git' ? []
-    : e.isDirectory() ? walk(join(d, e.name)) : [relative(target, join(d, e.name)).replace(/\\/g, '/')]));
-  return walk(target);
+// Include ignored kit destinations, without copying dependency trees or build caches.
+export function projectFiles(target, kit) {
+  const paths = new Set();
+  const listed = git(target, 'ls-files', '-z', '--cached', '--others', '--exclude-standard');
+  if (listed.error) throw listed.error;
+  if (listed.status === 0) for (const f of listed.stdout.split('\0')) if (f) paths.add(f);
+  // A starter kept by the installer can live anywhere, including an ignored src/ path.
+  const include = (dir, prefix = '') => {
+    if (!existsSync(dir)) return;
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const name = prefix + e.name;
+      if (e.isDirectory()) include(join(dir, e.name), name + '/');
+      else if (e.isFile()) paths.add(name);
+    }
+  };
+  for (const tree of ['payload', 'starter', 'starter-python', 'starter-ts']) include(join(kit, tree));
+  for (const m of readdirSync(join(kit, 'modules'))) {
+    for (const tree of ['starter', 'payload']) include(join(kit, 'modules', m, tree));
+  }
+  const walk = (d, all) => {
+    for (const e of readdirSync(d, { withFileTypes: true })) {
+      if (['.git', 'node_modules', '.venv', '__pycache__'].includes(e.name)) continue;
+      const path = join(d, e.name);
+      if (e.isDirectory() && (all || ['workflow', '.claude', '.github', '.opencode', '.agents', '.codex', 'docs'].includes(e.name))) walk(path, true);
+      if (e.isFile() && (all || /^(?:CLAUDE\.md|AGENTS\.md|GEMINI\.md|opencode\.jsonc?|package\.json|tsconfig.*\.json|\.gitignore|\.gitattributes|\.tool-versions)$/.test(e.name))) paths.add(relative(target, path).replaceAll('\\', '/'));
+    }
+  };
+  if (listed.status && listed.status !== 128) throw Error(listed.stderr);
+  walk(target, listed.status !== 0);
+  return [...paths].filter(f => lstatSync(join(target, f), { throwIfNoEntry: false })?.isFile());
 }
 
 /** Runs the installer on a copy and prints the plan. `args`: the command line without --dry-run. Returns the exit code. */
@@ -24,17 +45,28 @@ export function dryRun({ kit, target, args }) {
   // the same folder name, so a prefix or a name found from it is the same
   const copy = join(tmp, basename(target));
   try {
-    for (const f of projectFiles(target)) { mkdirSync(dirname(join(copy, f)), { recursive: true }); copyFileSync(join(target, f), join(copy, f)); }
+    for (const f of projectFiles(target, kit)) { mkdirSync(dirname(join(copy, f)), { recursive: true }); copyFileSync(join(target, f), join(copy, f)); }
     mkdirSync(copy, { recursive: true });
-    git(copy, 'init', '-q', '-b', 'main');
+    const checked = (...args) => {
+      const result = git(copy, ...args);
+      if (result.status !== 0) throw Error(result.error?.message || result.stderr || 'Preview failed at git ' + args[0]);
+      return result.stdout;
+    };
+    checked('init', '-q', '-b', 'main');
     const origin = git(target, 'remote', 'get-url', 'origin').stdout?.trim();
-    if (origin) git(copy, 'remote', 'add', 'origin', origin);
-    git(copy, 'add', '-A');
-    git(copy, '-c', 'user.name=plan', '-c', 'user.email=plan@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'as it is');
+    if (origin) checked('remote', 'add', 'origin', origin);
+    checked('add', '-f', '-A');
+    checked('-c', 'user.name=plan', '-c', 'user.email=plan@example.invalid', 'commit', '-q', '--allow-empty', '-m', 'as it is');
     const run = spawnSync(process.execPath, [join(kit, 'install.mjs'), copy, ...args.slice(1)], { encoding: 'utf8', maxBuffer: 64 << 20 });
+    if (run.error) throw run.error;
     const said = `${run.stdout}${run.stderr}`.replaceAll(copy, target).trim();
-    git(copy, 'add', '-A');
-    const changes = git(copy, 'diff', '--cached', '--name-status', '-M', 'HEAD').stdout.split('\n').filter(Boolean).map((l) => l.split('\t'));
+    checked('add', '-f', '-A');
+    const fields = checked('diff', '--cached', '--name-status', '-z', '-M', 'HEAD').split('\0');
+    const changes = [];
+    for (let i = 0; fields[i];) {
+      const code = fields[i++];
+      changes.push([code, fields[i++], ...(code.startsWith('R') ? [fields[i++]] : [])]);
+    }
     const group = (code) => changes.filter(([c]) => c.startsWith(code));
     // a long list (a first install adds hundreds) by folder, with how many in each; a short one file by file
     const names = (rows, show = (r) => r[1]) => {

@@ -29,6 +29,7 @@
 import './payload/workflow/tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { prepare, generate } from './install-cli.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -49,6 +50,10 @@ import { readLevels } from './payload/workflow/tools/lib/levels.mjs';
 
 const kit = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
+try {
+  const status = await prepare(args, kit);
+  if (status !== undefined) process.exit(status);
+} catch (error) { console.error(error.message); process.exit(1); }
 const opt =(name) => (args.includes(name) ? args[args.indexOf(name) + 1] : undefined);
 // every choice, from the flags, then the project's record, then what the project says (install-choices.mjs): run again, the same
 // command converges on the same result (a project with the record is updated; a flag changes the record, never resets the rest)
@@ -98,9 +103,6 @@ function markAbsent(text) {
   return t;
 }
 const { repo, project, prefix } = choices;
-if (!existsSync(target)) { console.error(`${target} does not exist. Make the project folder (and git init) first.`); process.exit(1); }
-// --dry-run: the same run on a copy of the project, and what it changed there (install-plan.mjs); nothing here is written
-if (args.includes('--dry-run')) process.exit((await import('./install-plan.mjs')).dryRun({ kit, target, args: args.filter((a) => a !== '--dry-run') }));
 // --uninstall: the kit out again, the project's own work kept (install-uninstall.mjs; --dry-run first shows it)
 if (args.includes('--uninstall')) { console.log((await import('./install-uninstall.mjs')).uninstall({ target, kit }).join('\n')); process.exit(0); }
 const vars = {
@@ -352,14 +354,7 @@ const kitPartsAdded = !update && done.kept.includes('CLAUDE.md') ? mergeKitBlock
 // (install-config.mjs)
 const lfHint = writeProjectFiles({ target, kit, lang, langs: LANGS, modules, update, done, projectNode });
 
-// the map module: the request pages' file, so the map opens and the gate's check passes from the start
-if (existsSync(join(target, 'docs', 'flow', 'build-requests.mjs'))) spawnSync(process.execPath, ['docs/flow/build-requests.mjs'], { cwd: target, encoding: 'utf8' });
-
-// the OpenCode commands (and, when missing, opencode.jsonc), so every agent can run /setup at once
-const harness = gateOnly ? { status: 0, stdout: 'harness: none (the minimal profile has no commands)' } : spawnSync(process.execPath, ['workflow/tools/harness.mjs'], { cwd: target, encoding: 'utf8' });
-const harnessLine = harness.status === 0 ? harness.stdout.trim() : `harness: not written (${(harness.stderr || harness.stdout).trim().split('\n')[0]}); run npm run harness in the project`;
-
-spawnSync('git', ['-C', target, 'config', 'workflow.kit', kitPath], { stdio: 'ignore' });
+const harnessLine = generate(target, gateOnly, kitPath);
 // (last of all the steps that change the settings: CLAUDE.md's budget above, the team profile, the modules)
 // the settings into workflow/config/: only what differs from the kit's defaults, each key in its file (lib/config.mjs)
 if (turnedOff.length && existsSync(join(target, LEGACY))) {

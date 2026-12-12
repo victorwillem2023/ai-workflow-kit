@@ -145,14 +145,18 @@ export function printReport(r) {
   if (update) {
     for (const l of updateLines(r)) console.log(l);
     console.log(`  step 1: ${lang === 'ts' ? tsInstall(false) : langs[lang].needs}`);
-    process.exit(0);
+    return;
+  }
+  if (r.gateOnly) {
+    console.log('Next, install the check dependencies and run npm run doctor, then npm run gate.');
+    console.log(lang === 'ts' ? tsInstall(true) : langs[lang].needs);
+    return;
   }
   console.log(`
 Next, in ${target}:
   1. ${lang === 'ts' ? tsInstall(true) : `Install ${langs[lang].name}: ${langs[lang].needs}`}
   2. gh auth login && gh auth refresh -s project   (once per computer, for the board)
-  3. Open Claude Code (or OpenCode, or Antigravity) in the folder and type /setup: it asks about the app, then fills CLAUDE.md, the config,
-     the guide and docs/ARCHITECTURE.md, writes the agent harness files (npm run harness), makes the board (npm run board -- --init)
-     and runs the gate.
-  4. Then type /next whenever you are not sure what to do: it tells you which command (the first time: /idea, then /work <n>).`);
+  3. Run npm run doctor. Then open your coding agent and type /setup to configure the project.
+  4. Use /next to choose a card. If the board is empty, add one with /idea.
+  5. Type /work <number> to plan the card. After approval, open a fresh chat for /build <topic>.`);
 }

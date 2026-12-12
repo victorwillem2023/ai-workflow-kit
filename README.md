@@ -11,6 +11,12 @@ agent cannot quietly bend.
 
 ---
 
+## Your first card
+
+Start with `/setup`, then use `/next` to pick a card. If the board is empty, describe one with `/idea`.
+Use `/work <number>` to agree on a plan. Open a fresh chat for `/build <topic>` after approval.
+Run `npm run doctor` in the installed app to check local prerequisites, settings and generated commands.
+
 ## Why this exists
 
 AI coding agents are good at writing code and bad at a few things that matter a lot once an app is real:
@@ -61,6 +67,24 @@ node ../ai-workflow-kit/install.mjs .             # install (it prints the one n
 Then open Claude Code in the project and type **`/setup`**. It interviews you (who the app is for, the product, the stack),
 writes your `CLAUDE.md`, settings and first docs, makes the board, runs the gate, and stops for your yes before one commit.
 After that: **`/next`**.
+
+### Updates and recovery
+
+From the app's Git root, preview with `node ../ai-workflow-kit/install.mjs . --update --dry-run`.
+Run `node ../ai-workflow-kit/install.mjs . --update --backup` to save a restore point, even when a
+generation step fails. Pause other edits during the run. The installer compares regular project files
+before and after in memory. It saves changed files and the old kit path in the worktree's Git directory.
+The next backed-up change replaces that restore point. Ignored kit paths are included, but arbitrary
+ignored files, symlinks, empty directories, dependencies and external services are outside the backup.
+
+Preview recovery with `node ../ai-workflow-kit/install.mjs . --rollback --dry-run`. Remove `--dry-run`
+to restore. If a saved path changed afterward, rollback stops before writing. Unrelated later edits stay.
+
+### As the project grows
+
+Use [model routing](payload/workflow/guides/MODELS.md) to choose models and fallbacks.
+Run `npm run cost -- --efficiency --days 30` for context by command, repeated reads in Claude chats
+and tokens per measured shipment. Compare releases with `npm run cost -- --by-kit`.
 
 Want only the safety net? `--profile minimal` installs the gate and its checks, with no commands, board or sessions.
 

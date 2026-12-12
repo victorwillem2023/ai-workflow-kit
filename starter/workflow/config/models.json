@@ -1,0 +1,50 @@
+{
+  "models": {
+    "primary": {
+      "model": "gpt-6.3-astra",
+      "effort": "medium"
+    },
+    "secondary": {
+      "model": "gemini-4-neon",
+      "effort": "medium"
+    },
+    "deep": {
+      "model": "gpt-6.3-astra",
+      "effort": "high"
+    }
+  },
+  "assignments": {
+    "advise": "primary",
+    "anatomy": "secondary",
+    "arch": "deep",
+    "build": "secondary",
+    "check": "secondary",
+    "debug": "deep",
+    "docs": "secondary",
+    "estimate": "primary",
+    "find": "secondary",
+    "idea": "primary",
+    "launch": "primary",
+    "lesson": "secondary",
+    "market": "primary",
+    "next": "secondary",
+    "retro": "secondary",
+    "review": "opposite",
+    "secops": "deep",
+    "setup": "secondary",
+    "shape": "primary",
+    "ship": "secondary",
+    "spec": "primary",
+    "spike": "primary",
+    "sweep": "secondary",
+    "tidy": "secondary",
+    "ui": "primary",
+    "work": "primary"
+  },
+  "overrides": {
+    "complexBuild": "primary",
+    "designBoard": "deep",
+    "browserIteration": "secondary",
+    "independentReview": "opposite"
+  }
+}

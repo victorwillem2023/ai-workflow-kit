@@ -88,7 +88,9 @@ describe('an install', () => {
     const first = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--repo', 'o/app'], { encoding: 'utf8' });
     assert.equal(first.status, 0, first.stderr);
     assert.ok(!existsSync(join(d, LEGACY)));
-    assert.deepEqual(readdirSync(join(d, CONFIG_DIR)).sort(), Object.keys(FILES).map((n) => `${n}.json`).sort());
+    assert.deepEqual(readdirSync(join(d, CONFIG_DIR)).sort(), [...Object.keys(FILES), 'models'].map((n) => `${n}.json`).sort());
+    const models = join(d, CONFIG_DIR, 'models.json');
+    writeFileSync(models, readFileSync(models, 'utf8').replace('gpt-6.3-astra', 'my-planner'));
     assert.equal(readConfig(d).board.repo, 'o/app');
     const board = join(d, CONFIG_DIR, 'board.json');
     writeFileSync(board, readFileSync(board, 'utf8').replace('"repo": "o/app"', '"repo": "o/app", "wip": 3'));
