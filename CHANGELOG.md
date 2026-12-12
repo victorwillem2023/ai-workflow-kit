@@ -2,6 +2,13 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.104.0**: **Antigravity (Gemini) support, with stop-point hooks and model/subagent mapping.** `npm run harness` now
+  writes `GEMINI.md` once (including `CLAUDE.md` inline and mapping Opus/Sonnet/Haiku and `Task` subagents to Neon
+  High/Medium/Flash and `invoke_subagent`) and merges `.claude/skills` into `.agents/skills.json` and the `stop-points`
+  hook into `.agents/hooks.json` without clobbering project-owned entries (`harness.gemini: false` or `null` turns it off).
+  `stop-points.mjs` reads Antigravity's `transcript.jsonl` (`USER_EXPLICIT`), holds commits, pushes, main-folder code edits,
+  owner-only files across worktrees, and hard-denied shell commands, and `--uninstall` takes out only the kit's entries.
+  After updating: `npm run harness` runs during `--update` and creates `GEMINI.md`, `.agents/skills.json` and `.agents/hooks.json`.
 - **4.103.0**: **A finding that belongs to the card is fixed in the card.** A problem the builder finds that is the same
   kind, in the same part of the code or step of the flow, and fits the card's size goes in the same commit, with one
   `Also fixed:` line in the spec (its file in backticks, so the scope guard counts it) and in the report. Only unrelated work
