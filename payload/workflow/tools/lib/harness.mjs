@@ -16,7 +16,6 @@ const KNOWN = {
   idea: { says: 'Add an idea, bug or workflow wish to the board as a Backlog card' },
   docs: { says: 'Small edit to the hand-written docs, never code, no commit' },
   check: { says: 'Run the gate and explain what failed, read-only', readOnly: true },
-  find: { says: 'Where is X / how does Y work in the code, read-only', readOnly: true },
   debug: { says: 'Find what goes wrong from what you saw: the reference, the log lines, a failing test, then the fix' },
 };
 
@@ -121,7 +120,7 @@ export function opencodeConfig({ project, cfg = {}, claudeSettings, private: pri
     '// written by `npm run harness`). Written once by the kit; edit it freely. Tab switches Plan (no edits) and Build.',
     '// OpenCode 2 format (`permissions`, `agents`, the `shell` action); OpenCode 1 refuses it.',
     '// The flow runs only on the paid model, so a free model running out never stops a build. Free models only for jobs you',
-    '// start yourself and can rerun (the skills marked `model: haiku`: /idea /docs /check /find) and session titles.',
+    '// start yourself and can rerun (the skills marked `model: haiku`: /idea /docs /check) and session titles.',
     '// Permissions: the last matching rule wins. Shell commands ask, except those .claude/settings.local.json allows;',
     '// .env and the private data folders are never read, so they are never sent to the model provider.',
   ].join('\n');
@@ -187,7 +186,7 @@ export function geminiMd(project) {
     '## Antigravity models and subagents',
     'For workflow commands follow workflow/config/models.json when present. If the selected model is unavailable, name the handoff. The mapping below is the fallback.',
     'When a skill or spec names a Claude model or the `Task` tool, map it to Antigravity:',
-    '- **Main chat**: Opus -> **Gemini 4 Neon High** (plans, `/spec`, `/review`, `/arch`, sensitive builds); Sonnet -> **Gemini 4 Neon Medium** (`/build`, `/ship`, `/debug`, `/tidy`); Haiku -> **Flash** (`/next`, `/idea`, `/check`, `/find`, `/docs`, `/lesson`).',
+    '- **Main chat**: Opus -> **Gemini 4 Neon High** (plans, `/spec`, `/review`, `/arch`, sensitive builds); Sonnet -> **Gemini 4 Neon Medium** (`/build`, `/ship`, `/debug`, `/tidy`); Haiku -> **Flash** (`/next`, `/idea`, `/check`, `/docs`, `/lesson`).',
     '- **Subagents (`invoke_subagent`)**: `TypeName: "research"` for read-only work (reviews, code searches, `/advise` and `/arch` advisors); `TypeName: "self"` for builds that edit files. Map `Model`: Opus -> `"pro"`, Sonnet -> `"inherit"` (on a Neon Medium chat), Haiku / explore -> `"flash"` (`"flash_lite"` for trivial lookups). Send follow-ups to the same subagent via `send_message`.',
     '',
     '@[CLAUDE.md](CLAUDE.md)',

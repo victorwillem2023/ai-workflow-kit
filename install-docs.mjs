@@ -182,11 +182,11 @@ const sectionAt = (text, heading) => {
  * theirs and is named. A project from before the markers gets them the same way, section by section; when the kit has no tag for
  * the project's version (a copy without git), nothing is touched and that is said. Returns the lines for the report.
  */
-function updateKitBlocks({ target, kit, fill, text }) {
+function updateKitBlocks({ target, kit, fill, markAbsent = (t) => t, text }) {
   const said = [];
   const mark = existsSync(join(target, 'workflow/record')) ? readFileSync(join(target, 'workflow/record'), 'utf8') : '';
   const version = /^version=(.+)$/m.exec(mark)?.[1]?.trim();
-  const fresh = kitBlocks(fill(readFileSync(join(kit, 'starter', 'CLAUDE.md'), 'utf8')));
+  const fresh = kitBlocks(markAbsent(fill(readFileSync(join(kit, 'starter', 'CLAUDE.md'), 'utf8'))));
   if (!version || !fresh.size) return { text, said };
   // the version's own text, from this kit's tags, else from the clone a copy came from (--kit-path)
   const places = [...new Set([kit, process.env.WORKFLOW_KIT_HISTORY].filter((d) => d && existsSync(d)))];
@@ -208,7 +208,8 @@ function updateKitBlocks({ target, kit, fill, text }) {
     const plain = (t) => t.replace(/^<!-- kit:[\w-]+ -->\n|\n<!-- \/kit:[\w-]+ -->$/g, '').replace(/(<!--\s*generated:\s*[a-z-]+\s*-->)[\s\S]*?(<!--\s*\/generated\s*-->)/g, '$1$2');
     // the same words already: a section from before the markers still gets them, so the next update knows it is the kit's
     if (plain(current) === plain(block)) { if (!mine) now = now.replace(current, block); continue; }
-    if ([plain(before), movePaths(plain(before)), moveKitPaths(plain(before)), moveKitPaths(movePaths(plain(before)))].includes(plain(current))) now = now.replace(current, block);
+    const candidates = [plain(before), markAbsent(plain(before)), movePaths(plain(before)), moveKitPaths(plain(before)), moveKitPaths(movePaths(plain(before)))];
+    if (candidates.includes(plain(current))) now = now.replace(current, block);
     else theirs.push(heading.replace(/^## /, ''));
   }
   if (now !== text.replace(/\r\n/g, '\n')) said.push('its kit parts brought up to date (between the <!-- kit: --> markers)');
@@ -221,12 +222,12 @@ function updateKitBlocks({ target, kit, fill, text }) {
  * their markers, so the rules the commands rely on reach it and later updates keep them current. Its size budget grows to fit
  * (the kit's text must not fail the gate). Returns the parts added.
  */
-export function mergeKitBlocks({ target, kit, fill }) {
+export function mergeKitBlocks({ target, kit, fill, markAbsent = (t) => t }) {
   const claude = join(target, 'CLAUDE.md');
   if (!existsSync(claude)) return [];
   const text = readFileSync(claude, 'utf8');
   const have = kitBlocks(text.replace(/\r\n/g, '\n'));
-  const missing = [...kitBlocks(fill(readFileSync(join(kit, 'starter', 'CLAUDE.md'), 'utf8')))]
+  const missing = [...kitBlocks(markAbsent(fill(readFileSync(join(kit, 'starter', 'CLAUDE.md'), 'utf8'))))]
     .filter(([name, block]) => !have.has(name) && !text.includes(block.split('\n')[1]));
   if (!missing.length) return [];
   const eol = text.includes('\r\n') ? '\r\n' : '\n';
@@ -247,12 +248,12 @@ export function mergeKitBlocks({ target, kit, fill }) {
 // (`rules: false`: only the kit's marked parts; the old sentences are a migration, migrations/2.9.8-notes-rule.mjs, run once)
 // (`grew(bytes)`: told how much longer the kit's own changes made the file, so its size budget can grow by exactly that: the
 // kit's text must never fail the project's gate)
-export function rewriteChangedRules({ target, kit, fill, rules = true, grew = () => {} }) {
+export function rewriteChangedRules({ target, kit, fill, markAbsent = (t) => t, rules = true, grew = () => {} }) {
   const claude = join(target, 'CLAUDE.md');
   if (!existsSync(claude)) return [];
   let text = readFileSync(claude, 'utf8');
   const bytesWas = Buffer.byteLength(text);
-  const blocks = kit && fill ? updateKitBlocks({ target, kit, fill, text }) : { text, said: [] };
+  const blocks = kit && fill ? updateKitBlocks({ target, kit, fill, markAbsent, text }) : { text, said: [] };
   text = blocks.text;
   const configAt = join(target, 'workflow/config.json');
   let notes;
@@ -294,13 +295,14 @@ export function unmarkInstalled({ target }) {
     const p = join(target, f);
     if (!existsSync(p)) continue;
     const was = readFileSync(p, 'utf8');
-    if (!was.includes('not installed')) continue;
+    if (!was.includes('not installed') && !was.includes("kit's library")) continue;
     const now = was
       // `/shape ...` (not installed) and a bare /shape (not installed)
       .replace(/(`\/([\w-]+)\b[^`\n]*`) \(not installed\)/g, (m, code, name) => (skill(name) ? code : m))
       .replace(/(^|[\s("'])\/([\w-]+) \(not installed\)/gm, (m, before, name) => (skill(name) ? `${before}/${name}` : m))
-      // a guide: docs/run/LAUNCH.md (with the launch part, not installed), or (with the security module, not installed)
+      // a guide: docs/run/LAUNCH.md (with the launch part, not installed), (with the security module, not installed), or from the kit's library
       .replace(/([\w./-]+\.md) \(with the [\w-]+ (?:part|module), not installed\)/g, (m, doc) => (existsSync(join(target, doc)) ? `\`${doc}\`` : m))
+      .replace(/([\w./-]+\.md) \(in the kit's library: npm run library -- --show [\w-]+; --add [\w-]+ brings it in\)/g, (m, doc) => (existsSync(join(target, doc)) ? `\`${doc}\`` : m))
       // npm run launch-check ... (not installed)
       .replace(/(npm run ([\w:-]+)\b[^`\n(]*?) \(not installed\)/g, (m, cmd, name) => (name in scripts ? `\`${cmd}\`` : m));
     if (now !== was) { writeFileSync(p, now); changed.push(f); }

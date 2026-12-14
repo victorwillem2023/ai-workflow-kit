@@ -53,9 +53,10 @@ export function addModuleSections({ kit, target, modules, markFile, fill, markAb
 // the kit's scripts for tools it no longer ships, with the exact line it wrote (one the owner changed is theirs and stays)
 const RETIRED_SCRIPTS = { portal: 'node workflow/tools/portal.mjs' };
 
-export function writeScripts({ kit, target, prefix, lang, langs, modules, absentScripts, gateOnly, done }) {
+export function writeScripts({ kit, target, prefix, lang, langs, modules, absentScripts, gateOnly, update = false, done }) {
   const pkgPath = join(target, 'package.json');
-  const scripts = JSON.parse(readFileSync(join(kit, 'starter', 'package-scripts.json'), 'utf8'));
+  const starterScripts = JSON.parse(readFileSync(join(kit, 'starter', 'package-scripts.json'), 'utf8'));
+  const scripts = { ...starterScripts };
   const pkg = existsSync(pkgPath) ? JSON.parse(readFileSync(pkgPath, 'utf8')) : { name: prefix, private: true, type: 'module' };
   Object.assign(scripts, langs[lang].scripts ?? {});
   for (const m of modules) if (existsSync(join(kit, 'modules', m, 'package-scripts.json'))) Object.assign(scripts, JSON.parse(readFileSync(join(kit, 'modules', m, 'package-scripts.json'), 'utf8')));
@@ -68,8 +69,18 @@ export function writeScripts({ kit, target, prefix, lang, langs, modules, absent
   if (gateOnly && scripts['test:kit']) scripts['test:kit'] = 'echo the minimal profile has no kit tests';
   const own = { ...(pkg.scripts ?? {}) };
   if (/no test specified/.test(own.test ?? '')) delete own.test;
-  // a script an older kit wrote for a tool it no longer ships: removed while it is still the kit's own line
+  // a script an older kit wrote for a tool it no longer ships (or for a part left out on update): removed while still the kit's own line
   for (const [name, cmd] of Object.entries(RETIRED_SCRIPTS)) if (own[name] === cmd) { delete own[name]; done.removed.push(`package.json: npm run ${name}`); }
+  if (update) {
+    const mdFiles = (spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', '*.md'], { cwd: target, encoding: 'utf8', maxBuffer: 64 << 20 }).stdout ?? '').split('\n').filter(Boolean);
+    const docText = mdFiles.filter((f) => existsSync(join(target, f))).map((f) => readFileSync(join(target, f), 'utf8')).join('\n');
+    for (const name of absentScripts) {
+      if (own[name] && own[name] === starterScripts[name] && !docText.includes(`\`npm run ${name}`)) {
+        delete own[name];
+        done.removed.push(`package.json: npm run ${name}`);
+      }
+    }
+  }
   pkg.scripts = { ...own, ...Object.fromEntries(Object.entries(scripts).filter(([k]) => !(k in own))) };
   done.conflicts = Object.fromEntries(commandsFor(gateOnly)
     .filter(({ name }) => name in scripts && name in own && own[name] !== scripts[name])

@@ -3,12 +3,15 @@
 // on a project that has the record, the same command gives the same result (it updates); a flag is a change to the record, never
 // a reset of the rest. --force replaces the machinery but keeps the choices. Nothing here writes; recordText says what is kept.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { basename, dirname, join, resolve } from 'node:path';
 import { LIBRARY, libraryTaken } from './payload/workflow/tools/lib/library.mjs';
 import { readConfig } from './payload/workflow/tools/lib/config.mjs';
 import { LATER } from './payload/workflow/tools/lib/laterskills.mjs';
+import { moveKitPathsBack } from './kit-layout.mjs';
+import { movePathsBack, undoCorrections } from './doc-layout.mjs';
 
 /**
  * Each module says what the installer needs to know about it in modules/<name>/module.json (in a full install by default or only
@@ -50,13 +53,17 @@ export function moduleNeeds(modules, { framework = false } = {}) {
 const CORE_PARTS = {
   estimate: ['.claude/skills/estimate/'],
   advise: ['.claude/skills/advise/', 'docs/run/BUY-OR-HOST.md', 'docs/run/SCALING.md', 'docs/company/STAGES.md', 'docs/company/ROADMAP.md'],
-  launch: ['.claude/skills/launch/', 'docs/run/CICD.md', 'docs/run/LAUNCH.md', 'docs/run/MONITORING.md', 'docs/run/RELEASES.md'],
+  launch: ['.claude/skills/launch/', 'docs/run/CICD.md', 'docs/run/LAUNCH.md', 'docs/run/MONITORING.md', 'docs/run/RELEASES.md',
+    'docs/company/ACCESS.md', 'docs/company/COSTS.md', 'docs/company/SIGNERS.md', 'docs/company/SIGNOFFS.md',
+    'workflow/tools/infracheck.mjs', 'workflow/tools/infraplan.mjs', 'workflow/tools/drill.mjs', 'workflow/tools/load.mjs',
+    'workflow/tools/access.mjs', 'workflow/tools/costs.mjs', 'workflow/tools/signoff.mjs'],
   market: ['.claude/skills/market/', 'docs/market/GROWTH.md', 'docs/market/MARKET.md', 'workflow/tools/launchcheck.mjs', 'workflow/tools/lib/launchcheck.mjs', 'workflow/tools/lib/launchcheck.d.mts', 'workflow/tests/launchcheck.test.ts'],
-  retro: ['.claude/skills/retro/'],
-  secops: ['.claude/skills/secops/', '.github/workflows/secops.yml'], 'setup-check': ['.github/workflows/setup.yml'],
+  retro: ['.claude/skills/retro/', 'workflow/tools/retro.mjs'],
+  secops: ['.claude/skills/secops/', '.github/workflows/secops.yml', 'workflow/tools/secops.mjs'],
+  'setup-check': ['.github/workflows/setup.yml', 'workflow/tools/setupcheck.mjs'],
 };
-// needed from day one, so in every install with commands (parts before 4.101.0): the shape of the code (/arch design, /anatomy),
-// whether an idea is worth it (/shape, /spike), a board that stays clear (/tidy, /sweep). A record's or a --with's is taken as
+// needed from day one, so in every install with commands: the shape of the code (/arch, /anatomy),
+// whether an idea is worth it (/shape, /spike) and keeping the board clear (/tidy). A record's or a --with's is taken as
 // there; a --without of one is refused.
 export const DAY_ONE = ['arch', 'anatomy', 'shape', 'spike', 'tidy'];
 // the library's guides are parts too (so leaving one out, marking the text that names it and bringing it in work as for any
@@ -70,7 +77,7 @@ export { LIBRARY };
  */
 export const PROFILES = {
   minimal: { what: 'the gate and its checks only: no commands, no board, no sessions', lean: true, gateOnly: true },
-  solo: { what: 'the build loop: /next /idea /work /spec /build /ship and the helpers, /arch /anatomy /shape /spike /tidy, the modules ui, security, testing and dev, the board, sessions, the stop points', lean: true },
+  solo: { what: 'the build loop: /next /idea /work /spec /build /ship and the helpers, /arch /anatomy /shape /spike /tidy, the day-one modules, the board, sessions, the stop points', lean: true },
   product: { what: 'solo and the later stages: estimate, advise, launch, market, retro, secops, the production and deploy modules', lean: false },
   team: { what: 'product, with pull requests and a required review, and the team roles', lean: false, team: true },
 };
@@ -79,8 +86,14 @@ export const PROFILES = {
  * What a minimal install keeps (the gate, the checks' own tools and settings, CI); every other kit file is left out, so a
  * project that wants only the safety net has no commands, no CLAUDE.md and no guides of the kit's.
  */
-export const MINIMAL = ['workflow/tools/', 'workflow/scripts/packages.mjs', 'workflow/scripts/packages.d.mts', '.github/workflows/gate.yml', 'workflow/config.json',
-  'workflow/levels.json', '.gitignore', 'gitignore.txt', 'package-scripts.json', '.tool-versions', 'tsconfig.json', 'biome.json', 'knip.json', '.gitattributes', 'pyproject.toml', 'Cargo.toml', 'go.mod'];
+export const MINIMAL = [
+  'workflow/tools/lib/', 'workflow/tools/gate.mjs', 'workflow/tools/doctor.mjs', 'workflow/tools/models.mjs', 'workflow/tools/status.mjs',
+  'workflow/tools/usage.mjs', 'workflow/tools/map.mjs', 'workflow/tools/levels.mjs', 'workflow/tools/config.mjs',
+  'workflow/tools/licences.mjs', 'workflow/tools/leaks.mjs', 'workflow/tools/unused.mjs', 'workflow/tools/perfbudget.mjs',
+  'workflow/tools/speed.mjs', 'workflow/tools/starts.mjs', 'workflow/tools/drift.mjs',
+  'workflow/scripts/packages.mjs', 'workflow/scripts/packages.d.mts', '.github/workflows/gate.yml', 'workflow/config.json',
+  'workflow/levels.json', '.gitignore', 'gitignore.txt', 'package-scripts.json', '.tool-versions', 'tsconfig.json', 'biome.json', 'knip.json', '.gitattributes', 'pyproject.toml', 'Cargo.toml', 'go.mod',
+];
 export const inMinimal = (key) => MINIMAL.some((m) => (m.endsWith('/') ? key.startsWith(m) : key === m));
 /** The npm scripts a minimal install adds: the checks and what they run. */
 export const MINIMAL_SCRIPTS = ['doctor', 'status', 'test', 'test:full', 'test:kit', 'typecheck', 'gate', 'gate:all', 'map', 'levels', 'config', 'licences'];
@@ -166,21 +179,38 @@ export function readChoices(args, kit) {
   if (refused) return { error: `"${refused}" is needed from day one, so every install with commands has it: it cannot be left out.` };
   const without = [...new Set([...list(opt('--without')), ...(same ? list(recorded(mark, 'without')) : [])])].filter((w) => !list(opt('--with')).includes(w) && !DAY_ONE.includes(w));
   const withs = [...new Set([...list(opt('--with')), ...(same && lean ? list(recorded(mark, 'parts')) : [])])].filter((w) => !list(opt('--without')).includes(w) && !DAY_ONE.includes(w));
+  // a package-only repo (project.surfaces: ["package"]) has no screens: skip the ui module by default unless asked for
+  const surfaces = Array.isArray(cfg.project?.surfaces) ? cfg.project.surfaces : [];
+  const hasPackageSurface = surfaces.includes('package');
+  const isPackage = hasPackageSurface && surfaces.length === 1;
+  const dayOneModules = isPackage ? DAY_ONE_MODULES.filter((m) => m !== 'ui') : DAY_ONE_MODULES;
+  const allModules = isPackage ? ALL.filter((m) => m !== 'ui') : ALL;
   // a solo record from before 4.102.0 lacks the day-one modules because solo took none then, not by choice: they join its own once
   const before = (v) => { const [a, b] = String(v ?? '0').split('.').map(Number); return a < 4 || (a === 4 && b < 102); };
-  const keptModules = [...new Set([...list(recorded(mark, 'modules')), ...(lean && !P.gateOnly && before(recorded(mark, 'version')) ? DAY_ONE_MODULES : [])])];
-  const picked = opt('--modules') === 'none' ? [] : opt('--modules') ? list(opt('--modules')) : same && /^modules=/m.test(mark) ? keptModules : P.gateOnly ? [] : lean ? DAY_ONE_MODULES : ALL;
+  const keptModules = [...new Set([...list(recorded(mark, 'modules')), ...(lean && !P.gateOnly && before(recorded(mark, 'version')) ? dayOneModules : [])])];
+  const picked = opt('--modules') === 'none' ? [] : opt('--modules') ? list(opt('--modules')) : same && /^modules=/m.test(mark) ? keptModules : P.gateOnly ? [] : lean ? dayOneModules : allModules;
   const modules = [...new Set([...picked, ...withs.filter((w) => !(w in PARTS))])].filter((m) => !without.includes(m));
   const unknown = [...modules, ...without].find((m) => ![...ALL, ...OPTIONAL].includes(m) && !(m in PARTS));
   if (unknown) return { error: `Unknown module or part "${unknown}". Modules: ${ALL.join(', ')}; with --with: ${OPTIONAL.join(', ')}; parts: ${Object.keys(PARTS).join(', ')}` };
-  // the library's guides this project has taken (the record, --with, or a guide it has already), on any profile
-  const library = libraryTaken([recorded(mark, 'library'), ...withs.filter((w) => w in LIBRARY)].filter(Boolean).join(','), (f) => existsSync(join(target, f)))
+  // the library's guides this project has taken (the record, --with, or a guide it wrote/edited itself); untouched copies an older
+  // kit installed before the guide moved into the library are not counted as opted-in, so --update cleans them up
+  const shaOf = new Map(mark.split(/\r?\n/).map((l) => /^sha (\S+) (.+)$/.exec(l)).filter(Boolean).map((m) => [m[2], m[1]]));
+  const sha = (t) => createHash('sha1').update(String(t).replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
+  const ownGuide = (f) => {
+    const at = join(target, f);
+    if (!existsSync(at)) return false;
+    if (!shaOf.has(f)) return true;
+    const text = readFileSync(at, 'utf8');
+    return ![text, moveKitPathsBack(text)].flatMap((t) => [t, movePathsBack(t), undoCorrections(t), movePathsBack(undoCorrections(t))])
+      .some((t) => sha(t) === shaOf.get(f));
+  };
+  const library = libraryTaken([recorded(mark, 'library'), ...withs.filter((w) => w in LIBRARY)].filter(Boolean).join(','), ownGuide)
     .filter((n) => !without.includes(n));
   const parts = [...new Set([...(lean ? withs.filter((w) => w in CORE_PARTS) : Object.keys(CORE_PARTS)), ...library])].filter((p) => !without.includes(p));
   // a skill that waits for a later phase but was asked for now (--with estimate): in every chat from now on (lib/laterskills.mjs)
   const awake = [...new Set([...list(recorded(mark, 'awake')), ...list(opt('--with')).filter((w) => w in LATER)])].filter((w) => !list(opt('--without')).includes(w));
   return { target, mark, installed, force, update, check, take: pathList(opt('--take')), skip, lang, LANGS, project, repo, prefix, lean, withs, modules, parts, library, from, kitPathFlag: opt('--kit-path'),
-    profile, gateOnly: Boolean(P.gateOnly), team: Boolean(P.team), without, awake, profileChanged: Boolean(was && was !== profile) };
+    profile, gateOnly: Boolean(P.gateOnly), team: Boolean(P.team), without, awake, isPackage, hasPackageSurface, profileChanged: Boolean(was && was !== profile) };
 }
 
 /**

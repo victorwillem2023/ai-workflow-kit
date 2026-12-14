@@ -17,7 +17,7 @@ A model that is asked the same mechanical question twice is a sign a script is m
 | Plans and judgements: `/setup`, `/spec`, `/work` up to the yes, `/review`, the `/ship` reviewer, `/launch`, `/market`, `/estimate`, the `/advise` and `/arch` chair, sensitive builds | Opus / `planModel` / Neon High (`pro` subagent) | a wrong plan or a missed flaw costs every later step; it is a small part of the tokens |
 | The `/advise` and `/arch` advisors (one point of view each), `/tidy` | Sonnet / `model` / Neon Medium (`inherit` subagent) | a position on a brief, or tidying a board the script already sorted; four advisors on Opus would cost four plans |
 | Building an approved spec, `/ship`, `/secops`, `/build`'s lead | Sonnet / `model` / Neon Medium (`self` + `inherit`) | the plan decided the seams, files and tests; building it is coding, at a fraction of the price |
-| Small jobs you start and can rerun: `/idea`, `/docs`, `/check`, `/find` | Haiku / `cheapModel` / Flash | easy to check; a wrong answer costs a rerun |
+| Small jobs you start and can rerun: `/idea`, `/docs`, `/check` | Haiku / `cheapModel` / Flash | easy to check; a wrong answer costs a rerun |
 | Searching the code | explore helper on small model / `exploreModel` / `research` + `flash` | reads a lot, decides little |
 Each skill's front matter carries its `model:` line; `npm run harness` turns it into the OpenCode command's model and writes the Antigravity model and subagent mapping into `GEMINI.md`.
 
@@ -26,7 +26,7 @@ Each skill's front matter carries its `model:` line; `npm run harness` turns it 
 |---|---|
 | **A new chat per build.** `/work` plans and stops at the yes; `/build <topic>` runs in a new chat. For mockups, `/ui <n>` draws and stops at the pick; `/ui <n>` again in a new chat builds it. | The spec carries everything the build needs. Without the split, the whole planning read (cards, docs, code searched for the plan, a 35-100 KB board page) is sent again on every feedback round. A small bug without a spec stays in one chat. |
 | **Small and medium cards are built in the `/build` chat itself; a large one by a subagent** that reads the spec and the `CLAUDE.md` of the folders it touches. | The `/build` chat is already fresh, so a feedback round is paid once; a large card keeps the lead chat small, and its feedback goes to the same builder. |
-| **Cheap helpers on a small model**: `/idea`, `/docs`, `/check`, `/find` (`model: haiku` in Claude Code, the `cheapModel` in OpenCode). | They are easy to check and to rerun. The flow itself never runs on a free model: a free model that runs out mid-build stalls it. |
+| **Cheap helpers on a small model**: `/idea`, `/docs`, `/check` (`model: haiku` in Claude Code, the `cheapModel` in OpenCode). | They are easy to check and to rerun. The flow itself never runs on a free model: a free model that runs out mid-build stalls it. |
 
 ## What is loaded by itself
 | Rule | Why |

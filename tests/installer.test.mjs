@@ -150,6 +150,58 @@ describe('profiles', () => {
     assert.equal(p('--with', 'anatomy').error, undefined, 'and asking for it is fine');
     rmSync(d, { recursive: true, force: true });
   });
+  it('prunes untouched guides moved to the library on update, keeps edited ones, and adapts package repos', () => {
+    const d = folder({
+      'workflow/config/project.json': '{ "project": { "surfaces": ["package"] } }\n',
+    });
+    const pkgChoices = readChoices([d, '--repo', 'o/engine', '--profile', 'solo'], kit);
+    assert.equal(pkgChoices.isPackage, true);
+    assert.ok(!pkgChoices.modules.includes('ui'), 'package-only repos skip ui module by default');
+    spawnSync('git', ['init', '-q'], { cwd: d });
+    const inst = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--repo', 'o/engine', '--profile', 'solo'], { encoding: 'utf8' });
+    assert.equal(inst.status, 0, inst.stderr + inst.stdout);
+    assert.ok(existsSync(join(d, 'workflow/tools/release.mjs')), 'package repo gets release tool');
+    assert.ok(!existsSync(join(d, 'workflow/tools/speed.mjs')), 'package repo skips web-only tools');
+    assert.ok(!existsSync(join(d, 'workflow/guides/DATA.md')), 'library guides are not installed by default');
+    assert.ok(existsSync(join(d, 'workflow/guides/WORKFLOW.md')), 'core guides stay installed');
+    assert.ok(!existsSync(join(d, 'docs/company/COSTS.md')), 'launch company docs stay out of solo');
+    const pkg = JSON.parse(readFileSync(join(d, 'package.json'), 'utf8'));
+    assert.ok(pkg.scripts.release, 'package repo gets release script');
+    assert.equal(pkg.scripts.access, undefined, 'solo omits launch scripts');
+    assert.ok(pkg.scripts.arch && pkg.scripts.anatomy, 'solo keeps arch and anatomy from day one');
+    // Simulate an older kit having installed two guides (one untouched, one edited) + a retired script, then updating
+    const dataText = readFileSync(join(kit, 'payload/workflow/guides/DATA.md'), 'utf8');
+    writeFileSync(join(d, 'workflow/guides/DATA.md'), dataText);
+    writeFileSync(join(d, 'workflow/guides/TOKENS.md'), '# My custom token notes\n');
+    const recPath = join(d, 'workflow/record');
+    const sha1 = (t) => spawnSync(process.execPath, ['-e', 'import("node:crypto").then(c => process.stdout.write(c.createHash("sha1").update(process.argv[1]).digest("hex").slice(0,16)))', t.replace(/\r\n/g, '\n')], { encoding: 'utf8' }).stdout;
+    writeFileSync(recPath, readFileSync(recPath, 'utf8') + `sha ${sha1(dataText)} workflow/guides/DATA.md\nsha 0000000000000000 workflow/guides/TOKENS.md\n`);
+    pkg.scripts.access = 'node workflow/tools/access.mjs';
+    writeFileSync(join(d, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
+    const upd = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--update'], { encoding: 'utf8' });
+    assert.equal(upd.status, 0, upd.stderr + upd.stdout);
+    assert.ok(!existsSync(join(d, 'workflow/guides/DATA.md')), 'untouched guide moved to library is removed on update');
+    assert.ok(existsSync(join(d, 'workflow/guides/TOKENS.md')), 'edited guide is kept on update');
+    assert.equal(JSON.parse(readFileSync(join(d, 'package.json'), 'utf8')).scripts.access, undefined, 'untouched absent kit script is removed on update');
+    const chk = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--check'], { encoding: 'utf8' });
+    assert.match(chk.stdout, /differs\s+workflow\/guides\/TOKENS\.md/, 'only the intentionally edited guide differs');
+    assert.match(chk.stdout, /1 machinery files differ/, 'all other machinery files converged on the first update');
+    const withTesting = readChoices([d, '--repo', 'o/engine', '--modules', 'none', '--with', 'testing'], kit);
+    assert.ok(withTesting.modules.includes('testing'), '--with testing selects the testing module without colliding with library guides');
+    rmSync(d, { recursive: true, force: true });
+  });
+  it('minimal installs only gate and check tools, not board or ops tools', () => {
+    const d = folder();
+    spawnSync('git', ['init', '-q'], { cwd: d });
+    const inst = spawnSync(process.execPath, [join(kit, 'install.mjs'), d, '--repo', 'o/min', '--profile', 'minimal'], { encoding: 'utf8' });
+    assert.equal(inst.status, 0, inst.stderr + inst.stdout);
+    assert.ok(existsSync(join(d, 'workflow/tools/gate.mjs')));
+    assert.ok(existsSync(join(d, 'workflow/tools/doctor.mjs')));
+    assert.ok(existsSync(join(d, 'workflow/tools/usage.mjs')));
+    assert.ok(!existsSync(join(d, 'workflow/tools/board.mjs')), 'minimal skips board tool');
+    assert.ok(!existsSync(join(d, 'workflow/tools/access.mjs')), 'minimal skips ops tools');
+    rmSync(d, { recursive: true, force: true });
+  });
 });
 
 describe('uninstall', () => {

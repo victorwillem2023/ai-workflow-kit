@@ -12,7 +12,7 @@ Change no file or label. Start nothing until the owner answers. Offer only comma
 
 - `/next resume [topic]` or where to continue? Run `node workflow/scripts/session.mjs --resume [topic]` (for a card use `--resume --card <n>`). Give the existing folder and next check. With several matches, ask which to resume. Never create or reset a session. If none match, check the last stopping note.
 - Which command? Check `node workflow/tools/status.mjs --commands`, then *The commands, by stage* in
-  `workflow/guides/WORKFLOW.md`. Give the command and one line explaining it. Unknown? Offer `/find`.
+  `workflow/guides/WORKFLOW.md`. Give the command and one line explaining it.
   For a missing skill, explain that `node <kit>/install.mjs . --update --with <part>` adds it.
 - `/next board` or a request for the full board? Run `npm run board -- --next 3`. Show only the figure between
   `figure:` and `end of figure` unchanged in a code block. If absent, give the reason in one line.
@@ -47,7 +47,7 @@ Stop after answering a specific request.
   eligible card from `today:` or the ranking (`/work <n>`). Mention an unlock only if it explains that choice.
   Explain measured effort only on request. Break ties through `/tidy`, never by card number.
 - For a due, missing, stuck or finished goal, missing cards or a missing finish line, prefer `/tidy focus` over
-  general upkeep. Group decisions, unsorted cards needing approval and gaps under `/tidy`. Use `/sweep` if over
+  general upkeep. Group decisions, unsorted cards needing approval and gaps under `/tidy`. Use `/tidy sweep` if over
   half the startable cards lack value or open cards exceed `board.backlogMax` (default 30).
 - When relevant, use the stage's suggestion (`/retro`, `/advise roadmap`, `/advise ai`, `/launch`, `/market`).
   Consider `/anatomy` for an overdue flow review only after current work. With nothing to start, offer `/idea`

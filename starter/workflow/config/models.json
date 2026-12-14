@@ -22,7 +22,6 @@
     "debug": "deep",
     "docs": "secondary",
     "estimate": "primary",
-    "find": "secondary",
     "idea": "primary",
     "launch": "primary",
     "lesson": "secondary",
@@ -36,7 +35,6 @@
     "ship": "secondary",
     "spec": "primary",
     "spike": "primary",
-    "sweep": "secondary",
     "tidy": "secondary",
     "ui": "primary",
     "work": "primary"

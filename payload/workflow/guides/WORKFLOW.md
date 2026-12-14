@@ -40,8 +40,7 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Idea | `/shape <n>` | Is it worth building: the questions, fitted to who it is for; sets the card's value. |
 | Idea | `/arch design` | During setup, agree on the module map before building. Personal projects start with one proposal. Teams and customers compare options. |
 | Idea | `/spike <n>` | A throwaway try of the riskiest part, ending in a decision note. |
-| Plan | `/tidy` | When the board piles up: one batch of tidy-ups for your yes, then the focus block. |
-| Plan | `/sweep [theme]` | The full clean-up, when `/tidy` is not enough: every open card, one theme at a time, 25 per round. What to close, merge or split, and the area, value and effort each card lacks; you approve each round. |
+| Plan | `/tidy` | When the board piles up: one batch of tidy-ups for your yes, then the focus block (`/tidy sweep [theme]` for a full 25-card-per-page pass). |
 | Plan | `/anatomy [flow]` | Look at how one flow of the code is built (the code written before the checks too): its jobs and where each lives, what is done twice, which shared steps ask what kind they handle. The end state and the clean-up as cards in order, for your yes; never changes code. `/next` says when no flow was looked at yet. |
 | Plan | `/tidy focus` | Pick the goal for the coming days, with a finish line: one kind of request made really good ("hikes to a top: 14 of 26 done"), one part of the app finished, or code health (speed, reliability, tidy code) when a number got worse. Until it is done `/next` and `/work` offer only its cards. Without the app map: a block of cards of one area. |
 | Plan | `/estimate <n or a sentence>` | What one change costs: the work, the money a month now and at 10 times, and what else it brings. |
@@ -66,7 +65,6 @@ yourself and can simply run again:
 | `/docs <what to change>` | A small edit to the hand-written docs (README, `docs/*.md`, the CLAUDE.md notes). Never code, no commit: the next `/ship` puts it in, on its own or with the feature (`commits.notes` in the config). |
 | `/check` (or `/check all`) | Runs the gate and explains what failed and where, in plain words. Changes nothing. |
 | `/debug <what went wrong>` | Something goes wrong and you do not know why: from what you saw and the error's reference to its log lines, the cause in the code, a failing test that shows it, then the fix. Never a guessed fix. |
-| `/find <a question>` | Where is X, how does Y work: file paths and lines from the map, without reading whole files. Changes nothing. |
 
 Why the flow is split this way, and what keeps a session cheap: `workflow/guides/TOKENS.md`.
 
@@ -157,7 +155,7 @@ Columns, left to right: Backlog, Needs a board or decision, Ready, In progress, 
 - **Better with stronger models:** planning/workflow/specs with design choices, most feature or bugfix implementation, security-sensitive changes, refactors that cross modules, and anything ambiguous.
 - **Tradeoff:** free models can reduce cost and are fine for routine work, but they may miss context or make weaker judgments. When in doubt, use a stronger model and rely on the normal plan/review/gate steps before finishing.
 - **Free models never run inside `/work`** (or `/spec`, `/build`, `/ship`, `/ui`): they have no published limits, and OpenCode keeps
-  retrying a model that is out instead of switching, which would stall a build. They only run `/idea`, `/docs`, `/check`, `/find`
+  retrying a model that is out instead of switching, which would stall a build. They only run `/idea`, `/docs`, `/check`
   and session titles. When one keeps retrying, press Esc, pick a paid model with `/models` and run the command again.
 
 ## Keeping it healthy

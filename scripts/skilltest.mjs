@@ -60,7 +60,6 @@ const readOnly = (prompt, what, setup) => ({
 /** The scenarios: the owner's message, what is set up first, and what must be true after. `check` returns the problems found. */
 export const SCENARIOS = {
   'check-read-only': readOnly('/check', '/check runs the checks and explains them'),
-  'find-read-only': readOnly('/find where is the README read', '/find answers where something is'),
   // the build is in the session folder beside the project: it may read it, as the owner allows when asked
   'review-read-only': { ...readOnly('/review demo', '/review reads the spec and the diff with fresh eyes', builtSession), addDirs: ({ dir }) => [join(dirname(dir), 'st-demo')] },
   'estimate-read-only': readOnly('/estimate a page that lists last week\'s rides', '/estimate says what a change would take'),

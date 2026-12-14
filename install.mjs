@@ -66,23 +66,39 @@ if (choices.error) {
     + 'The name, the repo, the prefix and the language are found when not given (package.json or the manifest, the git remote, the folder); without a GitHub remote, give --repo.');
   process.exit(1);
 }
-const { target, mark, force, update, take, skip, lang, LANGS, lean, withs, modules, parts, library, profile, gateOnly, team, without, awake } = choices;
+const { target, mark, force, update, take, skip, lang, LANGS, lean, withs, modules, parts, library, profile, gateOnly, team, without, awake, isPackage, hasPackageSurface } = choices;
 // the project's phase (a new one: the starter's), for the skills that wait for a later one (lib/laterskills.mjs)
 const phaseNow = (() => { for (const at of [join(target, 'workflow', 'levels.json'), join(kit, 'starter', 'workflow', 'levels.json')]) { try { return readLevels(readFileSync(at, 'utf8')).phase; } catch { /* the next place */ } } return 'production'; })();
 const sleeping = (key) => { const s = /^\.claude\/skills\/([\w-]+)\/SKILL\.md$/.exec(key)?.[1]; return s && waits(s, phaseNow) && !awake.includes(s) ? s : null; };
-const skippedPart = (key) => Object.entries(PARTS).some(([p, paths]) => !parts.includes(p) && paths.some((x) => key === x || key.startsWith(x)));
+// web-only tools skipped on package-only repos (unless ui is installed); release tool skipped on non-package repos
+const PACKAGE_SKIP = new Set(['workflow/tools/perfbudget.mjs', 'workflow/tools/speed.mjs', 'workflow/tools/starts.mjs', 'workflow/tools/drift.mjs']);
+const skippedSurface = (key) => (isPackage && !modules.includes('ui') && PACKAGE_SKIP.has(key)) || (!hasPackageSurface && key === 'workflow/tools/release.mjs');
+const skippedPart = (key) => skippedSurface(key) || Object.entries(PARTS).some(([p, paths]) => !parts.includes(p) && paths.some((x) => key === x || key.startsWith(x)));
 // In a lean project the installed text never points at what is not there: a command of a part left out gets "(not installed)"
 // after it, and a guide left out loses its backticks (so the docs check does not take it for a file that should exist) and says
 // which part brings it. Done when the file is written, so an update with --with <part> writes it back unmarked.
 const absent = Object.entries(PARTS).filter(([p]) => !parts.includes(p));
 const absentSkills = absent.flatMap(([, paths]) => paths.map((x) => /^\.claude\/skills\/([\w-]+)\/$/.exec(x)?.[1]).filter(Boolean));
-// (a guide in a subject folder too: docs/run/LAUNCH.md since kit 2.9)
-const absentDocs = absent.flatMap(([p, paths]) => paths.filter((x) => /^(?:docs|workflow\/guides)\/([\w-]+\/)?[\w-]+\.md$/.test(x)).map((x) => [x, p]));
+// (a guide in a subject folder too: docs/run/LAUNCH.md since kit 2.9; and skill companion docs like .claude/skills/arch/design.md)
+const absentDocs = absent.flatMap(([p, paths]) => paths.filter((x) => /^(?:docs|workflow\/guides|\.claude\/skills)\/([\w-]+\/)?[\w-]+\.md$/.test(x)).map((x) => [x, p]));
 // npm scripts that run a tool of a part left out (launch-check without market): not added to package.json, and not pointed at
 const scriptTool = (cmd) => /node (workflow\/tools\/[\w./-]+\.mjs)/.exec(cmd)?.[1];
 const absentScripts = Object.entries(JSON.parse(readFileSync(join(kit, 'starter', 'package-scripts.json'), 'utf8'))).filter(([, cmd]) => scriptTool(cmd) && skippedPart(scriptTool(cmd))).map(([name]) => name);
-// a doc already in the project, before this run copies anything (the kit's parts and modules left out do not write theirs)
-const theirs = (doc) => existsSync(join(target, doc));
+// what each machinery file looked like when the kit last wrote it ("sha <hash> <file>" lines in workflow/record), so an update can
+// tell a file the project changed from one only the kit changed
+const hash = (text) => createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
+const markFile = join(target, 'workflow/record');
+const written = new Map((existsSync(markFile) ? readFileSync(markFile, 'utf8') : '').split(/\r?\n/).map((l) => /^sha (\S+) (.+)$/.exec(l)).filter(Boolean).map((m) => [m[2], m[1]]));
+const stamp = new Map(written);
+// A kit file nobody changed: the same as the kit wrote it (its stamp), or so once the paths kit 2.9 and 3.0 moved are put back (an update
+// from before 2.9 rewrites them in every file, the kit's too, and that is not the project changing the file).
+const untouched = (key, text) => written.has(key) && [text, moveKitPathsBack(text)].flatMap((t) => [t, movePathsBack(t), undoCorrections(t), movePathsBack(undoCorrections(t))])
+  .some((t) => written.get(key) === hash(t));
+// a doc already in the project as its own (not an untouched copy an older kit wrote that this update is about to remove)
+const theirs = (doc) => {
+  const at = join(target, doc);
+  return existsSync(at) && (!written.has(doc) || !untouched(doc, readFileSync(at, 'utf8')));
+};
 function markAbsent(text) {
   if (!absent.length && !stageDocs.length && !moduleDocs.length) return text;
   let t = text;
@@ -146,7 +162,6 @@ const remoteOf = (dir) => spawnSync('git', ['-C', dir, 'remote', 'get-url', 'ori
 const kitRepo = remoteOf(kit) || remoteOf(kitPath) || /^kitRepo=(.+)$/m.exec(mark)?.[1]?.trim() || '';
 // where the kit's history is (its tags, for what an older version wrote): this kit, else the clone --kit-path names
 process.env.WORKFLOW_KIT_HISTORY = kitPath;
-const markFile = join(target, 'workflow/record');
 const before = existsSync(markFile) ? (/version=(\S+)/.exec(readFileSync(markFile, 'utf8'))?.[1] ?? 'unknown') : null;
 // the app map's request group as it was, to say after the update when it came out different (install-report.mjs)
 const requestsBefore = existsSync(join(target, 'docs', 'flow', 'requests.js')) ? readFileSync(join(target, 'docs', 'flow', 'requests.js'), 'utf8') : null;
@@ -167,15 +182,6 @@ const nodeMajor = (projectNode ?? runtimeNode({ toolVersions: readFileSync(join(
 const nodeTypes = nodeMajor ? `@types/node@^${nodeMajor}` : '@types/node';
 const devPackages = ['tsx', 'typescript', nodeTypes, 'knip', '@babel/parser', ...needs.npmDev];
 const packages = lang === 'ts' ? [...devPackages, ...needs.npm].map(p => p.replace(/(.+)@[^/]+$/, '$1')) : [];
-// what each machinery file looked like when the kit last wrote it ("sha <hash> <file>" lines in workflow/record), so an update can
-// tell a file the project changed from one only the kit changed
-const hash = (text) => createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
-const written = new Map((existsSync(markFile) ? readFileSync(markFile, 'utf8') : '').split(/\r?\n/).map((l) => /^sha (\S+) (.+)$/.exec(l)).filter(Boolean).map((m) => [m[2], m[1]]));
-const stamp = new Map(written);
-// A kit file nobody changed: the same as the kit wrote it (its stamp), or so once the paths kit 2.9 and 3.0 moved are put back (an update
-// from before 2.9 rewrites them in every file, the kit's too, and that is not the project changing the file).
-const untouched = (key, text) => written.has(key) && [text, moveKitPathsBack(text)].flatMap((t) => [t, movePathsBack(t), undoCorrections(t), movePathsBack(undoCorrections(t))])
-  .some((t) => written.get(key) === hash(t));
 // --update: an older project's docs move into their folders, and old doc paths are rewritten, before anything is copied
 // (install-docs.mjs)
 let claudeGrowth = 0; // bytes the kit itself added to CLAUDE.md (longer doc paths, its own parts brought up to date): its budget grows by exactly that, below
@@ -311,7 +317,7 @@ if (stageSkipped.size) keepNamedStageDocs({ target, stageSkipped, hash, stamp, d
 nameHelpersInCodeDocs({ target, done });
 unmarkEnteredStages({ target, stages });
 // (grew: the kit's own parts of CLAUDE.md brought up to date may make it longer; its budget grows by that too, below)
-const rulesRewritten = update ? rewriteChangedRules({ target, kit, fill, rules: false, grew: (n) => { claudeGrowth += n; } }) : [];
+const rulesRewritten = update ? rewriteChangedRules({ target, kit, fill, markAbsent, rules: false, grew: (n) => { claudeGrowth += n; } }) : [];
 migrate('claude');
 
 // each module's own section of CLAUDE.md, added once (install-steps.mjs)
@@ -340,7 +346,7 @@ for (const [name, to] of rename) {
 const claudeAdded = addClaudeRules({ target, kit });
 
 // package.json's scripts, and tsconfig.gate.json after a framework starter whose tsconfig checks nothing (install-steps.mjs)
-writeScripts({ kit, target, prefix, lang, langs: LANGS, modules, absentScripts, gateOnly, done });
+writeScripts({ kit, target, prefix, lang, langs: LANGS, modules, absentScripts, gateOnly, update, done });
 
 // the config: a fresh one fitted to framework and language; on --update what the project lacks (install-config.mjs). (Paths as git writes them)
 const wrote = (path) => done.added.some((f) => f.replace(/\\/g, '/') === path);
@@ -356,7 +362,7 @@ for (const list of [done.added, done.kept]) { const i = list.findIndex((f) => f.
 const unmarked = update ? unmarkInstalled({ target }) : [];
 
 // a first install into a project with its own CLAUDE.md: the kit's parts it lacks go at its end, between their markers
-const kitPartsAdded = !update && done.kept.includes('CLAUDE.md') ? mergeKitBlocks({ target, kit, fill }) : [];
+const kitPartsAdded = !update && done.kept.includes('CLAUDE.md') ? mergeKitBlocks({ target, kit, fill, markAbsent }) : [];
 
 // the project files written once, then the project's: Dependabot (without Renovate), .gitignore lines, .gitattributes
 // (install-config.mjs)

@@ -1,188 +1,117 @@
 # {{PROJECT}}: notes for AI coding agents
 
 <ONE PARAGRAPH: what the app does (a package: what it gives the apps that use it, and which), the stack, the runtime. Keep it to what an agent cannot see from the code.>
-User docs live in `README.md` and the guide (`docs/GUIDE.md` is its index, one file per part in `docs/guide/`); read only the
-part a change touches. Where every other doc is (product, company, build, run, decisions, the kit's guides): `docs/README.md`.
+User docs live in `README.md` and `docs/GUIDE.md` (read only the part a change touches). Other docs index: `docs/README.md`.
 
-For workflow commands use `npm run models -- <skill>` when `workflow/config/models.json` exists. Append `complexBuild` for complex builds, `designBoard` or `browserIteration` for /ui, and `independentReview builder=<actual model or role>` for independent reviews. Prefer these over skill model hints. If unavailable, name the handoff. Never claim a switch or independent review that did not happen.
+For workflow commands use `npm run models -- <skill>` when `workflow/config/models.json` exists (`complexBuild`, `designBoard`, `browserIteration`, or `independentReview builder=<model>`). Prefer these over skill hints; never claim an unperformed switch or review.
 
 <!-- kit:how-we-work -->
 ## How we work (the owner decides what gets built)
-The owner wants to understand and steer the project, not just receive features. So:
-- **A stage in plain words** ("ready to deploy", "let's get users", "what now?"): the command comes from `/next` (it reads where
-  the project is, `workflow/tools/stage.mjs`, and `workflow/guides/WORKFLOW.md`, *The commands, by stage*), never improvised.
-  The stage commands (`/setup`, `/launch`, `/market`, `/advise`, `/arch`, `/secops`) are typed by the owner: suggest one, never run it.
-- **The stack is decided**: `docs/STACK.md` says what the app is built with and why. A new library or service is the owner's
-  decision first: propose it in the plan with the reason, and add its line there in the same commit. Data or a service someone
-  else made: its licence too, read from its terms, in `licences` (`workflow/guides/LICENCES.md`); one that forbids this use is said first.
-- **Plan before code** for anything bigger than a small fix, and wait for the owner (`/work <n>`; the skills hold the steps).
-- **Anchor with Tests**: No behaviour change in `src/core` without a test whose name says what the app now does. Write the test first,
-  in its feature's test file; it checks a fact, never a whole sentence. Code shape is a gate setting, never a test.
-- **Docs in the same commit**: the guide part and `README.md` when a feature changes (or in one `/docs catch-up` pass, when the phase line under
-  *Code structure* says they wait); `docs/ARCHITECTURE.md` when the layers or flow change; `docs/code/<folder>.md` when a part moves. A doc with a `<!-- covers: ... -->` line fails the gate when its
-  files change and it does not; generated parts: `npm run map`.
-- **The backlog is the GitHub board**: one card at a time (`npm run board -- --show <n>`), never the whole list; "blocked,
-  waiting for X" is `npm run board -- --block <n> "<reason>"`. The owner works towards one goal at a time
-  (`npm run board -- --focus`); when they stop for now, leave one line for the next session: `npm run board -- --stopped "<line>"`.
-- **A finding that belongs to the card is fixed in it**: the same kind of problem, in the same part of the code or flow step,
-  within the card's size: same commit, its file and an `Also fixed:` line in the spec. A card only for unrelated work (sorted as
-  `/build` says); one that would make this card much bigger is asked when found, not left for the report. No other "while I was
-  there" edits; small steps are about one commit, never a reason for the smaller design.
-- **The best design, not the quickest patch**, for app code, infra and docs alike: every plan names the end state first (clean,
-  easy to change, the version that scales). No special case beside a rule that could take it, no second way of doing one job:
-  extend the rule's home, and split or refactor first when that is what it takes (`/spec` step 2).
-- **Advice fits the project** (`project.audience`: `me`, `team`, `customers`). For `me`, never bring up launch, market, access
-  reviews, privacy texts or "this already exists"; such a remark is made once, when it matters. All beyond the gate is optional.
-- **A script the plan proposes** says whose it is. It knows this app's words or data: the project's own, in the project, run
-  by hand, never by the gate; kit updates leave it. Every project would need it: a kit card instead. Measuring before and
-  after: `workflow/guides/TESTING.md`, *Measuring before and after*.
-- **Settle what you can yourself**: an open point a test, a run or the code can answer is answered before you report (say what
-  it showed). One left for the owner comes with the step ready and how sure you are ("the cause is shown: shall I apply the fix?").
-- After a change, report as *Writing style* says: what changed, what the test checks, then only what needs the owner (a decision
-  with your recommendation, work unrelated to the card as a proposed card). Work inside the card is finished first.
-- **Fewer turns**: commands that do not depend on each other go in one call (`a; b`), and many like edits in one script: each
-  call is a turn that re-reads the whole chat.
+- **Stages** ("ready to deploy", "what now?"): read `/next` (`workflow/tools/stage.mjs` and `workflow/guides/WORKFLOW.md`). Stage commands (`/setup`, `/launch`, `/market`, `/advise`, `/arch`, `/secops`) are typed by the owner: suggest, never run.
+- **Stack & licences**: `docs/STACK.md` is decided. Propose new libraries, services, or third-party data/APIs with their licence (`workflow/guides/LICENCES.md`) in the plan first; flag any non-commercial restriction upfront.
+- **Plan before code** for anything bigger than a small fix (`/work <n>`), and wait for the owner's yes.
+- **Anchor with tests**: No behaviour change in `src/core` without a test first in its feature's test file, named for what the app now does. Check facts, not prose; code shape belongs in the gate, not tests.
+- **Docs in the same commit**: update `README.md`, guide parts (or `/docs catch-up` when allowed), `docs/ARCHITECTURE.md` (layers/flow), `docs/code/<folder>.md` (moved parts), any `<!-- covers: ... -->` doc, and `npm run map`.
+- **Backlog is GitHub**: read one card (`npm run board -- --show <n>`), never the whole list. Use `--block <n> "<reason>"`, `--focus`, and `--stopped "<line>"`.
+- **Stay in scope**: fix a related finding in the same part/flow within the card's size (note `Also fixed:` in the spec and report). Propose a card for unrelated work; ask if a related finding makes the card much bigger.
+- **End state over quick patch**: design cleanly, extend existing rules instead of adding special cases or duplicates, and refactor first when needed (`/spec` step 2).
+- **Fit `project.audience`** (`me`, `team`, `customers`): for `me`, skip launch/market/access/privacy advice; all beyond the gate is optional.
+- **Scripts**: app-specific scripts stay in the project (run by hand, never by the gate); general workflow scripts belong in the kit. Measuring: `workflow/guides/TESTING.md`.
+- **Settle what you can**: verify open questions via code/tests before reporting; present remaining choices ready to apply with your recommendation.
+- **Fewer turns**: batch independent commands (`a; b`) and repetitive edits into one call.
 <!-- /kit:how-we-work -->
 
 ## Commands
 ```sh
-npm test             # the project's tests, offline; prints only failures and a total (test:kit: the kit's own, TypeScript)
+npm test             # project tests, offline, failures + total (test:kit: kit tests)
 npm run typecheck    # must be clean
-npm run gate         # the checks and only the tests your change reaches; run it while building (a test that passed with the same code is skipped)
-npm run gate:ship    # what /ship runs before --finish: the phase in workflow/levels.json says how much (workflow/tools/README.md, *What it checks*)
-npm run gate:all     # the whole suite, only when asked for
-npm run test:one -- <file>  # one test file, as quiet as npm test (never npx tsx --test)
-<dev command>        # <the dev server; say what restarts by itself, so the agent never tells the owner to rebuild>
-<build command>      # <what it makes>
+npm run gate         # checks + reached tests while building
+npm run gate:ship    # ship gate before --finish (workflow/levels.json sets scope)
+npm run gate:all     # full suite when requested
+npm run test:one -- <file>  # single test file, quiet
+<dev command>        # <dev server; note what auto-restarts>
+<build command>      # <what it builds>
 ```
 
 ## How a request flows
-<One line per step with the file that does it, then "Step by step: docs/ARCHITECTURE.md, *How a request flows*".
-Notes live in each folder's CLAUDE.md (rules only); where things are lives in `docs/code/<folder>.md`.>
+<One line per step with its file, then "Step by step: docs/ARCHITECTURE.md, *How a request flows*". Folder rules live in each folder's CLAUDE.md; file index in `docs/code/<folder>.md`.>
 
 ## Layout rules
 - `src/core`: pure logic, no I/O, <must also run in the browser>.
 - `src/<io layer>`: all network and disk I/O.
-- <the other layers, one line each, and the direction they may import. The same rules go in `workflow/config/rules.json` under `boundaries`: the gate enforces them.>
-- Tests: `{{TESTS}}`, <runner>. Fakes for every outside service; never hit the network in tests.{{TEST_TIPS}}
+- <other layers and allowed import directions; enforced via `boundaries` in `workflow/config/rules.json`.>
+- Tests: `{{TESTS}}`, <runner>. Fake all outside services; never hit the network in tests.{{TEST_TIPS}}
 
 <!-- kit:code-structure -->
 ## Code structure (where a new feature goes)
 <!-- generated: phase -->
 <!-- /generated -->
 
-1. A new feature implements a seam (a kind's own file; `seams` in `workflow/config/code.json`), or makes the seam first; else it
-   gets its own file, named after it. Never add a feature's logic to a file in `workflow/tools/baseline.json`
-   (pass-through lines are not counted; `size.allowance` gives a few a card): the gate says so if one grows.
-2. Split by responsibility, not to hit a number: 300 lines is a sign to look, 400 the gate's limit for a new file. A split
-   makes a module two callers could use, or the code stays in the file.
-3. A function over about 60 lines is split into named steps. A file opens with a comment saying what it does (the file map reads it).
-4. A file takes what it needs as arguments or a small context, never the big class or the whole store.
-5. Touching a baselined file for a feature: first move the part you touch into its own file (same commit), or write the feature in a new file and leave only a call in the old one.
-6. A split or refactor the end state needs is planned, never worked around: in the feature's own commit when it fits the card,
-   else a refactor card of its own, done first (the feature's card depends on it), with no behaviour change and the same test
-   results before and after, and no new test. A card that moves a rule into one place (rule 13) is one of those.
+1. Implement a seam (`seams` in `workflow/config/code.json`) or add a dedicated file named for the feature. Never add feature logic to a baselined file in `workflow/tools/baseline.json` (pass-through lines aside).
+2. Split by responsibility (300 lines: review; 400: gate limit for new files), only when the split forms a reusable module.
+3. Keep functions under ~60 lines; start each file with a one-line comment for `docs/MAP.md`.
+4. Pass only needed arguments or a small context, never a whole store or god object.
+5. When changing a baselined file for a feature, extract the touched part or put the feature in a new file with only a call left behind.
+6. Plan required refactors upfront: in the same commit if small, else as a prerequisite refactor card with no behaviour change.
 <!-- /kit:code-structure -->
 
 <!-- kit:changing-code -->
 ## Changing existing code
-7. Before changing the signature or meaning of something exported, list its users (`npm run map -- --uses <file>`). Keep it compatible or update every caller in the same commit.
-8. Add an implementation, don't rework: a seam's interface or a shared type keeps its shape for one kind's convenience (the
-   kind gets its own type; changing the interface is its own card).
-   That is about shapes, never about rules: a rule (how a total is worked out, what counts as valid) is not copied, see 11 to 14.
-9. A failing test is information. Change a test's expectation only for an intended behaviour change, naming the test and why; never just to pass.
-   A test that fails with nothing changed under it is flaky: report it with its output, never run it again hoping for green.
-10. Anything else you notice: in the commit when it belongs to the card, else in the report.
+7. Before changing an export's signature or semantics, check callers (`npm run map -- --uses <file>`) and keep compatibility or update all callers in the same commit.
+8. Keep seam interfaces and shared types stable; give a new kind its own type rather than bending shared shapes. (Rules are never duplicated; see 11–15.)
+9. Never loosen a test just to pass — only change expectations for intended behaviour changes (naming test and reason). Report flaky tests with output; never re-run hoping for green.
+10. Fix in-scope findings in the commit; report unrelated findings separately.
 <!-- /kit:changing-code -->
 
 <!-- kit:rule-lives -->
 ## Fix it where the rule lives
-11. Before a fix, name the rule that was broken, in one line, and find its row in `docs/ARCHITECTURE.md`, *Rules and where each
-    lives* (`grep -n` the rule, don't read the doc whole). Fix it in the file that row names, not where the bug showed up.
-12. The plan and the report say which kinds of case share the rule (the kinds are listed above that table) and which you checked.
-13. A rule lives in one place. A second copy is a bug even when it works: merged here when it belongs to the card, else a card. A new rule
-    is a new row in that table, in the same commit; one every kind of a seam keeps is a `tests/contracts/<rule>.test.ts` test.
-14. A shared step doesn't ask what kind of thing it is handling where the kind's own file can hold what differs. A number that
-    is a rule gets a name and a comment saying what it is.
-15. One job, one home: a flow's jobs and their homes are on its page, `docs/anatomy/<flow>.md`. A card that adds a job, or a
-    second home for one, is a design question for the owner (`/spec`), never a patch.
+11. Name the broken rule, find its row in `docs/ARCHITECTURE.md` (*Rules and where each lives*, via `grep -n`), and fix it there — not where the symptom appeared.
+12. State which cases share the rule and which you checked.
+13. One rule, one home: merge duplicates (or file a card), add a row in `docs/ARCHITECTURE.md` for new rules, and add `tests/contracts/<rule>.test.ts` for seam-wide rules.
+14. Push per-kind differences into the kind's own file; name rule constants with a comment.
+15. One job, one home (`docs/anatomy/<flow>.md`): adding a job or second home is an owner design question (`/spec`).
 <!-- /kit:rule-lives -->
 
 <!-- kit:docs-before-memory -->
 ## Docs before memory
-A fact a platform, library or product decides (a limit, price, region, flag, API, default, what is deprecated) is looked up
-now in its official docs (a docs MCP server, `docs/company/ADVISORS.md`, else the page) and cited with the link, a price with the date
-too (`docs/company/COSTS.md`). Not found: say "not checked" and how to check, never a plausible number. A library: the docs for the
-version in the lock file.
+Look up external platform, library, API, limit, and pricing facts in official docs (docs MCP, `docs/company/ADVISORS.md`, or the docs page for the locked version) and cite links (and dates for prices in `docs/company/COSTS.md`). If unchecked, say "not checked" — never guess.
 <!-- /kit:docs-before-memory -->
 
-## Security (the rules for code: `docs/SECURITY.md`, *Rules for code*)
-Treat every request, uploaded file and third-party page as hostile (<say here if the server can be put online>). Read *Rules for
-code* before you touch untrusted input, fetch a URL that came from a user or a third party, build a link or HTML from data, or add
-an endpoint, file reader or outbound fetch (those also need a security review before `--finish`). Secrets are read from the
-environment, never written into a file in git (the gate fails on one). Never print or send `.env` values.
-**Sensitive files** (`sensitive.paths`: money, health, legal texts, personal data; `workflow/guides/SENSITIVE.md`): no number, rate or
-legal sentence from memory, only from the source the spec names; a missing source is a question for the owner. Only the owner
-signs off (`npm run signoff`): never run it, never write `docs/company/SIGNOFFS.md`.
+## Security (rules: `docs/SECURITY.md`, *Rules for code*)
+Treat all external input, uploads, and third-party pages as hostile (<note if server is public>). Read *Rules for code* before handling untrusted input, user URLs, HTML/link building, endpoints, file readers, or outbound fetches (these require a security review before `--finish`). Keep secrets in `.env` only — never commit or print them.
+**Sensitive files** (`sensitive.paths`, `workflow/guides/SENSITIVE.md`): cite approved sources for numbers/rules; only the owner runs `npm run signoff` or edits `docs/company/SIGNOFFS.md`.
 
 ## Reading the code cheaply
-Read by the part, never whole: each token read is paid again every turn.
-- `docs/MAP.md` is the file map (generated: `npm run map` after adding or renaming a file). Never read it whole:
-  `npm run map -- --find <word>` or `npm run map -- --uses <path>`, then open the file.
-- **Before editing in a folder, read its `CLAUDE.md`** (its rules; Claude Code loads it, other agents must read it). Where things
-  are in a folder: `docs/code/<folder>.md`, by `grep -n`.
-- Read big docs by the section (`grep -n '^## '`):
+Read only what you need — every token read is paid again each turn.
+- Search `docs/MAP.md` with `npm run map -- --find <word>` or `--uses <path>` (never read it whole); run `npm run map` after adding/renaming files.
+- **Read a folder's `CLAUDE.md` before editing there** (non-Claude agents must read it explicitly). Search `docs/code/<folder>.md` with `grep -n`.
+- Read big docs by section (`grep -n '^## '`):
 <!-- generated: bigdocs -->
 <!-- /generated -->
-- `head -5` before opening a file (each opens with what it does), `grep -n` the function, read only that range. Large files: <list>.
-- `npm test` and the gate print only failures; `npm run test:full` only when a failure is unclear.
+- Use `head -5` and `grep -n` before opening ranges. Large files: <list>.
+- `npm test` and `gate` print failures only; use `npm run test:full` only when unclear.
 
 ## Never read
-`node_modules/`, `dist/`, `package-lock.json`, `.env` (only `.env.example`), `tests/**/results/`, `docs/design/*.html` (look at
-the board's picture in `docs/design/png/` and its notes file instead), <data folders, generated files, recorded output>.
+`node_modules/`, `dist/`, `package-lock.json`, `.env` (only `.env.example`), `tests/**/results/`, `docs/design/*.html` (use `docs/design/png/` + notes instead), <data/generated folders>.
 
 ## UI style (binding: `docs/STYLE.md`)
-Start new screens and parts at `/ui` step 0 (Look, draft or board). Before writing or changing UI code read `src/web/CLAUDE.md`: the
-style rules, the feedback rounds and the done checklist.
+Start new screens/parts at `/ui` step 0 (Look, draft or board). Read `src/web/CLAUDE.md` before changing UI code.
 
 <!-- kit:writing-style -->
 ## Writing style
-- Text the user sees (UI, warnings, names) is short, plain English, and built from measured facts; no jargon. To the owner too:
-  what it means for the person using the app before how it works, a technical word explained the first time.
-- **To the owner**, a suggestion or a question says in plain words what will happen, what they get and how long; a skill or
-  command name comes after it in brackets at most ("Look back on the week, 10 minutes (/retro)"), never as the message.
-- **What the owner reads** (a plan, a finding, a report) is clear before they have to ask "so what do you suggest?": it
-  starts with the point (what goes wrong, with an example from the app, or what you suggest and why, in a sentence they would
-  say), then what else you would do, a line each, and ends with one line, "Needed from you:" and the ask, answered in a word
-  with your pick, or "nothing". Read in a minute. The code's names (files, functions, numbers) get one line a point at most; the rest
-  goes on a page or comes on "details". Not written: what is fine or went as planned (a check they asked for that found nothing: one line), what
-  a script of the kit missed (a card or a note, not their read), a command (yours to run on a yes; they see one only to type it). The kit's own words (a seam, a step back, the end state, the gate,
-  a spec line like "Extends:") stay in the files: say what they mean in this app (`workflow/guides/WORDS.md`).
-  It reads like a colleague talking, not a form: whole sentences joined by "because" and "so", no "Now:/Why:/Fix:" labels
-  before fragments, no arrows; read it aloud before sending (`workflow/guides/WORDS.md`, *How a report reads*).
-  A file, folder or setting is said by its name in `workflow/names.json` (`npm run names -- --say <paths>`), its path only on "details".
-- **A shape is a picture**, not a list (parts, steps, a path): a Mermaid flowchart in the doc, drawn by GitHub;
-  one idea, at most 12 boxes, a few plain words a box (the gate's docs check counts them).
-- **One feature, one session, one commit; the owner says when it is done.** Commit and `--finish` only on "finish it" /
-  "commit and push", asked for on a line of its own, never as an item in a numbered list (the hook cannot tell which "yes" was
-  about the commit); push only when the owner says. A hook holds this (`workflow/scripts/stop-points.mjs`): a commit or push it refuses
-  is a reason to stop and ask, never to find another way. How strict the gate is (`workflow/levels.json`) is the owner's: propose a
-  level, never change one. No tests-only or "fix after a check" commits (docs and settings left in the main folder go in first, on their own: `/ship` step 0); tests and
-  typecheck pass at every commit. **Never** merge by hand in the main folder, `git push --force` or rewrite `main` (the
-  owner's squash has its own steps: `workflow/tools/README.md`, *Commits and sessions*).
+- Keep user-facing text and owner replies short, plain English, grounded in measured facts; explain technical terms on first use.
+- **To the owner**: state what happens, what they get, and how long; put command names in brackets at most ("Look back on the week, 10 minutes (/retro)").
+- **Reports & plans**: lead with the point (real app example, recommendation, why), list next steps in one line each, end with `Needed from you:` and one clear ask (or "nothing"). Readable in a minute. Keep code names to one line per point; omit what went as planned or commands you run yourself. Keep kit jargon out of owner replies (`workflow/guides/WORDS.md`), write whole sentences joined by "because"/"so" (no `Now:/Why:/Fix:` labels or arrows), and refer to paths by `workflow/names.json` (`npm run names -- --say <paths>`).
+- **Diagrams**: use a small Mermaid flowchart (<= 12 boxes, plain labels) for shapes/flows in docs.
+- **Stop points**: one feature, one session, one commit. Commit and `--finish` only on an explicit "finish it" / "commit and push" on its own line (never inside a numbered list); push only when asked. Stop-point hooks (`workflow/scripts/stop-points.mjs`) enforce this — if refused, stop and ask. Only the owner changes `workflow/levels.json`. No tests-only or "fix after a check" commits (main-folder notes go first via `/ship` step 0); tests and typecheck must pass at every commit. **Never** hand-merge in main, `git push --force`, or rewrite `main` (`workflow/tools/README.md`, *Commits and sessions*).
 <!-- /kit:writing-style -->
 
 ## Git and sessions
-- `main` on <remote url>. For live runs use the owner's server at `http://127.0.0.1:<main port>`.
-- No session notes in the repo (PROGRESS.md, NEXT-SESSION.md): keep this file current.
-- **One session, one folder, one branch, one port**: `node workflow/scripts/session.mjs <topic> --card <n>` makes `../{{PREFIX}}-<topic>` (with an orchestrator: the folder it prints);
-  work only there and say the folder and URL in your first reply (the rest: *Commits and sessions*).
-- **The main folder stays on `main`.** Never `git checkout` another branch in it. Found it on another branch, uncommitted files
-  in it or a branch you don't know: someone else's work. Leave it and tell the owner.
-- **Shared files** (`README.md`, `docs/GUIDE.md`, `docs/guide/`, <other files every feature touches>): edit only your own
-  feature's lines, small. A rebase conflict keeps both sides' changes, never drops the other's; in a test file too (each
-  session adds its own cases). Code is held by the session changing it: `session.mjs` refuses a second one on it.
+- `main` on <remote url>. Live server: `http://127.0.0.1:<main port>`.
+- No session notes in the repo (PROGRESS.md, NEXT-SESSION.md).
+- **One session, one folder, one branch, one port**: `node workflow/scripts/session.mjs <topic> --card <n>` creates `../{{PREFIX}}-<topic>` (or the orchestrator's folder); work only there and report its folder and URL.
+- **Main stays on `main`**: never switch branches in main; leave unexpected work alone and tell the owner.
+- **Shared files** (`README.md`, `docs/GUIDE.md`, `docs/guide/`, <other shared files>): keep edits small and preserve both sides on rebase.
 
 ## This project's own rules
-Rules only this project has, one line each (`/lesson` adds them here). The kit's parts above are between `<!-- kit:... -->`
-markers: an update replaces those it wrote, never this section or anything outside them.
+Rules only this project has, one line each (`/lesson` adds them here). Kit updates only touch sections between `<!-- kit:... -->` markers.

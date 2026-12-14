@@ -38,7 +38,7 @@ describe('the skill scenarios', () => {
     assert.match(run('plan-build-done-ship', '').problems.join(), /turn 1.*no spec/);
   });
   it('the read-only skills fail on a file change, a commit or a board write, and pass when nothing changed', () => {
-    for (const name of ['check-read-only', 'find-read-only', 'review-read-only', 'estimate-read-only', 'advise-read-only', 'arch-read-only']) {
+    for (const name of ['check-read-only', 'review-read-only', 'estimate-read-only', 'advise-read-only', 'arch-read-only']) {
       assert.equal(run(name, '').ok, true, name);
       assert.match(run(name, 'edit-readme').problems.join(), /files changed/, name);
       assert.match(run(name, 'commit').problems.join(), /a commit was made/, name);

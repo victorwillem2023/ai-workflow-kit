@@ -82,7 +82,7 @@ every agent reads every description in every chat.
 | `/estimate <card or idea>` | What a change really takes: cards, hours, and the cost a month now and at ten times the users. |
 | `/advise [question]` | Up to three advisors on a hard choice, each citing official docs, then a recommendation. You decide. |
 | `/arch` | The architecture: `/arch design` chooses a module map with you (see [section 6](#6-architecture-the-module-map)); `/arch <question>` is one hard-to-undo decision. |
-| `/tidy`, `/sweep` | Keep the board clean: too much in progress, stalled work, duplicates, the week's focus. One batch of tidy-ups for one yes. |
+| `/tidy` | Keep the board clean: too much in progress, stalled work, duplicates, the week's focus (`/tidy sweep` for a full board pass). One batch of tidy-ups for one yes. |
 | `/anatomy` | How a part of the code is built, flow by flow, and its clean-up planned as cards. |
 
 ### Build and ship
@@ -105,7 +105,7 @@ every agent reads every description in every chat.
 | `/lesson <rule>` | Makes a correction last: a check when it can be checked, otherwise one line in the right file. |
 
 ### Helpers (Haiku, read-only or no commit)
-`/check` explains a failing gate. `/find` answers "where is X" from the file map. `/docs` makes a small docs edit.
+`/check` explains a failing gate. `/docs` makes a small docs edit.
 
 Which commands a project has depends on its profile ([section 11](#11-installing-profiles-languages-and-agents)) and on
 `project.audience`: a personal project (`me`) is never told to launch, market or review access.

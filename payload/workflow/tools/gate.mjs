@@ -647,7 +647,7 @@ const steps = [
   ['map', () => run('node workflow/tools/map.mjs --check')],
   // (only a builder that knows --check: an older one would rewrite the file instead of checking it)
   existsSync('docs/flow/build-requests.mjs') && readFileSync('docs/flow/build-requests.mjs', 'utf8').includes("'--check'") && ['requests', () => run('node docs/flow/build-requests.mjs --check')],
-  ['harness', () => run('node workflow/tools/harness.mjs --check')],
+  existsSync('workflow/tools/harness.mjs') && ['harness', () => run('node workflow/tools/harness.mjs --check')],
   ['surfaces', () => {
     // what the product is used on (project.surfaces): a list that makes sense, and a phone or desktop app as an app of its own
     const { names, problems } = surfacesOf(config);
@@ -742,6 +742,8 @@ const steps = [
   ...appSteps({ config, changed, all: wholeSuite, run, matches: matchesAny }), // several apps: each one's own (lib/apps.mjs)
   ...dueChecks(config.checks, changed, wholeSuite, flag('--ship')).map(({ check, due, why }) => [check.name, () => {
     if (!due) return { ok: true, note: why };
+    const kitTool = /^node\s+(workflow\/tools\/[\w./-]+\.mjs)\b/.exec(check.command)?.[1];
+    if (kitTool && !existsSync(kitTool)) return { ok: true, note: 'not installed for this profile/surface' };
     // `setup` (installing a browser, say) runs on GitHub only; on your own computer it is installed once by hand
     if (check.setup && process.env.CI) { const s = run(check.setup); if (!s.ok) return s; }
     const r = run(check.command);

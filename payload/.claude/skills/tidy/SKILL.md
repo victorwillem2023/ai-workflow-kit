@@ -9,9 +9,7 @@ model: sonnet
 Run for board decisions, weekly upkeep or when the owner feels lost. Propose a batch and apply only approved changes.
 
 **`/tidy focus`**: only step 4.
-
-**More than this can clear** (dozens of cards without a value or an area, a backlog far over `board.backlogMax`): say so
-and offer the full pass, `/sweep`, which goes over every card, a theme at a time.
+**`/tidy sweep [theme]`**: full clean-up, 25 cards at a time. Run `npm run board -- --sweep` (or `--sweep "<theme>" [--from 25]`). Judge each card from its line (read at most 5 with `--show <n>`), group into **Close**, **Merge**, **Split**, **Complete** (area/value/effort/type guesses) or **Fine**, ask once per page, apply approved commands, then offer the next page or `/tidy focus`.
 
 ## 1. Read the triage
 

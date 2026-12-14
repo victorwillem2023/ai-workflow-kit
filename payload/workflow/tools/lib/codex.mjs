@@ -36,7 +36,7 @@ export function codexFiles(skills, read, routing) {
   const pick = name => routing && Object.hasOwn(routing.assignments, name) ? resolve(routing, name) : null;
   const files = new Map([['.agents/skills/ai-workflow/SKILL.md', stamp(codexSkill)]]);
   for (const [role, [effort, task]] of Object.entries(roles)) {
-    const choice = pick({ plan: 'spec', build: 'build', explore: 'find' }[role]);
+    const choice = pick({ plan: 'spec', build: 'build', explore: 'next' }[role]);
     const native = choice?.codex ? choice : null;
     files.set(`.codex/agents/workflow-${role}.toml`, stamp(`name = "workflow_${role}"
 description = "${task}"

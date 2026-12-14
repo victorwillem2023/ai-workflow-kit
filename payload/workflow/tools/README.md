@@ -482,7 +482,7 @@ never through a shell, and takes the runner as an argument (`workflow/tests/boar
 | `npm run board -- --focus --gather [--all]` / `--focus --split [--yes \| --none \| "<name>: <n,m>"...]` | what the picked goal's own rule misses (`lib/goalcards.mjs`): the open cards that look like they belong, best first, each with why: words of the goal (its name, its cards' titles, what is left on its map ends; a word on a quarter of the board counts only when most of the goal's cards have it), a file it changes, a place of it on the map; the same area adds to a sign, never alone. Printed when a goal is picked; `--next` counts them. `--focus --not <n,m>`: not this goal's, never offered for it again (`workflow-gather-no.json`). Over `board.goalSize` (30) open cards a cut in parts of about `board.partSize` (10) is proposed (`--split --yes` takes it; `/tidy focus` does): by where its cards sit on the map, else by area, else its plan's order in pieces; a part with work running first, what a card needs never later. `--next` offers only the part now; the next part starts when it is done (a part waiting only for your check does not hold it back); `--split --none` keeps it whole, not proposed again |
 | `npm run board -- --room` | whether one more piece of work may start: exit code 3 when `board.wip` (2) is reached, and a line per piece. The limit is on work, not cards: the cards one session carries (`branch.<topic>.card`) count once, a card in progress no session holds counts on its own ("no session"), a session started without a card counts once ("no card") until its work is on main; a session whose cards are all closed is named as left over. `/work` and `/build` run it first |
 | `npm run board -- --stopped "<line>"` | where this session stopped and what comes next, kept in git's common folder (`workflow-stopped.json`, three weeks); every `--next` starts with it, adding from git each time how many finished features are not pushed (only when some are); `session.mjs --push` stamps it as pushed |
-| `npm run board -- --sweep ["<theme>" [--from n]]` | every open card for a full clean-up (`/sweep`): with no theme the count per theme (how many lack something, how many are untouched for two months), the one with the most to settle first; with a theme its cards 25 at a time, the most incomplete first, each with its column, what it lacks (area, type, value, effort) and the days since it changed |
+| `npm run board -- --sweep ["<theme>" [--from n]]` | every open card for a full clean-up (`/tidy sweep`): with no theme the count per theme (how many lack something, how many are untouched for two months), the one with the most to settle first; with a theme its cards 25 at a time, the most incomplete first, each with its column, what it lacks (area, type, value, effort) and the days since it changed |
 | `npm run board -- --inbox` | open issues that are not on the board (feedback from the form, error alerts, ideas filed on GitHub), the weekly reports aside |
 | `npm run board -- --adopt <n> --label <type> [--label <name>]...` | puts issue #n on the board in Backlog with its labels |
 | `npm run board -- --today` | today's plan (`lib/today.mjs`): the free room (`board.wip` minus the work running, a session's cards once) filled in the goal's order, one session a place; a small card joins a small one on its part, else takes a place; a card on a part already running or picked, or one that needs a picked card, goes on the `after:` line. A part: the app map's places, else the card's "Touches" line, else its area; the files themselves first where they are known (a running session's claim, a waiting spec's "Card:" line; two known claims are compared by file only, `lib/claims.mjs`). `--next` prints it too; `--together <n>` says whether one card fits beside the work running |
@@ -508,9 +508,8 @@ riskiest part in a `spike-<topic>` session with no spec, tests or gate, ends in 
 idea first (`--search`) and asks "Same as this one?", picks one type label and an existing area, effort and feasibility label,
 writes a short body like card #1's, and answers `#<n> made in Backlog: <url>`.
 
-**`/docs`, `/check`, `/find`** (`.claude/skills/docs`, `check`, `find`) are the other cheap helpers, on the same small model:
-a small edit to the hand-written docs with no commit, the gate run and explained without changing anything, and a code question
-answered from `npm run map -- --find` with paths and lines.
+**`/docs`, `/check`** (`.claude/skills/docs`, `check`) are the other cheap helpers, on the same small model:
+a small edit to the hand-written docs with no commit, and the gate run and explained without changing anything.
 
 **Columns**: Backlog, Needs a board or decision, Ready, In progress, Waiting for your check, Blocked, Done. "Set this on
 blocked, waiting for X" is `--block`; the comment keeps the reason on the card.
@@ -546,8 +545,8 @@ card by hand on the board later.
 
 ## Agents and models
 The skills live once, in `.claude/skills/<name>/SKILL.md`; every agent reads those.
-- **Claude Code** runs them as `/<name>`. `/idea`, `/check`, `/find`, `/docs` carry `model: haiku` in their front matter.
-- **ChatGPT (Codex)** in a local checkout. Set `"codex": true` inside `harness` in `workflow/config/project.json`, run `npm run harness` and start a fresh session. Review and trust the project hooks in `/hooks` before relying on them. Try `$next`, `$spec <topic>` or `$ai-workflow` for the installed list. See [Codex setup](../guides/CODEX.md).
+- **Claude Code** runs them as `/<name>`. `/idea`, `/check`, `/docs` carry `model: haiku` in their front matter.
+- **ChatGPT (Codex)** in a local checkout. Set `"codex": true` inside `harness` in `workflow/config/project.json`, run `npm run harness` and start a fresh session. Review and trust the project hooks in `/hooks` before relying on them. Try `$next`, `$spec <topic>` or `$ai-workflow` for the installed list. See `workflow/guides/CODEX.md`.
 - **OpenCode** reads the root `CLAUDE.md` (no `AGENTS.md`: with one, OpenCode reads it instead of `CLAUDE.md`; it does not load folder `CLAUDE.md` files, so the root file says to read them) and the same skills. `.opencode/commands/<name>.md` is one short file per
   skill naming the skill, the agent (plan or build) and the model; `node workflow/tools/harness.mjs` writes them from the skills and
   `workflow/config/project.json` (`harness.opencode`), and `--check` (part of the gate) fails when one is missing or out of date.
@@ -555,7 +554,7 @@ The skills live once, in `.claude/skills/<name>/SKILL.md`; every agent reads tho
   commands don't; `.env` and the data folders can't be read, so they are never sent to a model provider).
 - **Antigravity (Gemini)** loads `GEMINI.md` (which includes `CLAUDE.md` and maps Opus/Sonnet/Haiku to Neon High/Medium/Flash and `invoke_subagent` `research`/`self` + `pro`/`inherit`/`flash`), `.agents/skills.json` (pointing to `.claude/skills`) and `.agents/hooks.json` (wired to `stop-points.mjs` for commits, pushes, main-folder code edits and owner-only files). `npm run harness` writes all three (`"gemini": false` in `harness` turns it off).
 - **Model rule**: the flow (`/work /spec /build /ship /ui`, Plan, Build, subagents) runs on a paid model. Free models only for
-  jobs you start yourself and can rerun (`/idea /docs /check /find`, session titles): they are promotions with no published
+  jobs you start yourself and can rerun (`/idea /docs /check`, session titles): they are promotions with no published
   limits, and OpenCode retries a rate-limited model instead of switching, which would stall a build.
 - **New chat per build**: planning stops at the yes; `/build <topic>` (and `/ui <n>` stage 2) starts in a fresh chat from the
   spec, so the planning context is not sent again on every feedback round.
