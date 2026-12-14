@@ -41,7 +41,7 @@ export function planOf({ config, levels, hasSkill, project }) {
 
 async function main(argv) {
   const { main: root, sessionCfg } = await import('./session-core.mjs');
-  const { orca, objectsIn } = await import('./session-adopt.mjs');
+  const { orca, objectsIn, resolveAgent } = await import('./session-adopt.mjs');
   const read = (f) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : null);
   const config = configFrom(read);
   const plan = planOf({ config, levels: read('workflow/levels.json'), hasSkill: (n) => existsSync(join(root, '.claude', 'skills', n)), project: sessionCfg.prefix ?? basename(root) });
@@ -52,10 +52,12 @@ async function main(argv) {
   const there = new Set([...objectsIn(listed)].map((o) => o.name).filter((n) => typeof n === 'string'));
   const when = (r) => `${r.trigger}${r.time ? ` ${r.time}` : ''}`;
   const make = argv.includes('--on');
+  const [provider, ...extraArgs] = resolveAgent().split(/\s+/);
+  const extra = extraArgs.length ? [`--extra-agent-args=${extraArgs.join(' ')}`] : [];
   for (const r of plan.runs) {
     if (there.has(r.name)) { console.log(`  ${r.name}  (${when(r)})  in Orca already`); continue; }
     if (!make) { console.log(`  ${r.name}  (${when(r)})  not in Orca yet: ${r.prompt}`); continue; }
-    const made = orca(['automations', 'create', '--name', r.name, '--trigger', r.trigger, ...(r.time ? ['--time', r.time] : []), '--prompt', r.prompt, '--provider', 'claude', '--workspace', `path:${root}`], why, { extra: true });
+    const made = orca(['automations', 'create', '--name', r.name, '--trigger', r.trigger, ...(r.time ? ['--time', r.time] : []), '--prompt', r.prompt, '--provider', provider, ...extra, '--workspace', `path:${root}`], why, { extra: true });
     console.log(made ? `  ${r.name}  (${when(r)})  made: a chat in the main folder, which reports and waits for you` : `  ${r.name}  NOT made: ${why.said ?? 'Orca refused'}`);
     if (!made) return 1;
   }

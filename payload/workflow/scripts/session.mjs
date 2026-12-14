@@ -6,14 +6,14 @@
 //                                               (--card 12,14: cards that belong together, built and committed as one);
 //                                               --on <other topic>: start from that session's branch instead (its card is built and waits for
 //                                               the owner's check); finishing the other one moves this one onto main by itself
-//                                               --start "<prompt>": with an orchestrator, the agent starts in a terminal of its own in the new folder
-//                                               (the Claude CLI with that prompt, like --start "/build hill-repeats"); without one the line to type is printed
+//                                               --start "<prompt>": with an orchestrator, starts the current agent (or session.agent) in the new
+//                                               folder with that prompt (like --start "/build hill-repeats"); without one the line to type is printed
 //                                               It does not start when a running session changes files this one will (its spec's files, else its
 //                                               cards' Touches lines; workflow/scripts/session-claims.mjs): it says which and the ways on; --anyway is the owner's
 //   node workflow/scripts/session.mjs --beside [<topic>]  what the running sessions that change the same files decide there (their spec's rule):
 //                                               /build reads it before the first line, /spec and /review use it
 //   node workflow/scripts/session.mjs --chat "<prompt>"  a new chat in the main folder, started with that prompt (like --chat "/work 131", what /next
-//                                               runs on the owner's answer): with an orchestrator in a terminal of its own; without one the line to type
+//                                               runs on the owner's answer): with an orchestrator, starts the current agent; without one the line to type
 //   node workflow/scripts/session.mjs --adopt | --release | --connect orca   sessions in folders an orchestrator makes: workflow/scripts/session-adopt.mjs
 //   node workflow/scripts/session.mjs --restack <topic>  move a session that was built on another one onto main, once that one is finished (what
 //                                               --finish does by itself; by hand after uncommitted work or a conflict was in the way)

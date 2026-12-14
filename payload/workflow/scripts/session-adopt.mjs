@@ -23,8 +23,17 @@ import { readConfig, updateConfig } from '../tools/lib/config.mjs';
 
 /** Who makes the session folders and runs the agents in them: 'orca', or '' (the kit itself, in folders next to the main one). */
 export const ORCHESTRATOR = String(sessionCfg.orchestrator ?? '').toLowerCase() === 'orca' ? 'orca' : '';
-/** The command a started agent runs in its terminal ("agent" under "session"): the Claude CLI itself, so its flags and modes are the owner's. */
-export const AGENT = sessionCfg.agent ?? 'claude';
+/** The coding agent running this command right now, from its own environment variables; null outside any known agent. */
+export function detectAgent(env = process.env) {
+  const direct = String(env.ORCA_ACP_DIRECT_MCP_AGENT ?? '').trim().toLowerCase();
+  if (direct) return direct;
+  if (env.ANTIGRAVITY_AGENT || env.ANTIGRAVITY_CONVERSATION_ID) return 'antigravity';
+  if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
+  if (env.CODEX_THREAD_ID || env.CODEX_SANDBOX || env.CODEX_CI) return 'codex';
+  if (env.OPENCODE || env.OPENCODE_CLIENT) return 'opencode';
+  if (env.GEMINI_CLI) return 'gemini';
+  return null;
+}
 const MARK = '# set by workflow/scripts/session.mjs for this session';
 
 /** The folder's own PORT when the kit set it (its mark is in the .env), else undefined. */
@@ -199,10 +208,40 @@ export function asTyped(text, root) {
 }
 const gitBashRoot = () => (process.platform === 'win32' && process.env.MSYSTEM ? spawnSync('cygpath', ['-m', '/'], { encoding: 'utf8' }).stdout : undefined);
 
-/** The agent in a terminal of its own in the session's folder (the Claude CLI with `prompt`, as typed); else the line to type by hand. */
+/** The agent to start for a new session or scheduled run: explicit "agent" under "session", else the agent running this command,
+ *  else this Orca session's own agent or Orca's default agent, else 'claude'. */
+export function resolveAgent(env = process.env, why = {}) {
+  const configured = String(sessionCfg.agent ?? '').trim();
+  if (configured) return configured;
+  const current = detectAgent(env);
+  if (current) return current;
+  if (active && env.ORCA_AGENT_SESSION_ID) {
+    const shown = orca(['agent', 'show', `orca_session_id:${env.ORCA_AGENT_SESSION_ID}`], why, { extra: true });
+    const mine = [...objectsIn(shown)].find((o) => typeof o.agent === 'string' && o.agent)?.agent;
+    if (mine) return mine;
+  }
+  if (active) {
+    const installed = orca(['agent', 'installed'], why, { extra: true });
+    const def = [...objectsIn(installed)].find((o) => o.default === true && typeof o.id === 'string')?.id;
+    if (def) return def;
+  }
+  return 'claude';
+}
+
+const cliCommand = (agent, prompt) => (agent.split(/\s+/)[0].toLowerCase() === 'opencode' ? `${agent} --prompt ${quoted(prompt)}` : `${agent} ${quoted(prompt)}`);
+
+/** The agent in the session's folder (the current agent or configured "agent" with `prompt`, as typed); else what to run by hand. */
 export function startAgent(dir, topic, prompt) {
-  const command = `${AGENT} ${quoted(prompt)}`;
   const why = {};
+  const agent = resolveAgent(process.env, why);
+  if (/^[a-z0-9_-]+$/i.test(agent)) {
+    const made = active ? orca(['agent', 'launch', '--agent', agent, '--worktree', `path:${dir}`, '--prompt', prompt], why) : null;
+    if (made) { console.log(`  agent:  started in Orca (${agent}): ${prompt}`); return; }
+    const manual = agent === 'antigravity' ? `Open a new Antigravity chat in ${dir} and run: ${prompt}` : `Open a terminal in ${dir} and run: ${cliCommand(agent, prompt)}`;
+    console.log(`  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}${manual}`);
+    return;
+  }
+  const command = cliCommand(agent, prompt);
   const made = active ? orca(['terminal', 'create', '--worktree', `path:${dir}`, '--title', topic, '--command', command], why) : null;
   console.log(made ? `  agent:  started in Orca, in a terminal of its own: ${command}` : `  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}Open a terminal in ${dir} and run: ${command}`);
 }

@@ -11,8 +11,9 @@ export function orcaRun(args, { timeout = 30000 } = {}) {
   const custom = process.env.WORKFLOW_ORCA;
   const opts = { encoding: 'utf8', windowsHide: true, maxBuffer: 16 << 20, timeout };
   if (custom) return spawnSync(process.execPath, [custom, ...args], opts);
-  const res = spawnSync('orca', args, opts);
-  if (res.error?.code !== 'ENOENT' || process.platform !== 'win32') return res;
+  const bin = process.env.ORCA_CLI_COMMAND || 'orca';
+  const res = spawnSync(bin, args, opts);
+  if ((res.error?.code !== 'ENOENT' && res.error?.code !== 'EINVAL') || process.platform !== 'win32') return res;
   // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
-  return spawnSync(['orca', ...args.map(quoted)].join(' '), { ...opts, shell: true });
+  return spawnSync([quoted(bin), ...args.map(quoted)].join(' '), { ...opts, shell: true });
 }

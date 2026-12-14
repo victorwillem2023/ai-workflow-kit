@@ -7,8 +7,8 @@ An orchestrator is an app that runs several coding agents side by side, each in 
 window (and a phone app) to see what each is doing. The kit's session folders were that, by hand, in an editor. With an
 orchestrator the folders, the terminals and the agents in them are its work, and the kit keeps what none of them does.
 
-The kit knows **Orca** (https://orca.dev, MIT, Windows, macOS and Linux; checked November 2026) because it runs the **Claude
-CLI itself** in a real terminal: every flag, mode and experimental feature of the CLI works as when you type `claude` yourself.
+The kit knows **Orca** (https://orca.dev, MIT, Windows, macOS and Linux; checked November 2026) because it runs the coding
+agent itself (Claude Code, Antigravity/Gemini, Codex, OpenCode): every flag, mode and feature works as when you start it yourself.
 
 ## Who does what
 
@@ -16,7 +16,7 @@ CLI itself** in a real terminal: every flag, mode and experimental feature of th
 |---|---|---|
 | The session's folder | `../<prefix>-<topic>`, made by `session.mjs` | Orca's own workspace folder, made by Orca when `session.mjs` asks, or by you in Orca |
 | Seeing every session | `session.mjs --list`, editor windows | Orca's sidebar: each session with its card, port and state (in progress, in review); the phone app |
-| A new chat for the build | you open one and type `/build <topic>` | `--start "/build <topic>"`: Orca opens the terminal in the session's folder with the Claude CLI |
+| A new chat for the build | you open one and type `/build <topic>` | `--start "/build <topic>"`: Orca opens the current agent in the session's folder |
 | Trying a screen | a link to open in your browser | `--serve` opens it in the session's own browser tab in Orca (`--phone`: as a phone, `"serve": { "device": "<name>" }`) |
 | Saying what is wrong on a screen | a numbered list you type | click the element in that tab (*Annotate*): its HTML, styles and a picture go to the session's chat; add a few words |
 | Looking at the change | the editor's diff | Orca's diff view; notes on its lines go back to the agent as one batch, and count as a feedback round |
@@ -35,19 +35,19 @@ CLI itself** in a real terminal: every flag, mode and experimental feature of th
 3. Commit `orca.yaml` and the config (`node workflow/scripts/session.mjs --commit-notes "Workflow: sessions in Orca"`). Orca reads
    the setup script from the new worktree's own `orca.yaml`, so it has to be on main. The first time, Orca asks whether it may
    run the project's scripts: yes.
-4. In Orca, open a terminal in the main folder and type `claude`. That is the chat for `/next`, `/idea`, `/work <n>`, `/tidy`.
+4. In Orca, open a chat or terminal in the main folder with your agent. That is the chat for `/next`, `/idea`, `/work <n>`, `/tidy`.
 
-`"agent"` under `session` is the command a started terminal runs, `claude` by default. Put the flags every build chat should
-start with there (`"agent": "claude --model opus"`); it is typed as written.
+By default `--start`, `--chat` and `npm run schedule` use the agent you are running in (or Orca's default outside an agent).
+`"agent"` under `session` overrides it (an agent id like `"antigravity"` or `"codex"`, or a command with flags like `"claude --model opus"`).
 
 ## A day with it
 
 - **From `/next`**: answer with the choice (`1`, or the card's number) and the chat for it is opened for you:
-  `session.mjs --chat "/work <n>"` starts the Claude CLI in a new terminal of the main folder. Switch to it in Orca.
+  `session.mjs --chat "/work <n>"` starts your current agent in the main folder. Switch to it in Orca.
 - **From the board** (as before): `/work <n>` in the main folder's chat plans and stops for your yes. Then the build's new chat
-  is opened for you: `session.mjs <topic> --card <n> --start "/build <topic>"` makes the session in Orca and starts the Claude
-  CLI in it with `/build <topic>`. You switch to it in the sidebar; when it says "try it", the session shows as *in review*.
-- **From Orca**: make a worktree there (from a GitHub issue, if you like), start `claude` in it and type `/work <n>`. The setup
+  is opened for you: `session.mjs <topic> --card <n> --start "/build <topic>"` makes the session in Orca and starts your
+  agent in it with `/build <topic>`. You switch to it in the sidebar; when it says "try it", the session shows as *in review*.
+- **From Orca**: make a worktree there (from a GitHub issue, if you like), start your agent in it and type `/work <n>`. The setup
   script made it a session already; the chat runs `--adopt --card <n>` so the card moves. Its topic is the branch's name.
 - **Feedback**: a typed list still works. A clicked element or a batch of diff notes is a round too: the agent numbers the
   items back and answers each (`.claude/skills/build/try-it.md`). Say what should change with each click; an element alone

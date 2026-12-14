@@ -8,7 +8,7 @@ import { existsSync, lstatSync, mkdirSync, readFileSync, rmSync, writeFileSync }
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { ENV, PORTS, commitIn, ghCalls, git, makeRepo, ran, roots, run, type Repo } from './session-repo';
-import { asTyped } from '../scripts/session-adopt.mjs';
+import { asTyped, detectAgent } from '../scripts/session-adopt.mjs';
 import { planOf } from '../scripts/schedule.mjs';
 
 /** The session script run from inside a folder, as an orchestrator's setup script runs it. */
@@ -30,6 +30,10 @@ if(cmd==='repo list')console.log(JSON.stringify({result:{repos:[{id:'r1',path:pr
 else if(cmd==='worktree create'){const dir=path.join(process.env.ORCA_HOME,val('--name'));
 execFileSync('git',['worktree','add','-b','orca/'+val('--name'),dir,'origin/main'],{cwd:process.env.ORCA_MAIN,stdio:'ignore'});console.log(JSON.stringify({result:{id:'r1::'+dir}}))}
 else console.log('{}');`;
+const NO_AGENT_ENV: Record<string, string> = {
+  ORCA_ACP_DIRECT_MCP_AGENT: '', ORCA_AGENT_SESSION_ID: '', ANTIGRAVITY_AGENT: '', ANTIGRAVITY_CONVERSATION_ID: '',
+  CLAUDECODE: '', CLAUDE_CODE_ENTRYPOINT: '', CODEX_THREAD_ID: '', CODEX_SANDBOX: '', CODEX_CI: '', OPENCODE: '', OPENCODE_CLIENT: '', GEMINI_CLI: '',
+};
 const withOrca = () => {
   const r = makeRepo();
   writeFileSync(join(r.root, 'fake-orca.cjs'), FAKE_ORCA);
@@ -38,7 +42,7 @@ const withOrca = () => {
   writeFileSync(at, JSON.stringify({ ...config, session: { ...config.session, orchestrator: 'orca' } }));
   git(r.main, 'add', '-A'); git(r.main, 'commit', '-m', 'orca'); git(r.main, 'push', 'origin', 'main');
   const log = join(r.root, 'orca.log');
-  r.env = { ...r.env, WORKFLOW_ORCA: join(r.root, 'fake-orca.cjs'), ORCA_LOG: log, ORCA_MAIN: r.main, ORCA_HOME: join(r.root, 'orca-home') };
+  r.env = { ...r.env, ...NO_AGENT_ENV, WORKFLOW_ORCA: join(r.root, 'fake-orca.cjs'), ORCA_LOG: log, ORCA_MAIN: r.main, ORCA_HOME: join(r.root, 'orca-home') };
   const calls = () => (existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as string[]) : []);
   return { r, calls };
 };
@@ -128,8 +132,8 @@ describe('sessions in folders an orchestrator makes', () => {
     assert.deepEqual([create[create.indexOf('--repo') + 1], create[create.indexOf('--setup') + 1]], ['id:r1', 'skip']);
     assert.ok(calls().some((c) => c.includes('--workspace-status') && c.includes('in-progress')), 'Orca is told it is in progress');
     assert.ok(calls().some((c) => c.slice(0, 2).join(' ') === 'reference add' && /\/issues\/42$/.test(c[2]) && c.includes(`path:${dir}`)), 'the card is a link on the session');
-    const terminal = calls().find((c) => c.slice(0, 2).join(' ') === 'terminal create') ?? [];
-    assert.equal(terminal[terminal.indexOf('--command') + 1], 'claude "/build hill-repeats"');
+    const launch = calls().find((c) => c.slice(0, 2).join(' ') === 'agent launch') ?? [];
+    assert.deepEqual([launch[launch.indexOf('--agent') + 1], launch[launch.indexOf('--prompt') + 1]], ['claude', '/build hill-repeats']);
     commitIn(dir, 'h.txt', 'x\n', 'Hills: repeats');
     assert.ok(run(r, '--finish', 'hill-repeats', '--no-checks').ok);
     assert.equal(git(r.main, 'log', '-1', '--format=%s', 'main'), 'Hills: repeats');
@@ -137,17 +141,68 @@ describe('sessions in folders an orchestrator makes', () => {
     assert.ok(!existsSync(dir), 'finished: the folder is taken away, wherever it was');
   });
 
-  it('--chat opens a new chat in the main folder, in a terminal of its own in Orca, and says the line to type when Orca cannot', () => {
+  it('--chat opens a new chat in the main folder with the current agent in Orca, and says what to run when Orca cannot', () => {
     const { r, calls } = withOrca();
     const out = run(r, '--chat', '/work 131');
     assert.ok(out.ok, out.out);
-    const terminal = calls().find((c) => c.slice(0, 2).join(' ') === 'terminal create') ?? [];
-    assert.equal(terminal[terminal.indexOf('--command') + 1], 'claude "/work 131"');
-    assert.match(terminal[terminal.indexOf('--worktree') + 1], /^path:/);
+    const launch = calls().find((c) => c.slice(0, 2).join(' ') === 'agent launch') ?? [];
+    assert.deepEqual([launch[launch.indexOf('--agent') + 1], launch[launch.indexOf('--prompt') + 1]], ['claude', '/work 131']);
+    assert.match(launch[launch.indexOf('--worktree') + 1], /^path:/);
     assert.ok(!calls().some((c) => c.slice(0, 2).join(' ') === 'worktree create'), 'no session folder: /work makes its own');
     const down = run({ ...r, env: { ...r.env, ORCA_FAIL: '1' } }, '--chat', '/work 131');
     assert.ok(down.ok, down.out);
     assert.match(down.out, /run: claude "\/work 131"/);
+  });
+
+  it('--start, --chat and schedule use the currently running agent instead of hardcoded claude, while explicit session.agent with flags still uses a terminal', () => {
+    assert.equal(detectAgent({ ORCA_ACP_DIRECT_MCP_AGENT: 'antigravity' }), 'antigravity');
+    assert.equal(detectAgent({ ANTIGRAVITY_AGENT: '1' }), 'antigravity');
+    assert.equal(detectAgent({ CLAUDECODE: '1' }), 'claude');
+    assert.equal(detectAgent({ CODEX_THREAD_ID: 't1' }), 'codex');
+    assert.equal(detectAgent({ OPENCODE: '1' }), 'opencode');
+    assert.equal(detectAgent({ GEMINI_CLI: '1' }), 'gemini');
+    assert.equal(detectAgent({}), null);
+
+    const { r, calls } = withOrca();
+    const agyEnv = { ...r.env, ANTIGRAVITY_AGENT: '1', ORCA_ACP_DIRECT_MCP_AGENT: 'antigravity' };
+    const started = run({ ...r, env: agyEnv }, 'agy-work', '--start', '/build agy-work');
+    assert.ok(started.ok, started.out);
+    const startLaunch = calls().find((c) => c.slice(0, 2).join(' ') === 'agent launch' && c.includes('/build agy-work')) ?? [];
+    assert.deepEqual([startLaunch[startLaunch.indexOf('--agent') + 1], startLaunch[startLaunch.indexOf('--prompt') + 1]], ['antigravity', '/build agy-work']);
+
+    const chat = run({ ...r, env: agyEnv }, '--chat', '/work 131');
+    assert.ok(chat.ok, chat.out);
+    const launch = calls().find((c) => c.slice(0, 2).join(' ') === 'agent launch' && c.includes('/work 131')) ?? [];
+    assert.deepEqual([launch[launch.indexOf('--agent') + 1], launch[launch.indexOf('--prompt') + 1]], ['antigravity', '/work 131']);
+
+    writeFileSync(join(r.main, 'workflow', 'levels.json'), '{ "phase": "pilot" }');
+    const sched = schedule({ ...r, env: agyEnv }, '--on');
+    assert.ok(sched.ok, sched.out);
+    const auto = calls().find((c) => c.slice(0, 2).join(' ') === 'automations create') ?? [];
+    assert.equal(auto[auto.indexOf('--provider') + 1], 'antigravity');
+
+    const ocDown = run({ ...r, env: { ...r.env, OPENCODE: '1', ORCA_FAIL: '1' } }, '--chat', '/work 131');
+    assert.ok(ocDown.ok, ocDown.out);
+    assert.match(ocDown.out, /run: opencode --prompt "\/work 131"/);
+
+    const at = join(r.main, 'workflow/config.json');
+    const cfg = JSON.parse(readFileSync(at, 'utf8'));
+    writeFileSync(at, JSON.stringify({ ...cfg, session: { ...cfg.session, agent: '   ' } }));
+    const blank = run({ ...r, env: agyEnv }, '--chat', '/work 133');
+    assert.ok(blank.ok, blank.out);
+    const blankLaunch = calls().find((c) => c.slice(0, 2).join(' ') === 'agent launch' && c.includes('/work 133')) ?? [];
+    assert.equal(blankLaunch[blankLaunch.indexOf('--agent') + 1], 'antigravity');
+
+    writeFileSync(at, JSON.stringify({ ...cfg, session: { ...cfg.session, agent: 'claude --model opus' } }));
+    const custom = run({ ...r, env: agyEnv }, '--chat', '/work 132');
+    assert.ok(custom.ok, custom.out);
+    const terminal = calls().find((c) => c.slice(0, 2).join(' ') === 'terminal create') ?? [];
+    assert.equal(terminal[terminal.indexOf('--command') + 1], 'claude --model opus "/work 132"');
+    const customSched = schedule({ ...r, env: agyEnv }, '--on');
+    assert.ok(customSched.ok, customSched.out);
+    const customAuto = calls().filter((c) => c.slice(0, 2).join(' ') === 'automations create').at(-1) ?? [];
+    assert.equal(customAuto[customAuto.indexOf('--provider') + 1], 'claude');
+    assert.ok(customAuto.includes('--extra-agent-args=--model opus'));
   });
 
   it('--serve opens the link in the session\'s own browser tab in Orca, and --phone as a phone', async () => {
