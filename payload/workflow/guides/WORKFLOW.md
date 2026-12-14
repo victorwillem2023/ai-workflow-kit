@@ -29,7 +29,7 @@ the rules the agent follows are in `CLAUDE.md`.
 After the kit is installed, `/setup` once: it interviews you and writes the project's rules, config and first docs, and makes the board.
 
 ## The commands, by stage
-Most days you need four: `/next`, `/idea`, `/work <n>` and, after the plan's yes, `/build <topic>` in a new chat. The rest
+Most days you need three: `/next`, `/idea`, and `/work <n>` (which plans, builds in parallel worktree subagents, hands over, and ships on done — all in one chat). The rest
 come when a stage needs them; past the gate, every one is optional (`project.audience` decides what the kit brings up).
 
 | Stage | You type | What happens |
@@ -80,9 +80,9 @@ Why the flow is split this way, and what keeps a session cheap: `workflow/guides
    | `ui` | Choose the first Look, then a live draft or three mockups according to the project levels. |
 
 3. **Look at the plan**: The agent shows a short summary (what you will see, files, tests, docs) and stops. Say what to change,
-   or open a new chat and type `/build <topic>`: typing it is your yes (the plan is marked approved and the card moves to
-   *Ready*). The build starts fresh from the plan, so it doesn't carry the whole planning chat along (a small bug is
-   fixed in the same chat).
+   or say yes in the **same chat**: the approved plan is saved on the GitHub card, the card moves to *In progress*, and `/work`
+   spawns a fresh builder subagent in a session worktree so the build starts clean without carrying the planning chat along (a
+   tiny single-file bug is fixed directly). If you prefer a separate chat for a card, `/build <topic>` still works standalone.
 4. **Try it**: In that chat the agent builds in the session folder, then hands it over in plain words: what to try, with
    examples and your own numbers (the edge cases when you ask for details). A change with a new screen comes with a link to a server that is already
    running (open it, refresh with Ctrl+F5); a change with nothing to see yet (rules, data) comes with one command to paste,
@@ -95,15 +95,12 @@ Why the flow is split this way, and what keeps a session cheap: `workflow/guides
    for a pull request after checks and any required approval.
 
 ## Several cards at once
-`/work 12 14 15` reads the three cards and writes their plans one after another in the same chat; then one `/build <their topics>` in a new chat approves and builds them all.
-Then, in a new chat, `/build a b c` starts one builder per plan, at most 3 at the same time (more with `board.wip` in `workflow/config/board.json`, how many cards may be in progress at once), each in its own folder and port. If two plans change the
-same file, the later one waits until the first is finished with `/ship`. You get one summary with each folder, URL and
-questions for you (each with a recommendation); what was left out is already on the board as new cards. Give feedback naming the topic ("on fan-out: ..."), and ship one at a time: `/ship a`, then `/ship b`.
+`/work 12 14 15` reads the three cards, groups them (combine, stack, or side by side), and shows their short plans in one chat. On your yes, it saves each approved plan on its GitHub card and launches one fresh builder subagent per worktree in parallel, up to `board.wip` in `workflow/config/board.json`, each in its own folder and port. If two plans change the same file, the later one waits until the first is finished with `/ship`. You get one summary with each folder, URL and questions for you (each with a recommendation); what was left out is already on the board as new cards. Give feedback naming the card or topic ("on #12: ...") in the same chat, and ship with `"finish #12"` or `"finish all"`.
 `ui` cards join only after you have picked a variant.
 
 ## One big plan, several builders
 A big job that splits cleanly (a refactor over several large files) can list "work packages" in its plan: which files each one
-owns and which must go first. You see and approve that split with the plan. `/build` then runs the independent packages at the
+owns and which must go first. You see and approve that split with the plan. The coordinator then runs the independent packages at the
 same time (at most 3), the dependent ones afterwards, all in the same folder. No two builders touch one file, and the lead agent runs the
 full check once at the end. Small jobs stay with one builder: splitting only pays off when each part is big.
 
