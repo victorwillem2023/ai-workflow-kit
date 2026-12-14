@@ -41,6 +41,16 @@ describe('the levels', () => {
     assert.match(loosenedLine(fast), /tests reach direct .*tests cache all/);
     assert.match(readLevels('{ "cache": "always" }').problems[0], /"cache" is "always"; it is one of picked, all/);
   });
+  it('"replies" sets chat detail (plain by default), is not loosened, and flags unknown values', () => {
+    assert.equal(readLevels(null).replies, 'plain');
+    const tech = readLevels('{ "phase": "production", "replies": "technical" }');
+    assert.equal(tech.replies, 'technical');
+    assert.deepEqual(tech.loosened, []);
+    assert.equal(readLevels('{ "replies": "detailed" }').replies, 'detailed');
+    const bad = readLevels('{ "replies": "verbose" }');
+    assert.match(bad.problems[0], /"replies" is "verbose"; it is one of plain, technical, detailed/);
+    assert.equal(bad.replies, 'plain');
+  });
   it("the project's own lines win over the preset, a project check counts, and each is named", () => {
     const l = readLevels('{ "preset": "production", "checks": { "naming": "off", "e2e": "advise" } }', ['e2e']);
     assert.deepEqual([levelOf(l, 'naming'), levelOf(l, 'e2e')], ['off', 'advise']);

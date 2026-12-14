@@ -3,8 +3,8 @@
 // WORKFLOW_ORCA (tests): a node script that stands in for the orca command.
 import { spawnSync } from 'node:child_process';
 
-/** An argument as a shell reads it whole (Windows runs orca's .cmd file through one). */
-export const quoted = (a) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `"${String(a).replace(/"/g, '\\"')}"`);
+/** An argument as a shell reads it whole (Windows runs orca's .cmd file through one; newlines are flattened so cmd.exe never splits the command). */
+export const quoted = (a) => (/^[\w@%+=:,./\\-]+$/.test(a) ? a : `"${String(a).replace(/[\r\n]+/g, ' ').replace(/"/g, '\\"')}"`);
 
 /** Runs orca with `args`: spawnSync's result. On Windows the command may be a .cmd file, which needs a shell (the arguments are quoted). */
 export function orcaRun(args, { timeout = 30000 } = {}) {

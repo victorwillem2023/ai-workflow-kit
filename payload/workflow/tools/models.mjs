@@ -25,7 +25,8 @@ export function validate(config) {
   for (const [role, entry] of Object.entries(models)) {
     requireValid(id.test(role) && role !== 'opposite' && object(entry) && typeof entry.model === 'string' && id.test(entry.model), 'Invalid model for ' + role);
     requireValid(['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(entry.effort), 'Invalid effort for ' + role);
-    for (const key of Object.keys(entry)) requireValid(['model', 'effort', 'opencode', 'codex', 'available', 'fallbacks'].includes(key), 'Unknown model setting ' + key);
+    for (const key of Object.keys(entry)) requireValid(['model', 'effort', 'agent', 'opencode', 'codex', 'available', 'fallbacks'].includes(key), 'Unknown model setting ' + key);
+    if ('agent' in entry) requireValid(typeof entry.agent === 'string' && id.test(entry.agent), 'Invalid agent for ' + role);
     if ('opencode' in entry) requireValid(typeof entry.opencode === 'string' && id.test(entry.opencode) && entry.opencode.includes('/'), 'Expected provider/model for ' + role);
     if ('available' in entry) requireValid(typeof entry.available === 'boolean', 'Expected a boolean for available');
     if ('fallbacks' in entry) requireValid(Array.isArray(entry.fallbacks) && entry.fallbacks.every(r => typeof r === 'string' && r !== role && Object.hasOwn(models, r)), 'Invalid fallbacks for ' + role);
@@ -53,6 +54,18 @@ export function readModels(root = '.') {
   if (!existsSync(path)) return null;
   try { return validate(JSON.parse(readFileSync(path, 'utf8'))); }
   catch (error) { throw new Error(file + ' - ' + error.message); }
+}
+
+/** Tool-agnostic agent runtime for a model entry: explicit `agent`, else `codex`, else inferred from model name. */
+export function agentOf(entry) {
+  if (!entry) return undefined;
+  if (entry.agent) return entry.agent;
+  if (entry.codex) return 'codex';
+  const m = String(entry.model ?? '').toLowerCase();
+  if (/^(gpt-|o[134]($|-))/.test(m)) return 'codex';
+  if (m.startsWith('gemini-')) return 'antigravity';
+  if (m.startsWith('claude-')) return 'claude';
+  return undefined;
 }
 
 export function resolve(config, task, stage, builder, available) {
@@ -86,7 +99,7 @@ export function resolve(config, task, stage, builder, available) {
   });
   requireValid(role, exclude ? 'Independent reviewer must differ from builder ' + exclude + '. No available alternative.' : 'No available model for ' + preferred);
   if (role !== preferred) reason += ', fallback from ' + preferred;
-  return { role, ...models[role], reason };
+  return { role, ...models[role], agent: agentOf(models[role]), reason };
 }
 
 export function buildStage(levels, size, effort, { attempts = 0, sensitive = [] } = {}) {

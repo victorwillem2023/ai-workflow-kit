@@ -36,9 +36,9 @@ Do **not** write a local `workflow/specs/*.md` file — the GitHub card holds th
 
 - Route special types: `ui` → `/ui <n>`; `spike` → `/spike <n>`; plan-only request (no build yet) → `/spec <n>`.
 - With a module map (`npm run arch`), confirm each touched file fits (`npm run arch -- --where <file>`) or propose a map change first (`--propose`).
-- **How the plan reads** (≤ 120 words per card, colleague tone, no kit jargon from `workflow/guides/WORDS.md`):
-  1. What goes wrong or is missing with one real example, and what the same example looks like once built.
-  2. The concrete pass/fail test case(s) and the file where the rule lives (plus any warranted reshape, risk, or trade-off; resolve reversible technical details yourself).
+- **How the plan reads** (match `replies` in `workflow/levels.json`, per `workflow/guides/WORDS.md`, *Reply level*, or an inline `"plain"`/`"tech"`/`"detailed"` override):
+  1. What goes wrong or is missing with one real example, what it looks like once built, and any real risk, reshape, or trade-off (resolve reversible details yourself).
+  2. Put file paths, symbols, and concrete pass/fail test cases in the saved card plan (step 3); include them in chat only for `technical`/`detailed`.
   3. For multiple cards: state once whether they run combined, stacked, or side by side.
   4. Include `npm run picture -- <topic> --files a,b` only when it adds structure or a warning.
   5. End with `Needed from you:` and one clear ask (or numbered choices).

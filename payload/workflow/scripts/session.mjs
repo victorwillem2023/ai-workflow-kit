@@ -58,7 +58,7 @@ import { merge, openPullRequest } from './session-pr.mjs';
 import { resume, sessions, strangers, strangerNote } from './session-list.mjs';
 import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { heldMessage, removeEmptyStrangers, removeFolder, unlinkModules } from './session-stop.mjs'; import { adopt, release, connect, prepare, orcaCreate, orcaNote, orcaCards, startAgent, sessionNote, asTyped } from './session-adopt.mjs';
+import { heldMessage, removeEmptyStrangers, removeFolder, unlinkModules } from './session-stop.mjs'; import { adopt, release, connect, prepare, orcaCreate, orcaNote, orcaCards, startAgent, spawnAgent, sessionNote, asTyped } from './session-adopt.mjs';
 import { git, gitQuiet, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, cardOf, moveAndSay, sayPartial, isAncestor, looseWork, stageLoose, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, CHECKPOINT } from './session-core.mjs';
 import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs'; import { readConfig } from '../tools/lib/config.mjs'; import { linkedRepos, localLinkDeps, localLinkLock } from '../tools/lib/workspace.mjs'; import { appLines } from '../tools/lib/release.mjs'; import { rewriteJson } from '../tools/lib/jsonlayout.mjs';
 
@@ -401,6 +401,12 @@ try {
   else if (a === '--adopt') await adopt(valueOf('--card'), has('--approved'));
   else if (a === '--release') release();
   else if (a === '--chat' && textOf('--chat')) startAgent(main, promptOf('--chat'), promptOf('--chat'));
+  else if (a === '--spawn') {
+    const topic = b && !b.startsWith('--') ? b : undefined;
+    const dir = topic ? folderOf(topic) : main;
+    if (topic && !existsSync(dir)) throw new Error(`There is no session folder for "${topic}" (${dir}).`);
+    spawnAgent(dir, topic ?? 'main', { task: textOf('--task'), stage: textOf('--stage'), builder: textOf('--builder'), agent: textOf('--agent'), model: textOf('--model'), effort: textOf('--effort'), prompt: promptOf('--prompt'), promptFile: textOf('--prompt-file') });
+  }
   else if (a === '--connect') connect(b);
   else if (a === '--serve' && b) await serve(b, { lan: has('--lan'), copyData: has('--copy-data'), phone: has('--phone') });
   else if (a === '--catch-up' && b) catchUpSession(b);

@@ -66,7 +66,7 @@
     "payload/workflow/guides/TESTS-CLEANUP.md": 2716,
     "payload/workflow/guides/TOKENS.md": 7084,
     "payload/workflow/guides/TOOLS.md": 10725,
-    "payload/workflow/guides/WORDS.md": 4218,
+    "payload/workflow/guides/WORDS.md": 4873,
     "payload/workflow/guides/WORKFLOW.md": 15545,
     "payload/workflow/tools/README.md": 91820,
     "starter/CLAUDE.md": 10508,
@@ -111,7 +111,7 @@
     "payload/workflow/guides/TESTING.md": "4.16.0: measuring before and after with npm run measure",
     "payload/workflow/guides/TESTS-CLEANUP.md": "4.88.0: the clean-up recipe, read only when /retro says the tests grow faster than the app or health lists tests that read the source; TESTING.md and /retro point to it and did not grow",
     "payload/workflow/guides/TOKENS.md": "4.103.0: add Antigravity model and subagent column to Which model for which job",
-    "payload/workflow/guides/WORDS.md": "4.75.0: 4.76.0: a file, folder or setting is said by its name, never its path, the owner's ask after the names were made",
+    "payload/workflow/guides/WORDS.md": "5.0.0: Document configurable reply levels (plain, technical, detailed) in workflow/levels.json",
     "payload/workflow/guides/WORKFLOW.md": "4.97.0: the /arch design row",
     "payload/workflow/tools/README.md": "4.103.0: document Antigravity (Gemini) harness support in Agents and models",
     "starter/CLAUDE.md": "4.104.0: Route workflow stages in hosts that read the project rules"

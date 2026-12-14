@@ -33,7 +33,7 @@ Run `/shape <n>` first when the card has no *Pitch* comment and either `npm run 
 
 ## 3. Save the plan on the card and stop for a yes
 
-Present the concise plain-English plan (≤ 120 words, colleague tone per `workflow/guides/WORDS.md`): user-visible behaviour, failure cases, concrete pass/fail test names, docs/architecture updates, and `Needed from you:`.
+Present the plan per `replies` in `workflow/levels.json` (`workflow/guides/WORDS.md`, *Reply level*), ending with `Needed from you:`. Keep file paths, tests, and doc updates in the saved card plan (show them in chat for `technical`/`detailed`).
 
 On the owner's yes, save the approved plan to the GitHub card:
 `npm run board -- --plan-save <n> --touches "<files>" --approved --text "<concise plan>"` (or `--body-file <file>`), and move the card to *Ready* (`npm run board -- --move <n> "Ready"`). If saving a draft before approval, omit `--approved` and leave the card in its current column.

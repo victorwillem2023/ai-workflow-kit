@@ -50,3 +50,11 @@ Read the report aloud. Write as you would speak to a colleague.
 | Why: the date check counts today as past. Fix: today counts as allowed. | It fails because the date check counts today as already past, so I changed it to allow today. |
 | Map squares per batch: 24 at a time, new | Map squares now load 24 at a time |
 | Where: Screens → [The app's rules: basket] → Saved data | (not said: the figure shows it) |
+
+## Reply level
+
+`replies` in `workflow/levels.json` sets chat detail (override per turn with `"plain"`, `"technical"`, or `"detailed"`). Technical specifics still go into the saved GitHub card plan for the builder.
+
+- **`plain`** *(default)*: Everyday language, one app example, what changes, any risk/trade-off, `Needed from you:`. No file paths, symbol dumps, or test filenames; ≤ 120 words (`"details"` expands).
+- **`technical`**: Short plain-English lead, then touched files, key symbols, and concrete pass/fail tests.
+- **`detailed`**: Full walkthrough — behaviour, edge cases, files, tests, trade-offs, and rejected options (no 120-word cap).

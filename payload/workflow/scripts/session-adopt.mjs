@@ -21,6 +21,7 @@ import { git, gitQuiet, main, sessionCfg, worktrees, sameDir, FIRST_PORT, SESSIO
 import { unlinkModules } from './session-stop.mjs'; import { orcaRun, quoted } from '../tools/lib/orca.mjs'; import { MAIN } from '../tools/lib/branch.mjs'; import { noteSessionFolder } from '../tools/lib/sessionfiles.mjs'; import { checkClaims } from './session-claims.mjs';
 import { readConfig, updateConfig } from '../tools/lib/config.mjs';
 import { detectAgent } from '../tools/lib/agents.mjs';
+import { readModels, resolve as resolveModel } from '../tools/models.mjs';
 export { detectAgent };
 
 /** Who makes the session folders and runs the agents in them: 'orca', or '' (the kit itself, in folders next to the main one). */
@@ -221,21 +222,45 @@ export function resolveAgent(env = process.env, why = {}) {
 }
 
 const cliCommand = (agent, prompt) => (agent.split(/\s+/)[0].toLowerCase() === 'opencode' ? `${agent} --prompt ${quoted(prompt)}` : `${agent} ${quoted(prompt)}`);
+const firstLine = (s) => { const line = String(s ?? '').split(/\r?\n/)[0].trim(); return line.length > 120 ? `${line.slice(0, 117)}...` : line; };
 
-/** The agent in the session's folder (the current agent or configured "agent" with `prompt`, as typed); else what to run by hand. */
-export function startAgent(dir, topic, prompt) {
+/** The agent in the session's folder (explicit agent/model/effort, else the current or configured agent, with `prompt`); else what to run by hand. */
+export function startAgent(dir, topic, prompt, { agent: wantAgent, model, effort, promptFile } = {}) {
   const why = {};
-  const agent = resolveAgent(process.env, why);
+  const agent = wantAgent || resolveAgent(process.env, why);
+  const spec = [agent, model, effort].filter(Boolean).join(' ');
+  const preview = firstLine(prompt);
+  const manualPrompt = promptFile ? `using prompt from ${promptFile}` : preview;
   if (/^[a-z0-9_-]+$/i.test(agent)) {
-    const made = active ? orca(['agent', 'launch', '--agent', agent, '--worktree', `path:${dir}`, '--prompt', prompt], why) : null;
-    if (made) { console.log(`  agent:  started in Orca (${agent}): ${prompt}`); return; }
-    const manual = agent === 'antigravity' ? `Open a new Antigravity chat in ${dir} and run: ${prompt}` : `Open a terminal in ${dir} and run: ${cliCommand(agent, prompt)}`;
+    const args = ['agent', 'launch', '--agent', agent, '--worktree', `path:${dir}`, ...(model ? ['--model', model] : []), ...(model && effort ? ['--effort', effort] : []), '--prompt', prompt];
+    const made = active ? orca(args, why) : null;
+    if (made) {
+      const handle = made?.result?.launch?.outcome?.handle ?? made?.result?.agentTerminalHandle ?? [...objectsIn(made)].find((o) => typeof o.handle === 'string' && o.handle)?.handle;
+      console.log(`  agent:  started in Orca (${spec})${handle ? ` [${handle}]` : ''}: ${preview}`);
+      return { started: true, agent, model, effort, handle };
+    }
+    const manual = agent === 'antigravity' ? `Open a new Antigravity chat (${spec}) in ${dir} and run: ${manualPrompt}` : `Open a terminal in ${dir} (${spec}) and run: ${promptFile ? `${agent} (${manualPrompt})` : cliCommand(agent, preview)}`;
     console.log(`  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}${manual}`);
-    return;
+    return { started: false, agent, model, effort };
   }
   const command = cliCommand(agent, prompt);
   const made = active ? orca(['terminal', 'create', '--worktree', `path:${dir}`, '--title', topic, '--command', command], why) : null;
-  console.log(made ? `  agent:  started in Orca, in a terminal of its own: ${command}` : `  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}Open a terminal in ${dir} and run: ${command}`);
+  console.log(made ? `  agent:  started in Orca, in a terminal of its own: ${cliCommand(agent, preview)}` : `  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}Open a terminal in ${dir} and run: ${promptFile ? `${agent} (${manualPrompt})` : cliCommand(agent, preview)}`);
+  return { started: Boolean(made), agent, model, effort };
+}
+
+/** Spawns a fresh agent (optionally resolved from workflow/config/models.json by task/stage/builder) in `dir` with `prompt` or `promptFile`. */
+export function spawnAgent(dir, topic, { task, stage, builder, agent, model, effort, prompt, promptFile } = {}) {
+  if ((stage || builder) && !task) throw new Error('--stage and --builder require --task <skill>.');
+  const body = promptFile ? readFileSync(promptFile, 'utf8').trim() : String(prompt ?? '').trim();
+  if (!body) throw new Error('--spawn needs --prompt "<text>" or --prompt-file <path>.');
+  let pick = {};
+  if (task) {
+    const cfg = readModels(main);
+    if (!cfg) throw new Error('Missing workflow/config/models.json (needed for --task).');
+    pick = resolveModel(cfg, task.replace(/^\//, ''), stage || undefined, builder || undefined);
+  }
+  return startAgent(dir, topic, body, { agent: agent || pick.agent, model: model || pick.model, effort: effort || pick.effort, promptFile });
 }
 
 /** Once per project: the setting, the project in Orca with its other worktrees shown, and each session's card and port in the sidebar. */
