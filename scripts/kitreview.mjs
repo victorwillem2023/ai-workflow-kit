@@ -5,7 +5,8 @@
 // The author fixes each finding or tells the owner why not (CLAUDE.md at the root). Costs a review's tokens: by hand, before a commit.
 //   npm run review                      what is not committed yet (staged, unstaged and new files)
 //   npm run review -- --since <ref>     everything since a commit or tag (--release: since the latest tag)
-//   --json   the findings as data      --agent <command>   another CLI that takes -p (tests/kitreview.test.mjs uses a stand-in)
+//   --json   the findings as data      --agent <codex|gemini|opencode|claude|cmd> (or KIT_REVIEW_AGENT; auto-detects if omitted)
+//   --model <id> (or KIT_REVIEW_MODEL)  optional model override; never hardcoded
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -67,6 +68,37 @@ export function findingsOf(text) {
 /** The findings as lines for the author: file:line, the bug, when it fails. */
 export const findingLines = (list) => (list.length ? list.map((f, i) => `${i + 1}. ${f.file}${f.line ? `:${f.line}` : ''} (${f.sure ?? '?'}): ${f.bug}\n   fails when: ${f.fails_when}`).join('\n') : 'review: no bugs found');
 
+/** Auto-detects an installed reviewer CLI when none is explicitly configured. */
+export const REVIEW_AGENTS = ['codex', 'gemini', 'opencode', 'claude'];
+export function pickAgent(explicit, has) {
+  const chosen = String(explicit ?? '').trim();
+  if (chosen) return chosen;
+  return REVIEW_AGENTS.find((a) => has(a)) ?? null;
+}
+
+/** CLI arguments for each supported reviewer (never hardcodes a model). */
+export function reviewerArgs(cmd, model) {
+  const base = String(cmd ?? '').replace(/^.*[\\/]/, '').replace(/\.(?:exe|cmd|ps1|bat)$/i, '').toLowerCase();
+  const m = model ? ['--model', model] : [];
+  if (base === 'codex') return ['exec', '--sandbox', 'read-only', ...m, '-'];
+  if (base === 'gemini') return [...m, '-p', ''];
+  if (base === 'opencode') return ['run', ...m];
+  if (base === 'claude') return ['-p', '--output-format', 'json', ...m, '--max-turns', '60', '--allowedTools', 'Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)', '--disallowedTools', 'Edit,Write,NotebookEdit'];
+  return ['-p', '--output-format', 'json', ...m];
+}
+
+/** Reads findings (and optional cost) from either a JSON wrapper (`{ result }`) or plain text/JSON output. */
+export function parseReviewOutput(stdout) {
+  const raw = String(stdout ?? '');
+  try {
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object' && typeof parsed.result === 'string') {
+      return { list: findingsOf(parsed.result), cost: parsed.total_cost_usd ?? null, text: parsed.result };
+    }
+  } catch { /* plain text or markdown-fenced JSON from Codex / Gemini / OpenCode */ }
+  return { list: findingsOf(raw), cost: null, text: raw };
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   const opt = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
@@ -75,20 +107,20 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   if (args.includes('--since') && (!since || since.startsWith('--'))) { console.error('review: --since needs a commit or a tag (npm run review -- --since v4.14.1)'); process.exit(1); }
   const change = changeOf({ since });
   if (!change.diff.trim()) { console.log(`review: nothing to review (${change.label} is empty)`); process.exit(0); }
-  const agent = opt('--agent') ?? 'claude';
+  const hasCli = (c, pre = []) => spawnSync(c, [...pre, '--version'], { stdio: 'ignore', shell: win }).status === 0;
+  const agent = pickAgent(opt('--agent') ?? process.env.KIT_REVIEW_AGENT, (c) => hasCli(c));
+  if (!agent) { console.log(`review: no reviewer CLI found (${REVIEW_AGENTS.join(', ')}). Pass --agent <cmd> or set KIT_REVIEW_AGENT.`); process.exit(0); }
   const [cmd, ...pre] = agent.split(' ');
-  if (spawnSync(cmd, [...pre, '--version'], { stdio: 'ignore', shell: win }).status !== 0) { console.log(`review: no "${agent}" here. Claude Code's CLI: npm i -g @anthropic-ai/claude-code.`); process.exit(0); }
-  // read-only: it may read and search the repository and run git's reading commands, never edit, write or run anything else
-  // through a shell (Windows, where the CLI is a .cmd file) an argument with a space or a bracket is quoted, or it arrives cut
+  if (!hasCli(cmd, pre)) { console.log(`review: "${agent}" is not installed or not on PATH. Pass --agent <codex|gemini|opencode|claude> or set KIT_REVIEW_AGENT.`); process.exit(0); }
+  const model = opt('--model') ?? process.env.KIT_REVIEW_MODEL;
+  // through a shell (Windows, where a CLI may be a .cmd file) an argument with a space or a bracket is quoted, or it arrives cut
   const quote = (a) => (win && /[\s"&|<>^()*]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
-  const r = spawnSync(cmd, [...pre, '-p', '--output-format', 'json', '--model', 'opus', '--max-turns', '60',
-    '--allowedTools', 'Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)', '--disallowedTools', 'Edit,Write,NotebookEdit'].map(quote),
-  { cwd: kit, input: brief(change), encoding: 'utf8', shell: win, maxBuffer: 64 << 20, timeout: 20 * 60 * 1000 });
-  let out = {};
-  try { out = JSON.parse(r.stdout); } catch { console.error(`review: the reviewer gave no answer: ${String(r.stdout || r.stderr).slice(0, 300)}`); process.exit(1); }
-  const list = findingsOf(out.result);
-  if (!list) { console.error(`review: the reviewer's answer was not the findings asked for:\n${String(out.result).slice(0, 1500)}`); process.exit(1); }
+  const cliArgs = [...pre, ...reviewerArgs(cmd, model)].map(quote);
+  const r = spawnSync(cmd, cliArgs, { cwd: kit, input: brief(change), encoding: 'utf8', shell: win, maxBuffer: 64 << 20, timeout: 20 * 60 * 1000 });
+  if (!String(r.stdout ?? '').trim()) { console.error(`review: ${agent} gave no answer: ${String(r.stderr || '').slice(0, 300)}`); process.exit(1); }
+  const { list, cost, text } = parseReviewOutput(r.stdout);
+  if (!list) { console.error(`review: ${agent}'s answer was not the findings asked for:\n${text.slice(0, 1500)}`); process.exit(1); }
   if (args.includes('--json')) console.log(JSON.stringify(list));
-  else console.log(`${findingLines(list)}\n(${change.label}, ${change.files.length} files${out.total_cost_usd != null ? `, $${out.total_cost_usd.toFixed(2)}` : ''}; fix each, or tell the owner why not)`);
+  else console.log(`${findingLines(list)}\n(${change.label}, ${change.files.length} files, reviewer: ${agent}${model ? `/${model}` : ''}${cost != null ? `, $${cost.toFixed(2)}` : ''}; fix each, or tell the owner why not)`);
   process.exit(list.length ? 2 : 0);
 }

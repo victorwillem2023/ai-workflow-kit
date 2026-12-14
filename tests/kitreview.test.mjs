@@ -1,7 +1,7 @@
 // The kit's own review step (scripts/kitreview.mjs): the change it hands a fresh reviewer, the brief, and the findings read back.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { brief, changeOf, findingLines, findingsOf, jsonAt } from '../scripts/kitreview.mjs';
+import { brief, changeOf, findingLines, findingsOf, jsonAt, parseReviewOutput, pickAgent, reviewerArgs } from '../scripts/kitreview.mjs';
 
 describe('the review of a kit change', () => {
   it('reviews what is not committed, new files in full, and leaves out the owner\'s own outputs', () => {
@@ -32,5 +32,17 @@ describe('the review of a kit change', () => {
     assert.equal(findingsOf('I looked and it is fine.'), null);
     assert.equal(findingsOf('In `changeOf({ since })` I found: {"findings":[{"file":"b.mjs","bug":"a } in a string"}]} (see { above }).')?.[0].bug, 'a } in a string', 'braces in prose and in strings');
     assert.deepEqual(jsonAt('```json\n{"points":[{"id":"a","met":true}]}\n```', 'points'), { points: [{ id: 'a', met: true }] });
+  });
+  it('supports codex, gemini, opencode, and claude without hardcoding a model', () => {
+    assert.equal(pickAgent(undefined, (c) => c === 'gemini'), 'gemini');
+    assert.equal(pickAgent('claude', () => true), 'claude');
+    assert.equal(pickAgent(undefined, () => false), null);
+    assert.deepEqual(reviewerArgs('codex'), ['exec', '--sandbox', 'read-only', '-']);
+    assert.deepEqual(reviewerArgs('codex', 'gpt-6.3-astra'), ['exec', '--sandbox', 'read-only', '--model', 'gpt-6.3-astra', '-']);
+    assert.deepEqual(reviewerArgs('gemini', 'gemini-4-neon'), ['--model', 'gemini-4-neon', '-p', '']);
+    assert.deepEqual(reviewerArgs('opencode', 'openai/gpt-6.3-astra'), ['run', '--model', 'openai/gpt-6.3-astra']);
+    assert.ok(!reviewerArgs('claude').includes('opus'), 'never hardcodes opus');
+    assert.equal(parseReviewOutput('{"findings":[]}').list?.length, 0);
+    assert.equal(parseReviewOutput(JSON.stringify({ result: '{"findings":[]}', total_cost_usd: 0.12 })).cost, 0.12);
   });
 });
