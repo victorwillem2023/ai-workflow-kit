@@ -3,7 +3,7 @@
 // Run in throwaway git repos: a bare "origin" and a clone in the shape of the project (workflow/tests/session-repo.ts).
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { commitIn, git, makeRepo, roots, run, type Repo } from './session-repo';
 
@@ -45,6 +45,59 @@ describe('listing and cleaning up sessions', () => {
     assert.match(line('busy'), /uncommitted work/);
     assert.doesNotMatch(line('busy'), /finished/);
     assert.doesNotMatch(line('fresh'), /finished|uncommitted/);
+  });
+
+  it('--resume locates a card in a combined session without changing work or the board', () => {
+    const r = setup();
+    assert.ok(run(r, 'draft', '--card', '42,43').ok);
+    const dir = r.wt('draft');
+    mkdirSync(join(dir, 'workflow/specs'), { recursive: true });
+    const spec = join(dir, 'workflow/specs/draft.md');
+    writeFileSync(spec, 'Owner approval: not yet\n- Open: Check totals');
+    writeFileSync(join(dir, 'local work.txt'), 'keep');
+    const before = readFileSync(r.ghLog, 'utf8');
+    const pending = run(r, '--resume', '--card', '43');
+    assert.ok(pending.ok, pending.out);
+    assert.match(pending.out, /draft .*#42, #43.*uncommitted work.*approval pending/);
+    assert.ok(pending.out.includes('Folder: ' + dir.replace(/\\/g, '/')));
+    assert.doesNotMatch(pending.out, /no observed edits|--clean/);
+    writeFileSync(spec, 'Owner approval: approved on 2026-01-02\n- Open: Check totals');
+    assert.match(run(r, '--resume', 'draft').out, /Open: Check totals/);
+    assert.match(run(r, '--resume', '--card', '4').out, /No matching/);
+    assert.equal(readFileSync(r.ghLog, 'utf8'), before);
+    assert.equal(readFileSync(join(dir, 'local work.txt'), 'utf8'), 'keep');
+  });
+
+  it('distinguishes quiet sessions from recent edits and never offers cleanup for age alone', () => {
+    const r = setup();
+    const old = new Date(Date.now() - 16 * 86400000);
+    r.env.GIT_COMMITTER_DATE = old.toISOString();
+    assert.ok(run(r, 'quiet').ok);
+    utimesSync(join(r.wt('quiet'), '.env'), old, old);
+    const first = run(r, '--resume');
+    assert.match(first.out, /quiet .*no observed edits for 16 days/);
+    assert.doesNotMatch(first.out, /--clean/);
+    writeFileSync(join(r.wt('quiet'), 'notes.txt'), 'today');
+    assert.doesNotMatch(run(r, '--resume').out, /no observed edits/);
+  });
+
+  it('keeps locked sessions and unrelated merged worktrees out of cleanup', () => {
+    const r = setup();
+    merged(r, 'saved');
+    mkdirSync(join(r.wt('saved'), 'workflow/specs'), { recursive: true });
+    writeFileSync(join(r.wt('saved'), 'workflow/specs/saved.md'), 'Owner approval: not yet');
+    merged(r, 'parked');
+    git(r.main, 'worktree', 'lock', r.wt('parked'));
+    git(r.main, 'worktree', 'add', '-b', 'outside', r.wt('outside'));
+    commitIn(r.wt('outside'), 'external.txt', 'x', 'external');
+    git(r.main, 'merge', '--ff-only', 'outside');
+    const summary = run(r, '--resume');
+    assert.match(summary.out, /parked.*locked/);
+    assert.match(summary.out, /saved.*merged with a local spec/);
+    assert.doesNotMatch(summary.out, /outside|--clean/);
+    assert.match(run(r, '--clean').out, /No finished session/);
+    assert.ok(run(r, '--clean', '--yes').ok);
+    for (const t of ['outside', 'parked', 'saved']) assert.ok(existsSync(r.wt(t)));
   });
 
   it('--clean without --yes lists the sessions it would remove and removes nothing', () => {

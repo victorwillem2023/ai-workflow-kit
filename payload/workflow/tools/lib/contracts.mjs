@@ -129,7 +129,7 @@ export function contractProblems({ results }) {
 /** The generated block (docs/ARCHITECTURE.md, `<!-- generated: contracts -->`): one row per contract test. */
 export function contractRows({ results }) {
   const ok = results.filter((r) => r.seam);
-  if (!ok.length) return '_No contract tests yet: a rule every kind of a seam keeps is one test in `tests/contracts/`, run over every kind (workflow/tools/README.md, *contracts*)._';
+  if (!ok.length) return '_No contract tests yet: a rule every kind of a seam keeps is one test in `tests/contracts/<rule>.test.ts`, run over every kind (workflow/tools/README.md, *contracts*)._';
   const cell = (s) => String(s).replace(/\|/g, '\\|');
   return ['| Rule every kind keeps | Seam | Kinds it checks | Its test |', '|---|---|---|---|',
     ...ok.map((r) => `| ${cell(r.rule ?? '(no opening comment)')} | ${r.seam} | ${[...r.checked, ...r.skipped.map((s) => `not ${s.kind}: ${cell(s.why)}`)].join(', ') || 'none yet'} | \`${r.test}\` |`)].join('\n');

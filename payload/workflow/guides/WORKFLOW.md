@@ -38,7 +38,7 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Start | `/setup` | Once, after the kit is installed: interviews you and writes the rules, config, first docs and the board. |
 | Idea | `/idea <a sentence>` | Adds a card to Backlog. Checks for a duplicate first, picks the labels, answers `#<n> made in Backlog: <url>`. Works in any folder. |
 | Idea | `/shape <n>` | Is it worth building: the questions, fitted to who it is for; sets the card's value. |
-| Idea | `/arch design` | The shape every feature plugs into, chosen with you in rounds (a board of architects, a critic), then held by the gate; part of `/setup` for a team or customers, `/next` asks for it otherwise. |
+| Idea | `/arch design` | During setup, agree on the module map before building. Personal projects start with one proposal. Teams and customers compare options. |
 | Idea | `/spike <n>` | A throwaway try of the riskiest part, ending in a decision note. |
 | Plan | `/tidy` | When the board piles up: one batch of tidy-ups for your yes, then the focus block. |
 | Plan | `/sweep [theme]` | The full clean-up, when `/tidy` is not enough: every open card, one theme at a time, 25 per round. What to close, merge or split, and the area, value and effort each card lacks; you approve each round. |
@@ -50,7 +50,7 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Build | `/build <topic>` | After the yes, in a new chat: builds the plan, the feedback rounds and `/ship` all happen there. |
 | Build | `/ui <n>` | Same, for a `ui` card (`/work` sends you there by itself). |
 | Ship | `/spec`, `/review`, `/ship` | The steps underneath `/work` and `/build`; you rarely type them. |
-| Ship | `node workflow/scripts/session.mjs --push` | Sends every finished feature to GitHub. Only when you say so. |
+| Ship | `node workflow/scripts/session.mjs --push` | Direct mode only. Sends finished features on request. For PRs use `--merge <topic>`. |
 | Run | `/launch` | Where it runs, before the first real deploy; writes `infra/` and the environments. Never applies. |
 | Run | `npm run infra-plan -- infra/<env>`, then `npm run infra-apply -- infra/<env>` | The infrastructure change planned and checked against what was expected; then you apply exactly that plan. |
 | Run | `npm run drill`, `npm run costs` | The restore drill; the monthly bill, and paid against self-hosted (`-- --compare <file>`). |
@@ -79,7 +79,7 @@ Why the flow is split this way, and what keeps a session cheap: `workflow/guides
    | `feature` | A plan (`workflow/specs/<topic>.md`) with named tests, then the build. |
    | `bug` | A failing test first, then the fix. A plan only if the fix is large. |
    | `workflow` | Like a feature, but nothing in the app changes. |
-   | `ui` | A mockup board first (variants A, B, C, with pictures), then the build, only in `src/web`. |
+   | `ui` | Choose the first Look, then a live draft or three mockups according to the project levels. |
 
 3. **Look at the plan**: The agent shows a short summary (what you will see, files, tests, docs) and stops. Say what to change,
    or open a new chat and type `/build <topic>`: typing it is your yes (the plan is marked approved and the card moves to
@@ -91,9 +91,10 @@ Why the flow is split this way, and what keeps a session cheap: `workflow/guides
    where you type your own numbers. The card is in *Waiting for your check*.
 5. **Give feedback**: one numbered list per round ("1. the button is too big, 2. ..."). The agent does one pass per round
    and shows before and after pictures. Feedback that needs a change in core logic becomes its own card.
-6. **Say done**: "finish it" or "commit and push". The agent runs the full check, makes one commit, puts it on the local
-   `main` and moves the card on. Nothing is sent to GitHub yet.
-7. **Push**: when you want it online, `node workflow/scripts/session.mjs --push`.
+6. **Say done** after trying the change. The agent runs the full check. In direct mode it commits to local main.
+   In PR mode, authorize publishing the branch for review.
+7. **Send it** when ready. Use `node workflow/scripts/session.mjs --push` for direct mode or `--merge <topic>`
+   for a pull request after checks and any required approval.
 
 ## Several cards at once
 `/work 12 14 15` reads the three cards and writes their plans one after another in the same chat; then one `/build <their topics>` in a new chat approves and builds them all.
@@ -108,13 +109,13 @@ owns and which must go first. You see and approve that split with the plan. `/bu
 same time (at most 3), the dependent ones afterwards, all in the same folder. No two builders touch one file, and the lead agent runs the
 full check once at the end. Small jobs stay with one builder: splitting only pays off when each part is big.
 
-## The `ui` route in two stops
-1. **The board**: The agent draws one HTML page with variants A, B, C, and pictures (desktop and phone, light and dark).
-   You pick: "B, with A's header". No app code is written yet.
-2. **The build**: The agent writes a short plan for your pick and asks you to open a new chat and run `/ui <n>` again. That
-   chat builds the pick from the plan and the pictures, then the feedback rounds as above, without carrying the board's HTML along.
+## The `ui` route
+Once the screen content is clear, the first medium or large UI card with no Look asks once. Pick **look**
+for a shared visual language, **mockups** for three options, or **draft** for a live first pass. Personal
+projects favour a draft. Teams and customers favour a Look. Approved drafts save their style and tokens.
 
-A small tweak to something that exists (spacing, a label, a colour) skips the board: one live draft, you try it.
+`uiBoard` separately sets which cards need mockups (large in prototype). Pick a variant before coding.
+Run `/ui <n>` again to build the pick in a fresh chat. Below that threshold, try a live draft directly.
 
 ## Where you are always asked
 - **Before building**: the plan.
@@ -131,6 +132,7 @@ A small tweak to something that exists (spacing, a label, a colour) skips the bo
 | see the goal's plan: what runs side by side now, what comes after | `npm run board -- --plan` |
 | let in the cards agents made on their own (they wait for your yes) | `npm run board -- --unsorted`, then `--accept <n,m>` |
 | close the cards nobody touched for eight weeks | `npm run board -- --expire`, then `--expire --yes` |
+| find unfinished work locally | `/next resume` or `node workflow/scripts/session.mjs --resume --card 42` |
 | see the running sessions, the files each one changes, and unpushed work | `node workflow/scripts/session.mjs --list` |
 | park a card ("waiting for X") | `npm run board -- --block <n> "<reason>"` |
 | move a card by hand | `npm run board -- --move <n> "<column>"` |

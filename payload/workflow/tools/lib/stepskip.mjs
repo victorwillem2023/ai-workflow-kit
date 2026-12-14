@@ -1,4 +1,4 @@
-// The step back is a stop (/work step 1): a part that keeps coming back gets its reshape before the next fix there. The owner
+// /work investigates repeated fixes as it plans. When a reshape is warranted it comes before the next fix. The owner
 // may skip it with a written reason (board --skip-step-back <n> "<why>"), at most MAX_SKIPS times a part before its shape is
 // looked at (the short round, then anatomy --kept or a reshape card): kept on the card as a comment and here,
 // in git's common folder (workflow-stepback-skips.jsonl, a line each), so --show says it was skipped and npm run health counts

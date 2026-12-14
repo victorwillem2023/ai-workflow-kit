@@ -8,6 +8,8 @@ import { rewriteJson } from './install-config.mjs';
 import { MINIMAL_SCRIPTS } from './install-choices.mjs';
 import { whatChanged } from './install-report.mjs';
 import { STAGE_FOLDERS } from './install-docs.mjs';
+import { onboarding } from './payload/workflow/tools/lib/onboarding.mjs';
+import { commandsFor } from './payload/workflow/tools/lib/capabilities.mjs';
 import { readConfig } from './payload/workflow/tools/lib/config.mjs';
 
 /**
@@ -69,6 +71,9 @@ export function writeScripts({ kit, target, prefix, lang, langs, modules, absent
   // a script an older kit wrote for a tool it no longer ships: removed while it is still the kit's own line
   for (const [name, cmd] of Object.entries(RETIRED_SCRIPTS)) if (own[name] === cmd) { delete own[name]; done.removed.push(`package.json: npm run ${name}`); }
   pkg.scripts = { ...own, ...Object.fromEntries(Object.entries(scripts).filter(([k]) => !(k in own))) };
+  done.conflicts = Object.fromEntries(commandsFor(gateOnly)
+    .filter(({ name }) => name in scripts && name in own && own[name] !== scripts[name])
+    .map(({ name }) => [name, scripts[name]]));
   const writePkg = () => {
     const was = existsSync(pkgPath) ? readFileSync(pkgPath, 'utf8') : null;
     const now = was ? rewriteJson(was.replace(/\r\n/g, '\n'), pkg) : `${JSON.stringify(pkg, null, 2)}\n`;
@@ -115,7 +120,7 @@ function updateLines(r) {
     done.pairedKept.length && `  tests beside a file of the project's own (the kit's new test checks the kit's version of that file; take both with --take <test,file>):\n${list(done.pairedKept)}`,
     lang === 'ts' && !config().checks?.some((c) => c.name === 'lint') && '  not switched on: lint (Biome). It reformats the code once, so it is your call: npx biome check --write src tests, then add { "name": "lint", "command": "npx --no-install biome check --no-errors-on-unmatched .", "when": ["src/**", "tests/**", "biome.json"] } to "checks".',
     r.framework && config().ui?.boards === 'html' && '  not changed: "ui": { "boards": "html" } although the project has a UI framework. Set it to "components" to have /ui draw its variants as real components.',
-    '  then: step 1 below, npm run map, node workflow/tools/gate.mjs --update-baseline (what the new checks find today becomes the baseline; only new ones fail), npm run gate:all',
+    `  then: step 1 below, ${r.done.conflicts.map ?? 'npm run map'}, node workflow/tools/gate.mjs --update-baseline (what the new checks find today becomes the baseline; only new ones fail), ${r.done.conflicts['gate:all'] ?? 'npm run gate:all'}`,
   ].filter(Boolean);
 }
 
@@ -141,22 +146,32 @@ export function printReport(r) {
   if (hidden.length) console.log(`  hidden by .gitignore, so git will not commit them (add a !<path> line, or narrow the rule):\n${hidden.map((f) => `    ${f}`).join('\n')}`);
   if (done.gitignoreKept?.length) console.log(`  .gitignore: your own rule for ${done.gitignoreKept.map((l) => l.trim()).join(', ')} kept, so the kit's line for it was not added`);
   console.log(`  ${r.harnessLine}`);
-  const tsInstall = (biome) => `npm i -D tsx typescript ${r.nodeTypes} knip @babel/parser${biome ? ' @biomejs/biome' : ''}${r.happyDom}${r.aiLibs}`;
+  for (const [name, cmd] of Object.entries(done.conflicts)) {
+    console.log(`  Kept your npm run ${name}. To run the kit directly use: ${cmd}`);
+  }
+  const { name, activation, command } = onboarding(r.agent);
+  if (update && r.agent) console.log(`  Open a fresh session in ${name}. ${activation}Use ${command('next')} after setup.`);
+  const doctor = done.conflicts.doctor ?? 'npm run doctor';
+  const tsInstall = (biome) => {
+    const dev = biome ? [...r.devPackages, '@biomejs/biome'] : r.devPackages;
+    return 'npm i -D ' + dev.join(' ') + (r.runtimePackages.length ? ' && npm i ' + r.runtimePackages.join(' ') : '');
+  };
   if (update) {
     for (const l of updateLines(r)) console.log(l);
-    console.log(`  step 1: ${lang === 'ts' ? tsInstall(false) : langs[lang].needs}`);
+    console.log(`  step 1: ${lang === 'ts' ? tsInstall(readConfig(target).checks?.some(c => c.command?.includes('biome'))) : langs[lang].needs}`);
     return;
   }
   if (r.gateOnly) {
-    console.log('Next, install the check dependencies and run npm run doctor, then npm run gate.');
-    console.log(lang === 'ts' ? tsInstall(true) : langs[lang].needs);
+    console.log(`Next, install the check dependencies and run ${doctor}, then ${done.conflicts.gate ?? 'npm run gate'}.`);
+    console.log('  step 1: ' + (lang === 'ts' ? tsInstall(true) : langs[lang].needs));
     return;
   }
   console.log(`
 Next, in ${target}:
   1. ${lang === 'ts' ? tsInstall(true) : `Install ${langs[lang].name}: ${langs[lang].needs}`}
   2. gh auth login && gh auth refresh -s project   (once per computer, for the board)
-  3. Run npm run doctor. Then open your coding agent and type /setup to configure the project.
-  4. Use /next to choose a card. If the board is empty, add one with /idea.
-  5. Type /work <number> to plan the card. After approval, open a fresh chat for /build <topic>.`);
+  3. Run ${doctor}. Then open a fresh session in ${name}. ${activation}Use ${command('setup')} to configure the project.
+  4. Use ${command('next')} to choose a card. If the board is empty, use ${command('idea')}.
+  5. Use ${command('work')} with the card number. After approval, open a fresh chat for ${command('build')} with the topic.
+  6. Check local progress with ${done.conflicts.status ?? 'npm run status'}.`);
 }

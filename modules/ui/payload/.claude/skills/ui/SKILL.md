@@ -1,12 +1,11 @@
 ---
 name: ui
-description: Work one ui card: a board with variants A, B, C for the owner's pick, then the pick built in src/web in numbered feedback rounds. /ui look finds the project's look in rounds.
+description: Work one ui card. Choose the first Look, then use a live draft or three mockups and feedback rounds. /ui look explores the design language.
 ---
 
 # /ui <card number>
 
-UI work has two stages, and stops twice: after the board (for the owner's pick), and after every build round (for the owner
-to try it). `/work <n>` sends a `ui` card here. Never commit before the owner says done.
+`/work <n>` sends ui cards here. Wait for the owner's pick on boards and their check on every build. Never commit before done.
 
 **`/ui look`** (no card): find the project's Look with the owner in rounds; read `look.md` (next to this file) and follow it.
 
@@ -28,17 +27,15 @@ line under it: prove that part on the phone first (`/spike`, SCREENS.md *Feel*),
     `docs/STYLE.md` says which; for a board with no notes file, `grep -n` its number in `docs/design/README.md`, and never read
     that whole. Not the other notes files.
 
-## Short path: a small tweak to a part that exists
+**Before either route**, run `node workflow/scripts/look.mjs --plan <small|medium|large>` (estimate missing effort).
+Read `.claude/skills/ui/first-look.md` for **choose once**. Wait for that choice before starting. **defer** skips the Look
+for small work. Otherwise follow **Card**, from `uiBoard` in the project levels. A prior pick goes to stage 2.
 
-Which cards need a board is the owner's call, in `workflow/levels.json`: `npm run levels -- --needs uiBoard <the card's effort>`. Below it, a new part is built as a live draft too.
+## Short path: live draft
 
-For "the button feels clunky", a spacing, a label, a colour that breaks a rule, there is no board:
-1. Say in two lines what changes, and which file in `src/web`.
-2. Start the session: `node workflow/scripts/session.mjs <topic> --card <n>`.
-3. Make it as a fast live draft, in one pass, and take the after picture (below).
-4. Stop for the owner to try it.
-
-The style rules and the done checklist still apply. When it grows into a new part or a second screen: stop, and go to stage 1.
+Explain the change in two lines and wait for plan approval unless already given. Run `node workflow/scripts/session.mjs <topic> --card <n>`.
+In its folder follow stage 2 from step 2 using the agreed draft direction. Skip board-only records.
+Use the project's tokens and the same checks, pictures and owner feedback as a board build.
 
 ## Stage 1: design (no app code)
 
@@ -129,18 +126,16 @@ stage 1. It is a brief, not the design: redraw it on the project's tokens and pa
    - answer every number: done, or why not;
    - change only `src/web`. A number that needs core logic is said out loud and becomes its own card (`/idea`);
    - new after pictures from the same commands, then stop again;
-   - the same problem with how it moves, a second time: stop patching (`try-it.md`, *After the check*).
+   - any repeated failure: investigate before another edit (`try-it.md`, *After the check*).
 
    No commit between rounds.
-5. **Done** only when the owner says so ("finish it", "commit and push"): add to the notes file what was built and how it
-   differs from the board, update `docs/STYLE.md` only for a new token, component or rule, then `/ship <topic>`.
+5. **Done** only on the owner's word. Record a first approved draft as `first-look.md` says. For a board,
+   update its notes with deviations. Update `docs/STYLE.md` for changed tokens, components or rules.
+   Then run `/ship <topic>`.
 
-## Done checklist (say it at every stop of stage 2)
+## Done checklist (check at every stop of stage 2)
 
-The one in `src/web/CLAUDE.md`, *Done checklist for any UI change*: tokens only, no inline styles, it matches the board, one
-primary button per view, meaning never by colour alone, 44 px targets, the keyboard, light and dark, and each width the
-surfaces have. For a board also: the before and after pictures shown, and the notes file and the README row current. A change
-to the list is made there, never only here.
+Run every item in `src/web/CLAUDE.md`, *Done checklist for any UI change*. For a board also show the before and after pictures and keep the notes and README row current. Report failed or unchecked items once in the hand-over. Give the full checklist on request.
 
 **Blocked** (waiting for the pick, an outside service, another card): `npm run board -- --block <n> "waiting for <what>"`. When
 the board cannot be reached, say so in one line and carry on.

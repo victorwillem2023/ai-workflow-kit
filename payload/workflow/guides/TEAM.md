@@ -16,8 +16,8 @@ The skills say "the owner": in a team that is the product owner for a yes to a p
 with their own change.
 
 ## Who says yes to whose plan
-- **The builder writes the plan** (`/spec`), the product owner says yes. Typing `/build` is the yes, so in a team the product
-  owner types it, or writes "approved" on the card and the builder types it in a new chat, saying so.
+- The builder writes the plan (`/spec`). The product owner runs `/build` or approves that version on the card.
+  In the latter case the builder runs `/build` and the agent verifies the comment.
 - **A small fix** (no spec) needs no yes from someone else; a fix to a sensitive file always does.
 - **A plan that changes another person's area** (the area labels): that person reads it first.
 
@@ -31,11 +31,10 @@ with their own change.
 - **Talk on the card**: a question about a card is a comment on it, not a chat message, so the next person finds it.
 
 ## Review between people
-- **Pull requests, not straight to main**: `"flow": "pr"` under `session` in `workflow/config/sessions.json`. `--finish` opens a pull
-  request; `node workflow/scripts/session.mjs --merge <topic>` lands it only when its checks are green and, with the rule below, a review.
-- **Make GitHub hold it**: `node workflow/tools/protect.mjs` sets the rule against force pushes and deleted branches; in the
-  repository's settings, add *Require a pull request before merging* with one approval (needs a public repository or a paid
-  plan, as `protect.mjs` says). A `CODEOWNERS` file can ask a named person for the folders that are theirs.
+- Team projects use `session.flow` set to `"pr"`. Run `npm run protect` at setup and again after upgrading from checks alone.
+  It requests a passing gate and one approval on GitHub. New commits dismiss stale approvals.
+- `--finish` publishes the branch. After checks and approval, use `node workflow/scripts/session.mjs --merge <topic>`.
+  If GitHub cannot confirm approval, check the repository rules with the owner. A queued merge keeps the session until it lands.
 - **What a reviewer looks at**: the spec and the diff, as `/review` does (anyone can run it for a second opinion), then tries the
   change the way its hand-over says (`.claude/skills/build/try-it.md`). Approve, or comment with what to change; never fix
   someone else's branch without asking.

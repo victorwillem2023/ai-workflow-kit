@@ -3,10 +3,22 @@
 // waits (for a card it needs, or for running work on the same part) and later, best first; each card with its number, title,
 // size and type, the picked goal's cards marked, and why a card waits in plain words. Pure: data in, lines out.
 import { cardGraph } from './cardgraph.mjs';
+import { BUILT } from './rank.mjs';
 import { afterWords } from './today.mjs';
 import { WIDTH, frame, table, wrap } from './textfigure.mjs';
 
 const effortOf = (c) => /^effort:\s*(\w+)/i.exec(c.labels.find((l) => /^effort:/i.test(l)) ?? '')?.[1] ?? null;
+
+/** Counts only. The caller weighs checks and owner decisions before recommending an action. */
+export function boardBrief(data, all) {
+  const counts = [['To try', all.filter(c => c.state === 'open' && BUILT.includes(c.column)).length]];
+  const labels = ['In progress', 'Can start', 'Waiting', 'Later'];
+  for (const [i, lane] of (data?.columns ?? []).entries()) {
+    counts.push([labels[i], lane.n ?? lane.groups.flatMap(g => g.cards).length]);
+  }
+  const active = counts.filter(([, count]) => count > 0);
+  return active.length < 2 ? [] : wrap(active.map(([label, count]) => label + ' ' + count).join('  │  '), WIDTH);
+}
 
 /**
  * The figure's lanes and what waits for what: { columns: [{ title, sub, groups: [{ title, command, cards: [n] }] }], cards: { n: card }, links: [{ from, to }] },
@@ -39,7 +51,7 @@ export function boardColumns({ ranked = [], all = ranked, plan = null, startable
   const columns = [
     // the places count a session started with no card too, so the count says what the boxes may not
     { title: 'In progress', sub: plan ? plan.count + ' of ' + plan.limit + ' places taken' + (plan.count > doing.length ? ' (a session with no card takes one)' : '') : doing.length ? '' : 'nothing', groups: doing.length ? [{ cards: doing.map((c) => c.number) }] : [] },
-    { title: 'Start now', sub: sessions.length ? (sessions.length > 1 ? sessions.length + ' sessions side by side' : 'one session') : plan && !plan.free ? 'no room: finish or try what is built first' : 'nothing can start beside the work running',
+    { title: 'Can start', sub: sessions.length ? (sessions.length > 1 ? sessions.length + ' sessions side by side' : '') : plan && !plan.free ? 'no room: finish or try what is built first' : 'nothing can start beside the work running',
       groups: sessions.map((s, i) => ({ title: sessions.length > 1 ? 'Session ' + (i + 1) : 'One session', command: '/work ' + s.join(' '), cards: s })) },
     { title: 'Waits', n: waits.size, sub: !waits.size ? 'nothing' : 'for a card it needs, or for work on the same part' + (waits.size > waiting.length ? ' (' + waiting.length + ' of ' + waits.size + ' shown)' : ''), groups: waits.size ? [{ cards: waiting }] : [] },
     { title: 'Later', n: after.length, sub: rest.length ? 'best first' + (after.length > rest.length ? ' (' + rest.length + ' of ' + after.length + ' shown)' : '') : 'nothing', groups: rest.length ? [{ cards: rest.map((c) => c.number) }] : [] },
@@ -57,20 +69,14 @@ export function boardColumns({ ranked = [], all = ranked, plan = null, startable
   return { columns, cards, links };
 }
 
-/** The figure: data from boardColumns, with the goal's name and the offers of what goes together. What to do now in one
- * sentence, then a lane each (the one to act on in a heavy frame), a session's cards under its command. Lines, for a code block. */
+/** The figure: data from boardColumns, with the goal's name and the offers of what goes together. One lane per group (the one to act on in a heavy frame), a session's cards under its command. Lines, for a code block. */
 export function boardText({ columns, cards, goal = null, offers = [] }) {
-  const list = (ns) => ns.map((n) => '#' + n).join(ns.length > 2 ? ', ' : ' and ').replace(/, (#\d+)$/, ' and $1');
-  const now = columns[1].groups, doing = columns[0].groups.flatMap((g) => g.cards);
-  const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'], cap = (s) => s[0].toUpperCase() + s.slice(1);
-  const headline = !now.length ? 'Nothing can start now' + (doing.length ? ': ' + list(doing) + (doing.length === 1 ? ' is' : ' are') + ' in progress.' : '.')
-    : now.length === 1 ? 'Start ' + list(now[0].cards) + (now[0].cards.length > 1 ? ' now, in one session.' : ' now.')
-    : cap(NUM[now.length] ?? String(now.length)) + ' sessions can start now, side by side.';
+  const now = columns[1].groups;
   // every card's row in columns of one width over all the lanes; why a card waits on a line of its own under it
   const shown = columns.flatMap((col) => col.groups.flatMap((g) => g.cards)).filter((n) => cards[n]);
   const cells = table(shown.map((n) => { const c = cards[n]; return ['#' + n, c.title, c.size ?? '', c.type ?? '', c.goal ? 'goal' : '']; }), { most: [6, 58, 7, 12, 4] });
   const row = (n) => (cards[n] ? [cells[shown.indexOf(n)], ...(cards[n].why ? ['      ' + cards[n].why] : [])] : []);
-  const out = wrap(headline + (goal ? ' Goal: ' + goal + '.' : ''), WIDTH);
+  const out = goal ? wrap('Goal: ' + goal + '.', WIDTH) : [];
   for (const [i, col] of columns.entries()) {
     const n = col.n ?? col.groups.flatMap((g) => g.cards).length;
     if (!n && i !== 1) continue;

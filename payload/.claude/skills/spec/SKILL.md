@@ -11,7 +11,7 @@ Plan before code: this skill writes no source code. The backlog is the GitHub bo
 - **One card** (`/spec 42`): the spec is for that card. `/work <n>` calls this skill for a card.
 - **Several cards** (`/spec 42,43`): name the topic after them and list every card in the spec. If they touch separate areas
   or could ship alone, suggest splitting them into several specs.
-- **Only a topic**: ask whether a card exists, or make one: `npm run board -- --add "<title>" --label <type>`.
+- **Only a topic**: look up `npm run board -- --search "<topic>"`. Reuse a clear open match. Ask about ambiguous matches or get approval to create one: `npm run board -- --add "<title>" --label <type>`.
 
 ## 0. A pitch first, when one is needed
 
@@ -23,10 +23,10 @@ the vision becomes cards for later, not this spec.
 
 ## 1. Read the card and what is there now
 
-- `npm run board -- --show <n>`: its title, column, labels and text. Never read the whole board.
-  - A `code:` line names a costly file this card likely changes. Open that file before you choose a design: it is the first candidate for *When the
-    end state needs a split or a refactor first* in step 2, and the plan says what it does about it.
-- Its type label (`ui`, `feature`, `bug` or `workflow`) goes on the spec's "Card:" line. A card with none: ask which. A
+- `npm run board -- --show <n> --spots`: read only this card. For `step back:` or `code:`, reuse /work's findings or
+  trace the rule, callers and tests now. For a recurring cause, plan the regression test and specific reshape before
+  the fix. Edit count alone never warrants a split. Include the decision in the plan without a separate prompt.
+- Use the card's type on the spec's "Card:" line. Infer a missing type from intent as in `/work`. A
   `spike` card goes to `/spike`, not a spec.
 - **The flow and the job**: the flow this card changes has a page, `docs/anatomy/<flow>.md` (`--show`'s `flow:` line names it);
   name the flow and the job on the spec's "Flow:" line. A flow with no page yet: write it as the code is now
@@ -44,10 +44,9 @@ the vision becomes cards for later, not this spec.
 **Say in one sentence what the best version of this is**: the design that scales and that nobody would want to redo. Do
 this before choosing anything. It goes on the spec's "End state:" line; the gate refuses an approved spec without it.
 
-Then ask the owner the open questions (AskUserQuestion): only real decisions, each with your recommendation.
+Resolve reversible details from existing patterns and tests. Group unresolved questions about behaviour, scope, cost, risk or hard-to-undo choices in one AskUserQuestion with recommendations. Keep required sign-offs.
 
-**Every choice between designs** labels each option *end state* or *a step*, and recommends the end state. A card that says how
-to build it is the owner's first thought: a better way is named and recommended beside it, and the owner picks.
+**Every choice between designs** labels each option *end state* or *a step*, and recommends the end state. Respect explicit constraints. Ask about a different approach only when it affects those decisions.
 
 - A step is recommended only for a named reason: it needs another card first, it is far bigger than the card's effort, or
   no test covers the code it changes yet.
@@ -60,7 +59,7 @@ to build it is the owner's first thought: a better way is named and recommended 
 **Two designs, drafted apart, for a card that is worth it.** One author writes one design and then defends it. So when
 `npm run levels -- --needs designs <its effort>` says yes (large cards once people use the app, none in a prototype), or
 the change is hard to undo whatever its size, or **in any phase** the card adds a flow or a job, gives a job a second home,
-makes a seam, adds a seam's second kind, or is the step back a `step back:` line asked for (`npm run board -- --next`), do this
+makes a seam, adds a seam's second kind, or needs a reshape confirmed in step 1, do this
 before the owner's questions (in a prototype too: that is when the shapes form and when they are cheapest to get right):
 
 1. Start two subagents at the same time (the Task tool, on the strong model), each with the card's text, the End state line,
@@ -88,9 +87,7 @@ is, and say what does not fit. The "Interface:" line says `keeps`, or `changes: 
 for one server, a module that knows too much): plan it, never build around it.
 
 - It fits the card's effort: it goes in this spec.
-- It does not: make a refactor card now (no behaviour change, the same test results before and after), write the dependency
-  on this card (`npm run board -- --depends <this> <refactor>`, which adds `Depends on: #<refactor card>`), and offer to do the
-  refactor first.
+- Otherwise propose the prerequisite in the plan. On approval reuse or create its card, preserve behaviour with tests and link it (`npm run board -- --depends <this> <refactor>`). Start only when approved.
 
 **When a step is recommended**: no card yet. The End state line keeps the rest in one sentence, and the summary (step 4) asks
 in one line whether it becomes a card (`/idea`, `Depends on: #<this card>`; then `the rest is card #<n>`, or `no card`, on that line).
@@ -154,7 +151,7 @@ Show the owner a summary as `/work` plans read (`.claude/skills/work/SKILL.md`, 
 
 ## 5. Changes
 
-Change the spec as asked and show the summary again. There is no separate "yes" step: `/build` records the approval and moves
+Change the spec as asked. Show the changed decisions, risks and affected checks. Repeat the full plan on request or if the approach changed. Keep the build approval line. There is no separate "yes" step: `/build` records the approval and moves
 the card to Ready (`.claude/skills/build/SKILL.md`, step 1).
 
 ## 6. The build happens in that new chat

@@ -123,5 +123,5 @@ export const LONG_TURNS = 150;
 /** The hand-over's line for a card whose chats are long: a send-back is fixed in a fresh chat (session.mjs --chat), not here. null otherwise. */
 export const freshChatLine = (topic, turns) => (turns >= LONG_TURNS ? `long chat: ${turns} answers in this chat. When the owner sends it back, take the round in a fresh chat, not here: node workflow/scripts/session.mjs --chat "Feedback round on ${topic}, built in its session folder (.claude/skills/build/SKILL.md step 6, then step 5; change it in this chat, even if a subagent built it): <the owner's words>"; say so in one line and stop` : null);
 
-/** The hand-over's line from the second send-back on (session-live.mjs says it once): the third round asks whether the approach is wrong. null otherwise. */
-export const thirdRoundLine = (rounds) => (rounds >= 2 ? 'third round on this card: is the approach wrong? Offer the other design or a spike before another fix (once, as a choice: try-it.md, *After the check*)' : null);
+/** The hand-over's line from the second send-back on (session-live.mjs says it once): rounds alone cannot identify a repeated failure. null otherwise. */
+export const thirdRoundLine = (rounds) => (rounds >= 2 ? 'third round on this card: compare feedback privately. For the same failure, reproduce and trace the previous fix before editing. Unrelated requests need no design review.' : null);

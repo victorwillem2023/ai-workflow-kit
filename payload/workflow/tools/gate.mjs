@@ -283,35 +283,38 @@ if (flag('--update-baseline') || listing) {
     next.moduleShape = shape;
   }
   if (ruleText) next.ruleRows = ruleRows.reduce((o, r) => ({ ...o, [r.key]: Math.max(o[r.key] ?? 0, r.length) }), {});
-  if (funcs) {
-    const fu = updateSizes(funcs, baseline.functions ?? {}, reasonFor('functions'));
-    if (!fu.ok) {
-      console.log('baseline not written: these functions are new or grew (split them into named steps, or --allow-growth "<reason>"):');
-      for (const x of fu.raised) console.log(`  ${x.file} ${x.was ?? 'new'} -> ${x.now} lines`);
-      process.exit(1);
+  updateStructureCounts();
+  function updateStructureCounts() {
+    if (funcs) {
+      const fu = updateSizes(funcs, baseline.functions ?? {}, reasonFor('functions'));
+      if (!fu.ok) {
+        console.log('baseline not written: these functions are new or grew (split them into named steps, or --allow-growth "<reason>"):');
+        for (const x of fu.raised) console.log(`  ${x.file} ${x.was ?? 'new'} -> ${x.now} lines`);
+        process.exit(1);
+      }
+      next.functions = fu.next;
     }
-    next.functions = fu.next;
-  }
-  if (config.ratchets?.length) {
-    const up = risen(counts, baseline.ratchets);
-    if (up.length && !reason && want('ratchets')) { console.log('baseline not written: these counts rose (put the rule in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
-    next.ratchets = counts;
-  }
-  if (shapes) {
-    if (shapes.missing.length && want('shapes') && !listing) { console.log('baseline not written: these shapes entries name no file or type the gate reads (fix them in workflow/config/rules.json): ' + shapes.missing.join(', ')); process.exit(1); }
-    const up = grownShapes(shapes.counts, baseline.shapes);
-    if (up.length && !reason && want('shapes')) { console.log('baseline not written: these shared types gained optional fields (give the kind its own type, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
-    next.shapes = shapes.counts;
-  }
-  if (wide) {
-    const up = 'width' in baseline ? widened(wide, baseline.width) : [];
-    if (up.length && !reason && want('width')) { console.log('baseline not written: these folders got wider (group files by job in a sub-folder, or --allow-growth "<reason>"): ' + up.map((x) => `${x.folder} ${x.was ?? 'new'} -> ${x.now}`).join('; ')); process.exit(1); }
-    next.width = wide;
-  }
-  if (seamCounts) {
-    const up = risen(seamCounts, baseline.seams);
-    if (up.length && !reason && want('seams')) { console.log('baseline not written: these seams are asked about more outside their kinds (put what differs in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
-    next.seams = seamCounts;
+    if (config.ratchets?.length) {
+      const up = risen(counts, baseline.ratchets);
+      if (up.length && !reason && want('ratchets')) { console.log('baseline not written: these counts rose (put the rule in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+      next.ratchets = counts;
+    }
+    if (shapes) {
+      if (shapes.missing.length && want('shapes') && !listing) { console.log('baseline not written: these shapes entries name no file or type the gate reads (fix them in workflow/config/rules.json): ' + shapes.missing.join(', ')); process.exit(1); }
+      const up = grownShapes(shapes.counts, baseline.shapes);
+      if (up.length && !reason && want('shapes')) { console.log('baseline not written: these shared types gained optional fields (give the kind its own type, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+      next.shapes = shapes.counts;
+    }
+    if (wide) {
+      const up = 'width' in baseline ? widened(wide, baseline.width) : [];
+      if (up.length && !reason && want('width')) { console.log('baseline not written: these folders got wider (group files by job in a sub-folder, or --allow-growth "<reason>"): ' + up.map((x) => `${x.folder} ${x.was ?? 'new'} -> ${x.now}`).join('; ')); process.exit(1); }
+      next.width = wide;
+    }
+    if (seamCounts) {
+      const up = risen(seamCounts, baseline.seams);
+      if (up.length && !reason && want('seams')) { console.log('baseline not written: these seams are asked about more outside their kinds (put what differs in the kind\'s own file, or --allow-growth "<reason>"): ' + up.map((x) => `${x.name} ${x.was} -> ${x.now}`).join('; ')); process.exit(1); }
+      next.seams = seamCounts;
+    }
   }
   if (copies) next.copies = copies;
   next.cycles = cycles;

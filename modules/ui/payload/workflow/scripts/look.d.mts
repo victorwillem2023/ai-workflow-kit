@@ -1,3 +1,4 @@
+export function hasLook(markdown: string): boolean;
 export const KINDS: ('colour' | 'size' | 'radius' | 'gap')[];
 type Kind = 'colour' | 'size' | 'radius' | 'gap';
 export function normColour(c: string): string;

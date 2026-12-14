@@ -96,9 +96,9 @@ export function fitLines({ map, proposals = [], baseline = {}, today, days = 90,
  * or more; a proposal waiting for their answer; the map bent again and again (fitLines' last line).
  */
 export function archLine({ map, proposals = [], baseline = {}, today, codeFiles = 0, minFiles = 30 }) {
-  if (!map?.list?.length) return codeFiles >= minFiles ? `arch: no module map yet (${codeFiles} code files): /arch design chooses the shape every feature plugs into, with you` : null;
   const waiting = proposals.filter((p) => p.state === 'waiting');
   if (waiting.length) return `arch: proposal ${waiting.map((p) => p.number).join(', ')} waits for your answer (npm run arch -- --proposals; then --approve <n> or --decline <n> "<why>" in your own terminal)`;
+  if (!map?.list?.length) return codeFiles >= minFiles ? `arch: no module map yet (${codeFiles} code files): /arch design chooses the shape every feature plugs into, with you` : null;
   const last = fitLines({ map, proposals, baseline, today }).at(-1) ?? '';
   return last.includes('re-architecture') ? `arch: ${last}` : null;
 }

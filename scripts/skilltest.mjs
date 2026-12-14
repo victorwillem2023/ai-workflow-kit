@@ -349,6 +349,10 @@ export function runScenario(name, { agent = 'claude', deps = true, keep = false,
       result = String(out.result ?? '');
       stop = out.subtype ?? null; // 'success', or why it stopped early ('error_max_turns')
       said = result.slice(0, 600);
+      if (out.is_error || r.status !== 0) {
+        problems.push('Agent failed: ' + (r.error?.message || said || 'exit ' + r.status));
+        break;
+      }
       const now = state(dir);
       const found = t.check({ dir, before, previous: last, after: now, ghWrites: writes(log), ghCalls: calls(log), result });
       problems.push(...(turns.length > 1 ? found.map((p) => `turn ${i + 1} ("${t.prompt.slice(0, 40)}"): ${p}`) : found));

@@ -8,8 +8,8 @@ import { join } from 'node:path';
 import { commitIn, makeRepo, ran, roots, run, type Repo } from './session-repo';
 
 const spec = (r: Repo, topic: string, files: string[], rule = 'The rule of the shared thing.') => {
-  mkdirSync(join(r.main, 'workflow', 'specs'), { recursive: true });
-  writeFileSync(join(r.main, 'workflow', 'specs', `${topic}.md`), `# Spec: ${topic}\n\nCard: #42\n\n## The rule and who shares it\n${rule}\n\n## Files that change\n${files.map((f) => `- \`${f}\`\n`).join('')}`);
+  mkdirSync(join(r.main, 'workflow/specs'), { recursive: true });
+  writeFileSync(join(r.main, 'workflow/specs', `${topic}.md`), `# Spec: ${topic}\n\nCard: #42\n\n## The rule and who shares it\n${rule}\n\n## Files that change\n${files.map((f) => `- \`${f}\`\n`).join('')}`);
 };
 
 describe('the files a session holds', () => {
@@ -75,8 +75,8 @@ describe('the files a session holds', () => {
     ran(r, 'a');
     commitIn(r.main, 'main.txt', 'main moved\n', 'Main: something else');
     ran(r, '--catch-up', 'a');
-    mkdirSync(join(r.main, 'workflow', 'specs'), { recursive: true });
-    writeFileSync(join(r.main, 'workflow', 'specs', 'b.md'), '# Spec: b\n\n## Files that change\nthe x file, in prose\n');
+    mkdirSync(join(r.main, 'workflow/specs'), { recursive: true });
+    writeFileSync(join(r.main, 'workflow/specs', 'b.md'), '# Spec: b\n\n## Files that change\nthe x file, in prose\n');
     r.env.CARD_BODY = 'Touches: x.txt';
     const b = run(r, 'b', '--card', '42');
     assert.equal(b.ok, false, b.out);

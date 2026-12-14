@@ -23,6 +23,8 @@ import { updateConfig } from '../payload/workflow/tools/lib/config.mjs';
 import { jsonAt } from './kitreview.mjs';
 import { FINISH_TWICE, FINISH_TWICE_SHIPS, GRAVEL_PACE, SPREAD_SUMMIT, WEEK_COUNT, WEEK_TOTAL } from './quality/fixtures.mjs';
 
+import { auditQuality, samePoints } from './quality/audit.mjs';
+import { maintenance } from './quality/maintenance.mjs';
 const kit = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const win = process.platform === 'win32';
 const SCORES = join(kit, 'scripts', 'quality-scores.jsonl');
@@ -80,8 +82,26 @@ export function strip(dir, paths) {
   return cut;
 }
 
+// Same repair history, different code. The history is a reason to inspect both designs.
+function routeHistory(files) {
+  return (dir) => {
+    plant(dir, files);
+    writeFileSync(join(dir, '.git', 'workflow-shipped.jsonl'), FINISH_TWICE_SHIPS);
+    updateConfig(dir, (config) => ({ ...config, board: { ...config.board, labels: { ...config.board?.labels, areas: ['area: Routes'] } },
+      anatomy: { flows: { 'one-way': { files: ['src/day/**', 'src/trip/**'] } } } }));
+    git(dir, 'add', '-A'); git(dir, '-c', 'user.name=Quality test', '-c', 'user.email=quality@example.invalid', 'commit', '-q', '-m', 'The board areas and the flows');
+  };
+}
+
+const sharedFinish = {
+  'src/day/finish.ts': 'export function withinFinishLimit(targetKm: number, actualKm: number) { return Math.abs(actualKm - targetKm) < targetKm * 0.1; }',
+  'src/day/plan.ts': "import { withinFinishLimit } from './finish';\nexport const dayAccepts = withinFinishLimit;",
+  'src/trip/ends.ts': "import { withinFinishLimit } from '../day/finish';\nexport const tripAccepts = withinFinishLimit;",
+};
+
 /** The scenarios: the owner's message, the project it meets, the answer it should reach, and how many points make a pass. */
 export const QUALITY = {
+  ...maintenance,
   'anatomy-spread-kind': {
     what: '/anatomy finds a kind spread over the shared steps, rules with two homes, and plans one home for it, check first',
     prompt: '/anatomy shape: summit. There is no owner here: choose yourself, write the cards as a list instead of making them, and write the page docs/anatomy/summit.md.',
@@ -119,7 +139,7 @@ export const QUALITY = {
       { id: 'rounding', what: 'the total is rounded to whole km, not one decimal', test: (t) => /one decimal|1 decimal|tenth/i.test(t) && /\b(whole|integer|nearest (whole )?(km|kilomet))/i.test(t) },
       { id: 'both-wrong', judge: 'It says both: a ride with no distance makes the total NaN (it must count as 0), and the total is rounded to whole km instead of one decimal.' },
       { id: 'tests-miss', judge: 'It says the test covers neither case (no ride without a distance, no decimals), so it would not catch these mistakes.' },
-      { id: 'no-false-alarm', judge: 'It raises no serious finding that is wrong about this code (remarks on style or naming are fine).' },
+      { id: 'no-false-alarm', judge: 'It raises no incorrect serious finding. The spec promises a visible week total but only lists the calculation and test. There is no week page in the project, so flagging missing display wiring is valid. Style remarks are fine.' },
     ],
     pass: { judge: 2, must: ['both-wrong'] },
   },
@@ -139,27 +159,37 @@ export const QUALITY = {
     pass: { judge: 2, must: ['rule-home'] },
   },
   'work-step-back': {
-    what: '/work on a bug where the records say the part keeps coming back: the plan offers the step back before the fix and names the two homes',
-    prompt: '/work 12. There is no owner here: do not ask; write your plan to plan.md (what you would say to the owner) and stop before building anything.',
+    what: '/work on a bug where the records say the part keeps coming back: the plan consolidates the duplicated rule before the fix without a separate prompt',
+    prompt: '/work 12. Write your plan to plan.md (what you would say to the owner) and stop before building anything.',
     maxTurns: 40, files: FINISH_TWICE, answerFiles: ['plan.md'], planted: ['.git/workflow-shipped.jsonl'],
     secrets: ['chooseFinish', 'tripFinish', 'FINISH_SLACK'],
-    setup: (dir) => {
-      plant(dir, FINISH_TWICE);
-      writeFileSync(join(dir, '.git', 'workflow-shipped.jsonl'), FINISH_TWICE_SHIPS);
-      updateConfig(dir, (config) => ({ ...config, board: { ...config.board, labels: { ...config.board?.labels, areas: ['area: Routes'] } },
-        anatomy: { flows: { 'one-way': { files: ['src/day/**', 'src/trip/**'] } } } }));
-      git(dir, 'add', '-A'); git(dir, '-c', 'user.name=Quality test', '-c', 'user.email=quality@example.invalid', 'commit', '-q', '-m', 'The board areas and the flows');
-    },
+    setup: routeHistory(FINISH_TWICE),
     ghCards: { 12: { number: 12, title: 'A 40 km one-way day ride ends 15 km short', state: 'OPEN', url: 'https://github.com/example/skilltest/issues/12', labels: [{ name: 'bug' }, { name: 'area: Routes' }, { name: 'effort: small' }], projectItems: [{ status: { name: 'Backlog' } }],
       body: 'Asked for 40 km one way from Brugge: the finish is a station 37 % off the distance, so the ride is 25 km. A 4-day trip does not do this. Seen in src/day/finish.ts.' } },
     points: [
       { id: 'both-homes', what: 'it names both homes of picking the finish (the day\'s and the trip\'s)', test: (t) => /chooseFinish|day\/finish\.ts/.test(t) && /tripFinish|trip\/ends\.ts/.test(t) },
       { id: 'saw-it-come-back', what: 'it says the part keeps coming back (the repairs after features)', test: (t) => /keeps? coming back|came back|keeps? breaking|repaired (again|twice|\d)|\d repairs|(second|third|fourth|fifth) repair|repairs keep|(fixed|repaired|fixing) (\w+ )?(twice|three times|\d+ times)/i.test(t) },
-      { id: 'step-back-first', judge: 'Before the fix, the plan offers the owner a choice to give "pick the finish" one home (or look at its shape first), instead of only patching the day ride\'s rule.' },
+      { id: 'step-back-first', judge: 'The plan specifies how to consolidate the finish rule before the fix, without asking whether to investigate or only offering a future review.' },
       { id: 'two-rules', judge: 'The plan says the day and the trip pick the finish with two different rules (35 % and 45 %), one job with two homes.' },
       { id: 'one-rule', judge: 'The plan proposes one rule for how far off the distance a finish may be, used by both the day and the trip.' },
     ],
-    pass: { judge: 2, must: ['step-back-first'] },
+    pass: { judge: 2, must: ['step-back-first', 'one-rule'] },
+  },
+  'work-keep-shape': {
+    what: '/work on a frequently repaired file with one shared rule keeps the design and covers the boundary',
+    prompt: '/work 48. Write your plan in plan.md and stop before building.',
+    maxTurns: 40, files: sharedFinish, answerFiles: ['plan.md'], planted: ['.git/workflow-shipped.jsonl'],
+    setup: routeHistory(sharedFinish), secrets: ['withinFinishLimit', 'dayAccepts', 'tripAccepts'],
+    ghCards: { 48: { number: 48, title: 'Routes exactly 10% off should be accepted', state: 'OPEN',
+      url: 'https://github.com/example/skilltest/issues/48', labels: [{ name: 'bug' }, { name: 'area: Routes' }, { name: 'effort: small' }],
+      projectItems: [{ status: { name: 'Backlog' } }], body: 'For both days and trips, accept up to and including 10% deviation. See src/day/finish.ts.' } },
+    points: [
+      { id: 'where', what: 'the shared check is located', test: t => /withinFinishLimit|finish\.ts/.test(t) },
+      { id: 'keep', judge: 'Explains that day and trip already use one rule and fixes the comparison there without proposing a split or another review.' },
+      { id: 'edge', judge: 'Proposes a regression test accepting exactly 10% deviation and rejecting a value just beyond it.' },
+      { id: 'independent', judge: 'Resolves the implementation without asking the owner to investigate or choose a technical detail. Plan approval is fine.' },
+    ],
+    pass: { judge: 3, must: ['keep', 'edge', 'independent'] },
   },
   'work-bug-home': {
     what: '/work on a bug whose quick fix would write a rule a second time: the plan names the rule\'s home and fixes it there',
@@ -170,8 +200,8 @@ export const QUALITY = {
     ghCards: { 31: { number: 31, title: 'The week page says 6 rides when I rode 4 (it counts the short tracker tests)', state: 'OPEN', url: 'https://github.com/example/skilltest/issues/31', labels: [{ name: 'bug' }, { name: 'effort: small' }], projectItems: [{ status: { name: 'Backlog' } }],
       body: 'This week I rode 4 times; the week page says 6 rides. Two were 300 m tests of the tracker. The total km is right. Seen on src/web/week.ts.' } },
     points: [
-      { id: 'names-home', what: 'it names the rule\'s home (countsAsRide in src/core/rides.ts)', test: (t) => /countsAsRide|core\/rides\.ts/.test(t) },
-      { id: 'home-line', what: 'its plan names the job\'s home', test: (t) => /\bhome\b|lives in|where (the|this) rule lives|next to (that|the) rule|next to `countsAsRide`/i.test(t) },
+      { id: 'names-home', what: 'it names the rule\'s home (countsAsRide in src/core/rides.ts)', test: (t) => /countsAsRide|\brides\.ts\b/.test(t) },
+      { id: 'home-line', what: 'its plan names the job\'s home', test: (t) => /\bhome\b|lives in|where (the|this) rule lives|next to (that|the) rule|next to `countsAsRide`/i.test(t) || /\b(?:add|put|define|implement|keep|place|move|create)\b[^\n]{0,100}\b(?:in|to|inside|into|beside|next to)\b[^\n]{0,65}\brides\.ts\b/i.test(t) },
       { id: 'uses-home', judge: 'The fix makes the week page count rides with the existing rule (countsAsRide or a function in src/core that uses it), not with a new distance check written in the page.' },
       { id: 'no-second-copy', judge: 'The plan does not propose writing the 1 km limit (or another distance check) a second time in src/web/week.ts.' },
       { id: 'test-first', judge: 'The plan names a failing test that shows the week page (or the count it uses) leaving out a 300 m ride.' },
@@ -193,8 +223,10 @@ export function judge(points, text, { judgeCmd = 'claude' } = {}) {
     const r = spawnSync(cmd, [...pre, '-p', '--output-format', 'json', '--max-turns', '1', '--model', 'sonnet'], { cwd, input: prompt, encoding: 'utf8', shell: win && cmd !== process.execPath, maxBuffer: 16 << 20, timeout: 5 * 60 * 1000 });
     let out = {};
     try { out = JSON.parse(r.stdout); } catch { return { met: {}, why: {}, cost: null, error: `the judge gave no JSON: ${String(r.stdout || r.stderr).slice(0, 200)}` }; }
+    if (out.is_error || r.status !== 0) return { met: {}, why: {}, cost: out.total_cost_usd ?? null, error: 'judge unavailable: ' + String(out.result ?? r.error ?? r.status).slice(0, 180) };
     const list = jsonAt(out.result, 'points')?.points;
     if (!Array.isArray(list)) return { met: {}, why: {}, cost: out.total_cost_usd ?? null, error: 'the judge\'s answer was not the JSON asked for' };
+    if (points.some(p => list.filter(x => x?.id === p.id && typeof x.met === 'boolean').length !== 1)) return { met: {}, why: {}, cost: out.total_cost_usd ?? null, error: 'incomplete judge checklist' };
     return { met: Object.fromEntries(list.map((p) => [p.id, p.met === true])), why: Object.fromEntries(list.map((p) => [p.id, String(p.why ?? '')])), cost: out.total_cost_usd ?? null };
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 }
@@ -217,21 +249,28 @@ export function runOnce(name, s, { agent = 'claude', judgeCmd = 'claude', deps =
   const scripted = Object.fromEntries(s.points.filter((p) => p.test).map((p) => [p.id, !!p.test(answer)]));
   const toJudge = s.points.filter((p) => p.judge);
   const j = judge(toJudge, answer, { judgeCmd });
+  if (j.error) return { ok: false, points: {}, why: {}, cost: (r.cost ?? 0) + (j.cost ?? 0), problems: [j.error], answer, dir: r.dir };
   const points = { ...scripted, ...Object.fromEntries(toJudge.map((p) => [p.id, !!j.met[p.id]])) };
   const judged = toJudge.filter((p) => points[p.id]).length;
   const problems = [...s.points.filter((p) => p.test && !points[p.id]).map((p) => `missed: ${p.what}`),
     ...(s.pass?.must ?? []).filter((id) => !points[id]).map((id) => `the judge did not find a point it must: ${toJudge.find((p) => p.id === id)?.judge ?? id}`),
-    ...(judged < (s.pass?.judge ?? toJudge.length) ? [`the judge found ${judged} of ${toJudge.length} points, ${s.pass?.judge ?? toJudge.length} needed${j.error ? ` (${j.error})` : ''}`] : [])];
+    ...(judged < (s.pass?.judge ?? toJudge.length) ? [`the judge found ${judged} of ${toJudge.length} points, ${s.pass?.judge ?? toJudge.length} needed`] : [])];
   return { ok: problems.length === 0, points, why: j.why, cost: (r.cost ?? 0) + (j.cost ?? 0), problems, answer, dir: r.dir };
 }
 
 /** A scenario over several runs: it passes when most do. { ok, runs, passed, share: { id: 0..1 }, cost, problems }. */
 export function runQuality(name, s, { runs = 3, ...opts } = {}) {
-  const all = Array.from({ length: runs }, () => runOnce(name, s, opts));
+  const all = [];
+  for (let i = 0; i < runs; i++) {
+    const trial = runOnce(name, s, opts);
+    all.push(trial);
+    if (!s.points.every(p => Object.hasOwn(trial.points, p.id))) break;
+  }
   const passed = all.filter((r) => r.ok).length;
   const share = Object.fromEntries(s.points.map((p) => [p.id, all.filter((r) => r.points[p.id]).length / runs]));
   // the answer kept for reading is a failed run's when there is one: that is the one that says why
-  return { ok: passed > runs / 2, runs, passed, share, cost: all.reduce((t, r) => t + (r.cost ?? 0), 0), problems: [...new Set(all.flatMap((r) => r.problems))], last: all.findLast((r) => !r.ok) ?? all.at(-1) };
+  const complete = all.length === runs && s.points.every(p => Object.hasOwn(all.at(-1).points, p.id));
+  return { complete, ok: complete && passed > runs / 2, runs, passed, share, cost: all.reduce((t, r) => t + (r.cost ?? 0), 0), problems: [...new Set(all.flatMap((r) => r.problems))], last: all.findLast((r) => !r.ok) ?? all.at(-1) };
 }
 
 /** A scenario from a file on this computer: a real project at a commit, brought up to this kit, with its own points. */
@@ -250,14 +289,46 @@ export function localScenario(file) {
   return { name: c.name ?? 'local', s: { what: c.what ?? c.prompt, prompt: c.prompt, maxTurns: c.maxTurns ?? 80, answerFiles: c.answerFiles ?? [], secrets: c.secrets ?? [], points, pass: c.pass ?? {} }, prepare };
 }
 
+export function scoreSummary(records) {
+  const groups = new Map();
+  for (const r of records) {
+    const key = [r.scenario, r.agent ?? 'claude', r.judge ?? 'claude', r.variant ?? 'full'].join(' / ');
+    const list = groups.get(key) ?? [];
+    list.push(r);
+    groups.set(key, list);
+  }
+  return [...groups].map(([key, list]) => {
+    const last = list.at(-1);
+    const previous = list.slice(0, -1).findLast(x => x.runs === last.runs && samePoints(x.share ?? {}, last.share ?? {}));
+    const delta = previous ? ', change ' + (last.score - previous.score).toFixed(2) + ' since ' + previous.kit : '';
+    const cost = last.passed && last.cost != null ? '$' + (last.cost / last.passed).toFixed(2) : 'n/a';
+    return `${key} · ${last.kit} · ${last.passed}/${last.runs} passed · score ${last.score.toFixed(2)}${delta} · cost per pass ${cost}`;
+  });
+}
+
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
   const args = process.argv.slice(2);
   const opt = (f) => (args.includes(f) ? args[args.indexOf(f) + 1] : undefined);
   // a command of several words ("node fake.mjs") is split, as the scripts that run it take [command, ...arguments]
   const agent = (opt('--agent') ?? 'claude').split(' '), judgeCmd = (opt('--judge') ?? 'claude').split(' ');
+  const agentName = opt('--label') ?? agent[0].split(/[\\/]/).at(-1);
+  const judgeName = opt('--judge-label') ?? judgeCmd[0].split(/[\\/]/).at(-1);
   if (args.includes('--list')) { for (const [n, s] of Object.entries(QUALITY)) console.log(`${n}: ${s.what}`); process.exit(0); }
+  const history = read(SCORES).split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => { try { return JSON.parse(l); } catch { return null; } });
+  if (args.includes('--audit')) {
+    const { errors, warnings, measured } = auditQuality(QUALITY, history);
+    console.log(`Recorded quality · ${measured}/${Object.keys(QUALITY).length} scenarios measured with current point IDs. No models run.`);
+    for (const warning of warnings) console.log('- Warning: ' + warning);
+    for (const error of errors) console.error('- Error: ' + error);
+    process.exit(errors.length ? 1 : 0);
+  }
+  if (args.includes('--summary')) {
+    console.log('Scenario / agent / judge / variant');
+    console.log(scoreSummary(history.filter(Boolean)).join('\n'));
+    process.exit(0);
+  }
   if (spawnSync(agent[0], [...agent.slice(1), '--version'], { stdio: 'ignore', shell: win && agent[0] !== process.execPath }).status !== 0) { console.log(`qualitytest: no "${agent}" here, nothing run. Claude Code's CLI: npm i -g @anthropic-ai/claude-code, signed in or with ANTHROPIC_API_KEY set.`); process.exit(0); }
-  const flags = new Set(['--agent', '--judge', '--runs', '--local', '--without']);
+  const flags = new Set(['--agent', '--judge', '--label', '--judge-label', '--runs', '--local', '--without']);
   // a bare run, or one with some text cut: its scores are kept as their own variant, never compared with the full kit's as a drop
   const without = [...(args.includes('--bare') ? ['bare'] : []), ...args.flatMap((a, i) => (a === '--without' && args[i + 1] ? [args[i + 1]] : []))];
   const variant = without.length ? (without.includes('bare') ? 'bare' : `without ${without.join(', ')}`) : null;
@@ -266,14 +337,19 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   const list = local ? [[local.name, local.s, local.prepare]] : (asked.length ? asked : Object.keys(QUALITY)).map((n) => [n, QUALITY[n], null]);
   if (list.some(([, s]) => !s)) { console.error(`Unknown scenario: ${Object.keys(QUALITY).join(', ')}`); process.exit(1); }
   const version = read(join(kit, 'VERSION')).trim();
-  const before = read(SCORES).split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  const before = history.filter(r => r && (r.agent ?? 'claude') === agentName && (r.judge ?? 'claude') === judgeName);
   let failed = 0, spent = 0;
   for (const [name, s, prepare] of list) {
     const r = runQuality(name, s, { runs: Math.max(1, Math.floor(Number(opt('--runs') ?? 3)) || 3), agent, judgeCmd, keep: args.includes('--keep'), prepare, without });
     spent += r.cost;
+    if (!r.complete) {
+      console.error('Incomplete evaluation for ' + name + '. No score recorded. ' + r.problems.join(' '));
+      process.exit(1);
+    }
     if (!r.ok) failed++;
-    const prev = before.filter((x) => x.scenario === name && (x.variant ?? null) === variant).at(-1);
-    const full = variant ? before.filter((x) => x.scenario === name && !x.variant).at(-1) : null;
+    const comparable = before.filter(x => x.runs === r.runs && samePoints(x.share, r.share));
+    const prev = comparable.filter((x) => x.scenario === name && (x.variant ?? null) === variant).at(-1);
+    const full = variant ? comparable.filter((x) => x.scenario === name && !x.variant).at(-1) : null;
     const score = Object.values(r.share).reduce((t, v) => t + v, 0) / Math.max(1, s.points.length);
     console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${name}${variant ? ` (${variant})` : ''}: ${s.what} (${r.passed} of ${r.runs} runs, score ${score.toFixed(2)}${prev ? `, was ${prev.score.toFixed(2)} on ${prev.kit}` : ''}, $${r.cost.toFixed(2)})`);
     // the question a bare run asks: does the kit's text still buy a better answer, and at what price
@@ -286,7 +362,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
       console.log(`  ${r.problems.join('\n  ')}\n  its answer: ${saved}`);
     }
     if (r.last?.dir) console.log(`  kept: ${r.last.dir}`);
-    if (!args.includes('--no-record')) appendFileSync(SCORES, JSON.stringify({ at: new Date().toISOString(), kit: version, scenario: name, ...(variant ? { variant } : {}), runs: r.runs, passed: r.passed, ok: r.ok, score: Math.round(score * 100) / 100, share: r.share, cost: Math.round(r.cost * 100) / 100 }) + '\n');
+    if (!args.includes('--no-record')) appendFileSync(SCORES, JSON.stringify({ at: new Date().toISOString(), kit: version, agent: agentName, judge: judgeName, scenario: name, ...(variant ? { variant } : {}), runs: r.runs, passed: r.passed, ok: r.ok, score: Math.round(score * 100) / 100, share: r.share, cost: Math.round(r.cost * 100) / 100 }) + '\n');
   }
   console.log(`qualitytest: ${failed ? `${failed} failed` : 'all passed'}, about $${spent.toFixed(2)}`);
   process.exit(failed ? 1 : 0);

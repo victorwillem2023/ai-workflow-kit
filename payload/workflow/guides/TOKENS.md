@@ -24,7 +24,7 @@ Each skill's front matter carries its `model:` line; `npm run harness` turns it 
 ## Chats
 | Rule | Why |
 |---|---|
-| **A new chat per build.** `/work` plans and stops at the yes; `/build <topic>` runs in a new chat. A `ui` card: `/ui <n>` draws and stops at the pick; `/ui <n>` again in a new chat builds it. | The spec carries everything the build needs. Without the split, the whole planning read (cards, docs, code searched for the plan, a 35-100 KB board page) is sent again on every feedback round. A small bug without a spec stays in one chat. |
+| **A new chat per build.** `/work` plans and stops at the yes; `/build <topic>` runs in a new chat. For mockups, `/ui <n>` draws and stops at the pick; `/ui <n>` again in a new chat builds it. | The spec carries everything the build needs. Without the split, the whole planning read (cards, docs, code searched for the plan, a 35-100 KB board page) is sent again on every feedback round. A small bug without a spec stays in one chat. |
 | **Small and medium cards are built in the `/build` chat itself; a large one by a subagent** that reads the spec and the `CLAUDE.md` of the folders it touches. | The `/build` chat is already fresh, so a feedback round is paid once; a large card keeps the lead chat small, and its feedback goes to the same builder. |
 | **Cheap helpers on a small model**: `/idea`, `/docs`, `/check`, `/find` (`model: haiku` in Claude Code, the `cheapModel` in OpenCode). | They are easy to check and to rerun. The flow itself never runs on a free model: a free model that runs out mid-build stalls it. |
 

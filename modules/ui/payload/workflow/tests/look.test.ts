@@ -1,7 +1,44 @@
 // The style count (workflow/scripts/look.mjs): what the style allows, what the code uses, and the plain lines it prints.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addedLines, countLook, cssOfHtml, declarations, driftLines, driftOf, lookLines, styleNumbers, tokensOf } from '../../workflow/scripts/look.mjs';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { hasLook, addedLines, countLook, cssOfHtml, declarations, driftLines, driftOf, lookLines, styleNumbers, tokensOf } from '../../workflow/scripts/look.mjs';
+
+describe('the first Look and per-card mockups', () => {
+  it('distinguishes a real Look from starter copy, placeholders and other sections', () => {
+    const skeleton = "## Look\r\nWhat the screens are like, in sentences the owner agrees with\r\n(`/ui`, `drawing.md`); every pick adds a line.\r\n- **How loud.** <work tool>, and what that means.\r\n## Colour\r\nBlue";
+    assert.equal(hasLook(skeleton), false);
+    assert.equal(hasLook('## Colour\nRed'), false);
+    assert.equal(hasLook('## Look\n<!-- waiting -->\nTBD'), false);
+    assert.equal(hasLook(skeleton.replace('<work tool>', 'Quiet and dense')), true);
+    assert.equal(hasLook('## Look\nA field journal with hand-drawn markers.'), true);
+  });
+  it('recommends by audience before the board threshold, then follows the project levels', () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'first-look-'));
+    try {
+      mkdirSync(join(cwd, 'workflow/config'), { recursive: true });
+      mkdirSync(join(cwd, 'docs'));
+      const phase = (process: object) => writeFileSync(join(cwd, 'workflow/levels.json'), JSON.stringify({ phase: 'prototype', process }));
+      const run = (audience: string, effort: string) => {
+        writeFileSync(join(cwd, 'workflow/config/project.json'), JSON.stringify({ project: { audience } }));
+        return execFileSync(process.execPath, [resolve('workflow/scripts/look.mjs'), '--plan', effort], { cwd, encoding: 'utf8' }).trim();
+      };
+      phase({});
+      assert.equal(run('me', 'small'), 'Look: defer\nCard: draft');
+      assert.equal(run('me', 'medium'), 'Look: choose once, recommend draft\nCard: draft');
+      assert.equal(run('customers', 'medium'), 'Look: choose once, recommend look\nCard: draft');
+      assert.equal(run('team', 'large'), 'Look: choose once, recommend look\nCard: mockups');
+      writeFileSync(join(cwd, 'docs/STYLE.md'), '## Look\nQuiet, high contrast, large numbers.');
+      assert.equal(run('me', 'medium'), 'Look: recorded\nCard: draft');
+      assert.equal(run('customers', 'large'), 'Look: recorded\nCard: mockups');
+      phase({ uiBoard: 'medium' });
+      assert.equal(run('team', 'medium'), 'Look: recorded\nCard: mockups');
+    } finally { rmSync(cwd, { recursive: true, force: true, maxRetries: 5 }); }
+  });
+});
 
 const TOKENS = `:root { --ink: #10261F; --paper: #fff; --r-s: 8px; --r-m: 14px; --s1: 4px; --s2: 8px; --s3: 1rem; }
 :root[data-theme='dark'] { --ink: #e4ebe7; }

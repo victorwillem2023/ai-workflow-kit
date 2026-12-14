@@ -3,12 +3,16 @@
 export const RULE_NAME = 'main is never deleted or rewritten';
 
 /** The body of the GitHub ruleset: the default branch may not be deleted and takes only pushes that add to it (no force push). */
-export function ruleset(flow = 'direct') {
+export function ruleset(flow = 'direct', team = false) {
   const rules = [{ type: 'deletion' }, { type: 'non_fast_forward' }];
   // the pull-request flow: nothing reaches main before the gate passed on GitHub
   if (flow === 'pr') rules.push({ type: 'required_status_checks', parameters: { required_status_checks: [{ context: 'gate' }], strict_required_status_checks_policy: false } });
+  if (flow === 'pr' && team) rules.push({ type: 'pull_request', parameters: {
+    required_approving_review_count: 1, dismiss_stale_reviews_on_push: true, require_code_owner_review: false,
+    require_last_push_approval: false, required_review_thread_resolution: false,
+  } });
   return {
-    name: flow === 'pr' ? `${RULE_NAME}, and takes only checked work` : RULE_NAME, target: 'branch', enforcement: 'active',
+    name: flow === 'pr' ? `${RULE_NAME}, and takes only checked work` + (team ? ' with review' : '') : RULE_NAME, target: 'branch', enforcement: 'active',
     conditions: { ref_name: { include: ['~DEFAULT_BRANCH'], exclude: [] } },
     rules,
   };

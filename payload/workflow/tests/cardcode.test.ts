@@ -2,7 +2,7 @@
 // points at that file, said under the card so the clean-up is offered right before the card that would pay for the mess again.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { codeAdvice, filesNamed } from '../../workflow/tools/lib/cardcode.mjs';
+import { codeAdvice, filesNamed, shapeEvidence } from '../../workflow/tools/lib/cardcode.mjs';
 import { churn, hotspots } from '../../workflow/tools/lib/hotspots.mjs';
 import { feelLine } from '../../workflow/tools/lib/cardcode.mjs';
 
@@ -28,9 +28,31 @@ describe('the file paths a card names', () => {
 });
 
 describe('a card that will change a file the code points at', () => {
+  it('reviews related changes once and respects a kept shape without hiding missing tests', () => {
+    const file = 'src/web/page.ts';
+    const quiet = new Set([file, 'src/core/plan.ts']);
+    assert.equal(codeAdvice(card(42, file), { spots, quiet }), null);
+    assert.equal(codeAdvice(card(43, 'src/core/plan.ts'), { spots, quiet })?.kind, 'untested-churn');
+    const evidence = shapeEvidence([file, 'UI'], [shipped([file, 'src/web/helper.ts'])]);
+    assert.equal(evidence.length, 3);
+    assert.match(evidence[1], /helper\.ts/);
+    assert.match(evidence[2], /Frequency alone/);
+  });
+  it('keeps direct evidence ahead of area noise and omits unrelated obstacles', () => {
+    const file = 'src/web/page.ts';
+    const repair = { ...shipped([file]), cards: [42], rounds: 2, hard: [
+      { file: 'src/web/other.ts', why: 'unrelated' }, { file, why: 'two callers each\ncompute the price' },
+    ] };
+    const recent = Array.from({ length: 7 }, (_, i) => ({ ...shipped(['src/web/other.ts']), cards: [i] }));
+    const rows = shapeEvidence(['area: UI', file], [repair, ...recent]);
+    assert.equal(rows.length, 7);
+    assert.match(rows[1], /#42.*2 feedback rounds.*two callers each compute the price/);
+    assert.match(rows[2], /#6/);
+    assert.doesNotMatch(rows.join(' '), /unrelated/);
+  });
   it('says so when the card names the file, with what is wrong and what to do first', () => {
     const a = codeAdvice(card(42, 'A filter on the route page', [], 'It goes in src/web/page.ts, next to the list.'), { spots });
-    assert.equal(a?.line, 'code: #42 is likely to change src/web/page.ts (the card names it), and it changed in 3 commits in 90 days, 600 lines: split it first, or in this card when that fits its size (refactor where you work)');
+    assert.equal(a?.line, 'code: #42 is likely to change src/web/page.ts (the card names it), and it changed in 3 commits in 90 days, 600 lines: inspect the affected rule and callers before proposing a split (refactor where you work)');
   });
   it('says so when the shipped cards of its area usually changed the file', () => {
     const records = [shipped(['src/web/page.ts']), shipped(['src/web/page.ts', 'src/web/b.ts']), shipped(['src/web/c.ts'])];

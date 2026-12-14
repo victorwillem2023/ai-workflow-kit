@@ -4,3 +4,4 @@ type Card = { number: number; title: string; state: string; labels: string[]; co
 export function boardColumns(input?: { ranked?: Card[]; all?: Card[]; plan?: { limit: number; count: number; free: number; sessions: number[][]; after: { card: number; by: number | string; place?: string; running?: boolean; needs?: boolean }[] } | null; startable?: string[]; unsorted?: string; goal?: number[]; types?: string[]; repo?: string; later?: number }): BoardColumns | null;
 /** The board as a figure in text: lines for a code block. */
 export function boardText(input: BoardColumns & { goal?: string | null; offers?: string[] }): string[];
+export function boardBrief(data: BoardColumns | null, all: Card[]): string[];

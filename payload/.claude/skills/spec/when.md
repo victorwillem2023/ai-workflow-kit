@@ -11,9 +11,9 @@ so the gate can tell when that code changes without its node. When the phase let
 upkeep <effort>` says no), the spec still names the ends it moves, and the map itself waits for the next `/docs catch-up`.
 
 ## Stored data
-**Stored data** (a table, a column, a query, a migration): the spec names them as `workflow/guides/DATA.md`, *In a spec*,
-says: the migration and whether it destroys anything (then it is an open question for the owner), the constraint that
-holds each new rule, the index.
+**Stored data** (a table, a column, a query, a migration): as `workflow/guides/DATA.md`, *In a spec*, name the migration
+and whether it destroys anything (if so, ask the owner), the constraint holding each rule, the index, and a test that
+reads an old record, saves it and reopens it unchanged.
 
 ## Who may do it
 **Who may do it**: a new route, screen or stored thing says who may read and change it and what everyone else gets,

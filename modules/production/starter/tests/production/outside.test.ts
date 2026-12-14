@@ -6,7 +6,14 @@ import { describe, it } from 'node:test';
 import { AppError } from '../../src/server/errors';
 import { callOutside, cutOff, type OutsidePlan, OutsideTimeout } from '../../src/server/outside';
 
-const PLAN: OutsidePlan = { service: 'router', doing: 'planning the route', timeoutMs: 50, retries: 2, backoffMs: 1, message: 'The route planner is not answering. Try again in a minute.' };
+const PLAN: OutsidePlan = {
+  service: 'router',
+  doing: 'planning the route',
+  timeoutMs: 50,
+  retries: 2,
+  backoffMs: 1,
+  message: 'The route planner is not answering. Try again in a minute.',
+};
 const noWait = () => Promise.resolve();
 
 describe('a call to an outside service', () => {
@@ -22,10 +29,13 @@ describe('a call to an outside service', () => {
   });
   it('stops a try at its time limit, so a service that hangs costs a bounded wait', async () => {
     const t0 = Date.now();
-    await assert.rejects(callOutside({ ...PLAN, retries: 0 }, cutOff('hangs'), { wait: noWait }), (e: unknown) => e instanceof AppError && e.cause instanceof OutsideTimeout);
+    await assert.rejects(
+      callOutside({ ...PLAN, retries: 0 }, cutOff('hangs'), { wait: noWait }),
+      (e: unknown) => e instanceof AppError && e.cause instanceof OutsideTimeout,
+    );
     assert.ok(Date.now() - t0 < 1000);
   });
-  it('drill: the service cut off gives the person the plan\'s words with a 503, and the cause in the log', async () => {
+  it("drill: the service cut off gives the person the plan's words with a 503, and the cause in the log", async () => {
     await assert.rejects(callOutside(PLAN, cutOff('down'), { wait: noWait }), (e: unknown) => {
       assert.ok(e instanceof AppError);
       assert.deepEqual([e.code, e.status, e.message], ['router-down', 503, 'The route planner is not answering. Try again in a minute.']);
@@ -34,7 +44,11 @@ describe('a call to an outside service', () => {
   });
   it('drill: with a fallback the person still gets an answer, and the log says the service failed', async () => {
     const warned: unknown[] = [];
-    const got = await callOutside(PLAN, cutOff('down'), { wait: noWait, fallback: () => 'a straight line', log: { warn: (msg, f) => void warned.push([msg, f?.service]) } });
+    const got = await callOutside(PLAN, cutOff('down'), {
+      wait: noWait,
+      fallback: () => 'a straight line',
+      log: { warn: (msg, f) => void warned.push([msg, f?.service]) },
+    });
     assert.equal(got, 'a straight line');
     assert.deepEqual(warned, [['outside fallback', 'router']]);
   });

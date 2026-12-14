@@ -83,7 +83,7 @@ export const MINIMAL = ['workflow/tools/', 'workflow/scripts/packages.mjs', 'wor
   'workflow/levels.json', '.gitignore', 'gitignore.txt', 'package-scripts.json', '.tool-versions', 'tsconfig.json', 'biome.json', 'knip.json', '.gitattributes', 'pyproject.toml', 'Cargo.toml', 'go.mod'];
 export const inMinimal = (key) => MINIMAL.some((m) => (m.endsWith('/') ? key.startsWith(m) : key === m));
 /** The npm scripts a minimal install adds: the checks and what they run. */
-export const MINIMAL_SCRIPTS = ['doctor', 'test', 'test:full', 'test:kit', 'typecheck', 'gate', 'gate:all', 'map', 'levels', 'config', 'licences'];
+export const MINIMAL_SCRIPTS = ['doctor', 'status', 'test', 'test:full', 'test:kit', 'typecheck', 'gate', 'gate:all', 'map', 'levels', 'config', 'licences'];
 
 export const list = (s) => String(s ?? '').split(',').map((m) => m.trim()).filter(Boolean);
 // --take and --skip name files, folders (workflow/tools/** or workflow/tools/) or, for --take, all
@@ -158,6 +158,7 @@ export function readChoices(args, kit) {
   const profile = opt('--profile') ?? (args.includes('--lean') ? 'solo' : args.includes('--full') ? 'product' : was ?? 'product');
   const P = PROFILES[profile];
   if (!P) return { error: `Unknown profile "${profile}". Profiles: ${Object.entries(PROFILES).map(([n, p]) => `${n} (${p.what})`).join('; ')}` };
+  if (P.gateOnly && opt('--agent')) return { error: 'The minimal profile has no agent skills. Use --profile solo with --agent.' };
   const lean = P.lean;
   // what the project added or left out before counts while it stays on the same profile; a new profile starts from its own
   const same = was === profile;
@@ -186,9 +187,11 @@ export function readChoices(args, kit) {
  * The record's lines, the same on every computer and every kit commit (the kit's place on this computer is in git config,
  * workflow.kit, never in the committed file): the version and its tag, where the kit lives, and every choice.
  */
-export function recordLines({ version, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections, profile = null, without = [], library = [], awake = [] }) {
+export function recordLines({ moduleFiles = {}, agent, packages = [], version, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections, profile = null, without = [], library = [], awake = [] }) {
   return [
     `version=${version}`, `ref=v${version}`, ...(kitRepo ? [`kitRepo=${kitRepo}`] : []),
+    ...Object.entries(moduleFiles).map(([m, files]) => 'files.' + m + '=' + JSON.stringify(files.sort())),
+    ...(agent ? ['agent=' + agent] : []), ...(packages.length ? ['packages=' + packages.join(',')] : []),
     `lang=${lang}`, `project=${project}`, `repo=${repo}`, `prefix=${prefix}`, ...(profile ? [`profile=${profile}`] : []),
     ...(without.length ? [`without=${without.join(',')}`] : []), ...(awake.length ? [`awake=${awake.join(',')}`] : []),
     `modules=${modules.join(',')}`, `stages=${stages.join(',')}`, ...(skip.length ? [`skip=${skip.join(',')}`] : []),

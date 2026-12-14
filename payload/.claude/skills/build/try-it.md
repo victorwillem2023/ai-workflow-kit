@@ -1,13 +1,10 @@
 # Handing a build to the owner to try
 
-Used by `/build` step 5, `/work` step 4, `/ui` stage 2, and every feedback round. The owner should only have to open a link (or
-paste one command) and follow the steps. Never "what do you think?" with nothing to try.
+Used by `/build` step 5, `/work` step 4, `/ui` stage 2, and every feedback round. Give one link or command and concrete steps.
 
 ## 1. Make it ready to try
 
-**A link only for something to see.** A change that shows nothing new on a screen (rules, a calculation, an API, data, a
-screen that is still the placeholder) gets no link and no "open it in the browser": the page would show nothing of it. Then
-it is the try command alone.
+**Link only to a visible change.** For rules, calculations, APIs, data or a placeholder screen, give the try command alone.
 
 - **It shows something new on a screen** (the spec's "What the user sees" names a screen this change adds or changes): run
   `node workflow/scripts/session.mjs --serve <topic>` in the main folder. It starts the session's dev server in the background,
@@ -39,15 +36,13 @@ it is the try command alone.
 
 ## 2. The message: open, try, done
 
-The owner checks it in about a minute and never needs to ask a follow-up question. No file names, function names, code
-terms or kit words (`workflow/guides/WORDS.md`): show a word with an example instead ("the long run, the one run a week
-over 15 km"). These parts, and nothing else:
+Aim for a one-minute check. Use examples and plain words without file or function names (`workflow/guides/WORDS.md`). Include only these parts.
 
 1. **Open**: the link, or the one command to paste.
-2. **Try this**: one sentence on what a person can now do, then two or three numbered steps. Each gives exactly what to type
+2. **Try this**: one action and its expected result for a simple fix. For multiple cases or risk, give two or three numbered steps. Each gives exactly what to type
    or click, with the real values, and exactly what should appear, with its numbers. Never "check that it looks right": say
-   what right is, from the tests or from running it yourself, never from a guess. The last step is the owner's own numbers.
-3. **What changed**: the hand-over's figure (`figure:` to `end of figure`) as it is, in a code block; `figure: none`: one sentence.
+   what right is, from the tests or from running it yourself, never from a guess. Use the owner's own numbers last where relevant.
+3. **What changed** includes the full figure when supplied. Add only missing context or risks. Show each Watch finding once.
 4. **Not in this card**, only when something is: what is missing on purpose, a line each with its card (sorted as below).
 5. **Needed from you:** the builder's *Questions* first, numbered, each a choice with your pick first and what each answer
    would change; then "say **done** when it works, or tell me what is wrong".
@@ -66,7 +61,7 @@ printed it (`node workflow/scripts/logs.mjs <topic> --follow`; a reference on th
 
 Before sending: write the change in plain words, `workflow/specs/<topic>.brief.txt` (form: tools README,
 *picture*; a `Step:` per changed app file, a `Why:` per file the plan did not name; six words a card value, ten a step; a `brief: too long` line: shorten it, nothing is cut; each `names:` line: add the name to `workflow/names.json`, four words at most, said like a noun that can start a sentence ("Map around the start", not "Map loaded round start"), and commit it with the change), then `node workflow/scripts/session.mjs --handover <topic>` (main comes in: fix a
-clash, rerun; the card goes to *Waiting for your check*; a Watch `verdict:` goes in the message, and its figure is part 3).
+clash, rerun; the card goes to *Waiting for your check*; a Watch `verdict:` goes in the message, and its figure goes in part 3).
 
 ### Feedback that comes from the orchestrator
 
@@ -104,11 +99,13 @@ on such a word, `--close <n> "<reason>"`, or the card.
 ## 3. After the check
 
 - **How it felt**: with the page's events in the log (`src/web/feel.ts`), read `logs.mjs <topic> --page` after each try
-  yourself; the owner is asked only whether anything felt off. **The same feel problem reported a second time**: stop
-  patching, measure, plan again from the best known way (*Feel*), and show the new plan for a yes. No third patch. The hand-over's `third round`
-  line says it for any card: pass it on once, as a choice.
+  yourself; the owner is asked only whether anything felt off. Measure repeated feel issues (*Feel*) and get approval for a revised plan.
+- A `third round` line is private. On any repeated failure reproduce it, contrast the last fix with a failing
+  test and trace callers. After two failed fixes run `node workflow/tools/models.mjs build attempts=2`.
+  No blind retry. If the design caused it, propose one revised plan naming the rule, its new home, callers
+  and test. Wait for approval. Otherwise fix within approved scope and verify both cases.
 - A change after the owner tried it (feedback, or a review fix in `/ship`) that changes **what it does** (other numbers, other
-  rules, another screen) is handed over again with this page, showing what changed. Only a change that keeps the behaviour
+  rules, another screen) needs a fresh hand-over. Keep the link, updated figure, affected checks and request for confirmation. Skip unchanged instructions unless needed to reproduce the change. Only a change that keeps the behaviour
   the same (a rename, a test, a comment) needs no new check.
 - "done", "finish it", "commit and push" mean done. "continue", "ok" or "next" while a card waits for the check do not: ask
   whether it works.

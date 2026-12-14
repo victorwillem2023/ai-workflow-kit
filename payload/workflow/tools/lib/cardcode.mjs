@@ -5,9 +5,34 @@
 //   the card itself     a path its title or text names
 //   its area's history  the files the shipped cards of its area usually changed (lib/shipped.mjs areaFiles)
 // A guess, said as one: /spec reads the code and decides.
+import { partKey } from './stepskip.mjs';
 import { areaFiles } from './shipped.mjs';
 import { BACK, backLine } from './hotspots.mjs';
 import { isDone } from './cardgraph.mjs'; // a split card in Done is finished, not "that work"
+
+/** Evidence for /work and /spec. One bounded history even if both an area and a file were flagged. */
+export function shapeEvidence(parts, records) {
+  const keys = new Set(parts.map(partKey));
+  const hits = (r) => [...(r.files ?? []), ...(r.hard ?? []).map(h => h.file)].some(f => keys.has(partKey(f)));
+  // A busy area must not crowd the actual file's repairs out of this short history.
+  const direct = [], nearby = [];
+  for (let i = records.length - 1; i >= 0 && direct.length < 5; i--) {
+    const r = records[i];
+    if (hits(r)) direct.push(r);
+    else if (nearby.length < 5 && (r.areas ?? []).some(a => keys.has(partKey(a)))) nearby.push(r);
+  }
+  const related = [...direct, ...nearby].slice(0, 5);
+  const lines = ['Inspect during planning: ' + [...new Set(parts)].join(', ')];
+  for (const r of related) {
+    const cards = r.cards?.map(n => '#' + n).join(', ') || r.topic;
+    const files = (r.files ?? []).filter(f => !keys.has(partKey(f)) && !/\.md$/.test(f)).slice(0, 3);
+    const cause = r.hard?.find(h => h.why && keys.has(partKey(h.file)));
+    const note = cause && 'previous obstacle: ' + String(cause.why).replace(/\s+/g, ' ').slice(0, 140);
+    lines.push('  ' + [cards, r.type, r.rounds >= 2 && r.rounds + ' feedback rounds', note, String(r.subject ?? '').split('\n')[0].slice(0, 100), ...files].filter(Boolean).join(' · '));
+  }
+  lines.push('Verify these clues against the rule, callers and tests. For a recurring cause, plan the failing case, where the rule moves and which callers switch. Frequency alone does not justify a split.');
+  return lines;
+}
 
 const name = (a) => String(a).replace(/^area:\s*/i, '');
 
@@ -19,7 +44,7 @@ export function filesNamed(text) {
 
 // what is wrong with the file, and what to do first, by the kind of suggestion
 const SAY = {
-  hotspot: (h, f) => [`it ${h.what.slice(f.length + 1).split(': ')[0]}`, 'split it first, or in this card when that fits its size'],
+  hotspot: (h, f) => [`it ${h.what.slice(f.length + 1).split(': ')[0]}`, 'inspect the affected rule and callers before proposing a split'],
   'untested-churn': () => ['it is changed often and no test reaches it', 'pin what it does with a test first'],
   circles: () => ['it sits in an import circle, so it cannot change alone', 'untangle the circle first'],
   'in-the-way': (h) => [`it ${h.what.split(' ').slice(1).join(' ').split(': ')[0]}`, 'clean that up first, or in this card when that fits its size'],
@@ -32,7 +57,7 @@ const SAY = {
  * that work already, and is named instead of a new one); `back`: every file lib/hotspots.mjs comingBack() flags (not only the few
  * among the suggestions). A code health card gets no line: it is the work itself.
  */
-export function codeAdvice(card, { spots = [], records = [], areas = [], open = [], health = 'area: Code health', back = [] } = {}) {
+export function codeAdvice(card, { spots = [], records = [], areas = [], open = [], health = 'area: Code health', back = [], quiet = new Set() } = {}) {
   if (card.labels.includes(health)) return null;
   const named = filesNamed(`${card.title}\n${card.body ?? ''}`);
   const area = areas.find((a) => card.labels.includes(a));
@@ -45,6 +70,7 @@ export function codeAdvice(card, { spots = [], records = [], areas = [], open = 
     const reason = named.includes(file) ? 'the card names it' : `${u.of} of the last ${u.total} ${name(area)} cards changed it`;
     const [wrong, first] = SAY[h.kind](h, file);
     const has = open.find((c) => c.number !== card.number && !isDone(c) && c.labels.includes(health) && `${c.title}\n${c.body ?? ''}`.includes(file));
+    if (!has && ['hotspot', 'comes-back', 'in-the-way'].includes(h.kind) && quiet.has(partKey(file))) continue;
     const then = has ? `#${has.number} is that work: do it first (npm run board -- --depends ${card.number} ${has.number})` : `${first} (${h.principle.split(':')[0]})`;
     return { file, kind: h.kind, card: has?.number ?? null, line: `code: #${card.number} is likely to change ${file} (${reason}), and ${wrong}: ${then}` };
   }

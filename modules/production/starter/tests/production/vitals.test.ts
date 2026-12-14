@@ -30,18 +30,35 @@ describe('the speed real people get', () => {
     assert.equal(sent.length, 0, 'nothing is sent while the page is in use');
     win.document.visibilityState = 'hidden';
     listeners.visibilitychange?.();
-    assert.deepEqual(sent, [[
-      { kind: 'vital', name: 'LCP', value: 3120.5, rating: 'needs-improvement', page: '/plan', phone: true },
-      { kind: 'vital', name: 'INP', value: 88, rating: 'good', page: '/plan', phone: true },
-    ]]);
+    assert.deepEqual(sent, [
+      [
+        { kind: 'vital', name: 'LCP', value: 3120.5, rating: 'needs-improvement', page: '/plan', phone: true },
+        { kind: 'vital', name: 'INP', value: 88, rating: 'good', page: '/plan', phone: true },
+      ],
+    ]);
   });
   it('an id or a token in the path never leaves the phone', () => {
-    assert.deepEqual(['/athletes/8f3c2a91/plan', '/plans/42', '/share/aGVsbG8td29ybGQtdGhpcy1pcy1sb25n', '/trip/new', '/v2/plan'].map(pageOf), ['/athletes/:id/plan', '/plans/:id', '/share/:id', '/trip/new', '/v2/plan']);
+    assert.deepEqual(
+      ['/athletes/8f3c2a91/plan', '/plans/42', '/share/aGVsbG8td29ybGQtdGhpcy1pcy1sb25n', '/trip/new', '/v2/plan'].map(pageOf),
+      ['/athletes/:id/plan', '/plans/:id', '/share/:id', '/trip/new', '/v2/plan'],
+    );
   });
-  it('the server logs each vital, a poor one as a warning, and keeps a layout shift\'s decimals', () => {
+  it("the server logs each vital, a poor one as a warning, and keeps a layout shift's decimals", () => {
     const lines: Record<string, unknown>[] = [];
     const log = createLogger({ level: 'debug', write: (l) => lines.push(JSON.parse(l)) });
-    logPageEvents([{ kind: 'vital', name: 'CLS', value: 0.0412, rating: 'good', page: '/plan', phone: false }, { kind: 'vital', name: 'INP', value: 640, rating: 'poor', page: '/plan', phone: true, userId: 'u1' }], { log });
-    assert.deepEqual(lines.map((l) => [l.level, l.msg, l.name, l.value, l.userId]), [['info', 'page vital', 'CLS', 0.041, undefined], ['warn', 'page vital', 'INP', 640, undefined]]);
+    logPageEvents(
+      [
+        { kind: 'vital', name: 'CLS', value: 0.0412, rating: 'good', page: '/plan', phone: false },
+        { kind: 'vital', name: 'INP', value: 640, rating: 'poor', page: '/plan', phone: true, userId: 'u1' },
+      ],
+      { log },
+    );
+    assert.deepEqual(
+      lines.map((l) => [l.level, l.msg, l.name, l.value, l.userId]),
+      [
+        ['info', 'page vital', 'CLS', 0.041, undefined],
+        ['warn', 'page vital', 'INP', 640, undefined],
+      ],
+    );
   });
 });

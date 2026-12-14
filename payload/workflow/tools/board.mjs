@@ -14,7 +14,7 @@
 //   --search "<words>"           cards (open and closed) whose title or text has the words: number, title, column
 //   --next [n]                   the n (5) startable cards to build next: first-version cards first, then value for the effort (lib/rank.mjs),
 //                                the effort counted as what such cards really took here once enough shipped (lib/shipped.mjs); under a card a
-//                                "code:" line when it is likely to change a file to clean up first (lib/cardcode.mjs)
+//                                "code:" line only for an existing clean-up prerequisite (lib/cardcode.mjs)
 //   --focus [--all]              the focus block: where the picked one stands, or the best blocks to pick from (one theme each, lib/focus.mjs)
 //   --focus "<theme>" [n,m]      picks a block (its proposed cards, or the ones named); --focus --add <n>[,m] puts more cards in it;
 //                                --focus --clear drops it. While a block is picked, --next offers only its cards
@@ -64,15 +64,14 @@ import { STOPPED_FILE, staleCards, stoppedLines } from './lib/stopped.mjs';
 import { codeHotspots, recentFixes, shippedRecords } from './lib/codestate.mjs';
 import { backLine, fixStreaks, scatterLine, streakLine } from './lib/hotspots.mjs';
 import { addSkip, MAX_SKIPS, partKey, quietParts, readSeen, readSkips, readSkipsSinceLook } from './lib/stepskip.mjs';
-import { readLevels } from './lib/levels.mjs';
 import { anatomyLine, pageStates, planCards, slug } from './lib/anatomy.mjs';
 import { archLine, listProposals } from './lib/proposals.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { matchesAny } from './lib/glob.mjs';
 import { areaFiles, calibrate, comingBack, sizedEffort as sizedEffortOf, smallAreas, withSized } from './lib/shipped.mjs';
 import { flowLine, flowsFor, flowsOf } from './lib/flows.mjs';
-import { boardColumns, boardText } from './lib/boardtext.mjs';
-import { codeAdvice, feelLine, filesNamed } from './lib/cardcode.mjs'; import { onPhone, surfacesOf } from './lib/surfaces.mjs';
+import { boardBrief, boardColumns, boardText } from './lib/boardtext.mjs';
+import { codeAdvice, feelLine, filesNamed, shapeEvidence } from './lib/cardcode.mjs'; import { onPhone, surfacesOf } from './lib/surfaces.mjs';
 import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, laterLines, laterNotes, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
 import { balanceLine, expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
 import { fileFor, readConfig, updateConfig } from './lib/config.mjs';
@@ -129,15 +128,17 @@ const measured = () => (measuredNow ??= (() => { const m = calibrate(shippedReco
 // a card's effort once its area's measure is counted (lib/shipped.mjs sizedEffort)
 const sizedEffort = (board, label, labels) => sizedEffortOf(label, labels, measured()?.areas, labelGroups(board).effort);
 const focusOptions = (board) => ({ areas: board.labels?.areas ?? [], firstVersion: board.labels?.milestone?.[0], size: board.focusSize ?? 5, measured: measured() });
-/** For each card given, its "code:" line (lib/cardcode.mjs) or nothing: a Map of card number -> line. */
+/** Only advertise an existing prerequisite while choosing a card. Investigate the other signals on --show. */
 function codeLines(config, cards, open) {
-  return new Map([...codeAdvices(config, cards, open)].map(([n, a]) => [n, a.line]));
+  return new Map([...codeAdvices(config, cards, open)].filter(([, a]) => a.card).map(([n, a]) => [n, a.line]));
 }
 /** The same, each as lib/cardcode.mjs gives it ({ file, kind, line }): the file is what the trouble spots' figure is about. */
-function codeAdvices(config, cards, open) {
+function codeAdvices(config, cards, open, { useQuiet = true } = {}) {
   const spots = codeHotspots(root, config, { n: 12 });
   const records = shippedRecords(root);
-  const o = { spots, records, areas: config.board.labels?.areas ?? [], open, health: config.board.health ?? HEALTH, back: comingBack(records).files };
+  const health = config.board.health ?? HEALTH;
+  const quiet = useQuiet ? quietParts(readSeen(root), records, { health }) : new Set();
+  const o = { spots, records, areas: config.board.labels?.areas ?? [], open, health, quiet, back: comingBack(records).files };
   return new Map(cards.map((c) => [c.number, codeAdvice(c, o)]).filter(([, a]) => a?.line));
 }
 const upkeepOf = (board, all) => upkeepDue(all, { health: board.health ?? HEALTH, every: board.upkeepEvery ?? 8 });
@@ -407,7 +408,7 @@ function cardClaims() {
   try {
     const main = mainOf(root); // the waiting specs are the main folder's, also when the board runs in a session folder
     const never = neverIn(main);
-    const dir = join(main, 'workflow', 'specs');
+    const dir = join(main, 'workflow/specs');
     for (const f of existsSync(dir) ? readdirSync(dir).filter((x) => x.endsWith('.md')) : []) {
       const spec = readFileSync(join(dir, f), 'utf8');
       const line = /^Card:\s*(.+)$/m.exec(spec)?.[1] ?? '';
@@ -501,10 +502,10 @@ function archNote(config, code) {
 }
 
 /**
- * For --next: "step back: ..." when the records say a part keeps coming back: a streak of fixes in an area (lib/hotspots.mjs
+ * For --show: "step back: ..." when the records say a part keeps coming back: a streak of fixes in an area (lib/hotspots.mjs
  * fixStreaks: closed bug cards and shipped bug records, `board.fixStreak`), an area whose ships scatter, or a file repaired
- * twice right after features changed it, or a card that took a third round with the owner (comingBack). The shape is wrong
- * there, not the details. --show says it under a card on that part (its area, or a file it names), before its plan.
+ * twice right after features changed it, or a card that took a third round with the owner (comingBack). The card gets a focused investigation
+ * during planning. The records alone cannot decide which change fixes the cause.
  */
 function stepBacks(config, all, { quiet = true } = {}) {
   if (config.board.fixStreak === false) return []; // the owner turned the step back off
@@ -530,16 +531,8 @@ function stepBacks(config, all, { quiet = true } = {}) {
     found.splice(0, found.length, ...found.filter((f) => !still.has(partKey(f.part))));
   }
   if (!found.length) return [];
-  // in a prototype the short round (/anatomy step 0): ten lines, two ways on; after it, the full round
-  let prototype = true;
-  // the phase as the gate reads it (no levels file: production)
-  try { const f = join(root, 'workflow', 'levels.json'); prototype = readLevels(existsSync(f) ? readFileSync(f, 'utf8') : null).phase === 'prototype'; } catch { /* the short round */ }
-  const round = (part) => (prototype ? `look at its shape before the next card there: ten lines, two ways on, you pick (/anatomy "${part}" short)` : 'look at how its flow is built before the next card there (/anatomy)');
-  // a stop: no further fix there until the reshape is done, unless the owner skips it for a card with a reason (lib/stepskip.mjs)
-  return found.map((f) => ({ ...f, line: `step back: ${f.what}: ${round(f.part)}; no further fix there until that reshape is done` }));
+  return found.map(f => ({ ...f, line: "step back: " + f.what + ". Inspect " + f.part + " during planning and include any needed reshape before the fix." }));
 }
-// a skipped part is quiet, so a step back --next says is due again: no skip note (lib/stepskip.mjs)
-const stepBack = (config, all) => stepBacks(config, all).slice(0, 1).map((f) => f.line);
 /** The step back that falls on this card (its area, or a file it names), or null. */
 function stepBackOf(config, c, opts = {}) {
   const area = String((config.board.labels?.areas ?? []).find((a) => c.labels.includes(a)) ?? '').replace(/^area:\s*/i, '');
@@ -624,9 +617,14 @@ function troubleMap(config, c, why, named) {
  * The board as a figure in text (lib/boardtext.mjs), for the answer as it is: what is in progress, what starts now, what waits
  * and why, what comes later, with the goal's cards marked. Nothing to show: one line.
  */
-function boardFigure(config, all, ranked, plan, goal, lines) {
+function boardFigure(config, all, ranked, plan, goal, lines, brief = false) {
   const offers = lines.filter((l) => l.startsWith('together, ')).map((l) => l.slice(10));
   const data = boardColumns({ ranked, all, plan, startable: STARTABLE, unsorted: TO_SORT, goal: goal?.cards ?? [], types: config.board.types ?? [], repo: config.board.repo });
+  if (brief) {
+    const summary = boardBrief(data, all);
+    if (summary.length) console.log(['figure:', ...summary, 'end of figure'].join('\n'));
+    return;
+  }
   console.log(data ? ['figure:', ...boardText({ ...data, goal: goal?.name ?? null, offers }), 'end of figure'].join('\n') : 'figure: none, no card is in progress or can start');
 }
 
@@ -635,7 +633,7 @@ async function withinFocus(config, all, ranked) {
   const board = config.board;
   const was = whereYouWere(all);
   const room = roomToStart(all, board.wip ?? 2, sessionCards());
-  const before = [...stoppedLine(all), ...unlockedLines(all), ...(was ? [`you were on: ${was}`] : []), ...stepBack(config, all),
+  const before = [...stoppedLine(all), ...unlockedLines(all), ...(was ? [`you were on: ${was}`] : []),
     ...(room.room ? [] : [`STOP: ${room.count} pieces of work are in progress and the limit is ${room.limit}: finish or park one before starting another (park: npm run board -- --move <n> "Ready")`])];
   const waiting = toSort(all, TO_SORT).length;
   const sort = waiting ? [`(${waiting} card${waiting === 1 ? '' : 's'} made along the way wait${waiting === 1 ? 's' : ''} for your yes before ${waiting === 1 ? 'it is' : 'they are'} offered: npm run board -- --unsorted)`] : [];
@@ -785,8 +783,7 @@ async function main() {
     const c = readCard(board, run, cardNumber(value('--show')));
     // the code's state, when this card is likely to change a file it points at; the open cards are read only then (is one that work already?)
     let adv = codeAdvices(config, [c], []).get(c.number);
-    if (adv) { try { adv = codeAdvices(config, [c], listCards(board, run, { wholeText: true })).get(c.number) ?? adv; } catch { /* the line without the card that does it */ } }
-    const code = adv?.line;
+    if (adv || codeAdvices(config, [c], [], { useQuiet: false }).get(c.number)) { try { adv = codeAdvices(config, [c], listCards(board, run, { wholeText: true })).get(c.number) ?? adv; } catch { /* the line without the card that does it */ } }
     // the flow the card lands in, with its page or the first card's job of writing it (lib/flows.mjs): from the files it names
     // or its "Touches" line, else its area's usual files
     let flow = null;
@@ -808,8 +805,11 @@ async function main() {
       const quiet = live ? null : stepBackOf(config, c, { quiet: false });
       const skip = quiet && readSkips(root).findLast((s) => s.card === c.number && partKey(s.part) === partKey(quiet.part));
       hit = live ?? (skip ? quiet : null);
-      back = !hit ? null : skip ? `step back skipped by the owner on ${skip.at.slice(0, 10)}: "${skip.reason}" (the fix goes on; the reshape stays due)` : `${hit.line} (the owner can skip it with a reason, which quiets the part until a new repair there: npm run board -- --skip-step-back ${c.number} "<why>")`;
+      back = !hit ? null : skip ? `step back skipped by the owner on ${skip.at.slice(0, 10)}: "${skip.reason}" (the fix goes on; the reshape stays due)` : hit.line;
     } catch { /* no records: the card without the line */ }
+    // The same repair history can trigger both detectors. Keep a distinct test gap or prerequisite.
+    const duplicate = hit && adv?.kind === 'comes-back' && !adv.card && partKey(adv.file) === partKey(hit.part);
+    const code = duplicate ? null : adv?.line;
     const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
     // the cards its "Depends on:" line names, with their state: one read instead of a --graph of the whole board
     let needs = null;
@@ -818,7 +818,11 @@ async function main() {
     console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
       `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, back, flow, feel, needs].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
     // --spots (/work, the card it starts): the trouble spots as a figure; a card read for its text or label gets none
-    if ((adv || hit) && argv.includes('--spots')) troubleMap(config, c, [code, back].filter(Boolean), [adv?.file, hit?.part]);
+    if ((adv || hit) && argv.includes('--spots')) {
+      const parts = [adv?.file, hit?.part].filter(Boolean);
+      if (!back?.startsWith('step back skipped')) console.log(shapeEvidence(parts, shippedRecords(root)).join('\n'));
+      troubleMap(config, c, [code, back].filter(Boolean), parts);
+    }
   } else if (argv.includes('--next')) {
     // what to build next, by the owner's labels and a fixed sum (lib/rank.mjs), never by a model's taste
     const all = listCards(board, run);
@@ -852,9 +856,10 @@ async function main() {
     // today's plan first (lib/today.mjs), then which of the cards to start go together (lib/together.mjs)
     const plan = ranked.length ? await todayFor(board, all, ranked) : null;
     if (plan) for (const l of todayLines(plan)) console.log(l);
-    const offers = await togetherFor(board, all, ranked.slice(0, 12));
+    const brief = argv.includes('--brief');
+    const offers = brief ? [] : await togetherFor(board, all, ranked.slice(0, 12));
     for (const l of offers) console.log(l);
-    boardFigure(config, all, ranked, plan, focus.goal, offers);
+    boardFigure(config, all, ranked, plan, focus.goal, offers, brief);
     for (const l of focus.after) console.log(l);
     // more cards opened than closed this week: said, never asked (lib/focus.mjs)
     const balance = balanceLine(all);

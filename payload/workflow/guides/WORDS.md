@@ -1,9 +1,7 @@
 # Kit words, what to say instead, and how a report reads
 
-The kit's files use short names for its own ideas. They help the agents and mean nothing to the owner. In anything the owner
-reads (a plan, a report, a hand-over, a question), say what the word means in this app, with its real names. The words stay
-in the files, the spec lines and the scripts' output, where agents read them. When a design idea matters to a choice, explain
-it with a simple example from the app, for an interested reader: not technical, and not talking down.
+Keep kit terms in files, specs and tool output. In plans, reports and questions, use the app's own names.
+Explain design choices with a simple example from the app.
 
 `tests/plainwords.test.mjs` in the kit checks the sample answers in the skills against the first column.
 
@@ -31,13 +29,14 @@ it with a simple example from the app, for an interested reader: not technical, 
 
 ## How a report reads
 
-Plain words are not enough: a report the owner reads (a plan, a hand-over, a finding, a page's opening lines) reads like a
-colleague talking, not like a form. Read it aloud: every line should be something you would say.
+Read the report aloud. Write as you would speak to a colleague.
 - **Sentences, not labels.** No "Now:", "After:", "Why:", "How:", "Fix:", "Where:" in front of fragments; the one label is
   the last line, "Needed from you:". Two ideas that belong together are one sentence joined by "because", "so" or "but".
 - **Whole sentences**: a subject and a verb, "the" and "a" where English has them ("the map loads round the start", not
   "map loaded round start"). No arrows (→), no "x: y, new" captions, no brackets holding half the meaning.
-- **The point first**, in the sentence you would open with if they asked "so what happened?"; the example right after it.
+- **Say each fact once.** Keep the graph or table. Use prose for a consequence, a risk or a decision it leaves open.
+  Ask once, in the picker when available. After an edit, highlight what changed and keep any required approvals.
+- **Match the decision.** A routine result needs one example and the next step. For a risk or trade-off, add the consequence and your recommendation. Keep warnings and approvals at every size.
 - **Nothing about how the report was made** (which script read what, who wrote which line) unless it changes what they do.
 - **A name from `workflow/names.json` is said like a noun**, so it can start a sentence: "Map around the start",
   "Bike rides", "The app's connection"; not a caption like "Map loaded round start" or "Link to the app".

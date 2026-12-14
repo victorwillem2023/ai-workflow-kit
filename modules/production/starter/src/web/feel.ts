@@ -51,7 +51,21 @@ export function startFeel(env: FeelEnv, send: (events: FeelEvent[]) => void, o: 
 
   // `down`: a finger is on the screen, so the motion goes on however still it holds
   // the finger's start and end (x, y) and the scroll's (sx, sy): a swipe the browser takes over as its own scroll goes on there
-  type Motion = { by: string; start: number; last: number; down: boolean; x0: number; y0: number; x: number; y: number; sx0?: number; sy0?: number; sx?: number; sy?: number; frames: number[] };
+  type Motion = {
+    by: string;
+    start: number;
+    last: number;
+    down: boolean;
+    x0: number;
+    y0: number;
+    x: number;
+    y: number;
+    sx0?: number;
+    sy0?: number;
+    sx?: number;
+    sy?: number;
+    frames: number[];
+  };
   let m: Motion | null = null;
   const end = () => {
     if (!m) return;
@@ -61,8 +75,17 @@ export function startFeel(env: FeelEnv, send: (events: FeelEvent[]) => void, o: 
     // content that scrolls right moved the way a finger going left does
     const dx = m.x - m.x0 - ((m.sx ?? 0) - (m.sx0 ?? 0));
     const dy = m.y - m.y0 - ((m.sy ?? 0) - (m.sy0 ?? 0));
-    emit({ kind: 'motion', by: m.by, ms: Math.round(m.last - m.start), dx: Math.round(dx), dy: Math.round(dy),
-      frames: gaps.length, dropped, longest: Math.round(Math.max(0, ...gaps)), page: env.page() });
+    emit({
+      kind: 'motion',
+      by: m.by,
+      ms: Math.round(m.last - m.start),
+      dx: Math.round(dx),
+      dy: Math.round(dy),
+      frames: gaps.length,
+      dropped,
+      longest: Math.round(Math.max(0, ...gaps)),
+      page: env.page(),
+    });
     m = null;
   };
   // each motion has its own chain of frames: a frame an ended motion still waits for never counts in the next one
@@ -100,12 +123,13 @@ export function startFeel(env: FeelEnv, send: (events: FeelEvent[]) => void, o: 
   env.listen('scroll', (e) => touch('scroll', e, true));
 
   let beat = env.now();
-  env.every(() => {
+  function measureDelay() {
     const now = env.now();
     const late = now - beat - BEAT_MS;
     beat = now;
     if (!env.hidden() && late > busyMs) emit({ kind: 'busy', ms: Math.round(late), page: env.page() });
-  }, BEAT_MS);
+  }
+  env.every(measureDelay, BEAT_MS);
   env.every(flush, SEND_MS);
   env.measures?.((name, ms) => emit({ kind: 'timing', name: name.slice(0, 100), ms: Math.round(ms), page: env.page() }));
   const away = () => {
@@ -142,14 +166,19 @@ function scrollOf(win: FeelWindow, e: Pointer): Pointer {
 }
 
 /** startFeel on the real page. The page's path only, never its query: a query can hold what someone typed. */
-export function watchFeel(win: FeelWindow, send: (events: FeelEvent[]) => void, o: { busyMs?: number; max?: number } = {}): { flush(): void } {
+export function watchFeel(
+  win: FeelWindow,
+  send: (events: FeelEvent[]) => void,
+  o: { busyMs?: number; max?: number } = {},
+): { flush(): void } {
   return startFeel(
     {
       now: () => win.performance.now(),
       frame: (fn) => void win.requestAnimationFrame(fn),
       every: (fn, ms) => void win.setInterval(fn, ms),
       // capture, so a scroll inside a list counts too; passive, so listening never holds up the scroll itself
-      listen: (type, fn) => win.addEventListener(type, (e) => fn(type === 'scroll' ? scrollOf(win, e) : e), { capture: true, passive: true }),
+      listen: (type, fn) =>
+        win.addEventListener(type, (e) => fn(type === 'scroll' ? scrollOf(win, e) : e), { capture: true, passive: true }),
       measures: (fn) => {
         const Observer = win.PerformanceObserver;
         if (!Observer) return;

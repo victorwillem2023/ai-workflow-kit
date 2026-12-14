@@ -20,7 +20,10 @@ export function healthAnswer(
   version: string = process.env.APP_VERSION ?? 'dev',
   times: { built?: string; minBuilt?: string } = { built: process.env.APP_BUILT_AT, minBuilt: process.env.MIN_CLIENT_BUILT },
 ): Answer {
-  return { status: 200, body: { ok: true, version, ...(times.built ? { built: times.built } : {}), ...(times.minBuilt ? { minBuilt: times.minBuilt } : {}) } };
+  return {
+    status: 200,
+    body: { ok: true, version, ...(times.built ? { built: times.built } : {}), ...(times.minBuilt ? { minBuilt: times.minBuilt } : {}) },
+  };
 }
 
 /** Whether the app takes traffic: false from the moment it starts stopping. */

@@ -28,7 +28,7 @@
 //    Nothing is committed.
 import './payload/workflow/tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { prepare, generate } from './install-cli.mjs';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -43,7 +43,7 @@ import { moveKitPathsBack } from './kit-layout.mjs';
 import { addModuleSections, printReport, writeScripts } from './install-steps.mjs';
 import { hookProblem } from './payload/workflow/tools/lib/hookcheck.mjs';
 import { STAGE_FOLDERS, mergeKitBlocks, rewriteChangedRules, keepNamedStageDocs, nameHelpersInCodeDocs, pruneStageCopies, stageSetup, unmarkEnteredStages, unmarkInstalled } from './install-docs.mjs';
-import { CONFIG_DIR, LEGACY, hasConfigFolder, nullPaths, readConfig, splitLegacy, without as withoutPaths } from './payload/workflow/tools/lib/config.mjs';
+import { CONFIG_DIR, LEGACY, hasConfigFolder, nullPaths, readConfig, writeConfig, splitLegacy, without as withoutPaths } from './payload/workflow/tools/lib/config.mjs';
 import { formatJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
 import { waits, withStop } from './payload/workflow/tools/lib/laterskills.mjs';
 import { readLevels } from './payload/workflow/tools/lib/levels.mjs';
@@ -159,14 +159,14 @@ const pkgBefore = existsSync(join(target, 'package.json')) ? JSON.parse(readFile
 const framework = ['react', 'preact', 'vue', 'svelte', 'solid-js', 'next', '@angular/core'].some((d) => d in { ...(pkgBefore.dependencies ?? {}), ...(pkgBefore.devDependencies ?? {}) });
 // what the chosen modules add (each module's module.json): the install line's packages, the helpers its rules name
 const needs = moduleNeeds(modules, { framework });
-const happyDom = needs.npmDev.map((p) => ` ${p}`).join('');
-const aiLibs = needs.npm.length ? ` && npm i ${needs.npm.join(' ')}` : '';
 // the Node types of the Node the project runs (.tool-versions), never newer: the gate's *versions* check holds that
 const readIn = (f) => (existsSync(join(target, f)) ? readFileSync(join(target, f), 'utf8') : undefined);
 // (the project's own say first: .tool-versions, package.json engines, the Dockerfile, .nvmrc; only then the kit's own pin)
 const projectNode = runtimeNode({ pkg: pkgBefore, toolVersions: readIn('.tool-versions'), dockerfile: readIn('Dockerfile'), nvmrc: readIn('.nvmrc') ?? readIn('.node-version') });
 const nodeMajor = (projectNode ?? runtimeNode({ toolVersions: readFileSync(join(kit, 'starter', '.tool-versions'), 'utf8') }))?.major;
 const nodeTypes = nodeMajor ? `@types/node@^${nodeMajor}` : '@types/node';
+const devPackages = ['tsx', 'typescript', nodeTypes, 'knip', '@babel/parser', ...needs.npmDev];
+const packages = lang === 'ts' ? [...devPackages, ...needs.npm].map(p => p.replace(/(.+)@[^/]+$/, '$1')) : [];
 // what each machinery file looked like when the kit last wrote it ("sha <hash> <file>" lines in workflow/record), so an update can
 // tell a file the project changed from one only the kit changed
 const hash = (text) => createHash('sha1').update(String(text).replace(/\r\n/g, '\n')).digest('hex').slice(0, 16);
@@ -195,7 +195,9 @@ const HELPERS = lang === 'ts' ? needs.helpers : [];
 const overwriteOnly = (from) => from.endsWith('payload');
 // what a replaced file held before, so a test the kit replaces can go back when the file it tests is the project's own (below)
 const replacedFrom = new Map();
+const moduleFiles = {};
 function copyTree(from, overwrite) {
+  const moduleName = relative(kit, from).split(/[\\/]/)[0] === 'modules' ? basename(dirname(from)) : null;
   for (const src of walk(from)) {
     const rel = relative(from, src);
     // another language: the TypeScript starter files stay out (the machinery's own tests are payload and stay in)
@@ -211,6 +213,8 @@ function copyTree(from, overwrite) {
     if (update && /^docs[\\/]code[\\/][^\\/]+\.md$/.test(rel) && !existsSync(join(target, rel)) && !existsSync(join(target, 'src', rel.replace(/\\/g, '/').slice('docs/code/'.length, -3)))) continue;
     const dest = join(target, rel);
     const exists = existsSync(dest);
+    // Minimal has no kit TypeScript tests. Keep existing declarations for projects importing the tools.
+    if (gateOnly && !exists && rel.endsWith('.d.mts')) continue;
     const raw = readFileSync(src);
     // a Windows script is written with CRLF, as .gitattributes checks it out, so git has nothing to convert or warn about
     const filled = TEXT.test(src) ? fill(raw.toString('utf8')) : raw;
@@ -226,6 +230,7 @@ function copyTree(from, overwrite) {
     if (inList(skip, key)) { if (machinery) shipped.add(key); done.skipped.push(key); continue; }
     // a stage the project has not reached: not written (and not an orphan either: it comes back when the stage is entered)
     if (skippedStage(key)) { stageSkipped.set(key, { next, machinery }); if (machinery) shipped.add(key); continue; }
+    if (moduleName) (moduleFiles[moduleName] ??= []).push(key);
     if (sleeps) done.waiting.push(sleeps);
     if (machinery) shipped.add(key);
     if (exists && machinery && update && !overwrite) {
@@ -312,8 +317,11 @@ migrate('claude');
 // each module's own section of CLAUDE.md, added once (install-steps.mjs)
 const sectionsDone = addModuleSections({ kit, target, modules, markFile, fill, markAbsent });
 // the gate's baseline, empty, so the docs can name it from the first day
-const basePath = join(target, 'workflow', 'tools', 'baseline.json');
-if (!existsSync(basePath)) writeFileSync(basePath, JSON.stringify({ boundaries: [], sizes: {}, docs: [], ruleRows: {} }, null, 2) + '\n');
+function ensureBaseline() {
+  const basePath = join(target, 'workflow', 'tools', 'baseline.json');
+  if (!existsSync(basePath)) writeFileSync(basePath, JSON.stringify({ boundaries: [], sizes: {}, docs: [], ruleRows: {} }, null, 2) + '\n');
+}
+ensureBaseline();
 
 // starter files that are not meant to live at their own name
 // the kit's Claude Code rules and hooks go in the tracked .claude/settings.json (addClaudeRules), so a commit carries them
@@ -354,7 +362,7 @@ const kitPartsAdded = !update && done.kept.includes('CLAUDE.md') ? mergeKitBlock
 // (install-config.mjs)
 const lfHint = writeProjectFiles({ target, kit, lang, langs: LANGS, modules, update, done, projectNode });
 
-const harnessLine = generate(target, gateOnly, kitPath);
+
 // (last of all the steps that change the settings: CLAUDE.md's budget above, the team profile, the modules)
 // the settings into workflow/config/: only what differs from the kit's defaults, each key in its file (lib/config.mjs)
 if (turnedOff.length && existsSync(join(target, LEGACY))) {
@@ -363,11 +371,20 @@ if (turnedOff.length && existsSync(join(target, LEGACY))) {
 }
 const configSplit = existsSync(join(target, LEGACY)) ? splitLegacy(target, { replace: true }) : [];
 const configMoved = hadConfigFolder ? [] : configSplit;
-writeFileSync(markFile, `# which ai-workflow-kit this project came from and what it chose (install.mjs writes it; running it again goes by it). The sha lines: each machinery file as the kit wrote it.\n${recordLines({ version: kitVersion, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections: [...sectionsDone], profile, without, library, awake }).join('\n')}\n${[...stamp].filter(([f]) => existsSync(join(target, f))).sort().map(([f, h]) => `sha ${h} ${f}`).join('\n')}\n`);
+const agent = gateOnly ? undefined : opt('--agent') ?? /^agent=(.+)$/m.exec(mark)?.[1]?.trim();
+if (opt('--agent') && agent !== 'claude') {
+  const config = readConfig(target);
+  const harness = { ...config.harness };
+  if (agent === 'opencode') harness.opencode = harness.opencode || {};
+  else harness[agent === 'antigravity' ? 'gemini' : agent] = true;
+  writeConfig(target, { ...config, harness });
+}
+const harnessLine = generate(target, gateOnly, kitPath);
+writeFileSync(markFile, `# which ai-workflow-kit this project came from and what it chose (install.mjs writes it; running it again goes by it). The sha lines: each machinery file as the kit wrote it.\n${recordLines({ moduleFiles, agent, packages, version: kitVersion, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections: [...sectionsDone], profile, without, library, awake }).join('\n')}\n${[...stamp].filter(([f]) => existsSync(join(target, f))).sort().map(([f, h]) => `sha ${h} ${f}`).join('\n')}\n`);
 // the report: what was done, what is the project's, and what to do next (install-steps.mjs)
-printReport({ kit, target, before, kitVersion, force, update, done, lang, langs: LANGS, profile, modules, lean, gateOnly, parts, without, phaseNow,
+printReport({ agent, kit, target, before, kitVersion, force, update, done, lang, langs: LANGS, profile, modules, lean, gateOnly, parts, without, phaseNow,
   kitPartsAdded, harnessLine, addedSettings, claudeAdded, lfHint, rulesRewritten, written, stages, unmarked, requestsBefore, layout,
-  migrated, framework, nodeTypes, happyDom, aiLibs, configMoved });
+  migrated, framework, devPackages, runtimePackages: needs.npm, configMoved });
 // last and loud: the stop points must start (a hook script that cannot load lets every commit and push through: lib/hookcheck.mjs)
 const hookLine = hookProblem(target);
 if (hookLine) { console.log(`\n${hookLine}\n`); process.exitCode = 1; }

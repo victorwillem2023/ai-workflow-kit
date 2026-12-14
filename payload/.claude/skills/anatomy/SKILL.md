@@ -70,9 +70,9 @@ shape first" choice, and go on the page afterwards (step 5); the chat says:
 > missing the other. That's because "is the room free?" is decided in two places. I'd move it to one place,
 > Room availability, that both pages ask, in three cards: first a check that records today's answers, then the move
 > itself with the same answers, then group bookings priced there too. Nobody sees a change until the third card.
-> Needed from you: make these three cards (my pick), show the shape first, change something, or stop?
+> Needed from you: make the three cards, see the shape first, change something, or stop?
 
-Then ask (AskUserQuestion): make the cards, show the shape first, change something, or stop. The shape first: the
+Use the last line as the picker (AskUserQuestion) with making the cards recommended. Only print that line in chat when no picker is available. The shape first: the
 jobs, their homes and marks as a table in the chat, then ask again without that choice. Only
 on yes: each card with `npm run board -- --add "<title>" --label refactor --body-file <file>` (never `--unsorted`:
 the owner said yes; `workflow` if `--labels` lacks `refactor`; code health area if there), and the dependencies with

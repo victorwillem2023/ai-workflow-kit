@@ -1,7 +1,7 @@
 # {{PROJECT}} UI style
 
 The binding style guide. Every screen follows it; `/ui` boards are drawn on these tokens. Change this page in the same commit as
-any new token, component or rule. (Skeleton from the workflow kit: fill each section from your first board, keep it short.)
+any new token, component or rule. (Skeleton from the workflow kit: fill each section from the first approved Look, board or live draft, keep it short.)
 
 ## Look
 What the screens are like, in sentences the owner agrees with; the values are in the tokens below. Found with the owner
@@ -34,7 +34,7 @@ sheets, empty / loading / error states.
 
 ## Rules for every new feature
 1. Only tokens: colours, sizes, radii and gaps come from this page.
-2. Only these components. If none fits, design the new part as a board first.
+2. Reuse these components. For new parts follow `/ui` step 0.
 3. One primary button per view.
 4. Meaning never rests on colour alone: icon and words too.
 5. Works at each width the product has (`npm run surfaces -- --widths`): 44 px taps; when it is used on phones, the panel is a bottom sheet there and the feature is mocked at phone width.
@@ -44,7 +44,7 @@ sheets, empty / loading / error states.
 
 ## Adding a screen or a part
 1. Check this page. Use what is there.
-2. If a part is missing, draw it as a board first (`/ui`, stage 1: an HTML board in `docs/design/`, same tokens), say what it replaces, and get it agreed.
+2. For a missing part, follow `/ui` for a live draft or mockups based on the card's size and project levels.
 3. Build it in `src/web` from the tokens. No new colours, sizes or radii.
 4. Look at it in light and dark, on desktop and phone width.
 5. In the same commit: a new token, component or rule goes on this page; what the board agreed and how it was built goes in its notes file (below).
@@ -55,4 +55,4 @@ gets its own file and a row in `docs/design/README.md`. (The `/ui` skill reads t
 
 ## Taste lines
 One per pick or nudge, newest last: date · board · the pick in the owner's words · what it teaches. Below *Board notes*,
-so only `/ui` stage 1 reads it, the last ten (`tail`).
+read by `/ui`, the last ten (`tail`).

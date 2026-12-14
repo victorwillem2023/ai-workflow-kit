@@ -13,14 +13,11 @@ With one topic and one builder, steps 1 to 7 below are all there is. **Several t
 
 ## 1. The owner's yes
 
-Read `workflow/specs/<topic>.md` in the main folder. **The owner typing `/build` is the approval.**
+Read `workflow/specs/<topic>.md` in the main folder. Stop for open owner questions or sensitive numbers or rules without a source.
 
-- "Owner approval" says "not yet": set it to "approved on <today> (by running /build)", move its card to Ready
-  (`npm run board -- --move <n> "Ready"`), say so in one line, and go on.
-- Stop only when the spec is not ready to approve: it still asks the owner an open question, or it holds a sensitive number or
-  rule without a source (*Sources*). Name what is missing.
-- Only the owner's own `/build` approves. One started by another skill or agent goes on only when the spec already says
-  "approved on".
+If approval is pending, accept the owner's own `/build` or verify their explicit approval of this version on the linked card.
+A builder, skill or agent invoking `/build` cannot grant it. Without evidence, stop. Record the date and source in
+"Owner approval" as "approved on <today> (<source>)" and move the card to Ready (`npm run board -- --move <n> "Ready"`).
 
 ## 2. The session folder
 
@@ -39,8 +36,7 @@ the folder `session.mjs` prints (`--list` names it again): use that path whereve
 - **This chat is in it** (an orchestrator started it there: `git branch --show-current` is the topic): run
   `node workflow/scripts/session.mjs --adopt --card <n>` (twice changes nothing) and go on as *Present*; the main folder is
   the first line of `git worktree list`.
-- **Present**: reuse it. Read its `.env` for `PORT`; never recreate or reset it. Run `git -C ../{{PREFIX}}-<topic> status --short`
-  and tell the owner when it already has changes: it may be half built.
+- **Present**: run `node workflow/scripts/session.mjs --resume <topic>`. Reuse its folder, review the diff and open items before continuing. Never reset it. Resolve conflicts first.
 
 ## 3. The spec in the session folder
 
@@ -79,6 +75,7 @@ tool, named `build-<topic>`.
 > - Work ONLY in `<folder>`: use absolute paths and start every Bash command with `cd <folder> &&`. Never edit the main folder
 >   or another session's folder.
 > - Write the tests first, then the code.
+> - After two failed fixes for the same issue, run `node workflow/tools/models.mjs build attempts=2`. Report any recommended handoff.
 > - Run `npm run gate` and fix what it names until it passes. A test that fails with nothing you changed under it is flaky:
 >   put it under Questions with its output, and never run the gate again hoping it turns green (the gate lists flaky tests
 >   by itself). An advice line saying another session changes the same file: a Question (who changes it), never settled alone.
@@ -100,7 +97,7 @@ tool, named `build-<topic>`.
 >   `Existing tests changed: <file>: <what>`.
 > - **Questions**: only what needs the owner's decision (what the person sees, a design choice, a trade-off, a blocker outside
 >   the card), each a choice with your recommendation, how sure you are and the step ready ("shall I apply it?"); or "none".
->   What a test or a run can settle is settled first, never asked. Unsure if it is in the card: ask.
+>   Resolve reversible implementation choices with the spec, code and tests. Ask only about material uncertainty or required approvals.
 > - **Later**: unrelated to the card: a title and why; or "none".
 >
 > Work inside the card (its *Touches*, what it needs, a finding that belongs to it) is done before this report, never listed as open; what is decided
@@ -108,22 +105,18 @@ tool, named `build-<topic>`.
 
 ## 5. Hand it over
 
-When the builder reports (or you finish, building here): sort its *Later* items and doubts (`try-it.md`, *Open points are
-sorted*), then hand it to the owner as
-`.claude/skills/build/try-it.md` says.
-- A screen: `node workflow/scripts/session.mjs --serve <topic>`; the owner only opens the link.
-- No screen: the try command.
-- Then the message as `try-it.md` says: open, try this with the owner's own numbers last, done or not. Stop there.
+Sort the builder's *Later* items and doubts under *Open points are sorted* in
+`.claude/skills/build/try-it.md`. Send only its hand-over message, keeping the builder report private. Stop.
 
 ## 6. Feedback rounds
 
-The owner talks here.
+Before edits, compare feedback with past fixes. For a repeat, follow *After the check* in `try-it.md` and pass the evidence to the builder.
 - Built here: change it here.
 - Built by a subagent: forward the feedback to that same one, so it keeps its context (your agent's follow-up or message
   mechanism). Never start a second subagent for the same topic.
 
 **The owner stops for now** ("tomorrow", "later"): one line for the next session,
-`npm run board -- --stopped "<topic>: <what works, what is left of the feedback>"`, so the next `/next` starts with it.
+`npm run board -- --stopped "<topic>: <what works, what is left of the feedback>"`, so `/next` can weigh unfinished work.
 
 Keep the diff small, and for UI feedback change only presentation code. A round that changes what the feature does is handed
 over again (`try-it.md`, step 3).

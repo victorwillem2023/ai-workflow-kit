@@ -39,4 +39,8 @@ jobs:
         run: pipx install uv
       - if: matrix.variant == 'rust'
         run: cargo install cargo-machete cargo-audit --locked
+      - name: Audit recorded quality scores
+        if: matrix.os == 'ubuntu-latest' && matrix.variant == 'full'
+        shell: bash
+        run: node scripts/qualitytest.mjs --audit | tee -a "$GITHUB_STEP_SUMMARY"
       - run: node scripts/selftest.mjs ${{ matrix.variant }}

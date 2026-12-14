@@ -7,6 +7,7 @@
     "test": "node scripts/selftest.mjs",
     "test:quick": "node --test \"tests/*.test.mjs\"",
     "review": "node scripts/kitreview.mjs",
+    "test:quality:audit": "node scripts/qualitytest.mjs --audit",
     "test:quality": "node scripts/qualitytest.mjs",
     "typecheck": "node scripts/typecheck.mjs"
   },

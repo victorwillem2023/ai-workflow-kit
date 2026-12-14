@@ -29,13 +29,15 @@ function local() {
 }
 
 function github(check) {
-  const { board } = readConfig(root);
+  const { board, project } = readConfig(root);
+  const rule = ruleset(flow, project?.audience === 'team');
   const path = `repos/${repoName(board)}/rulesets`;
   const list = gh(['api', path]);
   if (list.error) return 'GitHub: not set. gh is not installed (https://cli.github.com), then: gh auth login';
-  if (list.status === 0 && JSON.parse(list.stdout || '[]').some((r) => r.name === ruleset(flow).name)) return 'GitHub: main is protected already';
+  if (list.status === 0 && JSON.parse(list.stdout || '[]').some((r) => r.name === rule.name && r.enforcement === 'active')) return 'GitHub: main is protected already';
   if (check) return list.status === 0 ? 'GitHub: main is not protected (run: npm run protect)' : verdict(list.status, list.stdout + list.stderr).line;
-  const made = gh(['api', '-X', 'POST', path, '--input', '-'], JSON.stringify(ruleset(flow)));
+  const made = gh(['api', '-X', 'POST', path, '--input', '-'], JSON.stringify(rule));
+  if (made.status === 0 && flow === 'pr' && project?.audience === 'team') return 'GitHub: main requires a passing gate and one approval. New commits dismiss stale approvals.';
   return verdict(made.status, made.stdout + made.stderr).line;
 }
 

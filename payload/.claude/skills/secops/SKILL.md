@@ -18,7 +18,7 @@ The weekly run (`.github/workflows/secops.yml`) writes the report; this skill tu
 
 ## 2. Say what it means
 
-In plain words, worst first, ten lines at most:
+Combine steps 2 and 3 in one report. Put the proposed fix beside each finding once. Use plain words, worst first, ten lines at most for the overview.
 - each finding under *Needs you*: what could happen to the app or its users, and whether a pull request already fixes it;
 - *Worth a look* and *Low*: one line with the count, and anything that stands out;
 - findings under *In the kit's own files* belong to the ai-workflow-kit: say so, and do not fix them here.

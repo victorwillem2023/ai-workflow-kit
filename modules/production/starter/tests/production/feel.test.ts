@@ -31,7 +31,7 @@ function fakePage() {
   return {
     sent,
     feel: startFeel(env, (e) => void sent.push(e)),
-    fire: (type: string, e: Pointer = {}) => on.get(type)?.forEach((f) => f(e)),
+    fire: (type: string, e: Pointer = {}) => on.get(type)?.forEach((f) => void f(e)),
     /** draws one frame `gap` ms after the last */
     draw: (gap: number) => {
       t += gap;
@@ -42,15 +42,15 @@ function fakePage() {
     wait: (ms: number) => {
       t += ms;
     },
-    beat: () => every.filter((x) => x.ms === 100).forEach((x) => x.fn()),
-    send: () => every.filter((x) => x.ms === 2000).forEach((x) => x.fn()),
+    beat: () => every.filter((x) => x.ms === 100).forEach((x) => void x.fn()),
+    send: () => every.filter((x) => x.ms === 2000).forEach((x) => void x.fn()),
     measure: (name: string, ms: number) => measure?.(name, ms),
     hide: () => {
       hidden = true;
     },
     show: () => {
       hidden = false;
-      on.get('visibilitychange')?.forEach((f) => f({}));
+      on.get('visibilitychange')?.forEach((f) => void f({}));
     },
   };
 }
@@ -69,7 +69,10 @@ describe('how the page feels, in the log', () => {
     p.send();
     const [motion] = p.sent.flat();
     assert.ok(motion?.kind === 'motion');
-    assert.deepEqual([motion.by, motion.ms, motion.dx, motion.dy, motion.dropped, motion.longest, motion.page], ['touch', 217, -260, 0, 2, 50, '/deck']);
+    assert.deepEqual(
+      [motion.by, motion.ms, motion.dx, motion.dy, motion.dropped, motion.longest, motion.page],
+      ['touch', 217, -260, 0, 2, 50, '/deck'],
+    );
     assert.ok(motion.frames > 20, 'the frames after the finger left count too, until the page is still');
     assert.equal(p.sent.flat().length, 1, 'one motion, not one event per frame');
   });
@@ -90,7 +93,13 @@ describe('how the page feels, in the log', () => {
     }
     for (let i = 0; i < 25; i++) p.draw(1000 / 60);
     p.send();
-    assert.deepEqual(p.sent.flat().map((e) => e.kind === 'motion' && [e.by, e.dx, e.dy]), [['touch', -390, 0], ['scroll', 0, -1190]]);
+    assert.deepEqual(
+      p.sent.flat().map((e) => e.kind === 'motion' && [e.by, e.dx, e.dy]),
+      [
+        ['touch', -390, 0],
+        ['scroll', 0, -1190],
+      ],
+    );
   });
   it('a finger that holds still before it drags is still one motion, ended only once it lifts', () => {
     const p = fakePage();
@@ -204,11 +213,24 @@ describe('how the page feels, in the log', () => {
       { log },
     );
     assert.equal(n, 3);
-    assert.deepEqual(lines.map((l) => [l.level, l.msg]), [['info', 'page motion'], ['warn', 'page busy'], ['info', 'page timing']]);
+    assert.deepEqual(
+      lines.map((l) => [l.level, l.msg]),
+      [
+        ['info', 'page motion'],
+        ['warn', 'page busy'],
+        ['info', 'page timing'],
+      ],
+    );
     assert.equal(lines[0]?.password, undefined, 'a field the page made up is never written');
     assert.equal(lines[1]?.ms, 600_000);
     assert.equal(String(lines[1]?.page).length, 200);
-    assert.equal(logPageEvents(Array.from({ length: 80 }, () => ({ kind: 'busy', ms: 200 })), { log }), 50);
+    assert.equal(
+      logPageEvents(
+        Array.from({ length: 80 }, () => ({ kind: 'busy', ms: 200 })),
+        { log },
+      ),
+      50,
+    );
     assert.equal(logPageEvents({ kind: 'busy' }, { log }), 0, 'one event not in a list is nothing');
   });
 });

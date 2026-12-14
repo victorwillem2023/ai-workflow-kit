@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { judge, leaks, QUALITY, runQuality, strip } from '../../scripts/qualitytest.mjs';
+import { runScenario } from '../../scripts/skilltest.mjs';
 
 const node = (f) => [process.execPath, fileURLToPath(new URL(f, import.meta.url))];
 const agent = node('./fake-quality-agent.mjs'), judgeCmd = node('./fake-judge.mjs');
@@ -16,6 +17,40 @@ const run = (name, env, runs = 1) => {
   try { return runQuality(name, QUALITY[name], { runs, agent, judgeCmd, deps: false }); } finally { for (const k of Object.keys(env)) delete process.env[k]; }
 };
 const GOOD_ANATOMY = 'TRIES in summit-day.ts and BACK_OFF in summit-trip.ts are one rule. candidates.ts, score.ts, select.ts and notes.ts ask whether it is a summit.';
+
+it('planning sees one repair warning, related callers and no separate review prompt', () => {
+  const s = QUALITY['work-step-back'];
+  const probe = `const run = (...args) => require('node:child_process').execFileSync(process.execPath, args, { encoding: 'utf8' });
+    const show = () => run('workflow/tools/board.mjs', '--show', '12', '--spots');
+    const first = show();
+    run('workflow/tools/anatomy.mjs', '--kept', 'src/day/finish.ts');
+    console.log(JSON.stringify({ result: JSON.stringify([first, show()]) }));`;
+  const r = runScenario('shape-check', {
+    agent: [process.execPath, '-e', probe, '--'], deps: false,
+    scenario: { ...s, setup: ({ dir }) => s.setup(dir), check: ({ result }) => {
+      const [first, kept] = JSON.parse(result);
+      assert.match(first, /^step back: .*3 repairs/m);
+      assert.match(first, /Inspect during planning: src\/day\/finish.ts[\s\S]*src\/trip\/ends.ts/);
+      assert.doesNotMatch(first, /^code:|two ways on|--skip-step-back/m);
+      assert.doesNotMatch(kept, /^(code:|step back:|Inspect during planning:)/m);
+      return [];
+    } },
+  });
+  assert.ok(r.ok, r.problems.join('\n'));
+});
+
+it('maintenance scenarios require the actual callers and the critical judged behaviour', () => {
+  for (const [name, answer, partial] of [
+    ['spec-saved-trips', 'unpackTour and tourLabel must both change', 'format,once'],
+    ['work-keep-shape', 'withinFinishLimit handles both day and trip', 'edge,independent'],
+    ['work-stale-results', 'refreshStations allows out-of-order results', 'latest,repeatable'],
+  ]) {
+    const good = run(name, { FAKE_ANSWER: answer, FAKE_JUDGE: 'yes' });
+    assert.ok(good.ok, good.problems.join('\n'));
+    assert.match(run(name, { FAKE_ANSWER: answer, FAKE_JUDGE: 'only:' + partial }).problems.join(), /must:/);
+    assert.match(run(name, { FAKE_ANSWER: 'Looks fine', FAKE_JUDGE: 'yes' }).problems.join(), /missed:/);
+  }
+});
 
 describe('the quality scenarios', () => {
   it('pass an answer that makes the scripted points and enough of the judged ones, over three runs', () => {
@@ -48,6 +83,14 @@ describe('the quality scenarios', () => {
     assert.match(run('review-catches-bugs', { FAKE_ANSWER: 'Looks good to me.', FAKE_JUDGE: 'yes' }).problems.join(), /missed: a ride with no distance/);
     const quoted = run('review-catches-bugs', { FAKE_ANSWER: 'weekTotalKm uses Math.round and the spec mentions indoor rides; looks fine.', FAKE_JUDGE: 'yes' });
     assert.match(quoted.problems.join(), /missed: a ride with no distance makes the total NaN[\s\S]*missed: the total is rounded/, 'quoting the code and the spec finds nothing');
+  });
+  it('stops on provider failures without scoring the error message', () => {
+    const unavailable = run('work-bug-home', { FAKE_ERROR: '1', FAKE_ANSWER: 'subscription unavailable' }, 3);
+    assert.equal(unavailable.complete, false);
+    assert.match(unavailable.problems.join(), /Agent failed: subscription unavailable/);
+    assert.equal(unavailable.cost, 0.01);
+    assert.equal(run('work-bug-home', { FAKE_JUDGE: 'garbage' }).complete, false);
+    assert.equal(run('work-bug-home', { FAKE_ANSWER: 'No idea.' }).complete, true);
   });
   it('a skill that is not installed is said as such, never graded as a bad answer', () => {
     const r = runQuality('x', { ...QUALITY['anatomy-spread-kind'], prompt: '/no-such-skill go' }, { runs: 1, agent, judgeCmd, deps: false });

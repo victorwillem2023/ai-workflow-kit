@@ -7,7 +7,7 @@ No card. Nothing in the app changes until the lock-in (the dev-only `/variants` 
 **Rounds**: at most five, each one board and one plain question, then **stop** and wait for the answer. The fifth, when
 it comes to that, is always the two best side by side for the owner to pick one.
 
-**Set up**: `node workflow/scripts/session.mjs look` (a second time: `look-2`), work only in that folder. Each round's
+**Set up**: `node workflow/scripts/session.mjs look` (a second time: `look-2`), work only in that folder. Skip the first Look question inside these rounds. Each round's
 board is drawn as at stage 1 step 2 to 4 (`SKILL.md`): the next board number, `docs/design/<Name>.html` from the template,
 its pictures (light and dark, each width, looked at before showing) and its README row and notes when it is drawn; all
 rounds share one notes file, `docs/design/notes/<n>-look.md`. Each look on a board carries its own token block (the

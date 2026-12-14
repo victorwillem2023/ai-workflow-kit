@@ -4,6 +4,9 @@ import { spawnSync } from 'node:child_process';
 import { readLevels, PRESETS, needs } from './lib/levels.mjs';
 import { changeSize, over } from './lib/reviewdue.mjs';
 import { parseNumstat } from './lib/shipped.mjs';
+import { readConfig } from './lib/config.mjs';
+import { sensitiveFiles } from './lib/signoff.mjs';
+import { matchesAny } from './lib/glob.mjs';
 import { join } from 'node:path';
 
 const file = 'workflow/config/models.json';
@@ -86,18 +89,30 @@ export function resolve(config, task, stage, builder, available) {
   return { role, ...models[role], reason };
 }
 
-export function buildStage(levels, size, effort) {
+export function buildStage(levels, size, effort, { attempts = 0, sensitive = [] } = {}) {
+  if (attempts >= 2 || sensitive.length) return 'complexBuild';
   const at = levels.reviewAtSet ? levels.reviewAt : levels.reviewAt ?? PRESETS.prototype.reviewAt;
   return over(size, at) || (effort && needs(levels.process.spec, effort)) ? 'complexBuild' : undefined;
 }
 
-function autoStage(effort) {
+function autoStage(effort, attempts) {
   const levels = readLevels(readFileSync('workflow/levels.json', 'utf8'));
   const git = (...args) => spawnSync('git', args, { encoding: 'utf8' });
   const head = git('rev-parse', '--verify', 'HEAD').status === 0;
   const diff = git('diff', '--numstat', ...(head ? ['HEAD'] : ['--cached']));
   requireValid(diff.status === 0, diff.stderr || 'Cannot measure build size');
-  return buildStage(levels, changeSize(parseNumstat(diff.stdout)), effort);
+  const paths = readConfig().sensitive?.paths ?? [];
+  let sensitive = [];
+  if (paths.length) {
+    const changed = git('diff', '--name-only', '--no-renames', '-z', ...(head ? ['HEAD'] : ['--cached']));
+    const added = git('ls-files', '--others', '--exclude-standard', '-z');
+    requireValid(changed.status === 0 && added.status === 0, 'Cannot check sensitive paths');
+    sensitive = sensitiveFiles((changed.stdout + added.stdout).split('\0').filter(Boolean), paths, matchesAny);
+  }
+  const stage = buildStage(levels, changeSize(parseNumstat(diff.stdout)), effort, { attempts, sensitive });
+  if (sensitive.length) console.log('Complex build recommended for changes under sensitive paths.');
+  else if (attempts >= 2) console.log('Complex build recommended after ' + attempts + ' failed attempts.');
+  return stage;
 }
 
 export function providerModels(run = spawnSync) {
@@ -114,16 +129,17 @@ function main(args) {
   requireValid(config, 'Missing ' + file);
   const [name, ...options] = args;
   const task = name?.replace(/^\//, '');
-  let stage, builder, available, effort;
+  let stage, builder, available, effort, attempts;
   for (const option of options) {
     if (option.startsWith('builder=') && !builder && option.length > 8) builder = option.slice(8);
     else if (!available && option === '--opencode') available = providerModels();
     else if (!available && /^available=[^,]+(,[^,]+)*$/.test(option)) available = new Set(option.slice(10).split(','));
     else if (task === 'build' && !effort && /^effort=(small|medium|large)$/.test(option)) effort = option.slice(7);
+    else if (task === 'build' && attempts === undefined && /^attempts=\d{1,4}$/.test(option)) attempts = Number(option.slice(9));
     else if (!stage && Object.hasOwn(stages, option)) stage = option;
     else throw new Error('Unknown option ' + option);
   }
-  if (task === 'build' && !stage && config.overrides?.complexBuild) stage = autoStage(effort);
+  if (task === 'build' && !stage && config.overrides?.complexBuild) stage = autoStage(effort, attempts);
   function show(key, mode) {
     if (!task && mode === 'independentReview') {
       console.log('/review independentReview builder=<actual model or role> (' + config.overrides[mode] + ')');

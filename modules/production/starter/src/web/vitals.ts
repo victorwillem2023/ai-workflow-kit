@@ -31,7 +31,12 @@ export function pageOf(path: string): string {
  * Sends each vital once it is final (the library reports most when the page is left), in one batch when the page is hidden or
  * left, at most `max` a page load.
  */
-export function reportVitals(on: { onLCP: OnMetric; onINP: OnMetric; onCLS: OnMetric }, win: VitalWindow, send: (events: VitalEvent[]) => void, max = 20): { flush(): void } {
+export function reportVitals(
+  on: { onLCP: OnMetric; onINP: OnMetric; onCLS: OnMetric },
+  win: VitalWindow,
+  send: (events: VitalEvent[]) => void,
+  max = 20,
+): { flush(): void } {
   const queue: VitalEvent[] = [];
   let seen = 0;
   const phone = win.matchMedia?.('(pointer: coarse)').matches ?? false;

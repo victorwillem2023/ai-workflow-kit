@@ -4,141 +4,70 @@ description: What to do now, safe at any moment ("/next", "what now?", "which ca
 model: haiku
 ---
 
-# /next  or  /next <which command for ...?>
+# /next
 
-This is the one command that is safe at any moment: change no file, set no label, start nothing. Answer in at most eight
-lines, then the closing question.
+Change no file or label. Start nothing until the owner answers. Offer only commands installed in this project.
 
-## Asked which command
+## Specific requests
 
-For "how do I check what this costs?" or "where do I start the deploy?": find it in `workflow/guides/WORKFLOW.md`, *The
-commands, by stage* (`grep -n` the words, and read only that table). Answer with the command and one line on what it does,
-then stop.
-- Not in the table: say so, and offer `/find`.
-- A command whose skill is not in `.claude/skills/` was left out of a lean install: say so, and that
-  `node <kit>/install.mjs . --update --with <part>` adds it. Never offer a skill that is not installed as the next step.
+- `/next resume [topic]` or where to continue? Run `node workflow/scripts/session.mjs --resume [topic]` (for a card use `--resume --card <n>`). Give the existing folder and next check. With several matches, ask which to resume. Never create or reset a session. If none match, check the last stopping note.
+- Which command? Check `node workflow/tools/status.mjs --commands`, then *The commands, by stage* in
+  `workflow/guides/WORKFLOW.md`. Give the command and one line explaining it. Unknown? Offer `/find`.
+  For a missing skill, explain that `node <kit>/install.mjs . --update --with <part>` adds it.
+- `/next board` or a request for the full board? Run `npm run board -- --next 3`. Show only the figure between
+  `figure:` and `end of figure` unchanged in a code block. If absent, give the reason in one line.
+- Which cards go together or can run side by side? Run `npm run board -- --together`. Return only its pairing
+  lines before the figure, including "nothing says any of these go together" when applicable. Read no card.
 
-## Asked which cards go together
+Stop after answering a specific request.
 
-"Which cards go together?", "what can I run side by side?": run `npm run board -- --together` and print its lines as they
-are, its figure (`figure:` to `end of figure`) in a code block. Add nothing, read no card, and stop.
+## Otherwise, gather facts privately
 
-## Otherwise: four read-only commands
+1. Run `node workflow/tools/status.mjs`, `node workflow/scripts/session.mjs --resume` and `npm run updates -- --short`. A recorded pass is historical.
+   Ignore updates that merge themselves. Check any claim about git in the last session's note against git.
+2. Run `node workflow/tools/stage.mjs` and `npm run phase -- --next`. Consider a phase change only for
+   `New:` or `The facts fit ...`. Explain the tradeoff if relevant. Only the owner changes `workflow/levels.json`.
+3. Run `npm run board -- --next 3`. Read the notes, current work, goal, unlocks and ranking together.
+   Ignore stale notes pointing at finished cards. Leave file churn and any reshape investigation to the card's
+   `/work` plan. A `code:` line naming an existing prerequisite puts that card ahead of the affected one.
+4. With an app map, check `npm run board -- --gaps`. When `npm run levels -- --needs upkeep small` says no,
+   consider `/docs catch-up` after five commits. Count with `git rev-list --count <docs/.caught-up hash>..HEAD`,
+   using `--since=<its date> HEAD` after a squash or the last guide or map commit if the file is absent.
 
-1. **`npm run updates -- --short`**: a security alert comes first. An update counts only when it needs the owner (its "to look
-   at" part); the ones that merge by themselves are not the owner's job.
-2. **`node workflow/tools/stage.mjs`**: where the project is, from facts (a look back due, the roadmap empty, the first
-   version built and nowhere to run it, a card that must come before the first deploy). Each `stage:` line is a next step.
-   Then **`npm run phase -- --next`**: its `phase:` line goes into your answer as it is, one quiet line, never a question. A
-   line under it is said once, as a next step in plain words:
-   - `New:` (a fact appeared): "people now <fact>: the checks could get stricter (the pilot/production phase), and the goals
-     would then come from what your users report and what the running app says, before the product's own; I can show what is
-     still missing".
-   - `The facts fit ...` (the phase is stricter than anything depends on): "a lighter phase would make shipping faster; the
-     safety checks stay".
+## Pick one next step
 
-   Switching the phase is the owner's job, in `workflow/levels.json`: never offer to make the switch, and never bring the
-   phase up again when no such line is printed.
-3. **`npm run board -- --next 3`**: the cards to start, best first (the dependency graph first, then the owner's labels).
-   Its figure (the lines from `figure:` to `end of figure`, without those two) opens your answer as it is, in a code block.
-   - **`today:`**: the free room filled in the goal's order. Offer it first, as one choice in plain words ("Start three things
-     side by side today: ... (/work 561 131 383)"); what waits is in the figure. One card at a time is another choice.
-   - **`where you stopped:`**: the line the last session left. Say it first; a fact in it git can tell (pushed, committed, a
-     folder or branch) is checked with git first, and git wins.
-   - **`unlocked:`**: a card just finished lets another start. Say it first, in one line ("#607 is done, so the refactor #609
-     can start"), as a next step (`/work <n>`; picking a card still to sort lets it in).
-   - **`where you stopped`** with *careful: ... done already*: the note points at a card that is done; take the next card from
-     the board, not from the note.
-   - **`step back:`**: a part keeps coming back (the line says why: fixes, spread, repairs or send-backs). A next step, before its next card: "<Part> keeps coming back (<why, in a few words>): look at its
-     shape first, ten lines and two ways on for you to pick (the command the line ends with)". Its cards' `/spec` drafts two
-     designs whatever the phase.
-   - **`anatomy:`** (no flow looked at yet, or one not for two months): one next step, never before a card in progress: "See
-     how one part of the code is built and where it repeats itself, about 30 minutes; you get a clean-up plan as cards for your
-     yes, and nothing changes until you say so (/anatomy)".
-   - **`STOP:`**: more work in progress than the limit. The next step is finishing or parking one (the board tidy-up), never
-     a new card; say which are in progress.
-   - **`you were on:`**: start your answer with it, in one line of plain words ("You were building #12 and #9 waits for you
-     to try"). A card that waits to be tried is the first next step: trying it is quicker than starting another. More in
-     progress than `board.wip` in `workflow/config/board.json` (2 when not set): the next step is to finish or park those (the
-     board tidy-up), never a new card.
-   - **`goal:`** (or `focus:` for a block of one area): the owner picked what the coming days are about. Say the line as it
-     is, with its count ("A hike to a top: 14 of 26 on the app map done, 3 of 9 cards done"), and offer only the cards listed: the others wait on purpose. An
-     "outside the focus but urgent" card is the one exception: name it. "Things left with no card yet": the next step is
-     making them (`/tidy focus`). The `plan:` line is the order: say the wave to start now in plain words. A `grew since`
-     line is said as it is; no finish line yet: offer to write it with the plan (`/tidy focus`, 5 minutes).
-   - **A `next goal:` line** (no goal picked, the goal is done, or nothing of it can be started) or a goal **due**: one next step, "Pick
-     what the coming days are about (2 minutes): I show a few goals with a finish line, for example one kind of request made
-     really good, one part of the app finished, or speed and cleaning up the code; you pick one and the rest waits. (/tidy
-     focus)"; a stuck goal: "Make the last cards of <goal> and plan what comes next (/tidy focus)". Recommend it above a
-     step back, `anatomy:` and the tidy-up; a due goal with the script's reason.
-   - **Cards made along the way wait for your yes** (the script's line): one next step, "Let in or drop the <n> cards made
-     while building (2 minutes) (/tidy)".
-   - A card that "starts on top of #m" does not wait for #m's check: say so.
-   - **A `code:` line under a card**: it likely changes a costly file. Say it in the same choice, in plain words: "Build #42,
-     the route page filter. Its main file is 600 lines and changed every few days: I split it first, one more session. (/work 42)".
-     When the line names a card that is that work ("#77 is that work"), offer #77 first instead, with that reason.
-   - **"measured" in a card's reason** ("effort medium (measured: 3.2 small ones)"): the order uses what cards of that size
-     really took in this project. Say it only when the owner asks why a card is where it is.
-   - **A tie** ("#a, #b are equal"): never present the card numbers as an order. Deciding it is a next step of its own: the
-     board tidy-up asks it once and keeps the answer.
-4. **The board's notes**: with the app map, `npm run board -- --gaps`, together with the board's notes (cards with no value,
-   issues off the board, "the board needs ... decisions"). All of them make one next step: the board tidy-up.
+- Security alerts come first. Address conflicts, pending approval and unfinished checks before starting work.
+  For a waiting `arch:` proposal, show the proposal number and how to review it (`npm run arch -- --proposals`). Only the owner approves or declines.
+  For failing checks or a refusal, offer `/check`. On `STOP:` or above the work limit, only finish, try or park
+  current cards. Name the ones involved. Never suggest starting another, even as an alternative.
+- Use local session evidence to resume a relevant card before new work. Age alone never means abandoned. Leave cleanup to `/tidy`.
+- Prefer trying a built card, especially when it unlocks work. A card that starts on top of another can proceed
+  before its check. Use the actual dependency when explaining the choice.
+- Follow the chosen goal and current wave, allowing an urgent exception flagged by the board. Use the best
+  eligible card from `today:` or the ranking (`/work <n>`). Mention an unlock only if it explains that choice.
+  Explain measured effort only on request. Break ties through `/tidy`, never by card number.
+- For a due, missing, stuck or finished goal, missing cards or a missing finish line, prefer `/tidy focus` over
+  general upkeep. Group decisions, unsorted cards needing approval and gaps under `/tidy`. Use `/sweep` if over
+  half the startable cards lack value or open cards exceed `board.backlogMax` (default 30).
+- When relevant, use the stage's suggestion (`/retro`, `/advise roadmap`, `/advise ai`, `/launch`, `/market`).
+  Consider `/anatomy` for an overdue flow review only after current work. With nothing to start, offer `/idea`
+  or `/shape` from `docs/PRODUCT.md`. No product document and no cards? Offer `/setup`.
 
-   **The guide and app map catch-up**, when the phase lets them wait (`npm run levels -- --needs upkeep small` says no) and
-   five or more commits came since the last catch-up. Count them with
-   `git rev-list --count <the hash in docs/.caught-up>..HEAD`. When that commit is gone after a squash:
-   `git rev-list --count --since=<its date> HEAD`. With no file: since the last commit that changed `docs/guide` or
-   `docs/flow/map.js`. Then one next step: "bring the guide and the app map up to the <n> features since (/docs catch-up)".
+## Answer once
 
-**Nothing to start**: offer `/idea` or `/shape` for the next thing in `docs/PRODUCT.md`. No `docs/PRODUCT.md` and no cards: `/setup`.
+Show the full board once, including the goal, lanes, commands, dependencies and pairings. Copy everything between
+`figure:` and `end of figure` unchanged into one code block. For `figure: none`, skip the block.
 
-## Faster, together
+Follow with one short question recommending a single action. Add at most one sentence if a reason or risk is
+missing from the figure. Put an urgent security warning before the figure. Never recap the lanes, repeat a
+command, list alternatives again or paste the tool notes. If the board already explains the choice, just ask
+“Start the highlighted session?” With no figure, give the next action and its reason in plain words.
+If a check matters more, the entire reply after the board could be
 
-The `together, ...` lines of `npm run board -- --next` are in its figure too (*Goes together*): offer at most one, in
-plain words, with its command. No such line: none.
+> Needed from you: try the router map files (#985) first?
 
-## End with ONE question
-
-The next steps you found, at most four, most urgent first: a security alert, the `stage:` lines, a card waiting to be tried,
-a `next goal:` line (the step it names), the board tidy-up when it has decisions, the top card. Mark the one you recommend, with why in a few words. The quick ones that keep the rest honest
-come first: a look back due, an empty roadmap, decisions waiting; then the card.
-
-> **One thing waits for you, and 3 cards are ready to start.**
-> 1. Try the new receipt (#42), it waits for you (2 minutes). My pick: the next build starts on top of it.
-> 2. Look back on the week (10 minutes). (/retro)
-> 3. Build "pay by invoice" (#57, medium): planned, you say yes, built, you try it. (/work 57)
-> Needed from you: a number, or "not now".
-
-**On the answer, do not run it here**: a new chat gives the command its own model and none of this chat's reading. With
-`"orchestrator": "orca"` (`session` in `workflow/config/sessions.json`), open it for them: `node workflow/scripts/session.mjs --chat
-"<command>"`, then say "It is open in a new Orca terminal of the main folder." Otherwise, or when Orca did not start it, say:
-"Start it in a new chat (so it begins clean, on the right model): type `<command>`". "1" or a card's number is enough of an
-answer; "Not now" ends it.
-
-**Each choice in plain words**, as someone who never heard of the workflow would follow it: what will happen, what you get,
-how long. The command goes after it in brackets, never as the choice itself:
-
-- `/retro`: "Look back on the week (about 10 minutes): what shipped, what went well, what got in the way. Each lesson becomes a
-  check or a rule, so it does not happen again. (/retro)"
-- `/advise roadmap`: "Say where the project is and what would show it is ready for the next step (a few minutes), for example
-  'first users; the sign: most of the ten use it every week'. Then the kit reminds you at the right moment. (/advise roadmap)"
-- `/advise ai`: "See whether AI could make the app better for the people using it (a few minutes), for example a three-line
-  summary of their week, or their own assistant reading the app. It starts from what your rules let go to a model, and 'not
-  now' is a fine answer; either way it stops asking. (/advise ai)"
-- `/tidy focus`: the sentence in step 3.
-- `/sweep`, when more than half of the startable cards have no value label, or more than `board.backlogMax` (30) are open:
-  "Go over every card once (about five minutes per 25 cards, stop when you like): I say which to close, which are the same
-  and what each one lacks; you approve each round. After it the order of the cards means something. (/sweep)"
-- `/tidy`: "Clean up the board (about 5 minutes): I propose small fixes, like merging two cards that are the same, setting how
-  much a card matters, deciding which of two equal cards comes first, linking a missing piece of the app to its card. You tick
-  what you agree with. (/tidy)"
-- `/work <n>`: "Build #n, <its title in plain words> (<its effort>): it is planned, you say yes, it is built, you try it. (/work n)"
-- `/launch`: "Decide where the app runs online and set it up (an hour or two, over a few sittings). (/launch)"
-- `/market`: "Work out who it is for and how they will find it (a few short sessions). (/market)"
-- the owner says the checks fail, or asks why something is refused: "See what fails and where, in plain words; nothing is
-  changed (a minute). (/check)"
-- a security alert: "A package the app uses has a known security hole: update it first (minutes). (npm run updates)"
-- an update to look at: "An update needs you: helm 3.16 to 3.22, a tool the checks never run. Try it once, then take it
-  (minutes). (npm run updates)"
+Accept a number or card number. "Not now" ends it. On a choice, do not run the work here. With Orca configured
+in `workflow/config/sessions.json`, open the chosen command using `node workflow/scripts/session.mjs --chat "<command>"`
+and report whether it opened. Otherwise, or if it failed, give the command to start in a new chat on its own model.
 
 **This project's own**: when `.claude/project/next.md` exists, read it before you start: it holds this project's own steps and rules for /next, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).

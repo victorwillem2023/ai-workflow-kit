@@ -326,8 +326,11 @@ describe('the five numbers, two weeks against the two before', () => {
 });
 
 describe('the third round', () => {
-  it('asks after the second send-back (the hand-over keeps it to once)', () => {
-    assert.match(thirdRoundLine(2) ?? '', /^third round on this card: is the approach wrong\?/);
+  it('prompts a private comparison after the second send-back (the hand-over keeps it to once)', () => {
+    const line = thirdRoundLine(2) ?? '';
+    assert.match(line, /same failure.*reproduce and trace/);
+    assert.match(line, /Unrelated requests need no design review/);
+    assert.doesNotMatch(line, /\?|offer.*spike/i);
     assert.equal(thirdRoundLine(1), null);
     assert.match(thirdRoundLine(3) ?? '', /^third round/, 'a hand-over run only after the third send-back still says it');
     assert.equal(thirdRoundLine(null), null);

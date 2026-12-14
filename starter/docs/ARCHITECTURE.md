@@ -33,10 +33,10 @@ column is honest about copies that exist: each is work to do, not a pattern to f
 A row stays short: the rule in a sentence, its home file and its test. Who uses it comes from the imports
 (`npm run map -- --uses <file>`), a constant stays in the code. A cell past 200 characters fails the gate, unless it was there before.
 
-Rules every kind of a seam keeps are each one test over every kind, in `tests/contracts/` (its opening line is the rule;
+Rules every kind of a seam keeps are each one test over every kind, in `tests/contracts/<rule>.test.ts` (its opening line is the rule;
 the gate fails when a kind is neither checked nor skipped with a reason). Written by `npm run map`:
 <!-- generated: contracts -->
-_No contract tests yet: a rule every kind of a seam keeps is one test in `tests/contracts/`, run over every kind (workflow/tools/README.md, *contracts*)._
+_No contract tests yet: a rule every kind of a seam keeps is one test in `tests/contracts/<rule>.test.ts`, run over every kind (workflow/tools/README.md, *contracts*)._
 <!-- /generated -->
 
 The kinds of case a rule can be shared by: <the kinds this app has, for example: a new item, an edit, an import; signed in, guest>

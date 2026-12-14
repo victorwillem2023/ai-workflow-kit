@@ -66,7 +66,8 @@ if (agyOn && skills.length) {
 }
 const codexReady = codexOn && skills.length > 0 && existsSync('workflow/scripts/stop-points.mjs');
 if (codexOn && !codexReady) console.warn('harness: Codex skills and hooks require an installed workflow with stop points. Skipping them.');
-if (codexReady) {
+if (codexReady) syncCodex();
+function syncCodex() {
   const files = codexFiles(skills, read, routing);
   const owned = new Set(managedFiles('.'));
   const hooks = '.codex/hooks.json';

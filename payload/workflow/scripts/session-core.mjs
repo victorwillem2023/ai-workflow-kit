@@ -93,6 +93,7 @@ export const looseMessage = (loose) => `The main folder has uncommitted files:\n
 /** A main that is only behind origin is moved forward; one with unpushed features of its own AND new origin commits needs --push (which replays them). */
 export function catchUp(s) {
   if (s.behind && s.ahead.length) {
+    if (FLOW === 'pr') throw new Error('Local main and origin/main have diverged. Preserve the local commits on a branch for review before syncing main.');
     throw new Error(`main has ${waiting(s.ahead.length)} that ${s.ahead.length === 1 ? 'is' : 'are'} not pushed (${s.ahead.map((c) => c.slice(c.indexOf(' ') + 1)).join('; ')}) and origin/main has ${s.behind} new commit${s.behind === 1 ? '' : 's'}. Run: node workflow/scripts/session.mjs --push (it replays yours on top).`);
   }
   if (!s.behind) return;

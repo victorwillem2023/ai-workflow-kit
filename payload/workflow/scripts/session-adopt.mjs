@@ -28,7 +28,7 @@ export const AGENT = sessionCfg.agent ?? 'claude';
 const MARK = '# set by workflow/scripts/session.mjs for this session';
 
 /** The folder's own PORT when the kit set it (its mark is in the .env), else undefined. */
-const keptPort = (dir) => {
+export const keptPort = (dir) => {
   const env = join(dir, '.env');
   if (!existsSync(env)) return undefined;
   const text = readFileSync(env, 'utf8');

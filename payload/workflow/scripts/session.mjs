@@ -54,10 +54,12 @@
 // WORKFLOW_GH (tests): a node script that stands in for the gh command.
 import '../tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import '../tools/lib/frommain.mjs'; // a session folder with an older kit than the main folder's: the main folder's copy runs instead (lib/frommain.mjs)
-import { existsSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { merge, openPullRequest } from './session-pr.mjs';
+import { resume, sessions, strangers, strangerNote } from './session-list.mjs';
+import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { heldMessage, removeEmptyStrangers, removeFolder, unlinkModules } from './session-stop.mjs'; import { adopt, release, connect, prepare, orcaCreate, orcaNote, orcaCards, startAgent, sessionNote, asTyped } from './session-adopt.mjs';
-import { git, gitQuiet, here, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, ghRun, onBoard, cardOf, eachCard, moveAndSay, sayPartial, isAncestor, looseWork, stageLoose, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, gh, CHECKPOINT } from './session-core.mjs';
+import { git, gitQuiet, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, cardOf, moveAndSay, sayPartial, isAncestor, looseWork, stageLoose, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, CHECKPOINT } from './session-core.mjs';
 import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs';
 
 async function make(topic, card, on, start, anyway) {
@@ -220,42 +222,6 @@ async function finish(topic, o) {
   console.log(`On local main, not pushed (${n} feature${n === 1 ? '' : 's'} waiting). Push with: node workflow/scripts/session.mjs --push`);
 }
 
-/** The pull-request flow's finish: the checked branch goes to origin (its own branch, so rewriting it is fine) and becomes a pull request. */
-async function openPullRequest(topic, dir, card, subject, o) {
-  try { git(dir, 'push', '--force-with-lease', '-u', 'origin', `${topic}:${topic}`); }
-  catch (e) { throw new Error(`origin did not take branch "${topic}" (${(e.stderr?.toString() ?? '').trim().split('\n').pop() || 'refused'}).`); }
-  const seen = ghRun(['pr', 'view', topic, '--json', 'url,state', '--jq', 'select(.state=="OPEN") | .url']);
-  const url = seen.status === 0 && seen.stdout.trim() ? seen.stdout.trim() : gh('pr', 'create', '--base', MAIN, '--head', topic, '--fill');
-  if (card && o.partial !== undefined) await sayPartial(card, `Pull request: ${url} (${subject}). Still open: ${o.partial.trim()}`);
-  else if (card) await moveAndSay(card, 'Waiting for your check', `Pull request: ${url} (${subject})`);
-  orcaNote(dir, 'in-review', `pull request: ${url}`);
-  console.log(`Pull request: ${url}\nGitHub runs the checks on it; the session folder stays for fixes (finish again to update it).\nWhen the checks are green and the owner says so: node workflow/scripts/session.mjs --merge ${topic}`);
-}
-
-/** Lands a pull request: only with green checks; then main is brought up to date and the session is taken away. */
-async function merge(topic) {
-  if (FLOW !== 'pr') throw new Error('This project sends features straight to main (node workflow/scripts/session.mjs --push). For pull requests: "flow": "pr" under "session" in workflow/config/sessions.json.');
-  const checks = ghRun(['pr', 'checks', topic]);
-  const said = `${checks.stdout ?? ''}${checks.stderr ?? ''}`.trim();
-  if (checks.error || (checks.status !== 0 && !/no checks reported/i.test(said))) {
-    throw new Error(checks.status === 8 ? `The checks of "${topic}" are still running. Run --merge again when they are done.` : `The checks of "${topic}" are not green, so it is not merged:\n${said || checks.error?.message}`);
-  }
-  gh('pr', 'merge', topic, '--squash');
-  gitQuiet(main, 'push', 'origin', '--delete', topic);
-  catchUp(mainState(true));
-  const card = cardOf(topic);
-  // GitHub made one new commit of the branch, so git does not see the branch as merged: it is removed by name
-  const dir = folderOf(topic);
-  if (existsSync(dir) && looseWork(dir)) console.log(`${dir} has uncommitted work, so it is kept.`);
-  else {
-    if (existsSync(dir)) { stopServer(dir); if (removeFolder(main, dir) === 'held') console.log(heldMessage(dir)); ensureShortcuts(); }
-    gitQuiet(main, 'branch', '-D', topic);
-  }
-  dropSpecs(topic, [main]);
-  await moveAndSay(card, 'Done', 'Merged into main.');
-  console.log(`Merged "${topic}" into main; the local main is up to date.`);
-}
-
 /**
  * Every finished feature to origin/main. Level or ahead: a plain push. When someone pushed meanwhile, the unpushed commits are
  * replayed on top of origin/main in a throwaway work folder, checked again, pushed, and only then does the local main move to them;
@@ -304,35 +270,6 @@ function notePushed() {
   try { markPushed(join(resolve(main, git(main, 'rev-parse', '--git-common-dir')), STOPPED_FILE)); } catch { /* a note is never a reason to fail a push */ }
 }
 
-/**
- * What a session's folder holds: 'uncommitted' (loose files), 'merged' (its branch is on main, the very thing --remove accepts)
- * or '' (still work in progress). A branch with no commit of its own yet (one reflog entry: just created) is not "merged", though
- * git calls it an ancestor of main; a branch whose history cannot be read stays '' too, so --clean never guesses.
- */
-function sessionState(branch, dir) {
-  if (!branch || !existsSync(dir)) return '';
-  if (looseWork(dir)) return 'uncommitted';
-  try { git(main, 'merge-base', '--is-ancestor', branch, MAIN); } catch { return ''; }
-  return gitQuiet(main, 'reflog', 'show', '--format=%H', `refs/heads/${branch}`).split('\n').filter(Boolean).length > 1 ? 'merged' : '';
-}
-
-/** The worktrees git lists besides the main folder, with the branch and state of each. */
-// the porcelain form, one field per line: a folder with a space in its path (C:\Users\John Smith) stays whole
-const sessions = () => git(main, 'worktree', 'list', '--porcelain').split(/\r?\n\r?\n/).filter((b) => b.trim()).map((block) => {
-  const dir = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
-  const branch = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
-  return { row: `${dir}  ${branch ? `[${branch}]` : '(detached)'}`, branch, dir, isMain: sameDir(dir, main), state: sessionState(branch, dir) };
-});
-
-/** `<prefix>-*` folders next to the main folder that git does not list as a worktree: named, never deleted (they may hold work). */
-function strangers(known) {
-  return readdirSync(dirname(main), { withFileTypes: true })
-    .filter((e) => e.isDirectory() && e.name.startsWith(`${PREFIX}-`) && !known.some((s) => sameDir(s.dir, join(dirname(main), e.name))))
-    .map((e) => join(dirname(main), e.name));
-}
-
-const strangerNote = (dirs) => (dirs.length ? `\nFolders next to ${basename(main)} that git does not know as sessions (not touched; check them by hand):\n${dirs.map((d) => `  ${d}`).join('\n')}` : '');
-
 /** Without --yes: says which sessions it would remove. With --yes: removes them, one by one, through remove() and its checks. */
 function clean(yes) {
   const all = sessions();
@@ -351,6 +288,7 @@ function clean(yes) {
     for (const d of removed) console.log(`Removed the empty leftover folder ${d}.`);
     odd = kept;
   }
+  if (!yes && odd.length) console.log('With --yes, empty leftover folders below are removed. Folders with files or links stay.');
   console.log(strangerNote(odd).trimStart());
 }
 
@@ -361,9 +299,9 @@ function list() {
   for (const s of all) {
     const env = join(s.dir, '.env');
     const port = s.isMain || !existsSync(env) ? undefined : /^PORT=(\d+)\s*$/m.exec(readFileSync(env, 'utf8'))?.[1];
-    const cards = s.branch && port ? eachCard(cardOf(s.branch)) : [];
+    const cards = s.cards;
     const on = s.branch && port ? onOf(s.branch) : '';
-    const mark = s.isMain ? '' : s.state === 'merged' ? '  finished (merged)' : s.state === 'uncommitted' ? '  uncommitted work' : '';
+    const mark = s.isMain ? '' : s.state === 'locked' ? '  locked' : s.state === 'spec saved' ? '  merged with a local spec' : s.state === 'merged' ? '  finished (merged)' : s.state === 'uncommitted' ? '  uncommitted work' : '';
     const shown = cards.length ? `  card${cards.length > 1 ? 's' : ''} ${cards.map((c) => `#${c}`).join(', ')}` : '';
     console.log(`${s.row}${port ? `  port ${port}` : ''}${shown}${on ? `  on ${on}` : ''}${mark}${claimed.get(s.branch) ? `\n${claimed.get(s.branch)}` : ''}`);
   }
@@ -372,6 +310,7 @@ function list() {
   if (all.some((s) => !s.isMain && s.state === 'merged')) console.log('\nFinished sessions can be taken away: node workflow/scripts/session.mjs --clean');
   console.log(`\nPorts in use by sessions: ${[...ports].sort().join(', ') || 'none'} (main uses ${MAIN_PORT}, see ${basename(main)}/.env)`);
   const s = mainState(false);
+  if (FLOW === 'pr') { console.log('Pull request flow: review and merge each PR separately.'); return; }
   console.log(s.ahead.length ? `${waiting(s.ahead.length)} not pushed yet: node workflow/scripts/session.mjs --push` : 'No finished feature is waiting to be pushed.');
 }
 
@@ -392,6 +331,7 @@ const textOf = (flag) => { const v = valueOf(flag); return v === undefined ? und
 const promptOf = (flag) => asTyped(textOf(flag));
 try {
   if (a === '--list') list();
+  else if (a === '--resume') resume(textOf('--resume'), textOf('--card'));
   else if (a === '--clean') clean(has('--yes'));
   else if (a === '--check-main') checkMain();
   else if (a === '--sync') sync();
@@ -412,7 +352,7 @@ try {
   else if (a === '--beside') await beside(b && !b.startsWith('--') ? b : besideTopic());
   else if (a === '--restack' && b) { if (!onOf(b)) console.log(`"${b}" is not built on another session.`); else if (!restack(b)) process.exit(1); }
   else if (a && !a.startsWith('--')) await make(a, valueOf('--card'), valueOf('--on'), promptOf('--start'), has('--anyway'));
-  else console.log('usage: node workflow/scripts/session.mjs <topic> [--card <n>[,<m>]] [--on <topic>] [--start "<prompt>"] [--anyway] | --beside [<topic>] | --chat "<prompt>" | --adopt [--card <n>] | --release | --connect orca | --check-main | --sync | --commit-notes "<subject>" | --carry-notes <topic> | --serve <topic> [--lan] [--copy-data] [--phone] | --catch-up <topic> | --handover <topic> | --restack <topic> | --finish <topic> [--subject "<approved subject>"] [--body "<why>"] [--no-checks] [--keep-commits] [--partial "<what is left>"] | --push [--no-checks] | --merge <topic> | --remove <topic> | --drop spike-<topic> | --clean [--yes] | --list');
+  else console.log('usage: node workflow/scripts/session.mjs <topic> [--card <n>[,<m>]] [--on <topic>] [--start "<prompt>"] [--anyway] | --beside [<topic>] | --chat "<prompt>" | --adopt [--card <n>] | --release | --connect orca | --check-main | --sync | --commit-notes "<subject>" | --carry-notes <topic> | --serve <topic> [--lan] [--copy-data] [--phone] | --catch-up <topic> | --handover <topic> | --restack <topic> | --finish <topic> [--subject "<approved subject>"] [--body "<why>"] [--no-checks] [--keep-commits] [--partial "<what is left>"] | --push [--no-checks] | --merge <topic> | --remove <topic> | --drop spike-<topic> | --clean [--yes] | --list | --resume [<topic> | --card <n>]');
 } catch (e) {
   console.error(e.stderr?.toString().trim() || e.message);
   process.exit(1);

@@ -130,6 +130,7 @@ describe('proposals', () => {
     const fs = { existsSync: (d: string) => d === 'p', readdirSync: () => ['010-c.md', 'notes.md', '002-b.md'], readFileSync: (f: string) => texts[f] ?? '' };
     const all = listProposals(fs, 'p');
     assert.deepEqual(all.map((p) => p.number), [2, 10]);
+    assert.match(archLine({ map: null, proposals: all, today: '2026-12-09', codeFiles: 0 }) ?? '', /^arch: proposal 2 waits/, 'first map approval is visible even in an empty project');
     assert.match(archLine({ map, proposals: all, today: '2026-12-09' }) ?? '', /^arch: proposal 2 waits/);
     assert.equal(archLine({ map, proposals: all.slice(1), today: '2026-12-09' }), null, 'nothing waits, the map fits');
     assert.match(archLine({ map: null, today: '2026-12-09', codeFiles: 40 }) ?? '', /no module map yet \(40 code files\)/);

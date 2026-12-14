@@ -2,7 +2,7 @@
 // The style count: the colours, font sizes, corner radii and gaps the UI code really uses, against what the style allows
 // (the tokens file, `ui.tokens`, and the sizes docs/STYLE.md names), and the files that use values outside it, worst first.
 // It only reads; it changes nothing. The Look work (/ui look) and the drift check build on it.
-// Usage: node workflow/scripts/look.mjs --count [--in src] [--top 10] [--json]
+// Usage: node workflow/scripts/look.mjs --plan small|medium|large | --count [--in src] [--top 10] [--json]
 //        node workflow/scripts/look.mjs --drift [--base <commit>]   only the values this change adds: exit 1 when one is outside the style
 //        (the gate's `style drift` check; workflow/levels.json says whether that fails the gate or only advises)
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -233,11 +233,37 @@ function walk(dir, skip, out = []) {
   return out;
 }
 
+/** Ignore the starter instructions and placeholder bullets. A token table outside Look is not a design decision. */
+export function hasLook(markdown) {
+  const section = markdown.replace(/<!--[\s\S]*?-->/g, '').split(/^##[ \t]+Look[ \t]*\r?$/im)[1]?.split(/^#{1,2}\s/m)[0] ?? '';
+  return section.split(/\r?\n/).some((raw) => {
+    const line = raw.trim();
+    if (/^(What the screens are like,|\(`\/ui`,|#|[-*] \*\*Reference pictures)/i.test(line)) return false;
+    const value = line.replace(/^[-*]\s+\*\*.*?\*\*\s*/, '').trim();
+    return !/<[^>]*>|^(?:todo|tbd|placeholder|n\/a)\b/i.test(value) && /\p{L}/u.test(value);
+  });
+}
+
+async function plan(effort) {
+  if (!['small', 'medium', 'large'].includes(effort)) throw new Error('use --plan small|medium|large');
+  const { readConfig } = await import('../tools/lib/config.mjs');
+  const { audienceOf } = await import('../tools/lib/audience.mjs');
+  const { FILE, needs, readLevels } = await import('../tools/lib/levels.mjs');
+  const config = readConfig('.');
+  const levels = readLevels(existsSync(FILE) ? readFileSync(FILE, 'utf8') : null, (config.checks ?? []).map(c => c.name));
+  if (levels.problems.length) throw new Error(levels.problems.join('\n'));
+  const ready = existsSync('docs/STYLE.md') && hasLook(readFileSync('docs/STYLE.md', 'utf8'));
+  const first = audienceOf(config) === 'me' ? 'draft' : 'look';
+  console.log('Look: ' + (ready ? 'recorded' : effort === 'small' ? 'defer' : 'choose once, recommend ' + first));
+  console.log('Card: ' + (needs(levels.process.uiBoard, effort) ? 'mockups' : 'draft'));
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const value = (name) => { const i = argv.indexOf(name); return i >= 0 ? argv[i + 1] : undefined; };
+  if (argv.includes('--plan')) return plan(value('--plan'));
   const drift = argv.includes('--drift');
-  if (!argv.includes('--count') && !drift) { console.log('Usage: node workflow/scripts/look.mjs --count [--in src] [--top 10] [--json] | --drift [--base <commit>]'); return; }
+  if (!argv.includes('--count') && !drift) { console.log('Usage: node workflow/scripts/look.mjs --plan small|medium|large | --count [--in src] [--top 10] [--json] | --drift [--base <commit>]'); return; }
   let ui = {};
   try { ui = (await import('../tools/lib/config.mjs')).readConfig('.').ui ?? {}; } catch { /* no settings: the defaults below */ }
   const tokensPath = projectPath(ui.tokens ?? 'src/web/styles.css');

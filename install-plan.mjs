@@ -80,8 +80,12 @@ export function dryRun({ kit, target, args }) {
       }
       return [...by].map(([d, n]) => `    ${d}${d.endsWith('/') ? `  (${n} file${n === 1 ? '' : 's'})` : ''}`).join('\n');
     };
+    const size = (root, path) => lstatSync(join(root, path), { throwIfNoEntry: false })?.size ?? 0;
+    const delta = changes.reduce((bytes, [code, path, to]) => bytes
+      + (code === 'D' ? 0 : size(copy, to ?? path)) - (code === 'A' ? 0 : size(target, path)), 0);
     const out = [`Dry run: nothing was written to ${target}. The installer would say:`, said.split('\n').map((l) => `  | ${l}`).join('\n')];
     if (!changes.length) out.push('and change no file.');
+    else out.push(`File size change: ${delta >= 0 ? '+' : ''}${delta} bytes across ${changes.length} changed paths (before dependency installation).`);
     for (const [code, what] of [['A', 'add'], ['M', 'change'], ['R', 'move'], ['D', 'remove']]) {
       const rows = group(code);
       if (rows.length) out.push(`It would ${what} ${rows.length} file${rows.length === 1 ? '' : 's'}:\n${names(rows, code === 'R' ? (r) => `${r[1]} -> ${r[2]}` : undefined)}`);

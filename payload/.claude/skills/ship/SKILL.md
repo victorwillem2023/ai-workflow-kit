@@ -18,8 +18,7 @@ Work in the session folder `../{{PREFIX}}-<topic>`.
 In the main folder, run `node workflow/scripts/session.mjs --check-main`. It fast-forwards a `main` that is only behind
 `origin/main`. Finished features that are not pushed yet are fine; waiting specs do not count (`workflow/specs/` is ignored).
 
-- **It fails** (uncommitted files there, or unpushed features while origin has new commits, when it says to run `--push`):
-  stop and show the owner its message.
+- If it fails, stop and show the message unless only docs and settings remain.
 - **Only docs and settings are left there**: its message says "docs and settings that are not committed yet" (from `/docs`,
   `/lesson`, `/shape` or the owner's own edits). That is no reason to stop or ask. Where they go is the project's choice,
   `commits.notes` in `workflow/config/project.json`:
@@ -36,6 +35,8 @@ In the main folder, run `node workflow/scripts/session.mjs --check-main`. It fas
 ## 1. Read the spec
 
 `workflow/specs/<topic>.md`.
+
+For a first approved UI draft, follow `.claude/skills/ui/first-look.md` in the session before the gate, including when there is no spec.
 
 ## 2. The gate, then fresh eyes
 
@@ -83,8 +84,7 @@ main's newest commit, not this feature. Fix what it finds first.
 
 ## 5. The spec stays until the end
 
-The spec and its try command (`workflow/specs/<topic>.*`) stay until step 7: `--finish` deletes them in both folders once the
-feature is on main.
+Keep `workflow/specs/<topic>.*` through review. The session script removes them once the feature lands.
 
 ## 6. The subject, approved by the owner
 
@@ -92,10 +92,7 @@ No commit of your own: step 7 commits everything left as ONE commit, under the a
 - **Subject**: what changed for the user, "Area: what changed, and what else".
 - **Body**: a few lines on what the feature now does, ending with the Co-Authored-By line the session gives.
 
-The subject is also the line users read in the changelog (`npm run changelog` groups the subjects by area; a release writes
-them into `CHANGELOG.md` with `--release <version>`). So show it to the owner first as "Changelog: <subject>", and change it
-when it says how instead of what. Keep the approved subject and body: step 7 passes them on, so the finished commit carries
-them even when the session already had a commit (a checkpoint a stacked session saved, an earlier round).
+Show "Changelog: <subject>" for approval. Keep the approved subject and body for step 7, even with earlier commits.
 
 **The sign, before the commit**: when the spec has a *How we will know it worked* line, write it now, in the session folder,
 under *Signs to look at* in `docs/PRODUCT.md`, as `- <date to look>: <sign> (<the approved subject>)`. Step 7 then commits it with
@@ -103,24 +100,18 @@ the feature; written after step 7, it would be left behind.
 
 ## 7. Finish
 
+Check `session.flow` first. In `pr` mode this publishes the branch. Confirm the owner authorized publication before running it.
+
     node workflow/scripts/session.mjs --finish <topic> --subject "<approved subject>" --body "<body, with the Co-Authored-By line>"
 
-It commits what is left, brings main in when it moved (a clash is left open in the folder: settle it, run the same command
-again), squashes under that message, and checks only what changed since `gate:ship` passed (nothing, when main did not move).
-The feature is then on the local `main`, NOT pushed, and its card moves to *Done*.
-
-- The spec's "Card stays open after this spec" line says yes: add `--partial "<what is left>"`. The card stays in
-  *In progress*, and its comment says what is left.
-- Tell the owner how many features wait, and that `node workflow/scripts/session.mjs --push` sends them. Run it only when the
-  owner says so.
-- A session built on another one ("Starts on: <topic>") is refused until that one is finished: ship that one first.
-  Finishing a base moves the sessions on it onto main by itself; pass on what it says about them (one that could not move
-  names `--restack <topic>`).
-- A package (`npm run surfaces`), once on main (with pull requests: merged): ask if the apps get it now; on yes,
-  `node workflow/tools/release.mjs patch|minor|major` (not a release script of its own), then what it prints.
-- Combined cards (`Card: #12, #14`) all move with the one commit.
-- With `"flow": "pr"` in the config it opens a pull request instead: give the owner its address, and run
-  `node workflow/scripts/session.mjs --merge <topic>` only when the owner says so.
+- Ship a session's base first. If main moved, resolve any conflicts in the session and rerun. Pass on any `--restack <topic>` needed.
+- Combined cards move together. If the spec keeps the card open, add `--partial "<what is left>"` on each finish. It stays *In progress* after landing.
+- **Direct** puts one commit on local main. Report the waiting count. Run `node workflow/scripts/session.mjs --push` only on request.
+- **PR** opens or updates the pull request. Give the link and check status once. Keep the session for fixes. Run
+  `node workflow/scripts/session.mjs --merge <topic>` on the owner's word after green checks and any required approval
+  (always for teams). If queued, wait for it to land and rerun `--merge`. Stop here until the merge is confirmed.
+- Once on main, completed cards move to *Done*. For a package (`npm run surfaces`), ask whether to release to apps now.
+  On yes run `node workflow/tools/release.mjs patch|minor|major` and follow its output.
 
 ## 8. How we will know it worked
 
@@ -132,7 +123,7 @@ feature has shipped, put it on the card too, when there is one: `gh issue commen
 
 ## 9. Report
 
-In plain language, with an example wherever a term is technical: what changed, and what the tests check.
+State what shipped or awaits merge and the test result. Include the commit or PR link once. Highlight any changes since the owner's check. Skip the earlier walkthrough.
 - A `flaky:` line the gate printed becomes a card, unless one is there already (`npm run board -- --search "Flaky test"`; the
   line names the `--add` to run; add `--label "area: Code health"` when the board has it).
 - Anything still open is sorted as `.claude/skills/build/try-it.md` says (*Open points are sorted*: inside the card, a
@@ -150,7 +141,7 @@ In plain language, with an example wherever a term is technical: what changed, a
     `npm run health` and under the next card that will change it, so name the cause, never a complaint. Nothing got in the
     way: leave it out.
 - **Where it leaves off**: one line for the next session, `npm run board -- --stopped "<what shipped; what comes next>"`, for
-  example "Shipped #380, rides to a top; next in the goal: #379". The next `/next` starts with it. Never put in it what git
+  example "Shipped #380, rides to a top; next in the goal: #379". `/next` uses it as context. Never put in it what git
   can say (pushed or not, committed, which folders): `--next` asks git that each time it shows the line, so it cannot go stale.
 
 **This project's own**: when `.claude/project/ship.md` exists, read it before you start: it holds this project's own steps and rules for /ship, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).

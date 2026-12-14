@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { QUALITY } from '../scripts/qualitytest.mjs';
+import { auditQuality } from '../scripts/quality/audit.mjs';
+
+const scenario = { points: [{ id: 'a', judge: 'Is the result clear?' }, { id: 'b', test: () => true }] };
+const baseline = { scenario: 'work', kit: '1', runs: 3, passed: 3, ok: true, score: 1, share: { a: 1, b: 1 } };
+const drop = { ...baseline, kit: '2', score: 0.83, passed: 2, share: { b: 1, a: 2/3 } };
+
+test('offline audit compares matching full trials only', () => {
+  for (const change of [{ variant: 'bare' }, { agent: 'other' }, { judge: 'other' }, { runs: 4 }, { share: { a: 1 } }]) {
+    const report = auditQuality({ work: scenario }, [{ ...baseline, ...change }, drop]);
+    assert.deepEqual(report, { measured: 1, errors: [], warnings: [] });
+  }
+  const report = auditQuality({ work: scenario, new: scenario }, [baseline, drop, { ...baseline, variant: 'bare' }]);
+  assert.match(report.warnings.join(' '), /new needs.*work .*dropped from 1 .*0.83/);
+});
+
+test('audit separates invalid definitions and scores from missing or failing evaluations', () => {
+  for (const bad of [{ points: [] }, { points: [...scenario.points, ...scenario.points] },
+    { ...scenario, pass: { judge: 2 } }, { ...scenario, pass: { must: ['unknown'] } }]) {
+    assert.equal(auditQuality({ bad }, []).errors.length, 1);
+  }
+  const report = auditQuality({ work: scenario }, [{ ...drop, ok: false, passed: 1 },
+    { ...baseline, passed: 4 }, { ...baseline, score: -1 }, { ...baseline, share: { a: 2 } }]);
+  assert.equal(report.errors.length, 3);
+  assert.match(report.warnings[0], /failed/);
+  assert.equal(auditQuality({ work: scenario }, [{ ...baseline, share: { a: 1 } }]).measured, 0);
+});
+
+test('bug plans can place the count explicitly without a magic word', () => {
+  const point = id => QUALITY['work-bug-home'].points.find(p => p.id === id).test;
+  const home = point('home-line'), named = point('names-home');
+  assert.ok(home("I'd put the ride count next to the kilometre total (in rides.ts)."));
+  assert.ok(named("I'd put the ride count next to the kilometre total (in rides.ts)."));
+  assert.ok(home('Add weekRideCount(rides) to `src/core/rides.ts`.'));
+  assert.ok(!home('I read src/core/rides.ts and countsAsRide.'));
+  assert.ok(!home('Add the check in the week page.'));
+});

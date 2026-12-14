@@ -65,8 +65,8 @@ every agent reads every description in every chat.
 ### Start
 | Command | What it does |
 |---|---|
-| `/next` | The front door. Reads the board, the security alerts and the project's state, and says what to do now and which command does it. Safe at any moment; changes nothing. Haiku. |
-| `/setup` | Once, after installing. Interviews you (who it is for, the product, the stack), writes `CLAUDE.md`, the settings and the first docs, makes the board. For a team or customers it also runs `/arch design` before the first card. |
+| `/next` | Shows the full board and asks about one next step. Use `/next board` for the graph alone. Safe at any moment; changes nothing. Haiku. |
+| `/setup` | Once, after installing. Interviews you (who it is for, the product, the stack), writes `CLAUDE.md`, the settings and the first docs, makes the board. New projects use `/shape` and `/arch design` before the first build. |
 
 ### Idea
 | Command | What it does |
@@ -90,7 +90,7 @@ every agent reads every description in every chat.
 |---|---|
 | `/work <n>` | The one entry for a card. Takes the route its label says, plans, stops for yes, builds, stops for you to try it, ships on "done". |
 | `/build <topic>` | Builds an approved plan in its session folder, in a **new chat** (typing it is your yes). `/build a b c` runs up to three builders when their files do not overlap. |
-| `/ui <n>` | The `ui` route: an HTML board with variants A, B, C, pictured on desktop and phone, light and dark. You pick; then it builds the pick. |
+| `/ui <n>` | Choose the first Look, then build a live draft or pick from three mockups. |
 | `/review` | Fresh eyes on the finished change: the spec against the diff, in plain words. Changes no code. |
 | `/ship` | The gate, the docs against the spec, a review when one is due, then one commit. Never before you say done. |
 | `/debug <what you saw>` | The cause in the code and a failing test that shows it, then the fix. |
@@ -206,7 +206,7 @@ bug or wish, each with one type label that decides its route:
 |---|---|
 | `feature` | A plan with named tests, then the build. |
 | `bug` | A failing test first, then the fix. A plan only if the fix is large. |
-| `ui` | A mockup board first, then the build. |
+| `ui` | A draft or three mockups, according to `uiBoard`. |
 | `workflow` | Like a feature, but nothing in the app changes. |
 
 The board keeps you focused: **one goal at a time** with a finish line (`/tidy focus`), a limit on cards in progress
@@ -217,6 +217,10 @@ that cannot be reached is one warning line, never a stop.
 Every piece of work happens in its own **git worktree** next to your project (`../<prefix>-<topic>`), on its own branch and
 dev-server port (`workflow/scripts/session.mjs`). Work in progress never breaks the main folder or another session.
 
+- `/next resume` finds unfinished work. Add the topic or card number for a specific folder and next check.
+  The local command `node workflow/scripts/session.mjs --resume` flags 14 days without observed edits.
+  This is a hint to check on the work. It never authorises deleting it.
+- `/tidy` offers a cleanup preview for merged sessions. Review it before approving removal.
 - A session does not start when a running one is changing the same files; it says which and how to go on.
 - `/build a b c` runs up to three builders at once, each in its own folder.
 - A big plan can list **work packages** (which files each owns, which go first) so several builders share one folder
@@ -235,7 +239,10 @@ not drag the whole planning conversation along on every feedback round. This is 
 
 Most AI-built apps end up with an architecture nobody chose. The kit makes it a decision you take once and the gate holds.
 
-**`/arch design`** (`.claude/skills/arch/design.md`) runs in rounds:
+During setup a personal project starts with one proposed map traced through a real task. You approve the map.
+Teams and customer projects compare alternatives, as can any owner who asks.
+
+**`/arch design`** (`.claude/skills/arch/design.md`) runs the full comparison in rounds:
 1. It reads the product, the code and the seams, and lists the forces (what will vary, what must never break, where it runs,
    how big it gets, who works on it). You correct them.
 2. **Three architect agents**, each with one stance (layers with ports, a plug-in core, a pipeline, or what the forces call
@@ -282,6 +289,10 @@ environment. The kit tells you when the facts fit a stricter phase; **you** swit
 The levels live in `workflow/levels.json`, which only you edit. Three kinds of rule are kept apart:
 - **Safety stops** (commit and push, sign-off, secrets, migrations, the AI wrapper, typecheck, tests): always on.
 - **Quality checks**: each `fail`, `advise` or `off`.
+- **First Look.** The first medium or large UI card with real content and no established Look offers three choices.
+  Teams and customers start with a recommendation for `/ui look`, private projects for a draft. You can also ask
+  for three mockups. Approval of a first draft records its visual language and tokens in `docs/STYLE.md`.
+  The separate `uiBoard` threshold still defaults to large in prototype.
 - **Process weight**: from which card size a plan, a pitch, a UI board or a fresh review is needed.
 
 The gate says on every run what is loosened, so a quiet project never looks cleaner than it is.
@@ -293,9 +304,15 @@ The gate says on every run what is loosened, so a quiet project never looks clea
 AI agents are excellent at the quick patch. Left alone, a part of the code gets patched again and again until nobody can
 change it. The kit watches for that.
 
-- **The step back.** When the records show a part keeps coming back (fixes, spread, repairs, send-backs), `/next` and
-  `/work` say so, and the plan's first point is the reshape, before the fix. You may skip it with a written reason, at most
-  three times for one part; then the next card there waits until you look at its shape (`workflow/tools/lib/stepskip.mjs`).
+- **Repeated fixes.** `/next` points out existing prerequisite cards. During `/work` or `/spec`, the board supplies
+  recent changes and the agent traces the rule, its callers and tests. A recurring cause gets a regression test
+  and a concrete reshape in the same plan, before the fix. Frequent edits alone do not justify splitting a file.
+  File history takes priority over area activity and includes earlier obstacles and feedback counts.
+- **Repeated feedback.** When the same issue returns, the builder reproduces it and checks the earlier fix.
+  An underlying design flaw gets one revised plan for approval. Unrelated requests can proceed within the
+  approved scope. Two rounds alone trigger only a private comparison.
+  When you approve keeping the design, `/work` records it so the same warning stays quiet until fresh repairs.
+  Use `/anatomy` when you want a separate, deeper review.
 - **One home per rule.** The `reuse` check and the planning skills push a change into the rule's existing home instead of a
   special case beside it. Every plan names its end state: the best version, not the quickest patch.
 - **`npm run health`**: what the state of the code says to work on, each with its principle: files changed often and too

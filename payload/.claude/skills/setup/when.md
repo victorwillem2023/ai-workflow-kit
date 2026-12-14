@@ -6,9 +6,9 @@ project; the others only for a part the project has. The files every project get
 ## When the ui module is installed
 
 - In `src/web/CLAUDE.md`, fill *New feature here* and *Rules here*, and fill `docs/code/web.md`.
-- Offer `/ui look` before the first screen (it finds the Look and the tokens with the owner), unless the owner already has a brand: then put
-  its colours in the tokens file (`ui.tokens`, `src/web/styles.css` by default; set it where the project keeps them) and in
-  `docs/STYLE.md`.
+- For screens, keep early taste hints and references in `docs/PRODUCT.md`. Only an approved brand fills the Look in
+  `docs/STYLE.md` and its tokens (`ui.tokens`, default `src/web/styles.css`). Label the first real screen `ui`.
+  Its step 0 offers the Look once content settles. Skip visual questions without screens.
 - Ask once which three to five things must always work: each a walk, `tests/smoke/<name>.json`, `"critical": true`.
 
 ## When the ui module is **not** installed

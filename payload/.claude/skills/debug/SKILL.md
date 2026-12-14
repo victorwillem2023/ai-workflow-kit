@@ -11,7 +11,7 @@ asked why, stop after step 4.
 
 ## 1. What was seen
 
-In one or two lines: what the owner did, what they expected, and what happened instead. Ask once for what is missing:
+Recover the action, expected result and failure from the report, recent feedback and logs. Ask once only for details still needed to reproduce it:
 - the screen and the values they used;
 - **the reference** the error showed ("reference 4f2a..."), or the time it happened. A failed call on the page also printed it
   in the browser console: `POST /api/goal 400: ... (reference ...)`.
@@ -60,13 +60,12 @@ catch that swallowed the error (CLAUDE.md, *Requests, errors and logs*).
 
 ## 6. Report
 
-The cause, the evidence, the test, and the fix or the card, like this:
+For a small fix, give one hand-over. Put the cause, evidence and regression test in *What changed* and the
+reproduction in *Try this*. For a larger fix, give the diagnosis and resulting card once, for example
 
 > **Saving a goal fails when the race is today.**
 > It fails because the date check counts today as already past; the server log shows it refusing the goal with "date in
-> the past". I wrote a test that saves a goal for today, and it failed before the fix. Today now counts as allowed, and
-> it's built and waiting for you to try (or, when the fix is bigger: it's on the board as #88).
-> Needed from you: save a goal for today and tell me whether it works.
+> the past". I wrote a test that saves a goal for today, and it failed before the fix. I recorded the fix on #88.
 
  When the same kind of problem could hide elsewhere, say where,
 and offer `/lesson` when it is a rule worth keeping.

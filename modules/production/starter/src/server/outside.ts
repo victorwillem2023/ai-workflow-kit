@@ -41,7 +41,11 @@ const sleep = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 export async function callOutside<T>(
   plan: OutsidePlan,
   fn: (signal: AbortSignal) => Promise<T>,
-  o: { log?: { warn(msg: string, fields?: Record<string, unknown>): void }; fallback?: (err: unknown) => T | Promise<T>; wait?: (ms: number) => Promise<unknown> } = {},
+  o: {
+    log?: { warn(msg: string, fields?: Record<string, unknown>): void };
+    fallback?: (err: unknown) => T | Promise<T>;
+    wait?: (ms: number) => Promise<unknown>;
+  } = {},
 ): Promise<T> {
   const wait = o.wait ?? sleep;
   const tries = 1 + Math.max(0, plan.retries ?? 0);
@@ -66,7 +70,12 @@ export async function callOutside<T>(
     }
   }
   if (o.fallback) {
-    o.log?.warn('outside fallback', { service: plan.service, doing: plan.doing, tries, why: last instanceof Error ? last.message : String(last) });
+    o.log?.warn('outside fallback', {
+      service: plan.service,
+      doing: plan.doing,
+      tries,
+      why: last instanceof Error ? last.message : String(last),
+    });
     return o.fallback(last);
   }
   throw new AppError(`${plan.service}-down`, plan.message, { status: 503, doing: plan.doing, cause: last });

@@ -1,0 +1,72 @@
+#!/usr/bin/env node
+// Local worktree summary. No network, commits, staging or gate runs.
+import './lib/nowindow.mjs';
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { commandsFor } from './lib/capabilities.mjs';
+import { readLevels } from './lib/levels.mjs';
+import { onboarding } from './lib/onboarding.mjs';
+import { mainOf, specOf } from './lib/sessionclaims.mjs';
+import { gatePassOf, isTreeish, shipPassOf, untrackedInputs } from './lib/shippass.mjs';
+import { isApproved } from './lib/endstate.mjs';
+
+function git(...args) {
+  const result = spawnSync('git', ['--no-optional-locks', ...args], { encoding: 'utf8', maxBuffer: 32 << 20 });
+  if (result.status !== 0) throw Error(result.error?.message || result.stderr.trim() || 'Git could not read ' + args[0]);
+  return result.stdout;
+}
+
+function status() {
+  const dir = process.cwd();
+  const record = readFileSync('workflow/record', 'utf8');
+  const field = key => record.split('\n').find(line => line.startsWith(key + '='))?.slice(key.length + 1).trim();
+  const minimal = field('profile') === 'minimal';
+  if (process.argv.includes('--commands')) {
+    const scripts = JSON.parse(readFileSync('package.json', 'utf8')).scripts ?? {};
+    for (const c of commandsFor(minimal)) {
+      if (!existsSync(c.file)) continue;
+      const run = scripts[c.name] === c.command ? 'npm run ' + c.name : c.command;
+      console.log(run.padEnd(36), c.description);
+    }
+    return;
+  }
+  const { command } = onboarding(field('agent'));
+  const phase = readLevels(readFileSync('workflow/levels.json', 'utf8')).phase;
+  const branch = git('branch', '--show-current').trim();
+  const label = branch || 'detached at ' + git('rev-parse', '--short', 'HEAD').trim();
+  const spec = !minimal && branch && specOf(mainOf(dir), branch, dir);
+  const cards = branch && !minimal && git('config', '--default=', '--get', 'branch.' + branch + '.card').trim();
+  console.log(`Kit ${field('version')} / ${field('profile')} / ${phase}`);
+  console.log('Branch  ' + label);
+  if (!minimal) console.log('Cards   ' + (cards ? cards.split(',').map(n => '#' + n).join(', ') : 'none linked'));
+  const rawOpen = spec && /^- Open:[ \t]*(.+)$/mi.exec(spec)?.[1]?.trim();
+  const open = rawOpen && !/^(?:none|nothing|n\/a)\.?$/i.test(rawOpen) ? rawOpen : '';
+  if (spec) console.log('Spec    workflow/specs/' + branch + '.md (' + (isApproved(spec) ? 'approved' : 'approval pending') + ')');
+  if (open) console.log('Open    ' + open);
+
+  const rows = git('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all').split('\0').filter(line => line && !/^\?\? node_modules\/?$/.test(line));
+  const untracked = rows.filter(line => line.startsWith('??')).length;
+  const staged = rows.filter(line => ![' ', '?'].includes(line[0])).length;
+  const unstaged = rows.filter(line => ![' ', '?'].includes(line[1])).length;
+  const conflicts = rows.some(line => /^(?:UU|AA|DD|AU|UA|DU|UD) /.test(line));
+  console.log(`Changes ${staged} staged, ${unstaged} unstaged, ${untracked} untracked`);
+  for (const row of rows.slice(0, 5)) console.log('  ' + row.replace(/[\r\n]/g, ' '));
+  if (rows.length > 5) console.log('  ... and ' + (rows.length - 5) + ' more');
+  const matches = tree => !untracked && !conflicts && isTreeish(dir, tree) && !git('diff', '--name-only', '-z', tree, '--');
+  const quick = gatePassOf(dir)?.split(' ');
+  const same = quick && matches(quick[0]) && quick.at(-1) === untrackedInputs(dir);
+  console.log('Gate record  ' + (!quick ? 'no recorded pass' : same ? 'files match last non-ship pass' : 'previous pass unconfirmed'));
+  const pass = !minimal && shipPassOf(dir);
+  const current = pass && matches(pass);
+  if (!minimal) console.log('Ship gate  ' + (!pass ? 'no recorded pass' : current ? 'Git files match recorded pass' : 'previous pass unconfirmed'));
+  const next = conflicts ? 'Resolve Git conflicts first.'
+    : minimal ? 'Run node workflow/tools/gate.mjs.'
+    : spec && !isApproved(spec) ? 'Review the spec with the owner before building.'
+    : open ? 'Review the open items in the spec.'
+    : current ? 'Review the result with the owner before finishing.'
+    : spec ? 'Review the spec and outstanding work before continuing.'
+    : rows.length ? 'Review local changes with git status.'
+    : 'Use ' + command('next') + ' to choose a card.';
+  console.log('Next    ' + next);
+}
+try { status(); } catch (error) { console.error('Status unavailable: ' + error.message); process.exitCode = 1; }

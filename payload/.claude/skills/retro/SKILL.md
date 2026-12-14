@@ -6,7 +6,7 @@ model: sonnet
 
 # /retro
 
-Once a week, in a fresh chat in the main folder. The numbers come from scripts; this skill only reads them and asks.
+Weekly, in a fresh main-folder chat. Read the numbers and ask.
 
 ## 1. The numbers
 
@@ -14,13 +14,13 @@ Once a week, in a fresh chat in the main folder. The numbers come from scripts; 
   cards took against their effort labels, the next cards; "the tests grew faster than the app": say so, and offer its
   clean-up card unless `npm run board -- --search clean-up` finds one.
 - `npm run health`: the code-health numbers.
-- `npm run cost`: the week's AI use, by command. Give one line of it: the total, and the command that used most.
+- `npm run cost`: give this week's total AI use and costliest command in one line.
 - `npm run cost -- --by-kit`: pass on a line only when it ends in "% more" or "% less" (a kit update changed a command's cost).
   The same for *The last 14 days against the 14 before* in `npm run retro`: only the lines that end in "(moved)".
-- **Once a month** also `npm run coverage` (a minute): give the figure; offer a card for the top file no test runs if it
-  holds a rule.
+- **Monthly** run `npm run coverage`. Give the figure and offer a card for the top untested rule.
+  Run `node workflow/tools/usage.mjs`. Offer one unobserved module for review if data exists. Mention the Claude-only coverage.
 
-Say what they show in four lines at most: the trend, what got worse or better. No praise, no blame.
+Use up to four lines for trends. Leave numbers in the figure or cost line. Explain what changed and why it matters once. No praise, no blame.
 
 **What the cards took** (the lines under that heading in `npm run retro`; "no record yet" is nothing to say). Each line
 that names something is one thing to pass on, in plain words, with what to do about it:
@@ -55,9 +55,8 @@ For each of those signs:
 Propose one fix in one line, the cheapest that lasts: a script or a check when it can be checked, otherwise a line in a skill
 or a doc:
 
-> **The week: 5 cards shipped; two things got in the way.**
-> 1. The "hill repeats" test failed twice with nothing changed: mark it flaky, and a card to fix it.
-> 2. #42 was bigger than it looked: a plan names every page the change reaches.
+> 1. Mark the “hill repeats” test flaky and create a card to fix it.
+> 2. After #42, have each plan name every page the change reaches.
 > Needed from you: a yes to 1, 2 or both.
 
  On a yes, run `/lesson <it>` for it, one at a time.

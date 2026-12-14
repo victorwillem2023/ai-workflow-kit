@@ -1,5 +1,5 @@
 // The pattern for tests that never touch the network: one `fakeDeps()` that builds every outside service as a fake, and one fixed `NOW`.
-// Copy this file to tests/fakes.ts, replace the example services with yours, and import it in every test that needs them.
+// Copy this file to fakes.ts in this folder, replace the example services with yours, and import it in every test that needs them.
 // Rules (also in CLAUDE.md): a test never hits the network; a test that waits on a timeout wraps its body in `clocked()` (tests/clock.ts);
 // randomness goes through a seeded generator so the same request gives the same result.
 

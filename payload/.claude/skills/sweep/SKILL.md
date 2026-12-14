@@ -57,15 +57,13 @@ Show the page per group, every card named, a few words each with what you propos
 > #31 and #18 both ask to "remember my last search", so I'd merge #31 into #18.
 > I'd fill in the rest as guessed: #22 is high value (users asked twice), #25 is small, and #27 belongs under Maps.
 > The other 6 are fine as they are.
-> Needed from you: untick what you disagree with.
+> Needed from you: untick any group you disagree with or name cards to leave out.
 
-Then ask
-with AskUserQuestion (multiSelect), one choice per group: "Close these <n>", "Merge these <n>", "Split these <n>",
+Use the last line as the prompt in AskUserQuestion (multiSelect) without echoing it in chat, one choice per group: "Close these <n>", "Merge these <n>", "Split these <n>",
 "Complete these <n> as guessed". The owner unticks a group or names the cards to leave out ("all but #12"). A card the
 owner corrects is done their way.
 
-Do the approved ones with the commands above, one line per change in the report. A command that fails is said and the
-rest goes on.
+Run the approved commands. Count successes in step 4. Name any failures or deviations by card and continue.
 
 ## 4. Next page, or stop
 

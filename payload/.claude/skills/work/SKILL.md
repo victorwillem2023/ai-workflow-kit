@@ -18,12 +18,10 @@ in, then one line about Dependabot's security alerts and updates).
 - An update that **needs the owner** (its "to look at" part): name it in one line and go on.
 - Updates that merge by themselves, or nothing waits: say nothing about it.
 
-**No card number given**: run `npm run board -- --next 3`. Offer its `today:` line first (the free room filled: one
-`/work a b c`, with what waits after it), then the three cards one line each with its reason; the owner picks. The order is the script's (what nothing holds back first, then
-worth). Pass on its notes about cards
+**No card number given**: run `npm run board -- --next 3`. Show the full figure once, including sessions and pairings.
+Ask which card or session to start. Add a reason only where it helps the owner choose between the top three. Pass on its notes about cards
 with no value label, or issues waiting off the board (`npm run board -- --inbox`), in one line. Never read the whole board.
-While a goal or focus is picked (its `goal:` or `focus:` line), those three are its cards: say the line. A `together, ...`
-line is an offer of its own: cards that go in one session, one after another, or side by side.
+Respect the selected focus. If there is no figure, use the ranked choices or explain what blocks them.
 
 **A card number outside the picked focus** (`npm run board -- --focus` lists the block's cards): go on; the owner chose it. Never add it to the block yourself.
 
@@ -34,19 +32,22 @@ line is an offer of its own: cards that go in one session, one after another, or
 - **Closed, or in *Done***: say so and stop.
 - **Someone else's** (assigned to another person, or in *In progress* with their session): say so and stop. In a team, take
   a card before starting it (`workflow/guides/TEAM.md`, *Two people on one board*).
+- **Already started locally**: check `node workflow/scripts/session.mjs --resume --card <n>` before creating a session. Reuse a matching folder after checking ownership, spec, conflicts and pending feedback. Respect pending approval and checks. Never reset local work.
 - **In *Blocked***: say the reason (the last "Blocked:" comment) and ask whether it is unblocked before going on.
 - **To sort** (it waits for the owner's yes), and nothing above stopped it: picking it is the yes. `npm run board --
   --accept <n>`, and go on.
-- **No type label, or more than one**: ask which of `ui`, `feature`, `bug`, `refactor`, `workflow` or `spike` it is, with your
-  recommendation. After the owner's yes, add it: `gh issue edit <n> --repo <board.repo> --add-label <type>`. **No effort
+- **Missing or conflicting types**: infer the route from the requested outcome. Ask only if plausible routes change what gets built. Include any label correction in the plan and apply it only on approval. **No effort
   label** (when the board has them): set your own estimate, no question: `npm run board -- --rate <n> effort <small|medium|large>`.
 - **It changes old code that has no tests** (the gate's *untested* list): the plan starts with tests that pin down what the
   code does today (`workflow/guides/TAKEOVER.md`, *2. A test before the first change*).
-- **A `step back:`, `code:` or `flow:` line** (`--show` prints them under the address; with `--spots` the first two print a figure of
-  the flagged part, which goes in the plan as it is, in a code block). `step back:`: a stop: the plan's first point is the reshape (in a prototype the short round,
-  `/anatomy <part> short`), and the fix waits for it. Only the owner's own reason lets the fix go first: `npm run board --
-  --skip-step-back <n> "<their words>"`, then plan the fix; never propose the skip yourself. `code:`: one sentence on
-  what the plan does about that file: reshape or test first when that fits the card, else a card of its own this one depends on (`/spec` step 2); a card the line names as that work goes first. `flow:`: every plan, the light route too, names the step of that flow it changes (its job on the page); "no page
+- **Inspect flagged code now** (`step back:` or `code:`). Use the recent changes from `--spots`, then trace the actual rule,
+  callers and tests. Do this once per part without asking permission to investigate. Never split on edit count alone.
+  When the same design flaw explains the failures, lead with a failing example and a concrete reshape before the fix:
+  what moves where, which duplicate goes away and which callers change. Reuse an existing clean-up card.
+  If the design holds, say why in one sentence and include the targeted test. Only after the owner approves that
+  plan, record the kept shape with `npm run anatomy -- --kept "<part>"`. Respect an existing explicit skip.
+  Ask once about the whole plan. Never create a separate card or change code without approval.
+- `flow:`: every plan, the light route too, names the step of that flow it changes (its job on the page); "no page
   yet": its first step writes the page as the code is now, from the skeleton the line names (about 15 minutes, once per
   flow).
 - **What it needs first**: the `needs first:` line of `--show` (with a goal picked, `--plan` shows its waves). For each open
@@ -70,18 +71,16 @@ for each file it adds or changes), or that it needs a change to the map first: t
 
 The type label picks the route (area labels do not); the card's size how deep the plan goes.
 
-**How the plan reads**: the owner reads it in half a minute and answers in a word: at most 120 words, in whole sentences that run on like a colleague explaining it, no labels in front of fragments and no kit words (`workflow/guides/WORDS.md`, *How a report reads*). A step back (step 1) comes first, said as "<part> keeps breaking: I'd clean it up first" and what that means here, then the fix;
-several cards: their order, one line. What else step 1 found (a `code:` line, tests first, a page to write) is one
-line above the card's.
-Then per card a short paragraph that says, in this order and in sentences (no "Now:" or "How:" labels):
+**How the plan reads**: the owner reads it in half a minute and answers in a word: at most 120 words, in whole sentences that run on like a colleague explaining it, no labels in front of fragments and no kit words (`workflow/guides/WORDS.md`, *How a report reads*). A warranted reshape comes first, with the example it prevents. Leave the diagnostic figure out unless requested.
+For a straightforward change with one clear fix, use two sentences covering the example, fix and the concrete case the test checks (what passes and what fails), then ask for approval. Keep any supplied change figure. For multiple cards give their order once. For a reshape, risk or real trade-off include the following:
 1. what goes wrong, as the user sees it, with one real example (a feature: what the user cannot do yet; a workflow card:
    what the owner runs into);
 2. the same example once it is built, and that a test checks it;
 3. the cause as far as it is known, and the fix, in the owner's words, joined by "because" and "so". A rule decided in two
    places: both, how they differ, and the one place it moves to. The only words in code: the file where the rule lives;
    with a `flow:` line, the step of that flow it changes;
-4. its size, and the other way with your pick ("I'd do the first, because ...");
-5. the figure `npm run picture -- <topic>` prints (`figure:` to `end of figure`), as it is, in a code block: the parts it
+4. its size. Decide reversible implementation details yourself. Offer alternatives only for a material difference in behaviour, scope, cost or risk;
+5. only if it adds structure or a warning, the figure `npm run picture -- <topic>` prints (`figure:` to `end of figure`), as it is, in a code block: the parts it
    reaches are not said again in words. Only when it says Watch: what that means later, with a simple example.
 
 Then one line, "Needed from you:", with the questions, numbered when there are several, each answered by yes, no
@@ -91,8 +90,7 @@ Commands, paths, lists, the test's steps and numbers from the code go in the spe
 > **#42: the receipt shows a different total than the basket** (small bug)
 > Three shirts on the "3 for 2" deal cost 54 euros in the basket but 81 on the receipt. That happens because the receipt
 > adds up the prices itself and never sees the deal. I'd have it use the basket's total (in basket.ts), so both say 54,
-> and add a test that checks it. It's a small fix. We could also teach the receipt the deal, but the next deal would
-> break it again, so I'd go with the first.
+> and test the deal on both screens.
 > Needed from you: a yes to this fix.
 
 Every plan picks the end state over a step, as `/spec` says. A way the card names is the owner's first thought: say a
@@ -104,23 +102,21 @@ the best known way: `workflow/guides/SCREENS.md`, *Feel*.
   after this spec" line says whether the card is only partly done (then `/ship` finishes with `--partial`).
 - **The light route**, for such a card too small to need a spec: `npm run levels -- --needs spec <its
   effort>` says no, and it adds no endpoint, screen, outside host or sensitive file. No spec file: the plan as above, in the
-  chat; `npm run picture -- <topic> --files a,b` (the files it changes) prints its figure, shown as it is in a code block. On the yes, go on as for a small bug (step 3).
+  chat; `npm run picture -- <topic> --files a,b` (the files it changes) shows a figure. Include it once only if it adds structure or a warning. On the yes, go on as for a small bug (step 3).
 - **`bug`**: the plan as above: the failing test that will show it is its proof (the test's name says what
   the app should do). A fix that reaches several areas or a shared type: run `/spec <n>` instead.
-- **`ui`**: run `/ui <n>` and follow it instead of steps 2 to 5 here. It draws the board and stops for the owner's pick, then
-  builds in a new chat (`/ui <n>` again, in the session folder, no `/build`), runs the feedback rounds there, and ends with
-  `/ship` when the owner says done. A card of another type that turns out to need a new screen: ask to relabel it `ui`, or
+- **`ui`**: follow `/ui <n>` from step 0 for the first Look and the card's draft or mockups. A card of another type that turns out to need a new screen: ask to relabel it `ui`, or
   to split it, before going on.
 - **`spike`**: run `/spike <n>` and follow it instead: a throwaway try with a time limit, no spec, tests or gate, ending in a
   decision note. A `feature` card for an idea nobody has tried yet: offer a spike first, in one line. One that names a part
   to prove, or with a `feel:` line under it: the first step is the spike (say so in one line; the owner may
   still say build).
 
-On the owner's yes, move the card to *Ready* (`/spec` does this itself).
+For a plan without a spec, move the card to *Ready* on the owner's yes. With a spec, `/build` records approval.
 
-- **A card with a spec stops here.** Tell the owner to open a new chat in the main folder and type `/build <topic>`. The spec
+- **A card with a spec stops here.** Use `/spec`'s closing line once for the plan and `/build <topic>` hand-off. The spec
   carries everything the build needs, and a new chat does not carry all that the planning read into every feedback round.
-  With `"orchestrator": "orca"` (`session` in `workflow/config/sessions.json`), offer to open it for them, after `--room`:
+  With `"orchestrator": "orca"` (`session` in `workflow/config/sessions.json`), include the offer to open it in that same line, after `--room`:
   `node workflow/scripts/session.mjs <topic> --card <n> --start "/build <topic>"` (the new chat, in the session's own terminal).
 - **A small bug without a spec** goes on in this chat.
 

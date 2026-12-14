@@ -6,11 +6,7 @@ model: sonnet
 
 # /tidy
 
-The board's front desk: nothing waits without a decision, and the owner knows what matters this week. The script finds, you
-explain and propose, the owner decides, and the board commands do it.
-
-Run it when `npm run board -- --next` prints "the board needs ... decisions", at the start of a week, or whenever the owner
-feels lost in the cards.
+Run for board decisions, weekly upkeep or when the owner feels lost. Propose a batch and apply only approved changes.
 
 **`/tidy focus`**: only step 4.
 
@@ -35,7 +31,8 @@ At most eight, the most blocking first, each one line in plain words (the comman
 - **Too much in progress**: which card to finish first, and which to move back (`--move <n> "Ready"`).
 - **Waiting for your check**: "try #12 the way it was handed over (its link for a screen, its try command otherwise), then say
   done or what is wrong". Nothing to run: it is the owner's turn.
-- **Stalled**: move it back, split it ("the part left becomes a new card"), or close it.
+- Run `node workflow/scripts/session.mjs --resume`. Offer to resume stalled work first, else park or split. Age never authorises deletion.
+- For merged sessions offer a `--clean` preview. Show its scope. Only separate, explicit cleanup approval permits `--clean --yes`.
 - **Blocked for long**: unblock it (`--move <n> "Ready"`), or close it with why (`--close <n> "<reason>"`).
 - **The inbox**: adopt each with a type (`--adopt <n> --label <type>`), or close it with a reply.
 - **The map's gaps**:
@@ -60,8 +57,8 @@ with.
 
 ## 3. Do the approved ones
 
-Each with its board command, and one line per change in the report. Nothing else changes: no labels the owner did not
-approve, and no new cards except a split they said yes to.
+Run each approved board command. Confirm totals once and identify new cards, failures or exceptions by number.
+Apply only approved labels and splits. Keep the full list available on request.
 
 ## 4. The focus: one goal at a time
 

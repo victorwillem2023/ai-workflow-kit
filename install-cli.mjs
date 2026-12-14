@@ -2,9 +2,11 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { dryRun } from './install-plan.mjs';
+import { PROFILES } from './install-choices.mjs';
+import { agents } from './payload/workflow/tools/lib/onboarding.mjs';
 
 const flags = new Set(['--force', '--check', '--update', '--lean', '--full', '--dry-run', '--uninstall', '--backup', '--rollback']);
-const values = new Set(['--project', '--repo', '--prefix', '--modules', '--lang', '--profile', '--skip', '--take', '--stage', '--with', '--without', '--kit-path']);
+const values = new Set(['--agent', '--project', '--repo', '--prefix', '--modules', '--lang', '--profile', '--skip', '--take', '--stage', '--with', '--without', '--kit-path']);
 
 export function validateArgs(args) {
   const seen = new Set();
@@ -21,10 +23,32 @@ export function validateArgs(args) {
     if (chosen.length > 1) throw Error('Conflicting options ' + chosen.join(' '));
   }
   if (seen.has('--rollback') && [...seen].some(k => !['--rollback', '--dry-run'].includes(k))) throw Error('Use --rollback alone or with --dry-run');
+  if (seen.has('--agent')) {
+    const agent = args[args.indexOf('--agent') + 1];
+    if (!Object.hasOwn(agents, agent)) throw Error('Choose --agent ' + Object.keys(agents).join('|'));
+    if (seen.has('--check') || seen.has('--uninstall')) throw Error('Use --agent when installing or updating.');
+  }
 }
 
 // Dispatch before migrations, including on projects with a legacy record.
 export async function prepare(args, kit) {
+  if (args.includes('--help') || args.includes('-h')) {
+    console.log([
+      'Usage: node install.mjs <target-folder> [options]',
+      'Run from the kit with an existing Git project as the target.',
+      '  node install.mjs ../my-app --profile solo --dry-run',
+      '  node install.mjs ../my-app --profile solo --agent codex',
+      '  --agent ' + Object.keys(agents).join('|') + ' enables the selected agent and keeps other integrations.',
+      '  node install.mjs ../my-app --update --backup',
+      '  node install.mjs ../my-app --rollback --dry-run',
+      '', 'Profiles (--profile <name>, default product on first install)',
+      ...Object.entries(PROFILES).map(([name, p]) => '  ' + name + '  ' + p.what),
+      '', 'Flags: ' + [...flags, '--help', '-h'].join(' '),
+      'Options taking a value: ' + [...values].join(' '),
+      'Use --dry-run to preview changes. See README.md for setup and recovery.',
+    ].join('\n'));
+    return 0;
+  }
   validateArgs(args);
   if (!args[0] || args[0].startsWith('-')) throw Error('Usage: node install.mjs <target-folder> [options]');
   const target = resolve(args[0]);

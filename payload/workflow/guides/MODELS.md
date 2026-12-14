@@ -18,9 +18,9 @@ The defaults are recommendations. No command here sends code to another service 
 
 ## Build size and availability
 
-`npm run models -- build` uses the complex role when the tracked diff reaches the project's review size.
-Before coding, pass the card label with `npm run models -- build effort=large`. Labels that need a spec
-also trigger the complex role. Explicit `complexBuild` takes precedence. Untracked files are excluded.
+`npm run models -- build` recommends the complex role at review size (tracked diff), for sensitive paths
+(including untracked files), or after two failed fixes (`attempts=2`). Before coding, pass `effort=large`.
+Labels needing a spec also qualify. Explicit `complexBuild` wins.
 
 Add `"fallbacks": ["secondary"]` to a role for an ordered list of alternatives. Set `"available": false`
 on roles you cannot use. For one command, append `available=id1,id2` or `--opencode` to limit choices

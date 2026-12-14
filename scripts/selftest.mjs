@@ -23,7 +23,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { CORRECTIONS, MOVES, movePaths, movePathsBack, oldPaths } from '../doc-layout.mjs';
 import { FILE_MOVES, FOLDER_MOVES, moveKitPaths, moveKitPathsBack, oldKitPaths } from '../kit-layout.mjs';
-import { newConfigText } from '../migrations/3.0.0-workflow-folder.mjs'; import { guarded } from '../migrations/4.2.0-tests-offline.mjs';
+import { newConfigText } from '../migrations/3.0.0-workflow-folder.mjs'; import { configLost } from './selftest-kit.mjs';
 import { lines } from '../payload/workflow/tools/lib/text.mjs';
 import { hasConfigFolder, readConfig } from '../payload/workflow/tools/lib/config.mjs';
 
@@ -36,7 +36,8 @@ const has = (cmd) => [['--version'], ['version']].some((a) => spawnSync(cmd, a, 
 const KIT_TESTS_IN = ['full'];
 const VARIANTS = {
   // full: the run stage entered (docs/run/ there); every other variant without it, as a new project starts
-  full: { args: ['--with', 'ai,map', '--stage', 'run'] },
+  // The production server serves the app's built page. The kit supplies no app of its own.
+  full: { args: ['--with', 'ai,map', '--stage', 'run'], files: { 'dist/index.html': '<!doctype html><title>Selftest</title><main>Selftest app is ready</main>' } },
   // lean: no installed text may name a command that is not installed without saying so
   lean: { args: ['--lean'], check: unmarkedMentions },
   cluster: { args: ['--with', 'cluster'], needs: ['docker'] },
@@ -70,7 +71,13 @@ function oldDocPaths(dir) {
 /** The project as a kit from before 2.9 left it: every doc back at the top of docs/, every path in its text the old one. */
 function asOlderKitLeftIt(dir) {
   // the settings in one file again, as every kit before 4.75 kept them (with the defaults, as an older kit wrote them in)
-  if (hasConfigFolder(dir)) { writeFileSync(join(dir, 'workflow/config.json'), `${JSON.stringify(readConfig(dir), null, 2)}\n`); rmSync(join(dir, 'workflow/config'), { recursive: true }); }
+  if (hasConfigFolder(dir)) {
+    const old = readConfig(dir);
+    // Pre-2.9 projects lacked the empty default added in 4.100. Preserve any real licence entries.
+    if (Array.isArray(old.licences) && !old.licences.length) delete old.licences;
+    writeFileSync(join(dir, 'workflow/config.json'), `${JSON.stringify(old, null, 2)}\n`);
+    rmSync(join(dir, 'workflow/config'), { recursive: true });
+  }
   // the kit's files back out of workflow/ as before 3.0 (the specs, ignored by git, as files), then the docs as before 2.9
   const back = (from, to) => { if (!existsSync(join(dir, to)) || existsSync(join(dir, from))) return; mkdirSync(dirname(join(dir, from)), { recursive: true }); try { execFileSync('git', ['mv', to, from], { cwd: dir, stdio: 'ignore' }); } catch { renameSync(join(dir, to), join(dir, from)); } };
   for (const [from, to] of FILE_MOVES) back(from, to);
@@ -127,16 +134,6 @@ function docsWithoutReader(dir) {
   const readers = [...walkAll(join(dir, '.claude')), ...walkAll(join(dir, 'workflow')), ...walkAll(join(dir, 'scripts')), join(dir, 'CLAUDE.md')]
     .filter((f) => /\.(md|mjs|js|ts)$/.test(f) && existsSync(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
   return docs.filter((d) => !readers.includes(d));
-}
-
-/** The values the config had before that are gone after (a key, or an entry of a list), as "path: value" lines. */
-function configLost(before, after, path = '') {
-  if (Array.isArray(before)) return before.filter((x) => !(Array.isArray(after) ? after : []).some((y) => JSON.stringify(y) === JSON.stringify(x))).map((x) => `${path}: ${JSON.stringify(x)}`);
-  if (before && typeof before === 'object') return Object.entries(before).flatMap(([k, v]) => (after && typeof after === 'object' && k in after ? configLost(v, after[k], path ? `${path}.${k}` : k) : [`${path ? `${path}.` : ''}${k}: gone`]));
-  // a budget may only grow (the update raises CLAUDE.md's by the bytes its own doc paths added)
-  if (path.startsWith('budget.') && typeof before === 'number' && after >= before) return [];
-  if (path === 'commands.testFiles' && typeof before === 'string' && after === guarded(before)) return []; // the kit's own test command gets the network guard (4.2.0)
-  return before === after ? [] : [`${path}: ${JSON.stringify(before)} became ${JSON.stringify(after)}`];
 }
 
 function unmarkedMentions(dir) {

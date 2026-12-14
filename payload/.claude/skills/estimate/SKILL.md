@@ -13,7 +13,7 @@ model: opus
 
 ## 1. What it is
 
-The card (`npm run board -- --show <n>`) or the sentence, said back in two lines: what the user will get, and the smallest
+The card (`npm run board -- --show <n>`) or the sentence, used to establish what the user will get, and the smallest
 version of it. Ask one question when the size depends on it ("live for all coaches, or one at a time?").
 
 ## 2. What it touches
@@ -58,15 +58,12 @@ Only what applies, one line each. For `project.audience: me`, leave out what onl
 ## 6. The verdict
 
 The cheapest way to get most of the value, the full version, and what you would do; whether it is worth it at this stage
-(`docs/company/ROADMAP.md`). The tables stay above; the verdict reads:
+(`docs/company/ROADMAP.md`). Keep the tables. Give the consequence for the decision without quoting the same figures again.
 
-> **Live tracking for coaches: about 3 medium cards, a week of work.**
-> It would take the bill from €38 to €61 a month now, and to about €190 at ten times the users, mostly for map tiles. It
-> also means storing location data, so it needs a privacy line and a sign-off. Sharing a finished ride instead of a live
-> one gets most of the value for one small card and no new cost.
+> Sharing a finished ride lets coaches review it without paying for live map updates. I'd start there unless they need to intervene during the ride.
 > Needed from you: shape the cheap version first (my pick), or plan the full one?
 
- Offer the next step:
+Use the relevant next step in that question. Skip a second menu.
 - `/shape` it;
 - a `/spike` for the unknown part;
 - `/advise` for a choice with real trade-offs (the panel gets this estimate's numbers);

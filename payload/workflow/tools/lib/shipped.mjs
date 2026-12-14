@@ -261,7 +261,7 @@ export function comingBack(records, { last = 50, often = 8, twice = 2, days = 7,
   const repairs = lately.filter((r) => REPAIR(r) && backOn(r, records).length);
   const parts = new Map();
   for (const r of repairs) { const p = name((r.areas ?? []).find((a) => !/code health/i.test(a)) ?? r.areas?.[0] ?? 'no area'); parts.set(p, (parts.get(p) ?? 0) + 1); }
-  // a third round on a card: the approach was wrong there, so the next card on that part steps back first
+  // Multiple rounds prompt inspection on the next card. They can also reflect unrelated requests.
   // (a config or lock file, a dot folder: no part of the app's code; a code health ship is the step back itself)
   const partOf = (r) => { if ((r.areas ?? []).some((x) => /code health/i.test(x))) return null; const a = r.areas?.[0]; return a ? name(a) : r.files.find((f) => SOURCE(f) && !/(^|\/)\.|\.(json|ya?ml|toml|lock)$/i.test(f)) ?? null; };
   const long = tail.filter((r) => r.rounds >= rounds && partOf(r)).reverse().map((r) => ({ part: partOf(r), rounds: r.rounds, ship: tags([r])[0], at: r.at }));

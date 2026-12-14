@@ -1,0 +1,50 @@
+// Only compare the same point IDs. Older records predate agent and variant labels.
+export function samePoints(a, b) {
+  const keys = Object.keys(a);
+  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k));
+}
+
+const fraction = n => Number.isFinite(n) && n >= 0 && n <= 1;
+
+export function auditQuality(scenarios, records) {
+  const errors = [], warnings = [], groups = new Map(), measured = new Set();
+  for (const [name, s] of Object.entries(scenarios)) {
+    const points = s.points ?? [];
+    const judged = points.filter(p => p.judge);
+    const threshold = s.pass?.judge ?? judged.length;
+    if (!points.length || new Set(points.map(p => p.id)).size !== points.length ||
+        points.some(p => !p.id || !!p.judge === (typeof p.test === 'function')) ||
+        !Number.isInteger(threshold) || threshold < 0 || threshold > judged.length ||
+        (s.pass?.must ?? []).some(id => !judged.some(p => p.id === id))) {
+      errors.push(name + ' has invalid points or pass criteria');
+    }
+  }
+  for (const [i, r] of records.entries()) {
+    if (!r?.scenario || !r.kit || !Number.isInteger(r.runs) || r.runs < 1 ||
+        !Number.isInteger(r.passed) || r.passed < 0 || r.passed > r.runs ||
+        r.ok !== (r.passed > r.runs / 2) || !fraction(r.score) ||
+        !r.share || typeof r.share !== 'object' || Array.isArray(r.share) ||
+        !Object.keys(r.share).length || !Object.values(r.share).every(fraction)) {
+      errors.push('Invalid score record ' + (i + 1));
+      continue;
+    }
+    if ((r.variant ?? 'full') !== 'full' || !Object.hasOwn(scenarios, r.scenario)) continue;
+    const points = Object.fromEntries((scenarios[r.scenario].points ?? []).map(p => [p.id, true]));
+    if (!samePoints(points, r.share)) continue;
+    measured.add(r.scenario);
+    const key = [r.scenario, r.agent ?? 'claude', r.judge ?? 'claude'].join(' / ');
+    const history = groups.get(key) ?? [];
+    history.push(r);
+    groups.set(key, history);
+  }
+  for (const name of Object.keys(scenarios)) {
+    if (!measured.has(name)) warnings.push(name + ' needs a full run with current points');
+  }
+  for (const [key, history] of groups) {
+    const last = history.at(-1);
+    const prev = history.slice(0, -1).findLast(r => r.runs === last.runs);
+    if (!last.ok) warnings.push(key + ' failed on ' + last.kit);
+    if (prev && last.score < prev.score) warnings.push(key + ' dropped from ' + prev.score + ' (' + prev.kit + ') to ' + last.score + ' (' + last.kit + ')');
+  }
+  return { errors, warnings, measured: measured.size };
+}

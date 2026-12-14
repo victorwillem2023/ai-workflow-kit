@@ -194,7 +194,11 @@ export function createApp(o: AppOptions) {
     // the heavy limit inside: a retry with the same idempotency key gets its kept answer back, never a refusal
     return once(key, requestPrint(raw), async () => {
       if (!withinHeavy(route.r, user?.id ?? caller))
-        throw new AppError('too-many-heavy', `This takes a lot of work, so it can be asked ${route.r.perMinute} times a minute. Try again in a minute.`, { status: 429 });
+        throw new AppError(
+          'too-many-heavy',
+          `This takes a lot of work, so it can be asked ${route.r.perMinute} times a minute. Try again in a minute.`,
+          { status: 429 },
+        );
       return route.r.handler({ method, path: url.pathname, query: url.searchParams, params, header, body, req, caller, user });
     });
   }

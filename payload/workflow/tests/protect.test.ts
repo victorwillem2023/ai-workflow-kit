@@ -16,6 +16,16 @@ describe('the GitHub rule', () => {
     assert.deepEqual(r.rules.map((x) => x.type), ['deletion', 'non_fast_forward']);
     assert.deepEqual((r.conditions as { ref_name: { include: string[] } }).ref_name.include, ['~DEFAULT_BRANCH']);
   });
+  it('requires a fresh approval for team pull requests only', () => {
+    const review = (flow: string, team: boolean) => ruleset(flow, team).rules.find(r => r.type === 'pull_request');
+    assert.equal(review('pr', false), undefined);
+    assert.equal(review('direct', true), undefined);
+    assert.deepEqual(review('pr', true), { type: 'pull_request', parameters: {
+      required_approving_review_count: 1, dismiss_stale_reviews_on_push: true, require_code_owner_review: false,
+      require_last_push_approval: false, required_review_thread_resolution: false,
+    } });
+    assert.notEqual(ruleset('pr', true).name, ruleset('pr').name);
+  });
   it('asks GitHub about the repository by its full name, never with the owner twice', () => {
     assert.equal(repoName({ owner: 'me', repo: 'me/app' }), 'me/app', 'the installer writes board.repo as owner/name');
     assert.equal(repoName({ owner: 'me', repo: 'app' }), 'me/app', 'a bare name gets the owner in front');

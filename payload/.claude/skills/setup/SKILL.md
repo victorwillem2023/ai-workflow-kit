@@ -12,11 +12,13 @@ commit on the owner's yes. Run it again later only to fill gaps: it never overwr
 
 ## 1. Look before asking
 
+Run `node workflow/tools/doctor.mjs`. Explain any FIX lines before setup. Use direct kit commands for script conflicts.
+
 Read, briefly: `package.json` (scripts, dependencies), `tsconfig.json` or the equivalent, the folder tree two levels deep under
 the source root (`ls`, not every file), `README.md` when there is one, and `git log --oneline | head -20`. Answer what you can
 yourself: the stack; the dev, build, test and typecheck commands; the folders that look like layers.
 
-- **A new, empty project**: go to the questions, and say the answers will become the plan for the first folders.
+- **A new project** (including only starter or generated code): shape the product, then choose its architecture before the first build.
 - **A project that already has code**: follow `workflow/guides/TAKEOVER.md` from *1. Accept today as the starting line*. Say that
   path to the owner in three lines:
   - the folder notes describe the code as it is ("today: ...; aim: ...");
@@ -38,10 +40,10 @@ exist?" unless the owner asks; they stay in the kit, one command away. It can ch
 **1. What the app does**, in one or two sentences, and for whom (a package: what it gives the apps that use it, and which).
 If it would reuse a part of the owner's other app (an engine), offer that part as a package, with its cost (`npm run library -- --show split`). Then, in this order:
 
-- **A new project: is it worth building?** The questions of `/shape` (`.claude/skills/shape/SKILL.md`): the problem, what people
+- **Shape a new product now.** Follow `/shape` (`.claude/skills/shape/SKILL.md`, steps 0–3) here, once. Cover the problem, what people
   do today, the first ten users, the smallest useful version, how we will know it worked, when to stop. For
   `project.audience: me`, only the smallest useful version and the sign it works for you: a project you want is worth building.
-  - The answers become `docs/PRODUCT.md`.
+  - Confirm the brief and save it in `docs/PRODUCT.md` before architecture. Defer card creation until the board exists.
   - The smallest version becomes the first cards, each with its `Depends on: #n` line, labelled `first version`
     (`npm run board -- --next` ranks them first).
   - Say plainly when the answers point to a spike before any stack (`/spike`).
@@ -65,6 +67,7 @@ If it would reuse a part of the owner's other app (an engine), offer that part a
   pages are weighed and tested in a browser (only with web pages), and a phone or desktop app as an app of its own
   (`apps/mobile`, `apps/desktop`: an entry in `apps`, with Expo for a phone app, `workflow/guides/FRONTEND.md`). An existing
   project: read it from the code and say it back. A package: no ui or deploy module; its apps' folders in `project.usedBy`.
+- **New screen projects**: include one optional question about feel and references with the product questions. Defer visual choices until the first real UI card unless the owner already has a direction.
 - **A new project: the product first, then what to build it with.** Read `stack.md` in this folder.
   - Ask its product questions in batches of four, in the owner's words, skipping what an earlier answer already settled.
   - Then show one page, *What I would build*: every part chosen (language, what runs it, screens, backend, data, sign-in, where
@@ -72,15 +75,13 @@ If it would reuse a part of the owner's other app (an engine), offer that part a
   - Never ask the owner to pick a technology they cannot judge: choose it and say why. The owner changes a line or says yes;
     only then write `docs/STACK.md`.
   - An existing project: fill `docs/STACK.md` from what the code already uses.
-- **A new project: the architecture.** For `project.audience` `team` or `customers`: run `/arch design`
-  (`.claude/skills/arch/design.md`) here, with `docs/PRODUCT.md` as its brief; the map the owner approves sets the folders and
-  answer 2, and no first card starts before it. For `me`: propose the folders and what each may import, fitted to the app, and
-  show it before writing anything: a pure core (the rules, no files or network), a folder per outside service, and the app on
-  top (server, command line or screen), two or three lines per folder. The owner confirms or changes it; it becomes answer 2,
-  and `/next` asks for a module map once the code reaches 30 files.
+- **Architecture before the first build, every audience.** Use the approved product brief and stack to follow
+  `.claude/skills/arch/design.md` here (the design procedure of `/arch design`). Use the personal path for
+  `me`. Reuse answers and approved maps. Check `npm run arch -- --proposals` and resume a waiting first proposal instead of creating another. The owner approves the proposal themselves. If pending, keep the
+  setup resumable and make approval the next step. Do not start a feature or repeat the layer interview.
 
-**2. The layers**: show the folders you found and the import rules you would propose ("`src/core` imports nothing with I/O;
-`src/web` never imports `src/server`"). The owner confirms or corrects.
+**2. The layers**: use the approved map. On an existing project, show the discovered folders and proposed import rules
+for confirmation. Keep the existing architecture unless the owner chooses a redesign.
 
 **3. Untrusted input**: where does outside data come in (requests, uploads, third-party pages, webhooks)? Will the server ever
 be reachable by other people (a tunnel, a deploy)?
@@ -95,14 +96,14 @@ be reachable by other people (a tunnel, a deploy)?
 **5. The board**: the area labels (offer 3 to 6 from the folders and the app's parts), and whether the GitHub project already exists.
 
 **6. Files every feature touches** (the shared files for parallel work), when there are any beyond `README.md` and the guide.
-- **How work reaches main**: straight to `main` (the default, fine when you work alone and nothing is deployed yet), or pull
-  requests (`"flow": "pr"` under `session`: GitHub runs the checks before anything lands; making GitHub enforce it needs a
-  public repository or a paid plan).
+- **How work reaches main**: keep one worktree per card for isolation. Recommend local main for solo work
+  (push only on request) and pull requests for shared repos (`session.flow: "pr"` in `workflow/config/sessions.json`).
+  Respect the existing choice.
 
 **7. The quality score**: is there a set of real cases whose pass count should never drop (typed requests and what must come
 out, sample files, recorded inputs)? If yes: the command that runs them and prints "N of M", for `quality` in the config.
 
-**8. Agents and models**: Claude Code only, or OpenCode / Antigravity too, and which paid and free models (the kit's defaults:
+**8. Agents and models**: Confirm the agents doctor listed and ask which paid and free models to use (the kit's defaults:
 `npm run config -- harness`, the models in `workflow/tools/lib/harness.mjs` DEFAULTS)? Which folders hold private data that must never be read or sent to a model provider?
 
 ## 3. Write
@@ -162,8 +163,8 @@ node workflow/tools/gate.mjs --update-baseline
 npm run gate
 ```
 
-- `npm run protect` says in one line when GitHub refuses (a private repository on the free plan): pass it on; the local guard
-  is enough to go on.
+- If `npm run protect` fails on GitHub, report why. Continue setup with the local guard. For team PRs, explain that
+  merging needs a GitHub review rule so approval can be verified.
 - A board step that fails (gh missing, or not signed in): say the one line it printed, give `gh auth login` and
   `gh auth refresh -s project`, and carry on; the owner runs `--init` later.
 - The gate must pass. A stale doc reference means a doc names a file that does not exist yet: write the file or take the name
@@ -172,7 +173,5 @@ npm run gate
 ## 5. Stop
 
 Show what was written (the files, one line each) and what you guessed rather than were told, and ask for a yes. On yes, one
-commit: "Workflow: set up the AI workflow (CLAUDE.md, config, board, agent commands, guide and architecture docs)". Then say the
-next step: "From here, type `/next` whenever you are not sure: it tells you which command." (The first time, it will offer
-`/idea` for the first thing to build, then `/work <n>`.)
+commit: "Workflow: set up the AI workflow (CLAUDE.md, config, board, agent commands, guide and architecture docs)". Then name the next step. Pending architecture approval comes first. Otherwise `/next` can offer the first unblocked card.
 **This project's own**: when `.claude/project/setup.md` exists, read it before you start: it holds this project's own steps and rules for /setup, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).

@@ -1,12 +1,7 @@
 # /arch design: the architecture, chosen with the owner in rounds
 
-The shape every feature plugs into, decided before the code needs it and then held by the gate. A new feature should be a new
-folder that plugs in at a named point, never an edit to the parts everything depends on. Nothing in the code changes here: the
-outcome is a proposal the owner approves.
-
-**When**: a new project, after `/shape` and before the first feature card; a project with no map yet (`npm run arch` says so),
-to set the direction the code goes back to; or `npm run arch -- --fit` says the map keeps being bent (a re-architecture round,
-which starts from the map there is).
+Propose a module map for owner approval without editing app code. Run during setup after shaping the product,
+or to introduce or revise a map when `npm run arch -- --fit` shows strain.
 
 ## 1. Read
 
@@ -14,6 +9,10 @@ which starts from the map there is).
 section; the seams in `workflow/config/code.json`. On code that exists: `npm run arch -- --draft` (each folder as a module and
 the loops between them; it also names code the gate does not read, such as a Rust engine: the map must cover it, so its folders
 go in `size.include` on the owner's yes), `npm run anatomy` (the three worst flows), and with a map, `npm run arch -- --fit`.
+
+**In setup**, use agreed drafts and reuse answers. For a new personal project, propose one small map.
+Trace one user action through its rules to storage or services. Name ownership and allowed imports.
+Skip to steps 4–5 with that case. Compare designs in full for teams, customers, hard-to-undo choices or on request.
 
 ## 2. The forces, confirmed
 
@@ -38,7 +37,7 @@ Then a critic, a fourth subagent that sees only the three answers: it walks thre
 `PRODUCT.md`, or the owner's) through each option and counts the files each would open outside its own new folder.
 
 Show the owner a table (the options down; files opened per feature, cards to get there, the biggest risk across), each
-option's figure, and your recommendation. They pick one or mix (AskUserQuestion).
+option's figure, and your recommendation. Explain only the deciding trade-off in prose. Ask once in AskUserQuestion using the option names and a mix choice.
 
 ## 4. The map, concrete
 
@@ -47,7 +46,7 @@ Edit the map in it to the chosen shape: each module one folder (its `path`; the 
 in a module by where it is made), its `tier`, `door`, `uses`, `owns` (the rules from the
 *Rules and where each lives* table it holds; written `{ "rule": "...", "patterns": ["<regex>"] }`, the gate fails a second
 copy of it outside the module), the `packages` and who may load them, the `wiring` files. Fill each part of the
-proposal; in *The case*, walk the three features through the map file by file. Each plug-in point is a seam the proposal names
+proposal; in *The case*, walk the selected examples through the map file by file. Each plug-in point is a seam the proposal names
 (interface, implementations), added to `code.json` on the owner's yes. Draft the top of `docs/ARCHITECTURE.md` beside it:
 *The shape*, at most 30 lines, with the tiers' figure, the plug-in points and the rules below.
 
@@ -58,7 +57,7 @@ one interface, never by a check on the kind in a shared step; no inheritance dee
 
 ## 5. The owner decides
 
-They read it and run `npm run arch -- --approve <n>` in their own terminal (or `--decline <n> "<why>"`). After an approval:
+They read it and run `npm run arch -- --approve <n>` in their own terminal (or `--decline <n> "<why>"`). After approval in a new repo with no departures, keep the map and return to setup. For existing departures:
 `npm run gate -- --update-baseline --allow-growth "proposal <n>"` takes the code's departures once, and each group of them
 becomes a refactor card (lowest tier first; `npm run board -- --depends` between them). The first card moves the files into
 the modules' folders (`npm run arch` lists where the folders differ from the map; the gate holds that count): moves and import

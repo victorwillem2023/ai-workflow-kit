@@ -30,10 +30,10 @@ The settings: `.env.example` lists every one, with a working value for this comp
 [ -f .env ] || cp .env.example .env
 ```
 
-Start it; it restarts by itself when a file changes:
+During `/setup`, set the start command and ready address below to match the app. For projects with a dev script, start it with the following command. Set `DEV_SCRIPT` if the script has another name.
 
 ```sh start
-npm run dev
+npm run "${DEV_SCRIPT:-dev}"
 ```
 <!-- ready: http://127.0.0.1:8787/ -->
 

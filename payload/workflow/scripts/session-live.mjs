@@ -186,8 +186,8 @@ function changeFigure(topic) {
 }
 
 /**
- * What the card's chats say at the hand-over (lib/chatwork.mjs): after the second send-back, once, the line that asks whether
- * the approach is wrong; and in a long chat, that a send-back is fixed in a fresh one.
+ * What the card's chats say at the hand-over (lib/chatwork.mjs): after the second send-back, once, a reminder to compare
+ * the failures privately; and in a long chat, that a send-back is fixed in a fresh one.
  */
 export async function chatLines(topic, card) {
   try {

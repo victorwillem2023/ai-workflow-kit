@@ -12,8 +12,16 @@ describe('a page kept on the phone', () => {
     assert.equal(updateState(MINE, { built: '2026-11-22T09:00:00Z' }), 'newer');
     assert.equal(updateState(MINE, { built: '2026-11-18T09:00:00Z' }), 'current', 'a server rolled back offers nothing');
     assert.equal(updateState(MINE, { built: '2026-11-22T09:00:00Z', minBuilt: '2026-11-21T00:00:00Z' }), 'too-old');
-    assert.equal(updateState(MINE, { built: '2026-11-22T09:00:00Z', minBuilt: '2026-11-19T00:00:00Z' }), 'newer', 'built after the minimum: only offered');
-    assert.equal(updateState(MINE, { built: '2026-11-20T10:00:00Z', minBuilt: '2026-11-25T00:00:00Z' }), 'current', 'a minimum no running build meets never reloads in a loop');
+    assert.equal(
+      updateState(MINE, { built: '2026-11-22T09:00:00Z', minBuilt: '2026-11-19T00:00:00Z' }),
+      'newer',
+      'built after the minimum: only offered',
+    );
+    assert.equal(
+      updateState(MINE, { built: '2026-11-20T10:00:00Z', minBuilt: '2026-11-25T00:00:00Z' }),
+      'current',
+      'a minimum no running build meets never reloads in a loop',
+    );
     assert.equal(updateState(MINE, {}), 'current', 'a server that says no build time: nothing to compare');
   });
   it('offers, reloads, and does nothing offline', async () => {
