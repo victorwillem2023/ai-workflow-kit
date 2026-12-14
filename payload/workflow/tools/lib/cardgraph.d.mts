@@ -1,7 +1,7 @@
 interface Card { number: number; state: string; column: string | null; body?: string | null; waitsElsewhere?: string[]; closedElsewhere?: Record<string, string | null> }
 export function dependsOnLines(body: string | null | undefined): string;
-export function addDepends(body: string | null | undefined, numbers: number[]): string;
-export function removeDepends(body: string | null | undefined, numbers: number[]): string;
+export function addDepends(body: string | null | undefined, numbers: (number | string)[]): string;
+export function removeDepends(body: string | null | undefined, numbers: (number | string)[]): string;
 export function renderTree(cards: Card[] & { title?: string }[]): string;
 export function dependsOn(body: string | null | undefined): number[];
 export function mapRefs<T extends string | null | undefined>(body: T, fn: (ref: { repo: string | null; n: number }) => string | null): T;

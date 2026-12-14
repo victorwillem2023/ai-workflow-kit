@@ -59,7 +59,7 @@ import { policySteps, dataAdvice } from './lib/policy.mjs';
 import { dueChecks, missingPartners } from './lib/checks.mjs';
 import { secretsIn, envFiles } from './lib/secrets.mjs'; import { changeBase, MAIN } from './lib/branch.mjs';
 import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels } from './lib/levels.mjs';
-import { appsOf, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
+import { appsOf, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs'; import { localLinkDeps, localLinkLock } from './lib/workspace.mjs';
 import { configFrom, DEFAULTS, FILES as CONFIG_FILES, isConfigFile, readConfig } from './lib/config.mjs';
 import { OK_FILE, acceptText, loosenedSince, notAccepted } from './lib/loosened.mjs';
 import { takeParts, unrecorded, withParts } from './lib/baselineparts.mjs';
@@ -651,6 +651,25 @@ const steps = [
     return found.length ? { ok: false, out: found.join('\n') } : { ok: true, note: notRead(changed.filter((f) => existsSync(f))).note };
   }],
   // a package the lock lists and node_modules lacks: said plainly here, instead of as a typecheck or test error further down
+  // local file:/link: overrides are for session testing only and must never ship to main or CI
+  (flag('--ship') || process.env.CI) && (existsSync('package.json') || existsSync('package-lock.json')) && ['local links', () => {
+    const out = [];
+    if (existsSync('package.json')) {
+      try {
+        for (const l of localLinkDeps(JSON.parse(readFileSync('package.json', 'utf8')))) {
+          out.push(`package.json: "${l.dep}": "${l.spec}" is a local link: unlink with node workflow/scripts/session.mjs --unlink <topic> <alias> and release the package first`);
+        }
+      } catch { /* invalid JSON handled elsewhere */ }
+    }
+    if (existsSync('package-lock.json')) {
+      try {
+        for (const l of localLinkLock(JSON.parse(readFileSync('package-lock.json', 'utf8')))) {
+          out.push(`package-lock.json: "${l.dep}" (${l.spec}) is a local link: unlink and run npm install before shipping`);
+        }
+      } catch { /* invalid JSON handled elsewhere */ }
+    }
+    return out.length ? { ok: false, out: out.join('\n') } : { ok: true };
+  }],
   existsSync('package-lock.json') && ['packages', () => {
     const missing = checkPackages('.');
     return missing.length ? { ok: false, out: `${describeMissing(missing)}: ${packagesFix('.', missing)}` } : { ok: true };

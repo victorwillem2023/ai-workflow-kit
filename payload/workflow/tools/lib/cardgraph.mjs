@@ -54,21 +54,33 @@ export function dependsElsewhere(body) {
 /** Only the dependency lines of a card's text (what the board keeps, so it never carries whole card texts around). */
 export const dependsOnLines = (body) => (String(body ?? '').match(LINE) ?? []).map((l) => l.trim()).join('\n');
 
-/** A card's text with a dependency line added (or the existing "Depends on:" line extended), for --depends. */
-export function addDepends(body, numbers) {
-  return setDepends(body, [...dependsOn(body), ...numbers]);
+/** A card's text with a dependency line added (or the existing "Depends on:" line extended), for --depends. Accepts numbers or "owner/repo#n" strings. */
+export function addDepends(body, items) {
+  const text = String(body ?? '');
+  const existing = /^[ \t]*\**depends on\**[ \t]*:?.*$/im;
+  const nums = items.filter((x) => typeof x === 'number');
+  const away = items.filter((x) => typeof x === 'string' && /^[\w.-]+\/[\w.-]+#\d+$/.test(x));
+  return setDepends(text, [...dependsOn(text), ...nums], [...dependsElsewhere(existing.exec(text)?.[0]), ...away]);
 }
 /** The card text without those dependencies (the line goes when none are left). */
-export function removeDepends(body, numbers) {
-  return setDepends(body, dependsOn(body).filter((n) => !numbers.includes(n)));
+export function removeDepends(body, items) {
+  const text = String(body ?? '');
+  const existing = /^[ \t]*\**depends on\**[ \t]*:?.*$/im;
+  const nums = new Set(items.filter((x) => typeof x === 'number'));
+  const away = new Set(items.filter((x) => typeof x === 'string').map((s) => s.toLowerCase()));
+  return setDepends(text, dependsOn(text).filter((n) => !nums.has(n)), dependsElsewhere(existing.exec(text)?.[0]).filter((r) => !away.has(r.toLowerCase())));
 }
-function setDepends(body, numbers) {
+function setDepends(body, numbers, awayItems = null) {
   const all = [...new Set(numbers)].sort((a, b) => a - b);
   const text = String(body ?? '');
   // [ \t] and not \s at the start: \s would swallow the blank line above the existing line
   const existing = /^[ \t]*\**depends on\**[ \t]*:?.*$/im;
-  // the line's cards in other repos stay on it: --depends only ever names this board's
-  const elsewhere = dependsElsewhere(existing.exec(text)?.[0]);
+  const seen = new Map();
+  for (const r of awayItems ?? dependsElsewhere(existing.exec(text)?.[0])) {
+    const k = r.toLowerCase();
+    if (!seen.has(k)) seen.set(k, r);
+  }
+  const elsewhere = [...seen.values()].sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase()));
   if (!all.length && !elsewhere.length) return text.replace(/\n*^[ \t]*\**depends on\**[ \t]*:?.*$/im, '');
   const line = `Depends on: ${[...all.map((n) => `#${n}`), ...elsewhere].join(', ')}`;
   return existing.test(text) ? text.replace(existing, line) : `${text.replace(/\s*$/, '')}\n\n${line}\n`;

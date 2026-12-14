@@ -3,12 +3,15 @@
 import './lib/nowindow.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { commandsFor } from './lib/capabilities.mjs';
+import { readConfig } from './lib/config.mjs';
 import { readLevels } from './lib/levels.mjs';
 import { onboarding } from './lib/onboarding.mjs';
 import { mainOf, specOf } from './lib/sessionclaims.mjs';
 import { gatePassOf, isTreeish, shipPassOf, untrackedInputs } from './lib/shippass.mjs';
 import { isApproved } from './lib/endstate.mjs';
+import { formatWorkspaceLines, linkedRepos, localLinkDeps, siblingStatus } from './lib/workspace.mjs';
 
 function git(...args) {
   const result = spawnSync('git', ['--no-optional-locks', ...args], { encoding: 'utf8', maxBuffer: 32 << 20 });
@@ -71,5 +74,19 @@ function status() {
     : rows.length ? 'Review local changes with git status.'
     : 'Use ' + command('next') + ' to choose a card.';
   console.log('Next    ' + next);
+  const appPkg = existsSync('package.json') ? (() => { try { return JSON.parse(readFileSync('package.json', 'utf8')); } catch { return null; } })() : null;
+  const links = localLinkDeps(appPkg);
+  if (links.length) console.log('Links   LOCAL LINK active: ' + links.map((l) => `${l.dep} -> ${l.spec}`).join(', ') + ' (unlink before finishing)');
+  const root = mainOf(dir);
+  const repos = linkedRepos(readConfig(root), root);
+  if (repos.length) {
+    const runGit = (cwd, ...args) => {
+      const r = spawnSync('git', ['--no-optional-locks', ...args], { cwd, encoding: 'utf8', windowsHide: true });
+      return r.status === 0 ? r.stdout.trim() : null;
+    };
+    const kitVer = field('version');
+    const statuses = repos.map((entry) => siblingStatus(entry, { appPkg, appKitVersion: kitVer, runGit }));
+    for (const line of formatWorkspaceLines(statuses)) console.log(line);
+  }
 }
 try { status(); } catch (error) { console.error('Status unavailable: ' + error.message); process.exitCode = 1; }

@@ -30,7 +30,7 @@ No log line at all is a finding in itself: that path logs nothing, and step 5 ad
 ## 3. The place in the code
 
 `npm run map -- --find <word from the error or the doing>`, then the file and line the error's `at` names. Read that function
-and what calls it, not the whole file.
+and what calls it, not the whole file. When `project.repos` links sibling packages, you may inspect a sibling's `docs/MAP.md` and source read-only to trace root causes across the package boundary.
 
 Say the cause in one sentence a person understands, with the evidence: the log line and the code line. Not sure yet: say what
 would tell the possible causes apart, and check that first.

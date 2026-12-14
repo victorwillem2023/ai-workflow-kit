@@ -60,7 +60,7 @@ import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'no
 import { basename, dirname, join, resolve } from 'node:path';
 import { heldMessage, removeEmptyStrangers, removeFolder, unlinkModules } from './session-stop.mjs'; import { adopt, release, connect, prepare, orcaCreate, orcaNote, orcaCards, startAgent, sessionNote, asTyped } from './session-adopt.mjs';
 import { git, gitQuiet, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, cardOf, moveAndSay, sayPartial, isAncestor, looseWork, stageLoose, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, CHECKPOINT } from './session-core.mjs';
-import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs';
+import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs'; import { readConfig } from '../tools/lib/config.mjs'; import { linkedRepos, localLinkDeps, localLinkLock } from '../tools/lib/workspace.mjs'; import { appLines } from '../tools/lib/release.mjs'; import { rewriteJson } from '../tools/lib/jsonlayout.mjs';
 
 async function make(topic, card, on, start, anyway, approved = false, security = false) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(topic)) throw new Error('The topic is lower case words with dashes, like hill-repeats.');
@@ -168,6 +168,14 @@ async function finish(topic, o) {
   if (git(dir, 'branch', '--show-current') !== topic) throw new Error(`${dir} is not on branch "${topic}".`);
   const again = { again: `--finish ${topic}` }; // a clash an earlier --finish left open, settled since: its merge is concluded first
   if (gitQuiet(dir, 'rev-parse', '--verify', '--quiet', 'MERGE_HEAD')) catchUpSession(topic, again);
+  const foundLinks = [];
+  if (existsSync(join(dir, 'package.json'))) {
+    try { foundLinks.push(...localLinkDeps(JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'))).map((l) => `package.json ${l.dep} (${l.spec})`)); } catch { /* handled by checks */ }
+  }
+  if (existsSync(join(dir, 'package-lock.json'))) {
+    try { foundLinks.push(...localLinkLock(JSON.parse(readFileSync(join(dir, 'package-lock.json'), 'utf8'))).map((l) => `package-lock.json ${l.dep} (${l.spec})`)); } catch { /* handled by checks */ }
+  }
+  if (foundLinks.length) throw new Error(`${dir} still has local link(s): ${foundLinks.join(', ')}. Unlink first (node workflow/scripts/session.mjs --unlink ${topic} <alias>), run npm install, and bump to a released version.`);
   if (looseWork(dir) && !o.subject) throw new Error(`${dir} has uncommitted work. Finish with --subject "<the approved subject>" (it goes into the feature's one commit), or ask the owner.`);
   if (looseWork(dir)) { stageLoose(dir); git(dir, 'commit', '-q', '-m', 'the work left at --finish'); } // squashed under the subject below
   const on = onOf(topic);
@@ -323,6 +331,57 @@ function besideTopic() {
   return t;
 }
 
+/** Temporarily links a sibling repo (project.repos) into a session worktree's package.json for local testing; refused at --finish. */
+function linkRepo(topic, alias, unlink = false) {
+  if (!topic || !alias) throw new Error(`usage: node workflow/scripts/session.mjs --${unlink ? 'unlink' : 'link'} <topic> <alias>`);
+  const dir = folderOf(topic);
+  if (!existsSync(dir) || sameDir(dir, main)) throw new Error(`Session "${topic}" not found (linking is only allowed in a session worktree, never in main).`);
+  const pkgPath = join(dir, 'package.json');
+  if (!existsSync(pkgPath)) throw new Error(`${dir} has no package.json.`);
+  const rawPkg = readFileSync(pkgPath, 'utf8');
+  const eol = rawPkg.includes('\r\n') ? '\r\n' : '\n';
+  const pkg = JSON.parse(rawPkg);
+  // Stored as JSON under branch.<topic>.kitLinks so git branch -D cleans it up and any alias/semver range is preserved intact
+  const key = `branch.${topic}.kitLinks`;
+  const readLinks = () => { try { return JSON.parse(gitQuiet(main, 'config', '--get', key) || '{}'); } catch { return {}; } };
+  const saveLinks = (map) => {
+    if (Object.keys(map).length) git(main, 'config', key, JSON.stringify(map));
+    else try { git(main, 'config', '--unset', key); } catch { /* already unset */ }
+  };
+  const writePkg = (next) => {
+    const formatted = rewriteJson(rawPkg.replace(/\r\n/g, '\n'), next);
+    writeFileSync(pkgPath, eol === '\r\n' ? formatted.replace(/\n/g, '\r\n') : formatted);
+  };
+  const aliasKey = alias.toLowerCase();
+  if (unlink) {
+    const links = readLinks();
+    const saved = links[aliasKey];
+    if (!saved) throw new Error(`No saved link for "${alias}" on session "${topic}".`);
+    if (pkg[saved.field]?.[saved.dep] !== undefined) pkg[saved.field][saved.dep] = saved.orig;
+    writePkg(pkg);
+    delete links[aliasKey];
+    saveLinks(links);
+    console.log(`Unlinked "${alias}" in ${topic}: restored "${saved.dep}": "${saved.orig}" in package.json.\n  Run "npm install" in ${dir} (or restore package-lock.json) before --finish.`);
+    return;
+  }
+  const repos = linkedRepos(readConfig(main), main);
+  const entry = repos.find((r) => r.alias.toLowerCase() === aliasKey);
+  if (!entry) throw new Error(`Unknown linked repo "${alias}" (project.repos has: ${repos.map((r) => r.alias).join(', ') || 'none'}).`);
+  if (!existsSync(entry.absPath)) throw new Error(`Linked repo "${alias}" not found at ${entry.absPath}.`);
+  const matches = appLines(pkg, { name: entry.pkgName, repo: entry.repo, to: '0.0.0' });
+  if (!matches.length) throw new Error(`${dir}/package.json does not depend on "${entry.pkgName ?? entry.repo ?? alias}".`);
+  const { dep, from } = matches[0];
+  const field = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].find((f) => pkg[f]?.[dep] === from);
+  if (!field) throw new Error(`Could not locate "${dep}" in ${dir}/package.json.`);
+  const links = readLinks();
+  if (!links[aliasKey]) { links[aliasKey] = { field, dep, orig: from }; saveLinks(links); }
+  // Unlink node_modules junction first so npm install in the worktree never mutates main's node_modules
+  unlinkModules(dir);
+  pkg[field][dep] = `file:${entry.absPath.replace(/\\/g, '/')}`;
+  writePkg(pkg);
+  console.log(`Linked "${alias}" locally in ${topic}: "${dep}" -> file:${entry.absPath.replace(/\\/g, '/')}\n  Run "npm install" in ${dir} to test locally. Remember to unlink (--unlink ${topic} ${alias}) and refresh package-lock.json before --finish.`);
+}
+
 const argv = process.argv.slice(2);
 const [a, b] = argv;
 const has = (flag) => argv.includes(flag);
@@ -352,6 +411,8 @@ try {
   else if (a === '--drop' && b) drop(b);
   else if (a === '--finish' && b) await finish(b, { noChecks: has('--no-checks'), keepCommits: has('--keep-commits'), partial: textOf('--partial'), subject: textOf('--subject'), body: textOf('--body') });
   else if (a === '--beside') await beside(b && !b.startsWith('--') ? b : besideTopic());
+  else if (a === '--link') linkRepo(b, argv[2], false);
+  else if (a === '--unlink') linkRepo(b, argv[2], true);
   else if (a === '--restack' && b) { if (!onOf(b)) console.log(`"${b}" is not built on another session.`); else if (!restack(b)) process.exit(1); }
   else if (a && !a.startsWith('--')) await make(a, valueOf('--card'), valueOf('--on'), promptOf('--start'), has('--anyway'), has('--approved'), has('--security'));
   else console.log('usage: node workflow/scripts/session.mjs <topic> [--card <n>[,<m>]] [--on <topic>] [--approved] [--start "<prompt>"] [--anyway] | --beside [<topic>] | --chat "<prompt>" | --adopt [--card <n>] [--approved] | --release | --connect orca | --check-main | --sync | --commit-notes "<subject>" | --carry-notes <topic> | --serve <topic> [--lan] [--copy-data] [--phone] | --catch-up <topic> | --handover <topic> | --restack <topic> | --finish <topic> [--subject "<approved subject>"] [--body "<why>"] [--no-checks] [--keep-commits] [--partial "<what is left>"] | --push [--no-checks] | --merge <topic> | --remove <topic> | --drop spike-<topic> | --clean [--yes] | --list | --resume [<topic> | --card <n>]');

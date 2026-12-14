@@ -75,6 +75,7 @@ import { codeAdvice, feelLine, filesNamed, shapeEvidence } from './lib/cardcode.
 import { together, togetherAnswer, togetherLines } from './lib/together.mjs'; import { claimOf, touchedPaths } from './lib/claims.mjs'; import { growthLine, growthOf, planLines, waveLine, wavesOf } from './lib/goalplan.mjs'; import { mainOf, neverIn, resolverFor, sessionClaims } from './lib/sessionclaims.mjs'; import { afterWords, besideLine, today, todayLines } from './lib/today.mjs'; import { currentPart, gatherFor, gatherLines, laterCards, laterLines, laterNotes, partLine, splitGoal, splitLines } from './lib/goalcards.mjs';
 import { balanceLine, expired, focusLine, focusState, goalCount, goalLine, healthGoal, HEALTH, labelGoal, proposeBlocks, renderBlocks, renderGoals, renderSweep, roomLines, roomToStart, sourcesFor, suggestGoals, sweepGroups, toSort, upkeepDue, urgentOutside, whereYouWere } from './lib/focus.mjs';
 import { fileFor, readConfig, updateConfig } from './lib/config.mjs';
+import { linkedRepos, parseCardRef } from './lib/workspace.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 // where a goal is picked and planned: /tidy focus, or the command itself in a lean install without /tidy
@@ -685,6 +686,20 @@ async function main() {
   try { renovateTitle = JSON.parse(readFileSync(join(root, 'renovate.json'), 'utf8')).dependencyDashboardTitle; } catch {}
   const toolIssues = [...TOOL_ISSUES, ...(renovateTitle ? [renovateTitle] : [])];
   const triageOptions = () => ({ wip: board.wip ?? 2, backlogMax: board.backlogMax ?? 30, firstVersion: board.labels?.milestone?.[0], columns: board.columns, toolIssues, sessions: sessionCards() });
+  const sameRepo = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
+  const repos = linkedRepos(config, mainOf(root));
+  const cardRef = (s) => {
+    const r = parseCardRef(s, board.repo, repos);
+    if (!r) throw new BoardError(`"${s ?? ''}" is not a card number${repos.length ? ` (or alias#n: ${repos.map((x) => x.alias).join(', ')})` : ''}. ${usage}`);
+    return { ...r, board: sameRepo(r.repo, board.repo) ? board : { ...board, repo: r.repo } };
+  };
+  const targetBoardFor = (rawRepo) => {
+    if (!rawRepo || rawRepo.startsWith('--')) return board;
+    const byAlias = repos.find((r) => r.alias.toLowerCase() === rawRepo.toLowerCase());
+    if (byAlias?.repo) return sameRepo(byAlias.repo, board.repo) ? board : { ...board, repo: byAlias.repo };
+    if (/^[\w.-]+\/[\w.-]+$/.test(rawRepo)) return sameRepo(rawRepo, board.repo) ? board : { ...board, repo: rawRepo };
+    throw new BoardError(`Unknown repo "${rawRepo}"${repos.length ? ` (linked: ${repos.map((r) => r.alias).join(', ')})` : ''}.`);
+  };
   if (argv.includes('--init')) {
     const r = initBoard(board, run, undefined, { title: config.name });
     if (r.created) {
@@ -730,6 +745,7 @@ async function main() {
     // before --add: --focus --add <n> puts a card in the focus, it does not make a new card
     await focusCommand(config, listCards(board, run));
   } else if (argv.includes('--add')) {
+    const targetBoard = targetBoardFor(value('--repo'));
     const title = value('--add');
     if (!title?.trim()) throw new BoardError(`--add needs a title. ${usage}`);
     const file = value('--body-file');
@@ -737,29 +753,32 @@ async function main() {
     // --unsorted: a card the agent made on its own (an open point, something noticed): it waits for the owner's yes (--accept)
     const unsorted = argv.includes('--unsorted');
     // an effort in an area whose cards run bigger (or smaller) than their label goes a size up (or down), and the card says so
+    const localTarget = sameRepo(targetBoard.repo, board.repo);
     const given = values('--label');
     const effort = given.find((l) => /^effort:/i.test(l));
-    const sizing = effort ? sizedEffort(board, effort, given) : { sized: null, say: '' };
+    const sizing = localTarget && effort ? sizedEffort(targetBoard, effort, given) : { sized: null, say: '', label: effort };
     const labels = given.map((l) => (l === effort ? sizing.label : l));
     if (sizing.sized) body = withSized(body, sizing.sized);
-    const card = createCard(board, run, { title, body, labels: [...labels, ...(unsorted ? [TO_SORT] : [])], column: value('--column') ?? board.columns[0] });
+    const card = createCard(targetBoard, run, { title, body, labels: [...labels, ...(unsorted ? [TO_SORT] : [])], column: value('--column') ?? targetBoard.columns[0] });
     // a missing label is said with the command that sets it, never refused: cards are added by hand too
-    const lacks = missingLabels(board, card.number, labels);
-    console.log(`board: #${card.number} made in ${value('--column') ?? board.columns[0]}${unsorted ? ', waiting for the owner\'s yes before it is offered (npm run board -- --accept ' + card.number + ')' : ''}: ${card.url}${sizing.say}${lacks.length ? `; ${lacks.join(', ')}` : ''}`);
+    const prefix = localTarget ? '' : `${repos.find((r) => sameRepo(r.repo, targetBoard.repo))?.alias ?? targetBoard.repo}`;
+    const cardLabel = `${prefix}#${card.number}`;
+    const lacks = missingLabels(targetBoard, card.number, labels).map((l) => (prefix ? l.replace(`--rate ${card.number} `, `--rate ${cardLabel} `) : l));
+    console.log(`board: ${cardLabel} made in ${value('--column') ?? targetBoard.columns[0]}${unsorted ? ', waiting for the owner\'s yes before it is offered (npm run board -- --accept ' + cardLabel + ')' : ''}: ${card.url}${sizing.say}${lacks.length ? `; ${lacks.join(', ')}` : ''}`);
   } else if (argv.includes('--move')) {
-    const number = cardNumber(value('--move'));
+    const ref = cardRef(value('--move'));
     const column = argv[argv.indexOf('--move') + 2];
     if (!column) throw new BoardError(`--move needs a column. The columns are: ${board.columns.join(', ')}.`);
-    moveCard(board, run, number, column);
-    console.log(`board: #${number} moved to ${column}`);
+    moveCard(ref.board, run, ref.number, column);
+    console.log(`board: ${ref.label} moved to ${column}`);
   } else if (argv.includes('--later')) {
     // work a builder noticed that the goal's finish line does not need: one comment on the card being built, offered as a card
     // when the goal is done (try-it.md, *Open points are sorted*)
-    const number = cardNumber(value('--later'));
+    const ref = cardRef(value('--later'));
     const what = String(argv[argv.indexOf('--later') + 2] ?? '').trim().replace(/^maybe later\W*/i, '');
     if (!what) throw new BoardError('--later needs what was noticed: --later <number> "<what, in a few words>".');
-    commentCard(board, run, number, `maybe later: ${what}`);
-    console.log(`board: noted on #${number}: "maybe later: ${what}" (offered as a card when the goal is done)`);
+    commentCard(ref.board, run, ref.number, `maybe later: ${what}`);
+    console.log(`board: noted on ${ref.label}: "maybe later: ${what}" (offered as a card when the goal is done)`);
   } else if (argv.includes('--skip-step-back')) {
     // the owner's reason to fix before the reshape, kept on the card and in git's common folder (lib/stepskip.mjs)
     const number = cardNumber(value('--skip-step-back'));
@@ -776,18 +795,20 @@ async function main() {
     addSkip(root, { card: number, part, reason });
     console.log(`board: #${number}: the step back is skipped, the reason kept on the card ("${reason}"); ${part} stays quiet until a new bug or code health fix lands there; npm run health counts it`);
   } else if (argv.includes('--block')) {
-    const number = cardNumber(value('--block'));
-    blockCard(board, run, number, argv[argv.indexOf('--block') + 2]);
-    console.log(`board: #${number} moved to Blocked, the reason added as a comment`);
+    const ref = cardRef(value('--block'));
+    blockCard(ref.board, run, ref.number, argv[argv.indexOf('--block') + 2]);
+    console.log(`board: ${ref.label} moved to Blocked, the reason added as a comment`);
   } else if (argv.includes('--show')) {
-    const c = readCard(board, run, cardNumber(value('--show')));
+    const ref = cardRef(value('--show'));
+    const c = readCard(ref.board, run, ref.number);
+    const localCard = sameRepo(ref.repo, board.repo);
     // the code's state, when this card is likely to change a file it points at; the open cards are read only then (is one that work already?)
-    let adv = codeAdvices(config, [c], []).get(c.number);
-    if (adv || codeAdvices(config, [c], [], { useQuiet: false }).get(c.number)) { try { adv = codeAdvices(config, [c], listCards(board, run, { wholeText: true })).get(c.number) ?? adv; } catch { /* the line without the card that does it */ } }
+    let adv = localCard ? codeAdvices(config, [c], []).get(c.number) : null;
+    if (localCard && (adv || codeAdvices(config, [c], [], { useQuiet: false }).get(c.number))) { try { adv = codeAdvices(config, [c], listCards(board, run, { wholeText: true })).get(c.number) ?? adv; } catch { /* the line without the card that does it */ } }
     // the flow the card lands in, with its page or the first card's job of writing it (lib/flows.mjs): from the files it names
     // or its "Touches" line, else its area's usual files
     let flow = null;
-    try {
+    if (localCard) try {
       const area = (config.board.labels?.areas ?? []).find((a) => c.labels.includes(a));
       const own = [...new Set([...filesNamed(`${c.title}\n${c.body ?? ''}`), ...(writtenFiles([c]).get(c.number) ?? [])])];
       // its own files decide; its area's usual files only for a card that names none
@@ -798,7 +819,7 @@ async function main() {
     // a part that keeps coming back: the step back under the card too, so /work <n> offers it before the fix
     let back = null, hit = null;
     // (a code health card is that step back itself, as it gets no code: line)
-    if (!c.labels.includes(config.board.health ?? HEALTH)) try {
+    if (localCard && !c.labels.includes(config.board.health ?? HEALTH)) try {
       // the step back that is due on this card first (a skip a repair has overtaken is not said); else this card's own skip of a
       // part now quiet (lib/stepskip.mjs)
       const live = stepBackOf(config, c);
@@ -810,15 +831,15 @@ async function main() {
     // The same repair history can trigger both detectors. Keep a distinct test gap or prerequisite.
     const duplicate = hit && adv?.kind === 'comes-back' && !adv.card && partKey(adv.file) === partKey(hit.part);
     const code = duplicate ? null : adv?.line;
-    const feel = feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) });
+    const feel = localCard ? feelLine(c, { words: config.ui?.feel, phone: onPhone(surfacesOf(config).names), spike: existsSync(join(root, '.claude', 'skills', 'spike')) }) : null;
     // the cards its "Depends on:" line names, with their state: one read instead of a --graph of the whole board
     let needs = null;
-    const readOrMissing = (n) => { try { return readCard(board, run, n); } catch { return { number: n, missing: true }; } };
+    const readOrMissing = (n) => { try { return readCard(ref.board, run, n); } catch { return { number: n, missing: true }; } };
     needs = needsLine(dependsOn(c.body).map(readOrMissing), dependsElsewhere(c.body));
-    console.log(`#${c.number} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
+    console.log(`${ref.label} ${c.title}\nColumn: ${c.column ?? 'not on the board'} (${c.state.toLowerCase()})\n` +
       `Labels: ${c.labels.join(', ') || 'none'}\n${c.url}${[code, back, flow, feel, needs].filter(Boolean).map((l) => `\n${l}`).join('')}\n\n${c.body}`);
     // --spots (/work, the card it starts): the trouble spots as a figure; a card read for its text or label gets none
-    if ((adv || hit) && argv.includes('--spots')) {
+    if (localCard && (adv || hit) && argv.includes('--spots')) {
       const parts = [adv?.file, hit?.part].filter(Boolean);
       if (!back?.startsWith('step back skipped')) console.log(shapeEvidence(parts, shippedRecords(root)).join('\n'));
       troubleMap(config, c, [code, back].filter(Boolean), parts);
@@ -861,6 +882,20 @@ async function main() {
     for (const l of offers) console.log(l);
     boardFigure(config, all, ranked, plan, focus.goal, offers, brief);
     for (const l of focus.after) console.log(l);
+    // linked repos on the shared board: active or top startable cards per sibling repo
+    for (const r of repos) {
+      if (!r.repo || sameRepo(r.repo, board.repo)) continue;
+      try {
+        const sibAll = listCards({ ...board, repo: r.repo }, run).filter((c) => c.state === 'open' && c.column && c.column !== 'Done');
+        const active = sibAll.filter((c) => ['In progress', 'Waiting for your check'].includes(c.column));
+        const startable = rankCards(sibAll, { columns: board.columns.filter((c) => STARTABLE.includes(c)) }).slice(0, 2);
+        const parts = [
+          ...active.map((c) => `${r.alias}#${c.number} ${c.title} (${c.column})`),
+          ...startable.map((c) => `${r.alias}#${c.number} ${c.title} (${c.column})`),
+        ];
+        if (parts.length) console.log(`linked (${r.alias}): ${parts.join('; ')}`);
+      } catch { /* sibling unreadable: carry on */ }
+    }
     // more cards opened than closed this week: said, never asked (lib/focus.mjs)
     const balance = balanceLine(all);
     if (balance) console.log(balance);
@@ -877,11 +912,23 @@ async function main() {
     if (waiting.length) console.log('Let them in: npm run board -- --accept <n,m> (or --accept all); drop one: npm run board -- --close <n> "<reason>".');
   } else if (argv.includes('--accept')) {
     const word = value('--accept');
-    const waiting = toSort(listCards(board, run), TO_SORT).map((c) => c.number);
-    const numbers = word === 'all' ? waiting : String(word ?? '').split(/[\s,]+/).filter(Boolean).map(cardNumber);
-    if (!numbers.length) throw new BoardError('--accept needs card numbers (--accept 12,15) or "all".');
-    for (const n of numbers.filter((x) => waiting.includes(x))) unlabelCard(board, run, n, TO_SORT);
-    console.log(`board: ${numbers.filter((x) => waiting.includes(x)).map((n) => `#${n}`).join(', ') || 'none of them'} can be ranked and offered now`);
+    if (word === 'all') {
+      const waiting = toSort(listCards(board, run), TO_SORT).map((c) => c.number);
+      if (!waiting.length) throw new BoardError('--accept needs card numbers (--accept 12,15) or "all".');
+      for (const n of waiting) unlabelCard(board, run, n, TO_SORT);
+      console.log(`board: ${waiting.map((n) => `#${n}`).join(', ')} can be ranked and offered now`);
+    } else {
+      const refs = String(word ?? '').split(/[\s,]+/).filter(Boolean).map(cardRef);
+      if (!refs.length) throw new BoardError('--accept needs card numbers (--accept 12,15) or "all".');
+      const byRepo = new Map();
+      const accepted = [];
+      for (const ref of refs) {
+        const rk = ref.repo.toLowerCase();
+        if (!byRepo.has(rk)) byRepo.set(rk, new Set(toSort(listCards(ref.board, run), TO_SORT).map((c) => c.number)));
+        if (byRepo.get(rk).has(ref.number)) { unlabelCard(ref.board, run, ref.number, TO_SORT); accepted.push(ref.label); }
+      }
+      console.log(`board: ${accepted.join(', ') || 'none of them'} can be ranked and offered now`);
+    }
   } else if (argv.includes('--expire')) {
     // cards nobody touched for eight weeks, not of high value: listed; closed only with --yes (the owner's), each reopenable
     const old = expired(listCards(board, run), { days: board.expireDays ?? 56, firstVersion: board.labels?.milestone?.[0] });
@@ -928,7 +975,7 @@ async function main() {
   } else if (argv.includes('--park')) {
     parkCommand(listCards(board, run));
   } else if (argv.includes('--plan-save')) {
-    const number = cardNumber(value('--plan-save'));
+    const ref = cardRef(value('--plan-save'));
     const rawTouches = value('--touches');
     const touches = rawTouches && !rawTouches.startsWith('--') ? rawTouches.split(/[\s,]+/).filter(Boolean) : [];
     const approvedOn = argv.includes('--approved') ? new Date().toISOString().slice(0, 10) : null;
@@ -936,18 +983,18 @@ async function main() {
     const text = rawText && !rawText.startsWith('--') ? rawText
       : bodyFile && !bodyFile.startsWith('--') ? readFileSync(bodyFile, 'utf8')
       : !process.stdin.isTTY ? readFileSync(0, 'utf8') : '';
-    if (!text.trim()) throw new BoardError(`Pass plan text with --text "...", --body-file <file>, or piped stdin for #${number}.`);
-    const saved = savePlan(board, run, number, { text, touches, approvedOn });
-    console.log(`board: #${number} plan saved${saved.approvedOn ? ` (approved ${saved.approvedOn})` : ''}${saved.touches.length ? ` · touches ${saved.touches.join(', ')}` : ''}`);
+    if (!text.trim()) throw new BoardError(`Pass plan text with --text "...", --body-file <file>, or piped stdin for ${ref.label}.`);
+    const saved = savePlan(ref.board, run, ref.number, { text, touches, approvedOn });
+    console.log(`board: ${ref.label} plan saved${saved.approvedOn ? ` (approved ${saved.approvedOn})` : ''}${saved.touches.length ? ` · touches ${saved.touches.join(', ')}` : ''}`);
   } else if (argv.includes('--plan-show')) {
-    const number = cardNumber(value('--plan-show'));
-    const plan = readPlan(board, run, number);
-    if (!plan) console.log(`board: no plan saved on #${number}`);
+    const ref = cardRef(value('--plan-show'));
+    const plan = readPlan(ref.board, run, ref.number);
+    if (!plan) console.log(`board: no plan saved on ${ref.label}`);
     else console.log(plan.body);
   } else if (argv.includes('--touches')) {
-    const number = cardNumber(value('--touches'));
-    const paths = touchCard(board, run, number, String(argv[argv.indexOf('--touches') + 2] ?? '').split(/[\s,]+/).filter(Boolean));
-    console.log(`board: #${number} touches ${paths.join(', ')} now (its "Touches" line)`);
+    const ref = cardRef(value('--touches'));
+    const paths = touchCard(ref.board, run, ref.number, String(argv[argv.indexOf('--touches') + 2] ?? '').split(/[\s,]+/).filter(Boolean));
+    console.log(`board: ${ref.label} touches ${paths.join(', ')} now (its "Touches" line)`);
   } else if (argv.includes('--graph')) {
     // which card needs which, as a tree: what nothing waits on at the top, what depends on it below (lib/cardgraph.mjs)
     // only the cards on the board (the reports and Renovate's dashboard are issues, not work)
@@ -956,23 +1003,26 @@ async function main() {
   } else if (argv.includes('--depends') || argv.includes('--undepend')) {
     // prints the full list the card ends up with, so a dependency that is still there is never hidden
     const flag = argv.includes('--depends') ? '--depends' : '--undepend';
-    const number = cardNumber(value(flag));
-    const on = String(argv[argv.indexOf(flag) + 2] ?? '').split(/[\s,]+/).filter(Boolean).map(cardNumber);
-    const now = dependCard(board, run, number, on, { remove: flag === '--undepend' });
-    console.log(`board: #${number} ${now.length ? `now depends on ${now.join(', ')}` : 'depends on no card now'} (written in its text)`);
+    const ref = cardRef(value(flag));
+    const on = String(argv[argv.indexOf(flag) + 2] ?? '').split(/[\s,]+/).filter(Boolean).map((raw) => {
+      const dep = cardRef(raw);
+      return sameRepo(dep.repo, ref.repo) ? dep.number : `${dep.repo}#${dep.number}`;
+    });
+    const now = dependCard(ref.board, run, ref.number, on, { remove: flag === '--undepend' });
+    console.log(`board: ${ref.label} ${now.length ? `now depends on ${now.join(', ')}` : 'depends on no card now'} (written in its text)`);
   } else if (argv.includes('--rate')) {
-    const number = cardNumber(value('--rate'));
+    const ref = cardRef(value('--rate'));
     const at = argv.indexOf('--rate');
-    if (argv[at + 2] !== 'effort') console.log(`board: #${number} is ${rateCard(board, run, number, argv[at + 2], argv[at + 3])} now`);
+    if (argv[at + 2] !== 'effort' || !sameRepo(ref.repo, board.repo)) console.log(`board: ${ref.label} is ${rateCard(ref.board, run, ref.number, argv[at + 2], argv[at + 3])} now`);
     else {
       // the effort as estimated, a size up (or down) when the card's area runs bigger (or smaller) than its label; the card says so
-      const card = readCard(board, run, number);
-      const sizing = sizedEffort(board, `effort: ${argv[at + 3] ?? ''}`, card.labels);
-      const set = rateCard(board, run, number, 'effort', sizing.sized ? sizing.sized.effort : argv[at + 3]);
+      const card = readCard(ref.board, run, ref.number);
+      const sizing = sizedEffort(ref.board, `effort: ${argv[at + 3] ?? ''}`, card.labels);
+      const set = rateCard(ref.board, run, ref.number, 'effort', sizing.sized ? sizing.sized.effort : argv[at + 3]);
       // the sizing line written, replaced, or taken off when the area no longer runs off its label
       const body = withSized(card.body, sizing.sized);
-      if (body !== String(card.body ?? '').trimEnd()) writeBody(board, run, number, body);
-      console.log(`board: #${number} is ${set} now${sizing.say}`);
+      if (body !== String(card.body ?? '').trimEnd()) writeBody(ref.board, run, ref.number, body);
+      console.log(`board: ${ref.label} is ${set} now${sizing.say}`);
     }
   } else if (argv.includes('--triage')) {
     // the view for /tidy: what needs a decision so nothing piles up, and the focus (lib/triage.mjs)
@@ -998,9 +1048,9 @@ async function main() {
     }
     if (go) console.log(`board: ${r.cards.length} moved; links rewritten on ${r.relinked.length} card${r.relinked.length === 1 ? '' : 's'}${r.relinked.length ? ` (${r.relinked.join(', ')})` : ''}; their comments stay on the old cards`);
   } else if (argv.includes('--close')) {
-    const number = cardNumber(value('--close'));
-    closeCard(board, run, number, argv[argv.indexOf('--close') + 2]);
-    console.log(`board: #${number} closed, the reason added as a comment`);
+    const ref = cardRef(value('--close'));
+    closeCard(ref.board, run, ref.number, argv[argv.indexOf('--close') + 2]);
+    console.log(`board: ${ref.label} closed, the reason added as a comment`);
   } else if (argv.includes('--inbox')) {
     const waiting = inbox(listCards(board, run), undefined, toolIssues);
     if (!waiting.length) console.log('board: every open issue is on the board');

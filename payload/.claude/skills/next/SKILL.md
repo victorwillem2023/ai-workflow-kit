@@ -24,7 +24,7 @@ Stop after answering a specific request.
 ## Otherwise, gather facts privately
 
 1. Run `node workflow/tools/status.mjs`, `node workflow/scripts/session.mjs --resume` and `npm run updates -- --short`. A recorded pass is historical.
-   Ignore updates that merge themselves. Check any claim about git in the last session's note against git.
+   Ignore updates that merge themselves. Check any claim about git in the last session's note against git. If `status.mjs` or `board --next` reports linked-repo sessions, local links, or package version drift, factor them into the recommendation.
 2. Run `node workflow/tools/stage.mjs` and `npm run phase -- --next`. Consider a phase change only for
    `New:` or `The facts fit ...`. Explain the tradeoff if relevant. Only the owner changes `workflow/levels.json`.
 3. Run `npm run board -- --next 3`. Read the notes, current work, goal, unlocks and ranking together.
