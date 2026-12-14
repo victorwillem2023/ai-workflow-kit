@@ -20,20 +20,11 @@ import { dirname, join, resolve } from 'node:path';
 import { git, gitQuiet, main, sessionCfg, worktrees, sameDir, FIRST_PORT, SESSION_ENV, usedPorts, free, warmTypecheck, bringSpec, cardOf, moveAndSay, stopServer } from './session-core.mjs';
 import { unlinkModules } from './session-stop.mjs'; import { orcaRun, quoted } from '../tools/lib/orca.mjs'; import { MAIN } from '../tools/lib/branch.mjs'; import { noteSessionFolder } from '../tools/lib/sessionfiles.mjs'; import { checkClaims } from './session-claims.mjs';
 import { readConfig, updateConfig } from '../tools/lib/config.mjs';
+import { detectAgent } from '../tools/lib/agents.mjs';
+export { detectAgent };
 
 /** Who makes the session folders and runs the agents in them: 'orca', or '' (the kit itself, in folders next to the main one). */
 export const ORCHESTRATOR = String(sessionCfg.orchestrator ?? '').toLowerCase() === 'orca' ? 'orca' : '';
-/** The coding agent running this command right now, from its own environment variables; null outside any known agent. */
-export function detectAgent(env = process.env) {
-  const direct = String(env.ORCA_ACP_DIRECT_MCP_AGENT ?? '').trim().toLowerCase();
-  if (direct) return direct;
-  if (env.ANTIGRAVITY_AGENT || env.ANTIGRAVITY_CONVERSATION_ID) return 'antigravity';
-  if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
-  if (env.CODEX_THREAD_ID || env.CODEX_SANDBOX || env.CODEX_CI) return 'codex';
-  if (env.OPENCODE || env.OPENCODE_CLIENT) return 'opencode';
-  if (env.GEMINI_CLI) return 'gemini';
-  return null;
-}
 const MARK = '# set by workflow/scripts/session.mjs for this session';
 
 /** The folder's own PORT when the kit set it (its mark is in the .env), else undefined. */

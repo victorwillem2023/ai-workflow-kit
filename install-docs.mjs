@@ -7,6 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { dirname, join } from 'node:path';
 import { CORRECTIONS, MOVES, movePaths } from './doc-layout.mjs';
 import { moveKitPaths } from './kit-layout.mjs';
+import { rulesFileOf } from './payload/workflow/tools/lib/agents.mjs';
 
 /** The stages and the folder each brings: docs/run/ with /launch, docs/market/ with /market. */
 export const STAGE_FOLDERS = { run: { folder: 'docs/run/', by: '/launch' }, market: { folder: 'docs/market/', by: '/market' } };
@@ -72,6 +73,7 @@ export function moveOldDocs({ target, written, stamp }) {
   const listed = spawnSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { cwd: target, encoding: 'utf8', maxBuffer: 64 << 20 }).stdout ?? '';
   const specs = existsSync(join(target, 'workflow/specs')) ? readdirSync(join(target, 'workflow/specs')).map((f) => `workflow/specs/${f}`) : [];
   const rewritten = [], specsNaming = [];
+  const rulesFile = rulesFileOf(target);
   for (const f of [...new Set([...listed.split('\n'), ...specs])].filter((x) => x && PROJECT_TEXT.test(x) && !x.startsWith('node_modules/'))) {
     // history stays as it was written (the changelog, decision records)
     if (f === 'CHANGELOG.md' || f.startsWith('docs/decisions/')) continue;
@@ -84,7 +86,7 @@ export function moveOldDocs({ target, written, stamp }) {
     // a waiting spec is the owner's approved text: named, not changed (/build and /ship read the docs at their new places)
     if (f.startsWith('workflow/specs/')) { specsNaming.push(f); continue; }
     writeFileSync(p, now); rewritten.push(f);
-    if (f === 'CLAUDE.md') claudeGrowth = Buffer.byteLength(now) - Buffer.byteLength(was);
+    if (f === rulesFile) claudeGrowth = Buffer.byteLength(now) - Buffer.byteLength(was);
   }
   return { moved, rewritten, specsNaming, claudeGrowth };
 }
@@ -119,7 +121,7 @@ export function pruneStageCopies({ target, stageSkipped, untouched, hash, stamp,
 export function keepNamedStageDocs({ target, stageSkipped, hash, stamp, done }) {
   const mdUnder = (d) => (existsSync(d) ? readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? mdUnder(join(d, e.name)) : e.name.endsWith('.md') ? [join(d, e.name)] : [])) : []);
   for (let round = 0; round < 5; round++) {
-    const texts = [...mdUnder(join(target, 'docs')), join(target, 'CLAUDE.md')].filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
+    const texts = [...mdUnder(join(target, 'docs')), join(target, rulesFileOf(target)), join(target, 'CLAUDE.md')].filter((f) => existsSync(f)).map((f) => readFileSync(f, 'utf8')).join('\n');
     const named = [...stageSkipped.keys()].filter((key) => !existsSync(join(target, key)) && texts.includes(`\`${key}\``));
     if (!named.length) break;
     for (const key of named) {
@@ -223,7 +225,7 @@ function updateKitBlocks({ target, kit, fill, markAbsent = (t) => t, text }) {
  * (the kit's text must not fail the gate). Returns the parts added.
  */
 export function mergeKitBlocks({ target, kit, fill, markAbsent = (t) => t }) {
-  const claude = join(target, 'CLAUDE.md');
+  const claude = join(target, rulesFileOf(target));
   if (!existsSync(claude)) return [];
   const text = readFileSync(claude, 'utf8');
   const have = kitBlocks(text.replace(/\r\n/g, '\n'));
@@ -237,8 +239,9 @@ export function mergeKitBlocks({ target, kit, fill, markAbsent = (t) => t }) {
   try {
     const cfg = JSON.parse(readFileSync(cfgAt, 'utf8'));
     const size = Buffer.byteLength(now);
-    if (typeof cfg.budget?.['CLAUDE.md'] === 'number' && cfg.budget['CLAUDE.md'] < size) {
-      cfg.budget['CLAUDE.md'] = Math.ceil(size / 500) * 500;
+    const rf = rulesFileOf(target);
+    if (typeof cfg.budget?.[rf] === 'number' && cfg.budget[rf] < size) {
+      cfg.budget[rf] = Math.ceil(size / 500) * 500;
       writeFileSync(cfgAt, `${JSON.stringify(cfg, null, 2)}\n`);
     }
   } catch { /* no config: nothing to fit */ }
@@ -249,7 +252,7 @@ export function mergeKitBlocks({ target, kit, fill, markAbsent = (t) => t }) {
 // (`grew(bytes)`: told how much longer the kit's own changes made the file, so its size budget can grow by exactly that: the
 // kit's text must never fail the project's gate)
 export function rewriteChangedRules({ target, kit, fill, markAbsent = (t) => t, rules = true, grew = () => {} }) {
-  const claude = join(target, 'CLAUDE.md');
+  const claude = join(target, rulesFileOf(target));
   if (!existsSync(claude)) return [];
   let text = readFileSync(claude, 'utf8');
   const bytesWas = Buffer.byteLength(text);
@@ -311,7 +314,7 @@ export function unmarkInstalled({ target }) {
 }
 
 export function unmarkEnteredStages({ target, stages }) {
-  const claude = join(target, 'CLAUDE.md');
+  const claude = join(target, rulesFileOf(target));
   if (!existsSync(claude)) return;
   let text = readFileSync(claude, 'utf8');
   const was = text;

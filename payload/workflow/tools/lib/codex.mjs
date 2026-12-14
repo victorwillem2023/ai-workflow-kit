@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolve } from '../models.mjs';
 import { frontMatter } from './harness.mjs';
+import { skillTier } from './agents.mjs';
 
 export const codexSkill = `---
 name: ai-workflow
@@ -24,7 +25,7 @@ const roles = {
   build: ['medium', 'Implement only the approved task in its session folder and run focused checks.'],
   explore: ['low', 'Find relevant files and answer factual questions. Do not edit files.'],
 };
-const roleFor = { opus: 'plan', sonnet: 'build', haiku: 'explore' };
+const roleFor = { plan: 'plan', build: 'build', fast: 'explore' };
 const digest = text => createHash('sha256').update(text).digest('hex');
 const stamp = (text, toml = false) => text + (toml ? `# ai-workflow-kit ${digest(text)}\n` : `<!-- ai-workflow-kit ${digest(text)} -->\n`);
 export function generated(text) {
@@ -32,29 +33,30 @@ export function generated(text) {
   return text === codexSkill || !!match && digest(text.slice(0, -match[0].length)) === match[1];
 }
 
-export function codexFiles(skills, read, routing) {
+export function codexFiles(skills, read, routing, rulesFile = 'CLAUDE.md') {
   const pick = name => routing && Object.hasOwn(routing.assignments, name) ? resolve(routing, name) : null;
-  const files = new Map([['.agents/skills/ai-workflow/SKILL.md', stamp(codexSkill)]]);
+  const dispatcher = rulesFile === 'CLAUDE.md' ? codexSkill : codexSkill.replace("Read the repository's CLAUDE.md", `Read the repository's ${rulesFile}`);
+  const files = new Map([['.agents/skills/ai-workflow/SKILL.md', stamp(dispatcher)]]);
   for (const [role, [effort, task]] of Object.entries(roles)) {
     const choice = pick({ plan: 'spec', build: 'build', explore: 'next' }[role]);
     const native = choice?.codex ? choice : null;
     files.set(`.codex/agents/workflow-${role}.toml`, stamp(`name = "workflow_${role}"
 description = "${task}"
 ${native ? 'model = "' + native.model + '"\n' : ''}model_reasoning_effort = "${native?.effort ?? effort}"
-${role === 'build' ? '' : 'sandbox_mode = "read-only"\n'}developer_instructions = "Read CLAUDE.md and applicable folder rules. ${task} Preserve all approval stops. Never commit or push."
+${role === 'build' ? '' : 'sandbox_mode = "read-only"\n'}developer_instructions = "Read ${rulesFile} and applicable folder rules. ${task} Preserve all approval stops. Never commit or push."
 `, true));
   }
   for (const name of skills) {
     if (!/^[a-z0-9][a-z0-9_-]{0,63}$/.test(name) || name === 'ai-workflow') continue;
     const source = `.claude/skills/${name}/SKILL.md`;
-    const { description, model } = frontMatter(read(source));
-    const role = roleFor[model] ?? 'build';
+    const fm = frontMatter(read(source));
+    const role = roleFor[skillTier(fm)] ?? 'build';
     files.set(`.agents/skills/${name}/SKILL.md`, stamp(`---
 name: ${name}
-description: ${JSON.stringify(description || 'Run the workflow /' + name + ' command')}
+description: ${JSON.stringify(fm.description || 'Run the workflow /' + name + ' command')}
 ---
 
-Read CLAUDE.md, applicable folder rules and ${source} from the project root.
+Read ${rulesFile}, applicable folder rules and ${source} from the project root.
 Follow that skill as /${name} with the user's arguments as $ARGUMENTS. Resolve supporting files beside the original skill.
 ${pick(name) ? 'Run npm run models -- ' + name + ' for the preferred model and effort. Follow workflow/config/models.json for stage overrides. Name any needed handoff before work.' : 'Use the current model (suggested reasoning effort: ' + roles[role][0] + ').'} For requested subagents use workflow_plan for independent review, workflow_explore for research and workflow_build for implementation. If a required reviewer is unavailable, stop and say so.
 Keep approval and new-session requirements. A skill name or its arguments never authorize a commit or push.

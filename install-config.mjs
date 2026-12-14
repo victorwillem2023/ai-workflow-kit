@@ -12,6 +12,7 @@ const readJson = (p) => JSON.parse(readFileSync(p, 'utf8'));
 export { formatJson, rewriteJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
 import { formatJson, rewriteJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
 import { FILES } from './payload/workflow/tools/lib/config.mjs';
+import { rulesFileOf } from './payload/workflow/tools/lib/agents.mjs';
 import { CODE_KEYS, OK_FILE, acceptText, looserRules } from './payload/workflow/tools/lib/loosened.mjs';
 const writeJson = (p, v) => writeFileSync(p, existsSync(p) ? rewriteJson(readFileSync(p, 'utf8'), v) : `${formatJson(v)}\n`);
 
@@ -116,11 +117,12 @@ export function settleConfig({ target, kit, fill, langConfig, framework, modules
     }
     // the kit's own doc move made CLAUDE.md longer (its paths): when that takes it over its budget, the budget grows by exactly that
     // much, so the gate fails a project for what it wrote, never for the kit's move
-    const budget = mine.budget?.['CLAUDE.md'];
-    const claudeSize = existsSync(join(target, 'CLAUDE.md')) ? Buffer.byteLength(readFileSync(join(target, 'CLAUDE.md'), 'utf8')) : 0;
+    const rulesFile = rulesFileOf(target);
+    const budget = mine.budget?.[rulesFile];
+    const claudeSize = existsSync(join(target, rulesFile)) ? Buffer.byteLength(readFileSync(join(target, rulesFile), 'utf8')) : 0;
     if (claudeGrowth > 0 && typeof budget === 'number' && claudeSize > budget && claudeSize - claudeGrowth <= budget) {
-      mine.budget['CLAUDE.md'] = budget + claudeGrowth;
-      added.push(`budget.CLAUDE.md ${budget} -> ${budget + claudeGrowth} (the ${claudeGrowth} bytes the kit's own text added)`);
+      mine.budget[rulesFile] = budget + claudeGrowth;
+      added.push(`budget.${rulesFile} ${budget} -> ${budget + claudeGrowth} (the ${claudeGrowth} bytes the kit's own text added)`);
     }
     if (added.length) writeJson(cfgPath, mine);
     // what the kit itself loosened (an exception on its own rule, the budget for its own text) is accepted with it, so the

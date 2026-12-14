@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { MAIN } from './branch.mjs';
 import { DOCS, claimOf, resolvePath, settledFiles, sharedFiles } from './claims.mjs';
 import { configFrom } from './config.mjs';
+import { rulesFileOf } from './agents.mjs';
 
 const run = (cwd, args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return null; } };
 const read = (f) => { try { return readFileSync(f, 'utf8'); } catch { return ''; } };
@@ -19,7 +20,7 @@ export const mainOf = (dir) => resolve((run(dir, ['worktree', 'list', '--porcela
 export function neverIn(main) {
   let config = {};
   try { config = configFrom((p) => read(join(main, p)) || null); } catch { /* the defaults */ }
-  return [...settledFiles(config), ...DOCS, ...sharedFiles(read(join(main, 'CLAUDE.md')))];
+  return [...settledFiles(config), ...DOCS, ...sharedFiles(read(join(main, rulesFileOf(main))))];
 }
 
 /** Turns a path written the short way into the project's own (lib/claims.mjs resolvePath), from the files git knows in `main`. */

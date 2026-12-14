@@ -47,6 +47,8 @@ import { CONFIG_DIR, LEGACY, hasConfigFolder, nullPaths, readConfig, writeConfig
 import { formatJson } from './payload/workflow/tools/lib/jsonlayout.mjs';
 import { waits, withStop } from './payload/workflow/tools/lib/laterskills.mjs';
 import { readLevels } from './payload/workflow/tools/lib/levels.mjs';
+import { rulesFileOf } from './payload/workflow/tools/lib/agents.mjs';
+import { claudeShim } from './payload/workflow/tools/lib/harness.mjs';
 
 const kit = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
@@ -221,6 +223,12 @@ function copyTree(from, overwrite) {
     const exists = existsSync(dest);
     // Minimal has no kit TypeScript tests. Keep existing declarations for projects importing the tools.
     if (gateOnly && !exists && rel.endsWith('.d.mts')) continue;
+    // if the project already keeps its canonical rules in AGENTS.md, keep CLAUDE.md as a thin @AGENTS.md shim instead of overwriting with full starter/CLAUDE.md
+    if (!overwriteOnly(from) && rel === 'CLAUDE.md' && !exists && rulesFileOf(target) === 'AGENTS.md') {
+      writeFileSync(dest, claudeShim(fill('{{PROJECT}}')));
+      done.added.push(rel);
+      continue;
+    }
     const raw = readFileSync(src);
     // a Windows script is written with CRLF, as .gitattributes checks it out, so git has nothing to convert or warn about
     const filled = TEXT.test(src) ? fill(raw.toString('utf8')) : raw;
@@ -361,8 +369,8 @@ for (const list of [done.added, done.kept]) { const i = list.findIndex((f) => f.
 // a part or module added later: the "(not installed)" marks in the project's own text come out where it is there now
 const unmarked = update ? unmarkInstalled({ target }) : [];
 
-// a first install into a project with its own CLAUDE.md: the kit's parts it lacks go at its end, between their markers
-const kitPartsAdded = !update && done.kept.includes('CLAUDE.md') ? mergeKitBlocks({ target, kit, fill, markAbsent }) : [];
+// a first install into a project with its own CLAUDE.md or canonical AGENTS.md: the kit's parts it lacks go at its end, between their markers
+const kitPartsAdded = !update && (done.kept.includes('CLAUDE.md') || rulesFileOf(target) === 'AGENTS.md') ? mergeKitBlocks({ target, kit, fill, markAbsent }) : [];
 
 // the project files written once, then the project's: Dependabot (without Renovate), .gitignore lines, .gitattributes
 // (install-config.mjs)

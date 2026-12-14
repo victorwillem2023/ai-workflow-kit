@@ -11,14 +11,51 @@ import './lib/nowindow.mjs'; // no console window per child process on Windows (
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { addMissingRules, agentsMd, commandFile, geminiMd, mergeAgyHooks, mergeAgySkills, OPENCODE_PLUGIN, opencodeConfig } from './lib/harness.mjs';
+import { addMissingRules, agentsMd, claudeShim, commandFile, geminiMd, mergeAgyHooks, mergeAgySkills, OPENCODE_PLUGIN, opencodeConfig } from './lib/harness.mjs';
+import { isRulesShim, rulesFileOf } from './lib/agents.mjs';
 import { codexFiles, codexHooks, managedFiles } from './lib/codex.mjs';
 import { readModels, resolve } from './models.mjs';
-import { readConfig } from './lib/config.mjs';
+import { readConfig, writeConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 process.chdir(root);
-const config = readConfig();
+let config = readConfig();
+if (process.argv.includes('--migrate-agents-md')) {
+  if (!existsSync('CLAUDE.md')) { console.error('harness: no CLAUDE.md found to migrate.'); process.exit(1); }
+  const claudeText = readFileSync('CLAUDE.md', 'utf8');
+  const agentsText = existsSync('AGENTS.md') ? readFileSync('AGENTS.md', 'utf8') : '';
+  if (isRulesShim(claudeText)) {
+    if (agentsText.trim() && !isRulesShim(agentsText)) {
+      console.log('harness: AGENTS.md is already canonical.');
+    } else {
+      console.error('harness: CLAUDE.md is already a shim and AGENTS.md is missing or empty.');
+      process.exit(1);
+    }
+  } else {
+    if (agentsText.trim() && !isRulesShim(agentsText)) {
+      console.error('harness: AGENTS.md already has its own content; merge CLAUDE.md into AGENTS.md by hand.'); process.exit(1);
+    }
+    const project = config.name ?? 'This project';
+    writeFileSync('AGENTS.md', claudeText);
+    writeFileSync('CLAUDE.md', claudeShim(project));
+    if (existsSync('GEMINI.md')) {
+      const g = readFileSync('GEMINI.md', 'utf8');
+      const nextG = g.replaceAll('@[CLAUDE.md](CLAUDE.md)', '@[AGENTS.md](AGENTS.md)').replace('Follow all rules in `CLAUDE.md`', 'Follow all rules in `AGENTS.md`');
+      if (nextG !== g) writeFileSync('GEMINI.md', nextG);
+    }
+    const nextCfg = { ...config, harness: { ...(config.harness ?? {}), agentsMd: true } };
+    if (typeof config.budget?.['CLAUDE.md'] === 'number' && (!(config.budget?.['AGENTS.md'] >= config.budget['CLAUDE.md']))) {
+      nextCfg.budget = { ...(config.budget ?? {}), 'AGENTS.md': config.budget['CLAUDE.md'] };
+    }
+    if (Array.isArray(config.docs?.include) && !config.docs.include.includes('AGENTS.md')) {
+      nextCfg.docs = { ...config.docs, include: [...config.docs.include, 'AGENTS.md'] };
+    }
+    writeConfig('.', nextCfg);
+    config = readConfig();
+    console.log('harness: migrated canonical rules from CLAUDE.md to AGENTS.md (CLAUDE.md is now an @AGENTS.md shim).');
+  }
+}
+const rulesFile = rulesFileOf('.');
 const routing = readModels();
 function commandModel(name) {
   if (!routing || !Object.hasOwn(routing.assignments, name)) return {};
@@ -58,7 +95,7 @@ const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((n) => exis
 // the stop points for OpenCode and Antigravity, and OpenCode's commands (only with skills: the minimal profile has no flow)
 if (ocOn) {
   if (skills.length) sync(join('.opencode', 'plugins', 'stop-points.js'), OPENCODE_PLUGIN);
-  for (const name of skills) sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'), { ...h.opencode, ...commandModel(name) }));
+  for (const name of skills) sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'), { ...h.opencode, ...commandModel(name) }, rulesFile));
 }
 if (agyOn && skills.length) {
   syncMerge(join('.agents', 'skills.json'), mergeAgySkills);
@@ -68,7 +105,7 @@ const codexReady = codexOn && skills.length > 0 && existsSync('workflow/scripts/
 if (codexOn && !codexReady) console.warn('harness: Codex skills and hooks require an installed workflow with stop points. Skipping them.');
 if (codexReady) syncCodex();
 function syncCodex() {
-  const files = codexFiles(skills, read, routing);
+  const files = codexFiles(skills, read, routing, rulesFile);
   const owned = new Set(managedFiles('.'));
   const hooks = '.codex/hooks.json';
   try {
@@ -115,7 +152,8 @@ if (ocOn) {
     made.push('opencode.jsonc');
   }
 }
-if (agyOn && existsSync('CLAUDE.md') && !existsSync('GEMINI.md')) { writeFileSync('GEMINI.md', geminiMd(config.name ?? 'This project')); made.push('GEMINI.md'); }
-if (wantAgents && existsSync('CLAUDE.md') && !existsSync('AGENTS.md')) { writeFileSync('AGENTS.md', agentsMd(config.name ?? 'This project')); made.push('AGENTS.md'); }
+if (agyOn && existsSync(rulesFile) && !existsSync('GEMINI.md')) { writeFileSync('GEMINI.md', geminiMd(config.name ?? 'This project', rulesFile)); made.push('GEMINI.md'); }
+if (wantAgents && rulesFile === 'CLAUDE.md' && existsSync('CLAUDE.md') && !existsSync('AGENTS.md')) { writeFileSync('AGENTS.md', agentsMd(config.name ?? 'This project')); made.push('AGENTS.md'); }
+if (rulesFile === 'AGENTS.md' && !existsSync('CLAUDE.md')) { writeFileSync('CLAUDE.md', claudeShim(config.name ?? 'This project')); made.push('CLAUDE.md'); }
 const wrote = stale.length - manual.length;
 console.log(`harness: ${wrote ? `wrote ${wrote} files (${parts})` : `${parts}, all current`}${made.length ? `; ${made.map((m) => (m.includes(' ') ? m : `made ${m}`)).join('; ')}` : ''}`);

@@ -16,8 +16,8 @@ export function noteSessionFolder(main, dir) {
 }
 
 /** The record files (.jsonl) of the project whose main folder is `main`, written to since `since` (a Date; all without one). */
-export function recordFiles(main, since = null) {
-  const records = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');
+export function recordFiles(main, since = null, env = process.env) {
+  const records = join(env.CLAUDE_CONFIG_DIR ?? join(homedir(), '.claude'), 'projects');
   const asRecord = (dir) => dir.replace(/[:\\/]/g, '-').toLowerCase();
   const name = asRecord(main);
   // session folders an orchestrator keeps elsewhere, as --adopt noted them (also the finished ones, whose folders are gone)

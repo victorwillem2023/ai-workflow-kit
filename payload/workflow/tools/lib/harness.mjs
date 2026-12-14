@@ -1,4 +1,5 @@
 // Multi-agent support: the skills live once in .claude/skills/<name>/SKILL.md; this writes what other agents need to run them.
+import { skillTier } from './agents.mjs';
 // OpenCode gets one short command file per skill (.opencode/commands/<name>.md: the skill, the agent, the model) and, once, an
 // opencode.jsonc whose permissions mirror .claude/settings.local.json. Antigravity (Gemini) gets .agents/skills.json pointing
 // at .claude/skills, .agents/hooks.json wired to stop-points.mjs, and once a GEMINI.md that includes CLAUDE.md. Other agents
@@ -27,13 +28,13 @@ export const DEFAULTS = {
   exploreModel: 'deepseek/deepseek-flash',    // code searches by the explore subagent
 };
 
-/** The front matter of a SKILL.md: name, description, model (strings; missing ones are ''). */
+/** The front matter of a SKILL.md: name, description, model (and optional neutral tier: plan|build|fast). */
 export function frontMatter(text) {
   const m = /^---\r?\n([\s\S]*?)\r?\n---/.exec(String(text ?? ''));
   const out = { name: '', description: '', model: '' };
   if (!m) return out;
   for (const line of m[1].split(/\r?\n/)) {
-    const kv = /^(name|description|model):\s*(.*)$/.exec(line);
+    const kv = /^(name|description|model|tier):\s*(.*)$/.exec(line);
     if (kv) out[kv[1]] = kv[2].trim();
   }
   return out;
@@ -48,11 +49,12 @@ function shortSays(description) {
 const CHEAP = new Set(['haiku']);
 
 /** The text of .opencode/commands/<name>.md for one skill. `cfg` is the config's harness.opencode block (models). */
-export function commandFile(name, skillText, cfg = {}) {
+export function commandFile(name, skillText, cfg = {}, rulesFile = 'CLAUDE.md') {
   const fm = frontMatter(skillText);
+  const tier = skillTier(fm);
   const k = KNOWN[name] ?? {};
   const models = { ...DEFAULTS, ...cfg };
-  const cheap = !cfg.commandModel && CHEAP.has(fm.model);
+  const cheap = !cfg.commandModel && tier === 'fast';
   const readOnly = k.readOnly ?? /\bread-only\b/i.test(fm.description);
   const says = (k.says ?? shortSays(fm.description || name)) + (cheap ? ' (free model)' : '');
   const extra = [k.extra, readOnly ? 'Change no file.' : ''].filter(Boolean).join(' ');
@@ -60,12 +62,12 @@ export function commandFile(name, skillText, cfg = {}) {
     '---',
     `description: ${says}`,
     `agent: ${readOnly ? 'plan' : 'build'}`,
-    `model: ${cfg.commandModel ?? (cheap ? models.cheapModel : fm.model === 'opus' ? models.planModel ?? models.model : models.model)}`,
+    `model: ${cfg.commandModel ?? (cheap ? models.cheapModel : tier === 'plan' ? models.planModel ?? models.model : models.model)}`,
     '---',
     '',
-    `Load the skill \`${name}\` with the skill tool (it is \`.claude/skills/${name}/SKILL.md\`) and follow it step by step, exactly as written, with CLAUDE.md's rules. Arguments: $ARGUMENTS`,
+    `Load the skill \`${name}\` with the skill tool (it is \`.claude/skills/${name}/SKILL.md\`) and follow it step by step, exactly as written, with ${rulesFile}'s rules. Arguments: $ARGUMENTS`,
     '',
-    `Where the skill names a Claude Code tool you don't have (AskUserQuestion, a task list), do the same with what you have: ask in plain text and wait for the answer; keep the steps in your reply.${extra ? ' ' + extra : ''}`,
+    `Where the skill names an agent-specific tool you don't have (AskUserQuestion, a task list), do the same with what you have: ask in plain text and wait for the answer; keep the steps in your reply.${extra ? ' ' + extra : ''}`,
     '',
   ].join('\n');
 }
@@ -177,19 +179,30 @@ export function agentsMd(project) {
  * inline (staying under its 24 KB rule cap alongside CLAUDE.md's 20 KB budget), and the fallback line points any other reader to
  * CLAUDE.md and the folder notes. OpenCode ignores GEMINI.md, so having it never interferes with OpenCode reading CLAUDE.md.
  */
-export function geminiMd(project) {
+export function claudeShim(project) {
   return [
     `# ${project}`,
     '',
-    'Follow all rules in `CLAUDE.md` (included below) and read each folder\'s `CLAUDE.md` before editing files there.',
+    '@AGENTS.md',
+    '',
+    'Read `AGENTS.md` in this folder now, before anything else, and follow it: it holds all the rules for this repo.',
+    '',
+  ].join('\n');
+}
+
+export function geminiMd(project, rulesFile = 'CLAUDE.md') {
+  return [
+    `# ${project}`,
+    '',
+    `Follow all rules in \`${rulesFile}\` (included below) and read each folder's \`CLAUDE.md\` before editing files there.`,
     '',
     '## Antigravity models and subagents',
     'For workflow commands follow workflow/config/models.json when present. If the selected model is unavailable, name the handoff. The mapping below is the fallback.',
-    'When a skill or spec names a Claude model or the `Task` tool, map it to Antigravity:',
-    '- **Main chat**: Opus -> **Gemini 4 Neon High** (plans, `/spec`, `/review`, `/arch`, sensitive builds); Sonnet -> **Gemini 4 Neon Medium** (`/build`, `/ship`, `/debug`, `/tidy`); Haiku -> **Flash** (`/next`, `/idea`, `/check`, `/docs`, `/lesson`).',
-    '- **Subagents (`invoke_subagent`)**: `TypeName: "research"` for read-only work (reviews, code searches, `/advise` and `/arch` advisors); `TypeName: "self"` for builds that edit files. Map `Model`: Opus -> `"pro"`, Sonnet -> `"inherit"` (on a Neon Medium chat), Haiku / explore -> `"flash"` (`"flash_lite"` for trivial lookups). Send follow-ups to the same subagent via `send_message`.',
+    'When a skill names a tier (`plan`/`build`/`fast`) or Claude model (`Opus`/`Sonnet`/`Haiku`) or the `Task` tool, map it to Antigravity:',
+    '- **Main chat**: `plan`/Opus -> **Gemini 4 Neon High** (plans, `/spec`, `/review`, `/arch`, sensitive builds); `build`/Sonnet -> **Gemini 4 Neon Medium** (`/build`, `/ship`, `/debug`, `/tidy`); `fast`/Haiku -> **Flash** (`/next`, `/idea`, `/check`, `/docs`, `/lesson`).',
+    '- **Subagents (`invoke_subagent`)**: `TypeName: "research"` for read-only work (reviews, code searches, `/advise` and `/arch` advisors); `TypeName: "self"` for builds that edit files. Map `Model`: `plan`/Opus -> `"pro"`, `build`/Sonnet -> `"inherit"` (on a Neon Medium chat), `fast`/Haiku -> `"flash"` (`"flash_lite"` for trivial lookups). Send follow-ups to the same subagent via `send_message`.',
     '',
-    '@[CLAUDE.md](CLAUDE.md)',
+    `@[${rulesFile}](${rulesFile})`,
     '',
   ].join('\n');
 }

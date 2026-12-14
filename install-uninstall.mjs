@@ -73,7 +73,7 @@ export function uninstall({ target, kit }) {
   // 3. the kit's parts of every CLAUDE.md (the root one and the folder notes), between their markers; the project's own text stays
   const notes = (spawnSync('git', ['-C', target, 'ls-files', '--cached', '--others', '--exclude-standard', 'CLAUDE.md', '*/CLAUDE.md'], { encoding: 'utf8' }).stdout ?? '')
     .split('\n').filter((f) => f && existsSync(join(target, f)));
-  for (const f of new Set(['CLAUDE.md', ...notes].filter((x) => existsSync(join(target, x))))) {
+  for (const f of new Set(['CLAUDE.md', 'AGENTS.md', ...notes].filter((x) => existsSync(join(target, x))))) {
     const was = readFileSync(join(target, f), 'utf8');
     const now = was.replace(/\r?\n?<!-- kit:([\w-]+) -->[\s\S]*?<!-- \/kit:\1 -->\r?\n?/g, '\n').replace(/\n{3,}/g, '\n\n');
     if (now !== was) { writeFileSync(join(target, f), now); cleaned.push(`${f}: the kit's marked parts taken out, your own text kept`); }

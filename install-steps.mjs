@@ -11,6 +11,7 @@ import { STAGE_FOLDERS } from './install-docs.mjs';
 import { onboarding } from './payload/workflow/tools/lib/onboarding.mjs';
 import { commandsFor } from './payload/workflow/tools/lib/capabilities.mjs';
 import { readConfig } from './payload/workflow/tools/lib/config.mjs';
+import { rulesFileOf } from './payload/workflow/tools/lib/agents.mjs';
 
 /**
  * A module's own section of CLAUDE.md (modules/<name>/claude-section.md): added once, at the end. "Once" is remembered in
@@ -29,7 +30,7 @@ export function addModuleSections({ kit, target, modules, markFile, fill, markAb
     // working there, so the root one, read in every chat, stays inside its budget); else in the root one
     const raw = readFileSync(part, 'utf8');
     const into = /^<!-- into: (\S+)/.exec(raw)?.[1];
-    const claude = into && existsSync(join(target, into)) ? join(target, into) : join(target, 'CLAUDE.md');
+    const claude = into && existsSync(join(target, into)) ? join(target, into) : join(target, rulesFileOf(target));
     if (!existsSync(claude)) continue;
     const text = markAbsent(fill(raw.replace(/^<!-- into: .*-->\r?\n/, '')));
     const title = /^## .+$/m.exec(text)?.[0];

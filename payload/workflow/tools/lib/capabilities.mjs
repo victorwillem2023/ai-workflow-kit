@@ -9,8 +9,8 @@ const entries = [
   ['map', 'map', 'Refresh the project map', true],
   ['models', 'models', 'Show model recommendations'],
   ['harness', 'harness', 'Regenerate agent files'],
-  ['kit:usage', 'usage', 'Review observed skill, guide and module use'],
-  ['cost', 'sessioncost', 'Summarize local Claude Code costs'],
+  ['kit:usage', 'usage', 'Review observed multi-agent skill, guide and module use'],
+  ['cost', 'sessioncost', 'Summarize local session costs'],
 ];
 
 export const capabilities = entries.map(([name, tool, description, minimal = false, flags = '']) => {
