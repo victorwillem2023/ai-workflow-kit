@@ -2,6 +2,7 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.1.2**: **Fix `session-repo.ts` test helper missing `models.mjs`.** Copies `workflow/tools/models.mjs` and its `lib/` imports (`levels.mjs`, `reviewdue.mjs`, `shipped.mjs`) into throwaway test repos so `session-*.test.ts` and `frommain.test.ts` run cleanly after 5.1.0's `session-adopt.mjs` import. After updating: nothing required.
 - **5.1.1**: **`/next` fills all free WIP slots.** Updated `/next` to recommend the full `today:` command (`/work <cards>`) when multiple free concurrency slots can run side by side, matching `board.wip` and the board output. After updating: nothing required.
 - **5.1.0**: **Configurable reply levels and cross-tool agent spawning.**
   1. *Configurable chat detail (`replies` in `workflow/levels.json`)*: Choose `"plain"` (default), `"technical"`, or `"detailed"` (with per-turn inline overrides). Removes the contradiction between `WORDS.md` and `/work`/`/spec`: exact file paths, symbols, and pass/fail test cases always stay in the saved GitHub card plan for the builder, while chat replies match your chosen level (`npm run levels -- --replies`).
