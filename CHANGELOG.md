@@ -2,6 +2,17 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **4.105.0**: **Smarter autonomy, sharper plans, safer sessions, and upfront setup & first-Look flow.** New projects now run
+  architecture design (`/arch design`) during `/setup`, and `/ui` checks for a first Look before drafting (tailored by
+  `project.audience`, recording approved live-draft tokens into `docs/STYLE.md`). Across the build loop: routine technical
+  decisions resolve independently, recurring file repair history and builder notes surface into planning, short bug plans
+  name the concrete pass/fail test case while keeping full board/change graphs without repetition, and spec data migrations
+  require a read-save-reopen round-trip test. Session management adds `/next resume`, automatic unfinished-session checks,
+  14-day idle flags, and safer cleanup; team PRs now require both a passing `gate` and reviewer approval and keep queued
+  merge sessions until landed. Installer & tools add `--agent claude|codex|opencode|antigravity`, a ~40% smaller `minimal`
+  profile, npm script collision protection, `workflow/tools/status.mjs`, `workflow/tools/usage.mjs`, and offline CI quality
+  score auditing (`npm run test:quality:audit`). After updating: existing team projects should rerun `npm run protect` to
+  install the GitHub PR review rule; solo projects need nothing extra.
 - **4.104.1**: **Antigravity can edit and run commands again.** The stop-point hook answered nothing when there was nothing to
   hold, and Antigravity took that as a refusal, so it blocked every edit and command. It now answers "allow", which leaves
   Antigravity's own approval rules in force; commits still wait for "done" and pushes for "push". Also in this version, made
