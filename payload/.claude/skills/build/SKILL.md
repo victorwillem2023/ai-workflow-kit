@@ -1,128 +1,44 @@
 ---
 name: build
-description: Build an approved spec in its session folder: the owner typing /build <topic> in a new chat is the yes. Run from the main folder, after /spec.
+description: Build or resume a card/topic in its session worktree from the approved plan on GitHub ("/build <topic>", "/build 42"). Normally invoked automatically inside /work.
 model: sonnet
 ---
 
-# /build <topic> [<topic> ...]
+# /build <topic or card number>
 
-Run from the main folder, in a fresh chat. The owner never switches folder or pastes a prompt.
+Standalone or resume entry for building an approved card in its session worktree. Normally `/work <n>` plans and builds in one chat without needing to switch to `/build`; use `/build` when resuming a session in a dedicated tab or after a `/spec` pass.
 
-With one topic and one builder, steps 1 to 7 below are all there is. **Several topics** (`/build a b c`), or a spec whose
-*Work packages* section has two or more packages: read `several.md` in this folder first (`.claude/skills/build/several.md`).
+For several topics at once (`/build a b c`) or multi-package specs, read `.claude/skills/build/several.md`.
 
-## 1. The owner's yes
+## 1. Load the approved plan
 
-Read `workflow/specs/<topic>.md` in the main folder. Stop for open owner questions or sensitive numbers or rules without a source.
+- Find the linked card (`git config --get branch.<topic>.card` or the card number passed) and read its saved plan:
+  `npm run board -- --plan-show <n>` (fall back to a legacy `workflow/specs/<topic>.md` only if one exists).
+- Stop if no approved plan exists or open owner questions remain — ask the owner first.
 
-If approval is pending, accept the owner's own `/build` or verify their explicit approval of this version on the linked card.
-A builder, skill or agent invoking `/build` cannot grant it. Without evidence, stop. Record the date and source in
-"Owner approval" as "approved on <today> (<source>)" and move the card to Ready (`npm run board -- --move <n> "Ready"`).
+## 2. Session worktree
 
-## 2. The session folder
+- **Already in the worktree** (`git branch --show-current` is the topic): run `node workflow/scripts/session.mjs --adopt --card <n> --approved`.
+- **Existing worktree**: run `node workflow/scripts/session.mjs --resume <topic>`, check diff/conflicts, and continue without resetting.
+- **Missing worktree**: check `npm run board -- --room` (stop on `STOP` unless the owner approves proceeding), then run `node workflow/scripts/session.mjs <topic> --card <n> --approved` (add `--on <base>` when stacked).
 
-The folder is `../{{PREFIX}}-<topic>`, next to the main folder. With an orchestrator (`workflow/guides/ORCHESTRATOR.md`) it is
-the folder `session.mjs` prints (`--list` names it again): use that path wherever this says `../{{PREFIX}}-<topic>`.
+## 3. Build, tests first
 
-- **Missing**: first `npm run board -- --room`. STOP there (more work in progress than `board.wip`): ask the owner which to
-  finish or park before this one starts; their answer that this one goes ahead anyway is enough. Then run
-  `node workflow/scripts/session.mjs <topic> --card <n>` in the main folder, and note the port it prints.
-  - `n` is the spec's "Card: #n" line; `--card 12,14` for combined cards; leave `--card` out when there is none.
-  - A "Starts on: <other topic>" line: add `--on <other topic>`, so the session starts on top of that built card
-    (`.claude/skills/work/together.md`).
-  - A board warning line in its output is not a failure.
-  - A refusal (a running session changes the same files): say it in plain words, recommend one of the ways on it prints;
-    `--anyway` only on the owner's word.
-- **This chat is in it** (an orchestrator started it there: `git branch --show-current` is the topic): run
-  `node workflow/scripts/session.mjs --adopt --card <n>` (twice changes nothing) and go on as *Present*; the main folder is
-  the first line of `git worktree list`.
-- **Present**: run `node workflow/scripts/session.mjs --resume <topic>`. Reuse its folder, review the diff and open items before continuing. Never reset it. Resolve conflicts first.
+- **Build directly in this chat** for small/medium cards on the build model touching no sensitive file; otherwise spawn a fresh builder subagent (`npm run models -- build`).
+- Rules for every builder:
+  1. Work ONLY in the session folder (never edit main or another session).
+  2. Run `node workflow/scripts/session.mjs --beside <topic>` and read `CLAUDE.md` of every folder you touch.
+  3. Write failing tests first (in each feature's existing test file), then implement the code.
+  4. Fix related in-scope problems in the same change; list unrelated findings separately.
+  5. After two failed attempts on the same issue, run `node workflow/tools/models.mjs build attempts=2` and report any recommended handoff.
+  6. Run `npm run gate` until green. A failing `signoff` check on sensitive files is the owner's step: leave it failing and report it (never run `npm run signoff` or edit `SIGNOFFS.md`). Never re-run hoping a flaky test passes; report it with output.
+  7. Never commit or push.
 
-## 3. The spec in the session folder
+## 4. Hand over, feedback, and ship
 
-A new folder gets the spec from step 2 by itself: `session.mjs` copies `workflow/specs/<topic>.md`, which git does not carry.
-A reused folder: copy it into `../{{PREFIX}}-<topic>/workflow/specs/` only when the main folder's copy is newer, or the
-folder's copy is missing.
+- Run `node workflow/scripts/session.mjs --handover <topic>` (and `--serve <topic>` for screens).
+- Hand over per `.claude/skills/build/try-it.md` and stop while the owner tries it.
+- Apply numbered feedback rounds, re-run `npm run gate`, and hand over again.
+- Only when the owner explicitly says done (`"finish it"`, `"commit and push"`): run `/ship <topic>`.
 
-## 4. Who builds
-
-**In this chat, yourself**, when all three hold:
-- the card is small or medium (its effort label, `npm run board -- --show <n>`; no label counts as medium);
-- the spec's "Suggested model" is Sonnet;
-- it touches no sensitive file.
-
-This chat is already fresh and on the building model, so a feedback round costs one context, not two. Follow the builder's
-rules below as your own. Every file you write is under the session folder, by its absolute path; the main folder is only read
-(a hook refuses code written there).
-
-**Otherwise, one subagent** (a large card, Opus suggested, or a sensitive file): start it with your agent's task or subagent
-tool, named `build-<topic>`.
-- The plan was made by the strong model, so building it is coding: **Sonnet** (in Claude Code `model: "sonnet"`; in OpenCode
-  the config's `model`).
-- **Opus** only when the spec's "Suggested model" says so (a design decision left open) or a sensitive file is in it
-  (`sensitive.paths`).
-- Never a free model for a build.
-- When the spec touches a sensitive file, add to the prompt: "A failing *signoff* check is the owner's step, not yours: leave it
-  failing and say so in the report."
-
-**The builder's rules**: the subagent's prompt, with the real absolute folder; your own rules when you build here.
-
-> Build the approved spec `<folder>/workflow/specs/<topic>.md`. Read it first, then `cd <folder> && node workflow/scripts/session.mjs
-> --beside <topic>` (what the sessions changing the same files decide: build on their rules; one you would decide otherwise is
-> a Question), and the CLAUDE.md of each folder you touch. Read
-> `<folder>/workflow/tools/README.md`, *What it checks*, only when a gate failure is unclear.
->
-> - Work ONLY in `<folder>`: use absolute paths and start every Bash command with `cd <folder> &&`. Never edit the main folder
->   or another session's folder.
-> - Write the tests first, then the code.
-> - After two failed fixes for the same issue, run `node workflow/tools/models.mjs build attempts=2`. Report any recommended handoff.
-> - Run `npm run gate` and fix what it names until it passes. A test that fails with nothing you changed under it is flaky:
->   put it under Questions with its output, and never run the gate again hoping it turns green (the gate lists flaky tests
->   by itself). An advice line saying another session changes the same file: a Question (who changes it), never settled alone.
-> - Update the spec's `## Status`.
-> - A finding that belongs to the card (CLAUDE.md, *How we work*) is fixed now, with an `Also fixed:` line in the spec's *Status*.
->   One that would make the card much bigger: ask when found (a subagent: first under Questions), never under Later.
-> - Do NOT commit, push or run `--finish`: the owner says when it is done.
-> - A failure main has fixed since, or a fix the spec needs from main: `cd <folder> && node workflow/scripts/session.mjs --catch-up <topic>`
->   brings main in and keeps your work (work in a file main also changed is saved as a checkpoint on the session's branch). When
->   it names files that clash, settle them in place (keep what both sides need, take the `<<<<<<<` lines out) and run the same
->   command again. Never `git stash`, `git merge` or `git rebase` yourself.
-> - Start no dev server. When the change has no screen, write the try command `workflow/specs/<topic>.try.<ext>`
->   (`.claude/skills/build/try-it.md`, step 1) and run it once.
->
-> End with a short report in plain words, exactly these four parts and nothing before them:
-> - **Done**: what a person can now do; two or three examples with their real inputs and what each gives; the edge cases
->   with what they give; `Also fixed:` in one line.
-> - **Tests**: one line per test, saying what it checks; an existing test you changed (rule 9): one line,
->   `Existing tests changed: <file>: <what>`.
-> - **Questions**: only what needs the owner's decision (what the person sees, a design choice, a trade-off, a blocker outside
->   the card), each a choice with your recommendation, how sure you are and the step ready ("shall I apply it?"); or "none".
->   Resolve reversible implementation choices with the spec, code and tests. Ask only about material uncertainty or required approvals.
-> - **Later**: unrelated to the card: a title and why; or "none".
->
-> Work inside the card (its *Touches*, what it needs, a finding that belongs to it) is done before this report, never listed as open; what is decided
-> or changes nothing is not written. Never a bare "not sure".
-
-## 5. Hand it over
-
-Sort the builder's *Later* items and doubts under *Open points are sorted* in
-`.claude/skills/build/try-it.md`. Send only its hand-over message, keeping the builder report private. Stop.
-
-## 6. Feedback rounds
-
-Before edits, compare feedback with past fixes. For a repeat, follow *After the check* in `try-it.md` and pass the evidence to the builder.
-- Built here: change it here.
-- Built by a subagent: forward the feedback to that same one, so it keeps its context (your agent's follow-up or message
-  mechanism). Never start a second subagent for the same topic.
-
-**The owner stops for now** ("tomorrow", "later"): one line for the next session,
-`npm run board -- --stopped "<topic>: <what works, what is left of the feedback>"`, so `/next` can weigh unfinished work.
-
-Keep the diff small, and for UI feedback change only presentation code. A round that changes what the feature does is handed
-over again (`try-it.md`, step 3).
-
-## 7. Never commit or finish here
-
-When the owner says it is done, run `/ship <topic>`; it works in the session folder.
-
-**This project's own**: when `.claude/project/build.md` exists, read it before you start: it holds this project's own steps and rules for /build, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).
+**This project's own**: when `.claude/project/build.md` exists, read it before you start; it never overrides the owner's yes, "done", the gate, or a sign-off.

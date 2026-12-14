@@ -54,7 +54,7 @@ import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
-import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
+import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, savePlan, readPlan, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
 import { dependsElsewhere, dependsOn, freshlyUnlocked, isDone, needsLine, renderTree } from './lib/cardgraph.mjs';
 import { ghRun } from './lib/gh.mjs';
@@ -927,6 +927,23 @@ async function main() {
     await planCommand(config, listCards(board, run));
   } else if (argv.includes('--park')) {
     parkCommand(listCards(board, run));
+  } else if (argv.includes('--plan-save')) {
+    const number = cardNumber(value('--plan-save'));
+    const rawTouches = value('--touches');
+    const touches = rawTouches && !rawTouches.startsWith('--') ? rawTouches.split(/[\s,]+/).filter(Boolean) : [];
+    const approvedOn = argv.includes('--approved') ? new Date().toISOString().slice(0, 10) : null;
+    const rawText = value('--text'), bodyFile = value('--body-file');
+    const text = rawText && !rawText.startsWith('--') ? rawText
+      : bodyFile && !bodyFile.startsWith('--') ? readFileSync(bodyFile, 'utf8')
+      : !process.stdin.isTTY ? readFileSync(0, 'utf8') : '';
+    if (!text.trim()) throw new BoardError(`Pass plan text with --text "...", --body-file <file>, or piped stdin for #${number}.`);
+    const saved = savePlan(board, run, number, { text, touches, approvedOn });
+    console.log(`board: #${number} plan saved${saved.approvedOn ? ` (approved ${saved.approvedOn})` : ''}${saved.touches.length ? ` · touches ${saved.touches.join(', ')}` : ''}`);
+  } else if (argv.includes('--plan-show')) {
+    const number = cardNumber(value('--plan-show'));
+    const plan = readPlan(board, run, number);
+    if (!plan) console.log(`board: no plan saved on #${number}`);
+    else console.log(plan.body);
   } else if (argv.includes('--touches')) {
     const number = cardNumber(value('--touches'));
     const paths = touchCard(board, run, number, String(argv[argv.indexOf('--touches') + 2] ?? '').split(/[\s,]+/).filter(Boolean));
@@ -1003,7 +1020,7 @@ async function main() {
 }
 
 // the commands that only read: when GitHub cannot be reached they warn in one line and let the flow around them go on
-const READS = ['--labels', '--check', '--map', '--gaps', '--show', '--search', '--next', '--triage', '--inbox', '--graph', '--focus', '--sweep', '--unsorted', '--room', '--together', '--today', '--plan'];
+const READS = ['--labels', '--check', '--map', '--gaps', '--show', '--search', '--next', '--triage', '--inbox', '--graph', '--focus', '--sweep', '--unsorted', '--room', '--together', '--today', '--plan', '--plan-show'];
 try { await main(); } catch (e) {
   if (e instanceof BoardError && e.gh && READS.some((r) => argv.includes(r))) {
     console.log(`board (warning): ${e.message} Carrying on without the board.`);

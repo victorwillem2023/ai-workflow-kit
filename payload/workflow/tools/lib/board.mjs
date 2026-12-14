@@ -260,6 +260,32 @@ export function touchCard(board, run, number, paths) {
   return touchedPaths(body);
 }
 
+export const PLAN_MARK = '<!-- kit:plan -->';
+
+/** Saves an approved (or draft) plan as a structured comment on card #number and updates its Touches line when paths are given. */
+export function savePlan(board, run, number, { text, touches = [], approvedOn = null }) {
+  const bodyText = String(text ?? '').trim();
+  if (!bodyText) throw new BoardError(`Plan text is empty for #${number}.`);
+  const cleanTouches = [...new Set(touches.map((p) => String(p).trim()).filter(looksLikeFile))];
+  const header = approvedOn ? `**Approved plan** (${approvedOn})` : '**Plan** (pending approval)';
+  const lines = [PLAN_MARK, header, '', bodyText];
+  if (cleanTouches.length && !/^\*\*Touches:\*\*/m.test(bodyText)) lines.push('', `**Touches:** ${cleanTouches.map((p) => `\`${p}\``).join(', ')}`);
+  commentCard(board, run, number, lines.join('\n'));
+  const writtenTouches = cleanTouches.length ? touchCard(board, run, number, cleanTouches) : [];
+  return { number: Number(number), approvedOn, touches: writtenTouches };
+}
+
+/** Reads the latest kit plan comment saved on card #number, or null when none exists. */
+export function readPlan(board, run, number) {
+  const res = ghJson(run, `reading plan comments on #${number}`, ['issue', 'view', String(number), '--repo', board.repo, '--json', 'comments']);
+  const comments = Array.isArray(res.comments) ? res.comments : [];
+  const plan = [...comments].reverse().find((c) => String(c.body ?? '').trimStart().startsWith(PLAN_MARK));
+  if (!plan) return null;
+  const body = String(plan.body).trim();
+  const approvedOn = /^\*\*Approved plan\*\*\s*\(([^)]+)\)/m.exec(body)?.[1]?.trim() ?? null;
+  return { body, approvedOn, createdAt: plan.createdAt ?? null };
+}
+
 /** Cards (open and closed, at most 20) whose title or text contains the words; the words go to gh as one argument. */
 export function searchCards(board, run, words) {
   const text = String(words ?? '').trim();

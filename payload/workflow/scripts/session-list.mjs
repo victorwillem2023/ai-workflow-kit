@@ -62,17 +62,18 @@ function lastActivity(dir, branch, changes) {
 
 function resumeLine({ dir, branch, changes, cards, state }, details) {
   const conflict = changes.some(l => /^(AA|DD|U.|.U) /.test(l));
+  const approved = gitQuiet(main, 'config', '--get', 'branch.' + branch + '.kitApproved');
   const spec = specOf(main, branch, dir);
-  const pending = spec && !isApproved(spec);
+  const pending = !approved && spec && !isApproved(spec);
   const open = /^- Open:[ \t]*(.+)$/mi.exec(spec)?.[1]?.trim();
   const pr = gitQuiet(main, 'config', '--get', 'branch.' + branch + '.kitPR');
   const days = lastActivity(dir, branch, changes);
   const flags = [state === 'locked' && 'locked', state === 'spec saved' && 'merged with a local spec', cards.map(n => '#' + n).join(', '), conflict && 'conflict', changes.length && 'uncommitted work',
-    pending && 'approval pending', days >= 14 && 'no observed edits for ' + days + ' days'].filter(Boolean);
+    pending && 'approval pending', approved && 'plan approved', days >= 14 && 'no observed edits for ' + days + ' days'].filter(Boolean);
   const next = state === 'locked' ? 'Check why this worktree is locked before continuing.' : conflict ? 'Resolve conflicts first.' : pending ? 'Review the plan before building.'
     : pr && !changes.length ? 'Check pull request: ' + pr
     : open && !/^(none|nothing|n\/a)\.?$/i.test(open) ? 'Open: ' + open.slice(0, 160)
-    : changes.length ? 'Review local changes before continuing.' : spec ? 'Check the approved plan and progress.' : 'Check the branch before continuing.';
+    : changes.length ? 'Review local changes before continuing.' : (approved || spec) ? 'Check the approved plan and progress.' : 'Check the branch before continuing.';
   return branch + (flags.length ? ' (' + flags.join(', ') + ')' : '') + ' — ' + next + (details ? '\n  Folder: ' + dir : '');
 }
 

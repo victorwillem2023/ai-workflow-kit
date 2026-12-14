@@ -183,6 +183,6 @@ Next, in ${target}:
   2. gh auth login && gh auth refresh -s project   (once per computer, for the board)
   3. Run ${doctor}. Then open a fresh session in ${name}. ${activation}Use ${command('setup')} to configure the project.
   4. Use ${command('next')} to choose a card. If the board is empty, use ${command('idea')}.
-  5. Use ${command('work')} with the card number. After approval, open a fresh chat for ${command('build')} with the topic.
+  5. Use ${command('work')} with one or more card numbers (plan, parallel builds, feedback and ship run in one chat).
   6. Check local progress with ${done.conflicts.status ?? 'npm run status'}.`);
 }

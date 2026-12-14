@@ -6,10 +6,10 @@
 
 // The short line OpenCode shows for each kit skill, and what its command adds to the skill. Other skills take their description.
 const KNOWN = {
-  work: { says: 'Work on one board card: plan, stop for a yes, then the build in a new chat' },
-  spec: { says: 'Write the spec for a new feature in workflow/specs/<topic>.md and wait for the owner\'s approval' },
-  build: { says: 'Build an approved spec in its session folder', extra: 'For the subagent the skill starts, use the task tool with the `general` agent.' },
-  ship: { says: 'Finish a feature after the owner says it is done: full gate, docs check, one commit, session finish',
+  work: { says: 'Work one or several board cards end-to-end in one chat: plan, build in parallel worktree subagents, hand over, ship on done' },
+  spec: { says: 'Plan a card in depth and save the plan on GitHub without building yet' },
+  build: { says: 'Build or resume an approved card in its session folder', extra: 'For the subagent the skill starts, use the task tool with the `general` agent.' },
+  ship: { says: 'Finish a session after the owner says done: ship gate, fresh-eyes review when due, docs check, one commit',
     extra: 'Where a security review is due, review the branch\'s diff yourself against CLAUDE.md\'s Security rules and report what you found before the commit. For the review subagent, use the task tool with the `general` agent.' },
   ui: { says: 'Work on one ui card: a board with variants A, B, C, then the pick built in src/web' },
   setup: { says: 'Set the project up: interview the owner, fill CLAUDE.md, the config and the first docs, make the board' },

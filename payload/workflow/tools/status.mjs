@@ -35,13 +35,15 @@ function status() {
   const branch = git('branch', '--show-current').trim();
   const label = branch || 'detached at ' + git('rev-parse', '--short', 'HEAD').trim();
   const spec = !minimal && branch && specOf(mainOf(dir), branch, dir);
+  const approved = !minimal && branch && git('config', '--default=', '--get', 'branch.' + branch + '.kitApproved').trim();
   const cards = branch && !minimal && git('config', '--default=', '--get', 'branch.' + branch + '.card').trim();
   console.log(`Kit ${field('version')} / ${field('profile')} / ${phase}`);
   console.log('Branch  ' + label);
   if (!minimal) console.log('Cards   ' + (cards ? cards.split(',').map(n => '#' + n).join(', ') : 'none linked'));
   const rawOpen = spec && /^- Open:[ \t]*(.+)$/mi.exec(spec)?.[1]?.trim();
   const open = rawOpen && !/^(?:none|nothing|n\/a)\.?$/i.test(rawOpen) ? rawOpen : '';
-  if (spec) console.log('Spec    workflow/specs/' + branch + '.md (' + (isApproved(spec) ? 'approved' : 'approval pending') + ')');
+  if (approved) console.log('Plan    approved (' + approved + (cards ? ', on card ' + cards.split(',').map(n => '#' + n).join(', ') : '') + ')');
+  else if (spec) console.log('Spec    workflow/specs/' + branch + '.md (' + (isApproved(spec) ? 'approved' : 'approval pending') + ')');
   if (open) console.log('Open    ' + open);
 
   const rows = git('status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all').split('\0').filter(line => line && !/^\?\? node_modules\/?$/.test(line));
@@ -61,9 +63,10 @@ function status() {
   if (!minimal) console.log('Ship gate  ' + (!pass ? 'no recorded pass' : current ? 'Git files match recorded pass' : 'previous pass unconfirmed'));
   const next = conflicts ? 'Resolve Git conflicts first.'
     : minimal ? 'Run node workflow/tools/gate.mjs.'
-    : spec && !isApproved(spec) ? 'Review the spec with the owner before building.'
+    : !approved && spec && !isApproved(spec) ? 'Review the spec with the owner before building.'
     : open ? 'Review the open items in the spec.'
     : current ? 'Review the result with the owner before finishing.'
+    : approved ? 'Review the approved plan and outstanding work before continuing.'
     : spec ? 'Review the spec and outstanding work before continuing.'
     : rows.length ? 'Review local changes with git status.'
     : 'Use ' + command('next') + ' to choose a card.';

@@ -81,7 +81,7 @@ function hereDir() {
 }
 
 /** A worktree someone else made becomes a session where it is (see the top of this file). */
-export async function adopt(card) {
+export async function adopt(card, approved = false) {
   if (card !== undefined && !/^[1-9][0-9]*(,[1-9][0-9]*)*$/.test(card)) throw new Error('--card takes the number of a board card, like --card 42 (or --card 12,14 for cards built as one).');
   const dir = hereDir();
   if (sameDir(dir, main)) { console.log('This is the main folder: nothing to adopt (a session is a worktree of its own).'); return; }
@@ -95,6 +95,7 @@ export async function adopt(card) {
     git(main, 'config', `branch.${topic}.card`, card);
     await moveAndSay(card, 'In progress', `Session "${topic}" started: folder ${dir}`);
   }
+  if (approved) git(main, 'config', `branch.${topic}.kitApproved`, new Date().toISOString().slice(0, 10));
   const cards = card ?? before;
   if (fresh) await checkClaims(topic, cards, gitQuiet(main, 'config', '--get', `branch.${topic}.kitOn`) || undefined, 'adopted'); // made by the orchestrator: said, never refused
   orcaNote(dir, 'in-progress', sessionNote(cards, port));

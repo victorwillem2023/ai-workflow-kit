@@ -7,7 +7,7 @@ const QUESTION = /^(?:what|how|why|is|are|was|does|do|did|can|could|should|would
 const CONDITION = /\b(?:if|when|whenever|once|after|before|until|unless|as soon as)\b/;
 const NOT = /\b(?:not|don'?t|do not|never|no|isn'?t|aren'?t|wait|hold on|stop)\b/;
 const YES = /^(?:y|yes|yep|yeah|ok|okay|sure|go|go ahead|do it|please do|sounds good|lgtm|approved|yes please|ok go)(?:\s*,?\s*(?:please|thanks|thank you|go ahead|do it|commit(?: it)?))?$/;
-const DONE = /\b(?:done|finish(?:ed)? it|commit(?: it| this| that| them| the change| the work)?|ship it|land it|merge it)\b/;
+const DONE = /\b(?:done|finish(?:ed)? (?:it|all|#\d+)|commit(?: it| this| that| them| the change| the work)?|ship it|land it|merge it)\b/;
 const PUSH = /\bpush(?:ed)?\b/;
 // what may follow the word: nothing, a comma or a stop, small words, or "and" with the next stop point or other work ("finish it
 // and make a card"); work that must come first ("and fix the header first", "and ... before you commit") takes it back (saidAt)

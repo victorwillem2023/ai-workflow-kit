@@ -2,7 +2,7 @@
 // Every test uses a fake `gh` runner that answers from memory and records the argument lists; no network.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { listCards, missingLabels, createCard, moveCard, rateCard, commentCard, blockCard, readCard, searchCards, checkBoard, initBoard, labelGroups, boardCache, BoardError } from '../../workflow/tools/lib/board.mjs';
+import { listCards, missingLabels, createCard, moveCard, rateCard, commentCard, blockCard, readCard, savePlan, readPlan, PLAN_MARK, searchCards, checkBoard, initBoard, labelGroups, boardCache, BoardError } from '../../workflow/tools/lib/board.mjs';
 import type { Board, GhResult } from '../../workflow/tools/lib/board.mjs';
 
 const COLUMNS = ['Backlog', 'Needs a board or decision', 'Ready', 'In progress', 'Waiting for your check', 'Done'];
@@ -391,5 +391,27 @@ describe('a card that waits on another repo', () => {
     const cards = listCards(board, run);
     assert.deepEqual(cards.map((c) => [c.number, (c as { waitsElsewhere?: string[] }).waitsElsewhere]), [[9, ['o/engine#6']], [10, ['o/engine#6', 'o/gone#2']], [11, undefined]], 'o/gone#2 cannot be read: it waits');
     assert.equal(seen.filter((a) => a[1] === 'view').length, 3, 'each card in the other repo read once; a closed card here not at all');
+  });
+});
+
+describe('card plans (--plan-save / --plan-show)', () => {
+  it('saves an approved plan comment on the card, updates Touches, and reads back the latest plan', () => {
+    const comments: { body: string; createdAt: string }[] = [];
+    let body = 'Original issue text.';
+    const run = (args: string[], input?: string): GhResult => {
+      if (args[0] === 'issue' && args[1] === 'comment') { comments.push({ body: input ?? '', createdAt: '2026-12-14T20:00:00Z' }); return ok(''); }
+      if (args[0] === 'issue' && args[1] === 'view' && args.includes('comments')) return ok({ comments });
+      if (args[0] === 'issue' && args[1] === 'view') return ok({ number: 7, title: 'Fix total', body, state: 'OPEN', url: 'u', labels: [], projectItems: [] });
+      if (args[0] === 'issue' && args[1] === 'edit') { body = input ?? body; return ok(''); }
+      return { status: 1, stdout: '', stderr: 'unexpected' };
+    };
+    assert.equal(readPlan(board, run, 7), null);
+    const saved = savePlan(board, run, 7, { text: 'Use basket total on receipt.', touches: ['src/core/basket.ts'], approvedOn: '2026-12-14' });
+    assert.deepEqual(saved, { number: 7, approvedOn: '2026-12-14', touches: ['src/core/basket.ts'] });
+    assert.match(body, /Touches:.*src\/core\/basket\.ts/);
+    const plan = readPlan(board, run, 7);
+    assert.ok(plan && plan.body.startsWith(PLAN_MARK));
+    assert.equal(plan.approvedOn, '2026-12-14');
+    assert.match(plan.body, /Use basket total on receipt/);
   });
 });

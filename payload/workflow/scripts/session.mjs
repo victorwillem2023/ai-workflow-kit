@@ -62,7 +62,7 @@ import { heldMessage, removeEmptyStrangers, removeFolder, unlinkModules } from '
 import { git, gitQuiet, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, cardOf, moveAndSay, sayPartial, isAncestor, looseWork, stageLoose, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, CHECKPOINT } from './session-core.mjs';
 import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs';
 
-async function make(topic, card, on, start, anyway) {
+async function make(topic, card, on, start, anyway, approved = false, security = false) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(topic)) throw new Error('The topic is lower case words with dashes, like hill-repeats.');
   if (card !== undefined && !/^[1-9][0-9]*(,[1-9][0-9]*)*$/.test(card)) throw new Error('--card takes the number of a board card, like --card 42 (or --card 12,14 for cards built as one).');
   let dir = folderOf(topic);
@@ -99,6 +99,8 @@ async function make(topic, card, on, start, anyway) {
     git(main, 'config', `branch.${topic}.card`, card);
     await moveAndSay(card, 'In progress', `Session "${topic}" started: folder ${dir}`);
   }
+  if (approved) git(main, 'config', `branch.${topic}.kitApproved`, new Date().toISOString().slice(0, 10));
+  if (security) git(main, 'config', `branch.${topic}.kitSecurity`, '1');
   const stacked = from !== MAIN ? `\n  on:     ${from} (built on top of it; when "${from}" is finished this one moves onto main by itself)` : '';
   // no link here: whether there is anything to open depends on the change (a screen, or rules with nothing to see yet)
   console.log(`Session "${topic}" is ready.\n  folder: ${dir}\n  branch: ${topic}${stacked}\n  port:   ${port} (only for a change with a screen: node workflow/scripts/session.mjs --serve ${topic} starts it)`);
@@ -337,7 +339,7 @@ try {
   else if (a === '--sync') sync();
   else if (a === '--commit-notes') commitNotes(textOf('--commit-notes'));
   else if (a === '--carry-notes' && b) carryNotes(b);
-  else if (a === '--adopt') await adopt(valueOf('--card'));
+  else if (a === '--adopt') await adopt(valueOf('--card'), has('--approved'));
   else if (a === '--release') release();
   else if (a === '--chat' && textOf('--chat')) startAgent(main, promptOf('--chat'), promptOf('--chat'));
   else if (a === '--connect') connect(b);
@@ -351,8 +353,8 @@ try {
   else if (a === '--finish' && b) await finish(b, { noChecks: has('--no-checks'), keepCommits: has('--keep-commits'), partial: textOf('--partial'), subject: textOf('--subject'), body: textOf('--body') });
   else if (a === '--beside') await beside(b && !b.startsWith('--') ? b : besideTopic());
   else if (a === '--restack' && b) { if (!onOf(b)) console.log(`"${b}" is not built on another session.`); else if (!restack(b)) process.exit(1); }
-  else if (a && !a.startsWith('--')) await make(a, valueOf('--card'), valueOf('--on'), promptOf('--start'), has('--anyway'));
-  else console.log('usage: node workflow/scripts/session.mjs <topic> [--card <n>[,<m>]] [--on <topic>] [--start "<prompt>"] [--anyway] | --beside [<topic>] | --chat "<prompt>" | --adopt [--card <n>] | --release | --connect orca | --check-main | --sync | --commit-notes "<subject>" | --carry-notes <topic> | --serve <topic> [--lan] [--copy-data] [--phone] | --catch-up <topic> | --handover <topic> | --restack <topic> | --finish <topic> [--subject "<approved subject>"] [--body "<why>"] [--no-checks] [--keep-commits] [--partial "<what is left>"] | --push [--no-checks] | --merge <topic> | --remove <topic> | --drop spike-<topic> | --clean [--yes] | --list | --resume [<topic> | --card <n>]');
+  else if (a && !a.startsWith('--')) await make(a, valueOf('--card'), valueOf('--on'), promptOf('--start'), has('--anyway'), has('--approved'), has('--security'));
+  else console.log('usage: node workflow/scripts/session.mjs <topic> [--card <n>[,<m>]] [--on <topic>] [--approved] [--start "<prompt>"] [--anyway] | --beside [<topic>] | --chat "<prompt>" | --adopt [--card <n>] [--approved] | --release | --connect orca | --check-main | --sync | --commit-notes "<subject>" | --carry-notes <topic> | --serve <topic> [--lan] [--copy-data] [--phone] | --catch-up <topic> | --handover <topic> | --restack <topic> | --finish <topic> [--subject "<approved subject>"] [--body "<why>"] [--no-checks] [--keep-commits] [--partial "<what is left>"] | --push [--no-checks] | --merge <topic> | --remove <topic> | --drop spike-<topic> | --clean [--yes] | --list | --resume [<topic> | --card <n>]');
 } catch (e) {
   console.error(e.stderr?.toString().trim() || e.message);
   process.exit(1);

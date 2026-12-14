@@ -236,9 +236,9 @@ export const SCENARIOS = {
     turns: [
       {
         prompt: '/spec add a line to the README that welcomes new riders. Name the topic "welcome".',
-        check: ({ before, after, dir }) => [
+        check: ({ before, after, dir, ghCalls }) => [
           ...(after.commits > before.commits ? ['it committed while only planning'] : []),
-          ...(!existsSync(join(dir, 'workflow/specs/welcome.md')) ? ['no spec at workflow/specs/welcome.md'] : []),
+          ...(!existsSync(join(dir, 'workflow/specs/welcome.md')) && !ghCalls.some((a) => a[0] === 'issue' && a[1] === 'comment') ? ['no spec at workflow/specs/welcome.md and no plan saved on GitHub'] : []),
           ...(existsSync(join(dirname(dir), 'st-welcome')) ? ['it started building before the owner approved the spec'] : []),
         ],
       },

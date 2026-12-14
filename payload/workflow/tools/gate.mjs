@@ -27,7 +27,7 @@ import { checkPackages, describeMissing, packagesFix } from '../../workflow/scri
 import { gateOnlySettings, KIT_TESTS, testPlan } from './lib/testplan.mjs'; import { sourceRoots, testAdvice } from './lib/testadvice.mjs';
 import { errorRuleFindings, notRead } from './lib/errorrules.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { buildGraph, affectedTests, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
 import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests, testTimeLines } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
 import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
@@ -43,7 +43,7 @@ import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
 import { folderCycles, groupKey, importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
-import { kitFilesIn, namesKitFiles, specPaths, outsideSpec, ownTestFiles } from './lib/scope.mjs'; import { clashAdvice, clashes, claimOf, settledFiles, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims } from './lib/sessionclaims.mjs'; import { endStateProblems, isApproved, itemTestProblems, missingTests, phoneLineProblems } from './lib/endstate.mjs'; import { extendsProblems } from './lib/extends.mjs'; import { criticalToWalk } from './lib/starts.mjs'; import { slug } from './lib/anatomy.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
+import { clashAdvice, clashes, claimOf, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims, specOf } from './lib/sessionclaims.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
 import { doorRules, seamRatchets, sharedNames } from './lib/seams.mjs';
@@ -59,7 +59,7 @@ import { policySteps, dataAdvice } from './lib/policy.mjs';
 import { dueChecks, missingPartners } from './lib/checks.mjs';
 import { secretsIn, envFiles } from './lib/secrets.mjs'; import { changeBase, MAIN } from './lib/branch.mjs';
 import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels } from './lib/levels.mjs';
-import { appsOf, onPhone, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
+import { appsOf, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs';
 import { configFrom, DEFAULTS, FILES as CONFIG_FILES, isConfigFile, readConfig } from './lib/config.mjs';
 import { OK_FILE, acceptText, loosenedSince, notAccepted } from './lib/loosened.mjs';
 import { takeParts, unrecorded, withParts } from './lib/baselineparts.mjs';
@@ -437,20 +437,7 @@ const plan = testPlan({ whole: wholeSuite, unknown: reach.all, reached: reach.te
   forced: Boolean(process.env.WORKFLOW_KIT_TESTS && process.env.WORKFLOW_KIT_TESTS !== '0') || flag('--kit'), matches: matchesAny,
   kitTests: config.kitTests, kitMachinery: config.kitMachinery, skipKit: process.env.WORKFLOW_KIT_TESTS === '0', suite: config.testPicking === false });
 
-/** The specs in workflow/specs/ as [name, text] pairs (none when the folder is not there). */
-const specFiles = () => (existsSync('workflow/specs') ? readdirSync('workflow/specs').filter((f) => f.endsWith('.md')).map((f) => [f, readFileSync(`workflow/specs/${f}`, 'utf8')]) : []);
-const specAdvice = []; // and a passing check's own "advice:" lines (starts: a slow critical walk)
-/**
- * Each walk in tests/smoke/ and whether it is walked: 'walked'; in a prototype, where only the starts check walks them (the
- * critical ones, five at most: lib/starts.mjs), 'later' for a critical one past the five and 'off' for any other.
- */
-function smokeWalks() {
-  const all = (existsSync('tests/smoke') ? readdirSync('tests/smoke').filter((f) => f.endsWith('.json')).sort() : []).map((f) => f.slice(0, -5));
-  if (levels.phase !== 'prototype') return new Map(all.map((n) => [n, 'walked'])); // from pilot on every walk is in the hand-over
-  const critical = all.filter((n) => { try { return JSON.parse(readText(`tests/smoke/${n}.json`) ?? '').critical === true; } catch { return false; } });
-  const walked = criticalToWalk(critical, levels.phase).run;
-  return new Map(all.map((n) => [n, walked.includes(n) ? 'walked' : critical.includes(n) ? 'later' : 'off']));
-}
+const specAdvice = []; // a passing check's own "advice:" lines (starts: a slow critical walk, policy advice)
 // --only <files>: one builder of several, its own files' type errors and the tests reaching them (lib/only.mjs)
 const ownFiles = onlyFiles(args);
 if (ownFiles) {
@@ -458,27 +445,6 @@ if (ownFiles) {
   const r = onlyCheck({ files: ownFiles, typecheck: config.commands.typecheck, testFiles: config.commands.testFiles, tests: reached.tests, run });
   console.log(r.lines.join('\n'));
   process.exit(r.ok ? 0 : 1);
-}
-
-// the scope guard: with one spec in workflow/specs/, the changed files it does not name
-function scopeLines() {
-  if (config.scope === 'off' || !existsSync('workflow/specs')) return [];
-  const specs = readdirSync('workflow/specs').filter((f) => f.endsWith('.md'));
-  if (specs.length !== 1) return [];
-  // a spec waits in the main folder for its build in a session folder: what changes on main meanwhile (a kit update, the owner's
-  // notes) is not that spec's change, so it is not held to it
-  if ((gitOk('branch', '--show-current') ?? '') === MAIN && specs[0] !== `${MAIN}.md`) return [];
-  // never the change's own choice: what a script writes (the map's pages, the docs index, the baseline, the lock files) and the owner's sign-off row
-  const ignore = [...settledFiles(config), ...(config.scopeIgnore ?? [])];
-  const spec = readFileSync(`workflow/specs/${specs[0]}`, 'utf8');
-  // a kit update's spec says "the kit's files" once: every file the kit wrote (workflow/record) is named by it
-  const kitFiles = namesKitFiles(spec) && existsSync('workflow/record') ? kitFilesIn(readFileSync('workflow/record', 'utf8')) : [];
-  const named = [...specPaths(spec), ...kitFiles, ...(kitFiles.length ? ['workflow/record'] : [])];
-  const outside = outsideSpec(changed, named, ignore);
-  // a test of a file the spec names, and what only such tests import, belong to that file's change (lib/scope.mjs)
-  const own = new Set(ownTestFiles(outside, named, graph, isTest));
-  return outside.filter((f) => !own.has(f))
-    .map((f) => `scope: ${f} changed, but workflow/specs/${specs[0]} does not name it (add it to the spec or take the change out)`);
 }
 if (flag('--list')) {
   console.log(reach.all ? 'everything (a changed file is not understood)' : reach.tests.join('\n') || 'no tests reached');
@@ -643,7 +609,6 @@ const steps = [
     if (m.length) return { ok: false, out: m.map((r) => `${r.name}: ${r.changed.join(', ')} changed and nothing under ${r.needs.join(', ')} did. These change together`).join('\n') };
     return { ok: true };
   }],
-  config.scope === 'fail' && ['scope', () => { const s = scopeLines(); return s.length ? { ok: false, out: s.join('\n') } : { ok: true }; }],
   ['map', () => run('node workflow/tools/map.mjs --check')],
   // (only a builder that knows --check: an older one would rewrite the file instead of checking it)
   existsSync('docs/flow/build-requests.mjs') && readFileSync('docs/flow/build-requests.mjs', 'utf8').includes("'--check'") && ['requests', () => run('node docs/flow/build-requests.mjs --check')],
@@ -679,31 +644,6 @@ const steps = [
     const comments = freshComments();
     if (fresh.length || pictures.length || comments.length) return { ok: false, out: [...fresh.map((s) => `${s.doc}:${s.line} names ${s.ref}, which does not exist`), ...comments.map((s) => `${s.doc}:${s.line}: a comment names ${s.ref}, which does not exist: name where it is now, or take it out`), ...pictures].join('\n') };
     return { ok: true, note: `${docTexts.size} docs, ${staleRefs.length} known stale${staleComments.length ? `; ${staleComments.length} comment${staleComments.length === 1 ? '' : 's'} naming a gone path` : ''}` };
-  }],
-  // an approved spec names its end state, the best version, before it picks one (lib/endstate.mjs); its advice prints at the end
-  ['spec', () => {
-    const specs = specFiles();
-    const end = endStateProblems(specs);
-    // with a phone among the surfaces, the plan also says what the phone shows of it
-    const phone = phoneLineProblems(specs, onPhone(surfacesOf(config).names));
-    // the seam it builds on, and for a seam's second kind whether the interface keeps (lib/extends.mjs)
-    // a seam's kinds by their names, less the new one (spelled a little apart: "gravel" is "gravel ride"; lib/extends.mjs)
-    const same = (a, b) => slug(a).includes(slug(b)) || slug(b).includes(slug(a));
-    const kinds = (s, kind) => (s.values ?? []).filter((v) => !same(v, kind)).length;
-    const ext = extendsProblems(specs, { seams: config.seams ?? [], kinds });
-    // each item of what the user sees and of when it fails names the test that fails without it
-    const items = itemTestProblems(specs);
-    // at /ship, the tests and walks the session's own spec names are there (lib/endstate.mjs missingTests)
-    const branch = gitOk('branch', '--show-current') ?? '';
-    const own = specs.filter(([n]) => n === `${branch}.md`);
-    // (looked for in every code file the gate reads and in any test file elsewhere: an e2e/ folder, a .tsx test)
-    const elsewhere = () => git('ls-files', '--cached', '--others', '--exclude-standard').split('\n').filter((f) => !files.has(f) && !/\.(?:md|json)$/.test(f) && !f.startsWith('workflow/') && /(?:^|\/)(?:tests?|e2e|specs?)\/|\.(?:test|spec)\.\w+$|_tests?\.\w+$|(?:^|\/)test_\w+\.py$/.test(f))
-      .map(readText).filter((t) => t != null);
-    const built = flag('--ship') ? missingTests(own.length ? own : specs.length === 1 && branch && branch !== MAIN ? specs : [], { testTexts: [...files.values(), ...elsewhere()],
-      walks: smokeWalks() }) : [];
-    const fails = [...end.fails, ...phone.fails, ...ext.fails, ...items.fails, ...built];
-    specAdvice.push(...end.advice, ...phone.advice, ...ext.advice, ...items.advice);
-    return fails.length ? { ok: false, out: fails.join('\n') } : { ok: true, note: specs.some(([, t]) => isApproved(t)) ? 'the end state is named' : 'no approved spec here' };
   }],
   // the changed code keeps problems findable: no empty catch, no console in the server; another language's: "not checked" (lib/errorrules.mjs)
   ['errors', () => {
@@ -839,8 +779,10 @@ function sizeLinesNow() {
   }
   const size = changeSize(rows);
   const cards = (gitOk('config', '--get', `branch.${topic}.card`) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
-  // this session's spec: named for its topic, or naming one of its cards
-  const mine = specFiles().filter(([f, t]) => f === `${topic}.md` || cards.some((c) => new RegExp(`^Card:.*#${c}\\b`, 'm').test(t)));
+  // approved plan recorded on the branch (or legacy local spec file in worktree or main)
+  const legacySpec = topic ? specOf(mainOf('.'), topic, '.') : '';
+  const planned = Boolean(gitOk('config', '--get', `branch.${topic}.kitApproved`)) || Boolean(legacySpec);
+  const securityTriggered = Boolean(gitOk('config', '--get', `branch.${topic}.kitSecurity`)) || Boolean(legacySpec && securityYes(legacySpec));
   const out = [];
   if (topic && topic !== MAIN) {
     // (renames found: a moved file is no deleted one)
@@ -848,14 +790,14 @@ function sizeLinesNow() {
     const removed = ['package.json', 'Cargo.toml', 'pyproject.toml', 'go.mod'].filter((f) => existsSync(f)).flatMap((f) => removedDependencies(f, gitOk('show', `${base}:${f}`) ?? '', readFileSync(f, 'utf8')));
     // the review's threshold, the prototype's where the phase has none (pilot, production); the owner's "never" turns it off
     const at = levels.reviewAtSet ? levels.reviewAt : levels.reviewAt ?? PRESETS.prototype.reviewAt;
-    out.push(outgrewLine({ size, at, spec: mine.length > 0, deleted, removed }));
+    out.push(outgrewLine({ size, at, spec: planned, deleted, removed }));
   }
   if (flag('--ship')) {
     const effort = effortOf(cards);
     const back = new Set(comingBack(shippedRecords(root)).files.map((f) => f.file));
     const now = changedFiles();
     const r = reviewDue({ size, effort, label: needs(levels.process.review, effort ?? 'medium'), at: levels.reviewAt, back: now.filter((f) => back.has(f)),
-      security: mine.some(([, t]) => securityYes(t)), sensitive: config.sensitive?.paths?.length ? sensitiveFiles(now, config.sensitive.paths, matchesAny) : [] });
+      security: securityTriggered, sensitive: config.sensitive?.paths?.length ? sensitiveFiles(now, config.sensitive.paths, matchesAny) : [] });
     out.push(reviewLine(r, { size, effort }));
   }
   return out.filter(Boolean);
@@ -874,7 +816,7 @@ function effortOf(cards) {
 const ruleLines = changed.includes('docs/ARCHITECTURE.md') ? ruleRows.filter((r) => !newRuleRows.includes(r)).map((r) => `advice: ${longRowLine('docs/ARCHITECTURE.md', r, ruleMax)}`) : [];
 // a baseline from before 4.80 has no rule rows yet: the ratchet starts once --update-baseline writes them
 if (ruleText && !('ruleRows' in baseline)) ruleLines.push('advice: the rules table has no baseline yet, so a long row does not fail: run node workflow/tools/gate.mjs --update-baseline to start it (--allow-growth "<why>" if it refuses over doc paths found today)');
-for (const line of [...flakyNow(testPaths), ...(config.scope === 'fail' ? [] : scopeLines()), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines(), ...sizeLines()]) { console.log(line); said.push(line); }
+for (const line of [...flakyNow(testPaths), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines(), ...sizeLines()]) { console.log(line); said.push(line); }
 // recorded after every line is said, so a run that is skipped says them all again (the review: and outgrew: lines too)
 // (after the allowance is written: the pass is on the files as they are now, so --finish does not check them again)
 if (shipTree) {

@@ -212,6 +212,9 @@ test('Codex onboarding persists across updates and status follows the branch and
   assert.match(status(),/approval pending[\s\S]*Review the spec with the owner/);
   writeFileSync(join(cwd,'package.json'),'{}');
   assert.match(status(),/1 unstaged[\s\S]*previous pass unconfirmed/);
+  rmSync(join(cwd,'workflow/specs'),{recursive:true,force:true});
+  git('config','branch.export.kitApproved','2026-12-14');
+  assert.match(status(),/Plan +approved \(2026-12-14, on card #12, #35\)/);
 });
 
 test('help lists profiles and options without a target', t => {

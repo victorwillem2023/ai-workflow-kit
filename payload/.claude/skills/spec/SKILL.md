@@ -1,168 +1,43 @@
 ---
 name: spec
-description: Write a feature's spec (what the user sees, files, tests, docs, security) in workflow/specs/<topic>.md and wait for the owner's yes.
+description: Plan a card in depth and save the plan on its GitHub card without starting a build ("/spec 42", "/spec 42,43"). Writes no code and no local spec file.
 model: opus
 ---
 
-# /spec <card number>  or  /spec <card numbers>  or  /spec <topic>
+# /spec <card number>  or  /spec <card1,card2>
 
-Plan before code: this skill writes no source code. The backlog is the GitHub board.
+Use when you want a deep design plan saved on the GitHub card before building (for normal cards, `/work <n>` plans and builds in one chat). Writes no code and no local `workflow/specs/*.md` file.
 
-- **One card** (`/spec 42`): the spec is for that card. `/work <n>` calls this skill for a card.
-- **Several cards** (`/spec 42,43`): name the topic after them and list every card in the spec. If they touch separate areas
-  or could ship alone, suggest splitting them into several specs.
-- **Only a topic**: look up `npm run board -- --search "<topic>"`. Reuse a clear open match. Ask about ambiguous matches or get approval to create one: `npm run board -- --add "<title>" --label <type>`.
+## 0. Pitch first, when needed
 
-## 0. A pitch first, when one is needed
+Run `/shape <n>` first when the card has no *Pitch* comment and either `npm run levels -- --needs pitch <effort>` says yes or it starts a new part of the product. Ship the narrowest version first; file the rest as cards for later.
 
-Run `/shape <n>` first when the card has no *Pitch* comment from `/shape` and either
-`npm run levels -- --needs pitch <its effort>` says yes (large cards in production, none in a prototype) or it starts a new
-part of the product. The pitch page
-names the problem, the first users, the smallest version and the stop rule. Ship that narrowest version first; the rest of
-the vision becomes cards for later, not this spec.
+## 1. Read the card and codebase
 
-## 1. Read the card and what is there now
+- `npm run board -- --show <n> --spots`. For flagged churn (`step back:` / `code:`), inspect the rule, callers, and tests; include a warranted reshape before the fix.
+- `spike` cards go to `/spike`; `ui` cards go to `/ui`.
+- Check the flow (`docs/anatomy/<flow>.md` if installed), relevant seam (`seams` in `workflow/config/code.json`, plus `tests/contracts/`), `docs/ARCHITECTURE.md` (*Rules and where each lives*), and search `docs/MAP.md` (`--find` / `--uses`).
 
-- `npm run board -- --show <n> --spots`: read only this card. For `step back:` or `code:`, reuse /work's findings or
-  trace the rule, callers and tests now. For a recurring cause, plan the regression test and specific reshape before
-  the fix. Edit count alone never warrants a split. Include the decision in the plan without a separate prompt.
-- Use the card's type on the spec's "Card:" line. Infer a missing type from intent as in `/work`. A
-  `spike` card goes to `/spike`, not a spec.
-- **The flow and the job**: the flow this card changes has a page, `docs/anatomy/<flow>.md` (`--show`'s `flow:` line names it);
-  name the flow and the job on the spec's "Flow:" line. A flow with no page yet: write it as the code is now
-  (`npm run anatomy -- --flow <name> --page` writes a known flow's skeleton; the shape: `docs/anatomy/README.md`), under
-  *Docs that change*. Each job the change does goes to its home.
-- **The seam** (`seams` in `workflow/config/code.json`): the kind of thing the app has several of that this card adds a kind to or
-  changes. It goes on the "Extends:" line: `<seam>, a new kind: <name>`, `<seam>`, `a new seam: <name>` (made first: step 1,
-  or its own card), or `none: <why>`. The gate refuses an approved spec without it. A new kind joins each test in
-  `tests/contracts/` of its seam (a rule every kind keeps); a new such rule is one there, over every kind.
-- What the feature does today: `docs/GUIDE.md` lists the guide's parts; open only the part for it in `docs/guide/`.
-- The files: search `docs/MAP.md` (never read it whole), then open only the line ranges you need.
+## 2. End state first, then owner questions
 
-## 2. The end state first, then the owner's questions
+- Name the **end state** in one sentence (the clean design that scales), then state whether this card delivers it or takes a deliberate step toward it (in a prototype, a step is fine when the end state is much larger).
+- Resolve reversible details from existing patterns; group real product/behaviour/risk/cost questions in one prompt with your recommendation.
+- **Two independent designs** when `npm run levels -- --needs designs <effort>` says yes, or the change is hard to undo / introduces a new seam, second kind, flow, or confirmed reshape:
+  - Launch two read-only subagents in parallel (**smallest change** vs **end state**, ≤ 30 lines each), compare them on touched files, rules moved, code deleted vs added, reversibility, and rework risk, then pick or combine and note the rejected option.
+- **Only when applicable:**
+  - Phone surfaces (`npm run surfaces`): state what the phone shows alongside desktop (`views` in `workflow/config/rules.json`).
+  - Hard-to-undo platform/boundary choices: suggest `/arch` first.
+  - AI features: ask plain code vs AI (`workflow/guides/AI-AGENTS.md`, `workflow/guides/AI-SECURITY.md`).
+  - Sensitive files (`sensitive.paths`): cite authoritative sources (`workflow/guides/SENSITIVE.md`).
+  - Prerequisite refactor too large for this card: propose a separate refactor card linked with `--depends`.
 
-**Say in one sentence what the best version of this is**: the design that scales and that nobody would want to redo. Do
-this before choosing anything. It goes on the spec's "End state:" line; the gate refuses an approved spec without it.
+## 3. Save the plan on the card and stop for a yes
 
-Resolve reversible details from existing patterns and tests. Group unresolved questions about behaviour, scope, cost, risk or hard-to-undo choices in one AskUserQuestion with recommendations. Keep required sign-offs.
+Present the concise plain-English plan (≤ 120 words, colleague tone per `workflow/guides/WORDS.md`): user-visible behaviour, failure cases, concrete pass/fail test names, docs/architecture updates, and `Needed from you:`.
 
-**Every choice between designs** labels each option *end state* or *a step*, and recommends the end state. Respect explicit constraints. Ask about a different approach only when it affects those decisions.
+On the owner's yes, save the approved plan to the GitHub card:
+`npm run board -- --plan-save <n> --touches "<files>" --approved --text "<concise plan>"` (or `--body-file <file>`), and move the card to *Ready* (`npm run board -- --move <n> "Ready"`). If saving a draft before approval, omit `--approved` and leave the card in its current column.
 
-- A step is recommended only for a named reason: it needs another card first, it is far bigger than the card's effort, or
-  no test covers the code it changes yet.
-- **In a prototype** (`npm run levels` names the phase), a step is the default whenever the end state is bigger than the
-  card: the product may still change under it, so learn first. The End state line is still written, so nothing is forgotten.
-- An option that adds a special case beside the general rule (an `if` for one kind of input, or a second way of doing a job
-  the code already does) is always a step, never the end state: extend the rule's home instead. The same holds for infra (a
-  second stack, module or pipeline) and for docs (a doc that grew into a list, two docs saying one thing).
+Tell the owner they can start it anytime with `/work <n>` (or `/build <topic>` to resume in its own chat).
 
-**Two designs, drafted apart, for a card that is worth it.** One author writes one design and then defends it. So when
-`npm run levels -- --needs designs <its effort>` says yes (large cards once people use the app, none in a prototype), or
-the change is hard to undo whatever its size, or **in any phase** the card adds a flow or a job, gives a job a second home,
-makes a seam, adds a seam's second kind, or needs a reshape confirmed in step 1, do this
-before the owner's questions (in a prototype too: that is when the shapes form and when they are cheapest to get right):
-
-1. Start two subagents at the same time (the Task tool, on the strong model), each with the card's text, the End state line,
-   the files step 1 found, and one of these two briefs. Neither sees this chat or the other's draft.
-   - **The smallest change**: "The design that changes the fewest files and adds the least. Take away or reuse before you
-     add. Say what it cannot do that the end state asks for."
-   - **The end state**: "The design nobody would want to redo, as if the code were written today. Say what has to move or be
-     split first, and what it costs."
-
-   Each answers in at most thirty lines: the seam (where the new code meets the old), the files that change, what it moves
-   or deletes, the tests it needs, and its one biggest risk.
-2. Put them side by side on the same five lines each: files touched, rules that move or gain a second home, code deleted
-   against code added, what is hard to undo, what the next card on this part of the app would have to redo.
-3. Choose, or join the best of both. The choice is one of the owner's questions when the two differ in what the person
-   using the app gets or in more than a session of work; otherwise decide, and say why in one line.
-4. The one not taken goes on the spec's "Design not taken:" line with the reason, so `/review` can tell whether the build
-   drifted into it and whether the reason still held.
-
-A card below that size gets one design: the comparison costs two drafts, and a small card does not pay them back.
-
-**A seam's second kind** is where a wrong interface is still cheap to change: draft the second kind against the interface as it
-is, and say what does not fit. The "Interface:" line says `keeps`, or `changes: <what>`, done first (step 1, or a card).
-
-**When the end state needs a split or a refactor first** (a file past its size, a rule living in two places, a stack shaped
-for one server, a module that knows too much): plan it, never build around it.
-
-- It fits the card's effort: it goes in this spec.
-- Otherwise propose the prerequisite in the plan. On approval reuse or create its card, preserve behaviour with tests and link it (`npm run board -- --depends <this> <refactor>`). Start only when approved.
-
-**When a step is recommended**: no card yet. The End state line keeps the rest in one sentence, and the summary (step 4) asks
-in one line whether it becomes a card (`/idea`, `Depends on: #<this card>`; then `the rest is card #<n>`, or `no card`, on that line).
-
-**Only when it applies:**
-
-- **How it moves or feels** (gestures, scrolling, animation, loading): the End state line names the best known way
-  (`workflow/guides/SCREENS.md`, *Feel*); a part still to prove on the phone is a spike first, not a spec.
-- **Used on a phone** (`npm run surfaces` has a phone width): the "On the phone:" line says what the phone shows, planned with
-  the computer's view, so neither is built twice. A state both draw is an entry in `views` (`workflow/config/rules.json`): its
-  new fields are drawn on both, or go under `only` with why (the gate's *views* check).
-- **Hard to undo** (a new service or datastore, a platform or provider, a boundary): suggest `/arch` first (the architecture
-  board, `docs/run/SCALING.md`), and write the spec on the decision it accepts.
-- **Under `infra/`**: the spec names what it expects the plan to do; that becomes the stack's `plan.expect` (`docs/run/IAC.md`).
-- **AI or plain code**: when the card's job is one of the uses in `workflow/guides/AI-AGENTS.md` (*Where AI could make the app
-  better*) and the project's rules let its data go to a model, ask one question: "Do it with AI (<what the person gets>, about
-  <cost> per use) or plainly in code (<what that gives>)?" Recommend plain code when it does the job. With AI, the spec follows
-  `workflow/guides/AI-SECURITY.md`; when there is no `src/server/ai.ts` yet, `node <kit>/install.mjs . --update --with ai` adds
-  it first. A fact the app relies on stays in code either way.
-
-## 3. Write the spec
-
-Copy `workflow/tools/templates/spec.md` to `workflow/specs/<topic>.md`, put the card number(s) on its "Card:" line, and fill
-in every section in short, plain English. When the card is only partly done, the "Card stays open after this spec" line says
-`yes, what is left`, so `/ship` keeps the card in *In progress*.
-
-- **The rule and who shares it**: `grep -n` the rule's row in `docs/ARCHITECTURE.md`, *Rules and where each lives*. The change
-  goes in the file that row names, and the spec lists the kinds of case that share the rule (CLAUDE.md, rules 11 to 14).
-- **When it fails**: for each thing that can go wrong (bad input, a service down, a missing record), the error the person
-  sees, its code and its test ("refuses a race date in the past with that reason").
-- **New rules**: always ask; never skip the line. Does the change add a rule the code keeps from now on: who may
-  call, where writes may come from, a limit, a format every caller must use? A new endpoint, input check or permission
-  usually does.
-  - Yes: the rule in one line and its new row (rule, home file, test), and `docs/ARCHITECTURE.md` goes under "Docs that change", so `/ship` holds the
-    commit to it.
-  - No: "none".
-- **Docs that change**:
-  - The user guide part and the app map go here only when `npm run levels -- --needs upkeep <effort>` says yes. Otherwise the
-    line says "guide and app map: the next `/docs catch-up`".
-  - `docs/ARCHITECTURE.md` for a new rule always goes here.
-  - Never `docs/MAP.md` or `docs/README.md`: they are generated at `--finish`.
-- **Tests**: each item of what the user sees and when it fails ends with `Test:`: a test's name (what the app now does) where
-  a rule decides (a total, a limit, a choice, a refusal; in `src/core`, `src/pipeline` or a route) and for a bug; else
-  `Test: walk <name>` on a critical path, `Test: owner tries it` otherwise (`workflow/guides/TESTING.md`).
-- **Security**: any new endpoint, file reader or outbound fetch gets its limits listed and a `security-review` before finish.
-  A new endpoint follows `workflow/guides/API.md` (schema, errors, paging, limits, who may call it). A new outside host goes
-  in `security.egress`, once the owner says yes to what data goes there.
-- **Beside**: with "Files that change" saved, run `node workflow/scripts/session.mjs --beside <topic>`. For each session it
-  names, the "Beside:" line says the rule both follow there (theirs; another is a question in the summary), or "Starts on:" it.
-- **When the change has one of these, read its section in `.claude/skills/spec/when.md`**, and only that section: the app map
-  module; stored data; a new route, screen or stored thing (who may do it); a `ui` card; a screen; email, payments, uploads,
-  a scheduled job or dates; code no test reaches yet; a big job that might split into work packages; a sensitive file.
-
-## 4. The model for the build, then stop
-
-Fill in "Suggested model for the build": Sonnet by default, since the plan is decided and building it is coding; Opus only
-when a design decision is left open or a sensitive file is touched, with one reason.
-
-Show the owner a summary as `/work` plans read (`.claude/skills/work/SKILL.md`, *How the plan reads*), that line included (with a step: "the rest as a card?"). The spec's own lines stay in the file. Stop with its "Needed from you:" line: "Happy with it? Open a new chat here and type
-`/build <topic>`: that is your yes, and it builds it. Want changes? Say them here."
-
-## 5. Changes
-
-Change the spec as asked. Show the changed decisions, risks and affected checks. Repeat the full plan on request or if the approach changed. Keep the build approval line. There is no separate "yes" step: `/build` records the approval and moves
-the card to Ready (`.claude/skills/build/SKILL.md`, step 1).
-
-## 6. The build happens in that new chat
-
-`/build <topic>` makes the session folder and builds from the spec and the CLAUDE.md of each folder it touches, not from this
-chat: in its own chat for a small or medium card, by a subagent for a large one. It writes the tests first, and updates the
-spec's `## Status` at the end.
-
----
-
-Finished features wait on the local `main` until the owner runs `node workflow/scripts/session.mjs --push`; a new session
-starts from them. One spec, one feature, one commit: the spec file is deleted in the feature's commit (see `/ship`).
-
-**This project's own**: when `.claude/project/spec.md` exists, read it before you start: it holds this project's own steps and rules for /spec, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).
+**This project's own**: when `.claude/project/spec.md` exists, read it before you start; it never overrides the owner's yes, "done", the gate, or a sign-off.

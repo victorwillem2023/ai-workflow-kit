@@ -30,4 +30,7 @@ export function rawCards(board: Board, run: GhRunner, o?: { state?: 'all' | 'ope
 export function removeFromBoard(board: Board, run: GhRunner, number: number, cache?: BoardCache): void;
 export function repoProjects(run: GhRunner, repo: string): { number: number; title: string; owner: string }[];
 export function touchCard(board: Board, run: GhRunner, number: number, paths: string[]): string[];
+export const PLAN_MARK: string;
+export function savePlan(board: Board, run: GhRunner, number: number, plan: { text: string; touches?: string[]; approvedOn?: string | null }): { number: number; approvedOn: string | null; touches: string[] };
+export function readPlan(board: Board, run: GhRunner, number: number): { body: string; approvedOn: string | null; createdAt: string | null } | null;
 export function missingLabels(board: unknown, number: number, labels: string[]): string[];

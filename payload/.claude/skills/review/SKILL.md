@@ -1,24 +1,21 @@
 ---
 name: review
-description: Review a finished build with fresh eyes before it ships ("/review <topic>"): the spec against the diff, in plain words. Changes no code.
+description: Review a finished build with fresh eyes before it ships ("/review <topic>"): the approved plan against the diff, in plain words. Changes no code.
 model: opus
 ---
 
 # /review <topic>
 
-`/ship` runs this by itself, in a subagent that has not seen the build; the owner can also run it in a new chat. Never in the
-chat that built it: the builder does not grade its own work. Change no file but the list (step 3).
+`/ship` runs this automatically in a fresh subagent; you can also run it in a new chat. Never review in the chat that built the code. Change no file except the findings list (step 3).
 Work in the session folder `../{{PREFIX}}-<topic>`.
 
 ## 1. Read
 
-1. `workflow/specs/<topic>.md`.
-2. **The changed files**: `git diff $(git merge-base main HEAD) --stat`, then the diff of the files that matter (not the
-   generated ones). Always from the merge-base, never `git diff main`: once main moves, it shows other features' changes backwards.
-3. **The new files**: `git ls-files --others --exclude-standard` (no diff shows them): read each one that
-   matters, whole (never `git add` them to see them: a later `--catch-up` would refuse).
-4. **Beside it**: `node workflow/scripts/session.mjs --beside <topic>`: what the sessions changing the same files decide there.
-5. **As built**: `npm run picture -- <topic> --built`: a broken rule (its `verdict:` and *Worth checking*), or a part the spec does not name, is a finding.
+1. The approved plan on the linked card (`npm run board -- --plan-show <n>`, or a legacy `workflow/specs/<topic>.md` if present).
+2. **Changed files**: `git diff $(git merge-base main HEAD) --stat`, then the diff of non-generated files (always from merge-base, never `git diff main`).
+3. **New files**: `git ls-files --others --exclude-standard` — read each relevant new file whole (never `git add` them).
+4. **Beside it**: `node workflow/scripts/session.mjs --beside <topic>` for active rules in neighbouring sessions.
+5. **As built**: `npm run picture -- <topic> --built` — flag broken rules (`verdict:`, *Worth checking*) or unexpected parts.
 
 ## 2. Answer these
 
@@ -26,9 +23,9 @@ Each answer that is no comes with the file and line. **In a prototype** (`npm ru
 Security trigger, answer the first three groups only.
 
 **Does it do the job, and only the job?**
-- **Does it do what the spec says the user sees?** Name anything missing, and anything built that the spec never asked for (`Also fixed:` lines count as asked).
+- **Does it do what the plan says the user sees?** Name anything missing, and anything built that was not asked for (related in-scope fixes count as asked).
 - For a planned reshape, trace every affected caller to the agreed rule. Flag surviving duplicates, skipped callers or missing regression coverage.
-- **Is anything outside the spec touched?** `npm run gate` prints `scope:` lines for those files.
+- **Is anything unrelated touched?** Flag edits outside the planned area that belong in their own card.
 - **Does it contradict a session beside it?** A rule this change decides otherwise than a session `--beside` names is a finding, unless the spec's "Beside:" line says the owner chose it.
 - **Were tests bent to pass?** List every existing test whose expectation changed
   (`git diff $(git merge-base main HEAD) -- tests`), and whether the spec meant that change.

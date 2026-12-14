@@ -45,10 +45,10 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Plan | `/tidy focus` | Pick the goal for the coming days, with a finish line: one kind of request made really good ("hikes to a top: 14 of 26 done"), one part of the app finished, or code health (speed, reliability, tidy code) when a number got worse. Until it is done `/next` and `/work` offer only its cards. Without the app map: a block of cards of one area. |
 | Plan | `/estimate <n or a sentence>` | What one change costs: the work, the money a month now and at 10 times, and what else it brings. |
 | Plan | `/advise [panel] [question]` | Help choosing between options: up to three advisors, each citing the docs; `/arch` is its architecture panel; `/advise ai` looks where AI could make the app better, once the first version works. You decide. |
-| Build | `/work <n>` | The main entry. Plans card n and stops for your yes, in the steps below. Run it from the main folder in a fresh chat. |
-| Build | `/build <topic>` | After the yes, in a new chat: builds the plan, the feedback rounds and `/ship` all happen there. |
+| Build | `/work <n>` | The main entry for one or several cards (`/work 12 14 15`): plans for your yes, builds in parallel worktree subagents, hands over, and ships on done — all in one chat. |
+| Build | `/build <topic>` | Standalone or resume entry for an approved card in its own chat (normally run inside `/work`). |
 | Build | `/ui <n>` | Same, for a `ui` card (`/work` sends you there by itself). |
-| Ship | `/spec`, `/review`, `/ship` | The steps underneath `/work` and `/build`; you rarely type them. |
+| Ship | `/spec`, `/review`, `/ship` | Plan-only (`/spec`), fresh-eyes review (`/review`), and ship (`/ship`); `/work` drives them automatically. |
 | Ship | `node workflow/scripts/session.mjs --push` | Direct mode only. Sends finished features on request. For PRs use `--merge <topic>`. |
 | Run | `/launch` | Where it runs, before the first real deploy; writes `infra/` and the environments. Never applies. |
 | Run | `npm run infra-plan -- infra/<env>`, then `npm run infra-apply -- infra/<env>` | The infrastructure change planned and checked against what was expected; then you apply exactly that plan. |
@@ -74,7 +74,7 @@ Why the flow is split this way, and what keeps a session cheap: `workflow/guides
 
    | Label | Route |
    |---|---|
-   | `feature` | A plan (`workflow/specs/<topic>.md`) with named tests, then the build. |
+   | `feature` | Short plan saved on the GitHub card with named tests, then built via a fresh worktree subagent in the same chat. |
    | `bug` | A failing test first, then the fix. A plan only if the fix is large. |
    | `workflow` | Like a feature, but nothing in the app changes. |
    | `ui` | Choose the first Look, then a live draft or three mockups according to the project levels. |

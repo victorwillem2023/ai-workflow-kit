@@ -14,7 +14,7 @@ agent cannot quietly bend.
 ## Your first card
 
 Start with `/setup`, then use `/next` to pick a card. If the board is empty, describe one with `/idea`.
-Use `/work <number>` to agree on a plan. Open a fresh chat for `/build <topic>` after approval.
+Use `/work <number>` (or `/work 12 14 15`) to plan, build in parallel worktree subagents, try, and ship in one chat.
 Run `npm run doctor` in the installed app to check local prerequisites, settings and generated commands.
 
 ## Why this exists
@@ -42,10 +42,9 @@ That makes it:
 
 ```text
 /idea a button to export a PDF        → a card on your GitHub board (duplicates checked first)
-/work 42                              → the agent reads that one card and writes a short plan; it stops for your yes
-/build export-pdf     (in a new chat) → tests first, built in its own folder, branch and port; then it stops
-   you try it at the URL it gives you, and send feedback as a numbered list
-"finish it"                           → the gate, a fresh-eyes review if the change is big, one commit on local main
+/work 42  (or /work 12 14 15)         → short plan saved to the card; on your yes, builds in worktree subagent(s) and stops
+   you try the URL(s) it gives you, and send feedback in the same chat
+"finish it"                           → ship gate, fresh-eyes review if big, one commit on local main
 session.mjs --push                    → only when you say so
 ```
 
