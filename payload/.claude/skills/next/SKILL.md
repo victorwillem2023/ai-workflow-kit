@@ -43,9 +43,10 @@ Stop after answering a specific request.
 - Use local session evidence to resume a relevant card before new work. Age alone never means abandoned. Leave cleanup to `/tidy`.
 - Prefer trying a built card, especially when it unlocks work. A card that starts on top of another can proceed
   before its check. Use the actual dependency when explaining the choice.
-- Follow the chosen goal and current wave, allowing an urgent exception flagged by the board. Use the best
-  eligible card from `today:` or the ranking (`/work <n>`). Mention an unlock only if it explains that choice.
-  Explain measured effort only on request. Break ties through `/tidy`, never by card number.
+- Follow the chosen goal and current wave, allowing an urgent exception flagged by the board. Use the full
+  `today:` command (`/work <cards>`) to fill free slots, or the top ranked card if absent. Mention an unlock
+  only if it explains that choice. Explain measured effort only on request. Break ties through `/tidy`, never
+  by card number.
 - For a due, missing, stuck or finished goal, missing cards or a missing finish line, prefer `/tidy focus` over
   general upkeep. Group decisions, unsorted cards needing approval and gaps under `/tidy`. Use `/tidy sweep` if over
   half the startable cards lack value or open cards exceed `board.backlogMax` (default 30).
@@ -58,15 +59,16 @@ Stop after answering a specific request.
 Show the full board once, including the goal, lanes, commands, dependencies and pairings. Copy everything between
 `figure:` and `end of figure` unchanged into one code block. For `figure: none`, skip the block.
 
-Follow with one short question recommending a single action. Add at most one sentence if a reason or risk is
-missing from the figure. Put an urgent security warning before the figure. Never recap the lanes, repeat a
-command, list alternatives again or paste the tool notes. If the board already explains the choice, just ask
-“Start the highlighted session?” With no figure, give the next action and its reason in plain words.
+Follow with one short question recommending one action (use `today:`'s `/work <cards>` to fill all free slots).
+Add at most one sentence if a reason or risk is missing from the figure. Put an urgent security warning before
+the figure. Never recap the lanes, repeat a command, list alternatives again or paste the tool notes. If the
+board already explains the choice, ask “Start the highlighted session?” (or “Start `/work <cards>`?” for
+multiple free slots). With no figure, give the next action and its reason in plain words.
 If a check matters more, the entire reply after the board could be
 
 > Needed from you: try the router map files (#985) first?
 
-Accept a number or card number. "Not now" ends it. On a choice, do not run the work here. With Orca configured
+Accept yes, a number or card number(s). "Not now" ends it. On a choice, do not run the work here. With Orca configured
 in `workflow/config/sessions.json`, open the chosen command using `node workflow/scripts/session.mjs --chat "<command>"`
 and report whether it opened. Otherwise, or if it failed, give the command to start in a new chat on its own model.
 
