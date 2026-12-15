@@ -327,7 +327,7 @@ const selection = testPlan({
   suite: suiteOnly,
 });
 
-const sensitiveMatched = sensitiveFiles(scope.files, config.sensitive?.paths ?? []);
+const sensitiveMatched = sensitiveFiles(scope.files, config.sensitive?.paths ?? [], matchesAny);
 const dueProjectChecks = dueChecks(config.checks ?? [], scope.files, wholeSuite, ship)
   .filter((d) => d.due)
   .map((d) => ({ name: d.check.name, command: d.check.command }));

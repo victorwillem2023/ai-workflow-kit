@@ -215,6 +215,16 @@ describe('verification planner (lib/verify.mjs)', () => {
       assert.ok(diffPlan.scope.files.includes('src/core/route.ts'));
       assert.ok(diffPlan.scope.files.includes('docs/NOTES.md'));
       assert.deepEqual(diffPlan.reusable.tests, ['tests/route.test.ts']);
+
+      // 3. Configured sensitive.paths matches via matchesAny without throwing
+      const secPath = join(dir, 'workflow', 'config', 'security.json');
+      const sec = JSON.parse(readFileSync(secPath, 'utf8'));
+      sec.sensitive = { ...(sec.sensitive ?? {}), paths: ['src/core/route.ts'] };
+      writeFileSync(secPath, JSON.stringify(sec, null, 2));
+      const sensRun = spawnSync(process.execPath, ['workflow/tools/verify.mjs', '--plan', '--json'], { cwd: dir, encoding: 'utf8' });
+      assert.equal(sensRun.status, 0, sensRun.stderr);
+      const sensPlan = JSON.parse(sensRun.stdout);
+      assert.ok(sensPlan.required.some((c) => c.id === 'sensitive'));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
