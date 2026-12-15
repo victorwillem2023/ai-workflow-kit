@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.2.2**: **Fix selftest CI failures and Windows stop-point path resolution.**
+  1. *Canonical path resolution in `stop-points.mjs`*: `checkEdit()` now resolves Windows 8.3 short paths (such as `RUNNER~1` on GitHub Actions `windows-latest`) and symlinks/junctions before matching against `git worktree list`, preventing protected files like `workflow/levels.json` from bypassing the edit guard.
+  2. *CI selftest green across Linux and Windows*: Updated `tests/models.test.mjs` for the v5.2.1 `started via orca` launcher output, extracted `linkRepo` (`session-extras.mjs`) and `settleStarterFiles` (`install-steps.mjs`) so `install.mjs` and `session.mjs` stay under the 400-line script cap, and formatted `modules/testing/starter/tests/property.example.ts` for Biome.
+  After updating: nothing required.
 - **5.2.1**: **Unified parent + child `/next` board and tool-agnostic session launcher.**
   1. *Unified `/next` across linked repos*: `board --next`, `--today`, and `--room` in a parent repo with `project.repos` now merge parent and linked child repo cards and open worktree sessions into one ranked board figure, cross-repo dependency graph, and WIP cap (`place#7`, `route#12`), with repo-scoped path checks so child files never collide or combine with parent files and child blockers of parent goal cards surface automatically.
   2. *Tool-agnostic parent/child launching*: Added `workflow/tools/lib/launcher.mjs` (`session.launcher` command template with `{dir}`, `{prompt}`, `{agent}`, `{model}`, `{effort}`, `{topic}`, `{repo}` placeholders — no hardcoded orchestrator) and `session.mjs --chat [--repo <alias>]` automatic target routing so picking parent or child sessions in `/next` (even mixed `/work 1039 place#7`) starts each in its own repo folder.
