@@ -1,8 +1,8 @@
 // Three steps of install.mjs as functions of their own (so each is short enough to read, and the function-length rule the kit
 // holds projects to holds here too): the modules' sections of CLAUDE.md, package.json's scripts, and the report at the end.
 // What each needs comes in as arguments; nothing here decides a choice.
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { rewriteJson } from './install-config.mjs';
 import { MINIMAL_SCRIPTS } from './install-choices.mjs';
@@ -12,6 +12,23 @@ import { onboarding } from './payload/workflow/tools/lib/onboarding.mjs';
 import { commandsFor } from './payload/workflow/tools/lib/capabilities.mjs';
 import { readConfig } from './payload/workflow/tools/lib/config.mjs';
 import { rulesFileOf } from './payload/workflow/tools/lib/agents.mjs';
+
+/**
+ * Ensures the empty gate baseline exists and moves or removes starter files that do not live at their starter names.
+ */
+export function settleStarterFiles({ target, done }) {
+  const basePath = join(target, 'workflow', 'tools', 'baseline.json');
+  if (!existsSync(basePath)) writeFileSync(basePath, JSON.stringify({ boundaries: [], sizes: {}, docs: [], ruleRows: {} }, null, 2) + '\n');
+  for (const [name, to] of [['gitignore.txt', null], ['package-scripts.json', null], ['settings.local.json', '.claude/settings.json']]) {
+    const stray = join(target, name);
+    if (!existsSync(stray)) continue;
+    const text = readFileSync(stray, 'utf8');
+    if (to && !existsSync(join(target, to))) { mkdirSync(dirname(join(target, to)), { recursive: true }); writeFileSync(join(target, to), text); done.added.push(to); }
+    rmSync(stray);
+    done.added = done.added.filter((x) => x !== name);
+    done.kept = done.kept.filter((x) => x !== name);
+  }
+}
 
 /**
  * A module's own section of CLAUDE.md (modules/<name>/claude-section.md): added once, at the end. "Once" is remembered in

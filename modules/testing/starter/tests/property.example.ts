@@ -62,7 +62,10 @@ export function generatePath(rand: () => number, maxPoints = 25, bound = 10_000)
 
 /** Known 3-4-5 right triangle check (catches trivial bugs such as always returning zero). */
 export function checkKnownAnswer(fn: (points: readonly Point[]) => number): void {
-  const got = fn([{ x: 0, y: 0 }, { x: 3, y: 4 }]);
+  const got = fn([
+    { x: 0, y: 0 },
+    { x: 3, y: 4 },
+  ]);
   if (!Number.isFinite(got) || Math.abs(got - 5) > REVERSAL_TOLERANCE) {
     throw new Error(`Known 3-4-5 distance failed: got ${got}, expected 5`);
   }
@@ -85,8 +88,16 @@ export async function checkReversalInvariant(
   const boundaries: readonly Point[][] = [
     [],
     [{ x: 0, y: 0 }],
-    [{ x: 1, y: 2 }, { x: 1, y: 2 }],
-    [{ x: -100, y: 50 }, { x: 25, y: -75 }, { x: 25, y: -75 }, { x: 0, y: 0 }],
+    [
+      { x: 1, y: 2 },
+      { x: 1, y: 2 },
+    ],
+    [
+      { x: -100, y: 50 },
+      { x: 25, y: -75 },
+      { x: 25, y: -75 },
+      { x: 0, y: 0 },
+    ],
   ];
   for (const pts of boundaries) {
     const forward = fn(pts);

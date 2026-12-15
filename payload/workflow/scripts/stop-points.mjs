@@ -18,8 +18,8 @@ import '../tools/lib/nowindow.mjs'; // no console window per child process on Wi
 import { execFileSync } from 'node:child_process';
 import { saidInPrompt, typedPrint, notedFromTranscript } from './owner-words.mjs';
 export { saidInPrompt, typedPrint, notedFromTranscript, typedText } from './owner-words.mjs';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
+import { existsSync, lstatSync, readFileSync, readlinkSync, realpathSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { NOTE } from './notes.mjs';
 
@@ -237,16 +237,43 @@ function worktreesOf(dirs) {
   return [];
 }
 
+const SEP_RE = process.platform === 'win32' ? /[\\/]+/ : /\/+/;
+const realExisting = (p) => { try { return (realpathSync.native ?? realpathSync)(p); } catch { return resolve(p); } };
+
+function followPath(base, target, budget = { left: 40 }, followLast = true, baseReady = false) {
+  // Win32 collapses '..' lexically before expanding junctions/symlinks; POSIX expands symlinks before '..'
+  const src = process.platform === 'win32' ? resolve(base, target) : target;
+  const root = isAbsolute(src) ? parse(src).root : '';
+  let cur = root ? realExisting(root) : (baseReady ? resolve(base) : followPath(parse(resolve(base)).root, resolve(base), budget, true, true));
+  const parts = (root ? src.slice(root.length) : src).split(SEP_RE).filter((s) => s && s !== '.');
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (part === '..') { cur = dirname(cur); continue; }
+    const next = join(cur, part);
+    const last = i === parts.length - 1;
+    try {
+      if (lstatSync(next).isSymbolicLink() && budget.left > 0 && (followLast || !last)) {
+        budget.left -= 1;
+        cur = followPath(cur, readlinkSync(next), budget, followLast || !last, true);
+        continue;
+      }
+      cur = last && !followLast ? next : realExisting(next);
+    } catch { cur = next; }
+  }
+  return cur;
+}
+
 function checkEdit(cwd, target) {
   if (!target) return null;
-  const file = resolve(cwd, target);
+  const entryFile = followPath(cwd, target, { left: 40 }, false);
+  const file = followPath(cwd, target, { left: 40 }, true);
   // try cwd, the hook's own repo root (in case input.cwd is a multi-repo parent folder), and the target file's existing ancestor
   const hookRoot = basename(process.cwd()) === '.agents' ? resolve(process.cwd(), '..') : process.cwd();
   let ancestor = resolve(file, '..');
   while (ancestor && !existsSync(ancestor)) { const p = resolve(ancestor, '..'); if (p === ancestor) break; ancestor = p; }
-  const worktrees = worktreesOf([cwd, hookRoot, ancestor]);
+  const worktrees = worktreesOf([cwd, hookRoot, ancestor]).map(realExisting);
   const main = worktrees[0] ?? null;
-  if (!main) return editVerdict('', file); // still catches .git/workflow-said.json outside any discovered repo
+  if (!main) return editVerdict('', entryFile) ?? (file !== entryFile ? editVerdict('', file) : null); // still catches .git/workflow-said.json outside any discovered repo
   const hasSessions = existsSync(join(main, 'workflow', 'scripts', 'session.mjs'));
   let mainEdits = !hasSessions;
   if (hasSessions) {
@@ -256,9 +283,9 @@ function checkEdit(cwd, target) {
       try { mainEdits = JSON.parse(readFileSync(join(main, at), 'utf8')).session?.mainEdits === true; break; } catch { /* the next, else the default */ }
     }
   }
-  let ignored = false;
-  try { execFileSync('git', ['check-ignore', '-q', file], { cwd: main, stdio: 'ignore' }); ignored = true; } catch { /* not ignored, or outside */ }
-  return editVerdict(main, file, { ignored, mainEdits, worktrees });
+  const isIgnored = (p) => { try { execFileSync('git', ['check-ignore', '-q', p], { cwd: main, stdio: 'ignore' }); return true; } catch { return false; } };
+  return editVerdict(main, entryFile, { ignored: isIgnored(entryFile), mainEdits, worktrees })
+    ?? (file !== entryFile ? editVerdict(main, file, { ignored: isIgnored(file), mainEdits, worktrees }) : null);
 }
 
 // Antigravity's PreToolUse must answer with a decision: {} is taken as a refusal. "allow" still leaves its own approval rules in force

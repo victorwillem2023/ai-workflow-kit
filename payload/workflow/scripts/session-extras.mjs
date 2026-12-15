@@ -2,9 +2,14 @@
 // and sessions built on another one (--on, --restack). Built on session-core.mjs. (--serve and --catch-up: session-live.mjs)
 import '../tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { git, gitQuiet, main, folderOf, mainState, waiting, looseMessage, catchUp, isAncestor, looseWork, stageLoose, mapScript, ensurePackages, npmRun, rebaseOn } from './session-core.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs';
+import { git, gitQuiet, main, folderOf, sameDir, mainState, waiting, looseMessage, catchUp, isAncestor, looseWork, stageLoose, mapScript, ensurePackages, npmRun, rebaseOn } from './session-core.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs';
+import { unlinkModules } from './session-stop.mjs';
+import { readConfig } from '../tools/lib/config.mjs';
+import { linkedRepos } from '../tools/lib/workspace.mjs';
+import { appLines } from '../tools/lib/release.mjs';
+import { rewriteJson } from '../tools/lib/jsonlayout.mjs';
 
 /**
  * Docs and settings left in the main folder (by /docs, /lesson, /shape or the owner's own edits): any .md file, everything under
@@ -138,4 +143,55 @@ export function carryNotes(topic) {
     if (c === '??') rmSync(from, { force: true }); else git(main, 'checkout', '--', file);
   }
   console.log(`Carried ${status.length} note${status.length === 1 ? '' : 's'} into ../${basename(dir)}: they go in with the feature's commit (commits.notes: with-feature).`);
+}
+
+/** Temporarily links a sibling repo (project.repos) into a session worktree's package.json for local testing; refused at --finish. */
+export function linkRepo(topic, alias, unlink = false) {
+  if (!topic || !alias) throw new Error(`usage: node workflow/scripts/session.mjs --${unlink ? 'unlink' : 'link'} <topic> <alias>`);
+  const dir = folderOf(topic);
+  if (!existsSync(dir) || sameDir(dir, main)) throw new Error(`Session "${topic}" not found (linking is only allowed in a session worktree, never in main).`);
+  const pkgPath = join(dir, 'package.json');
+  if (!existsSync(pkgPath)) throw new Error(`${dir} has no package.json.`);
+  const rawPkg = readFileSync(pkgPath, 'utf8');
+  const eol = rawPkg.includes('\r\n') ? '\r\n' : '\n';
+  const pkg = JSON.parse(rawPkg);
+  // Stored as JSON under branch.<topic>.kitLinks so git branch -D cleans it up and any alias/semver range is preserved intact
+  const key = `branch.${topic}.kitLinks`;
+  const readLinks = () => { try { return JSON.parse(gitQuiet(main, 'config', '--get', key) || '{}'); } catch { return {}; } };
+  const saveLinks = (map) => {
+    if (Object.keys(map).length) git(main, 'config', key, JSON.stringify(map));
+    else try { git(main, 'config', '--unset', key); } catch { /* already unset */ }
+  };
+  const writePkg = (next) => {
+    const formatted = rewriteJson(rawPkg.replace(/\r\n/g, '\n'), next);
+    writeFileSync(pkgPath, eol === '\r\n' ? formatted.replace(/\n/g, '\r\n') : formatted);
+  };
+  const aliasKey = alias.toLowerCase();
+  if (unlink) {
+    const links = readLinks();
+    const saved = links[aliasKey];
+    if (!saved) throw new Error(`No saved link for "${alias}" on session "${topic}".`);
+    if (pkg[saved.field]?.[saved.dep] !== undefined) pkg[saved.field][saved.dep] = saved.orig;
+    writePkg(pkg);
+    delete links[aliasKey];
+    saveLinks(links);
+    console.log(`Unlinked "${alias}" in ${topic}: restored "${saved.dep}": "${saved.orig}" in package.json.\n  Run "npm install" in ${dir} (or restore package-lock.json) before --finish.`);
+    return;
+  }
+  const repos = linkedRepos(readConfig(main), main);
+  const entry = repos.find((r) => r.alias.toLowerCase() === aliasKey);
+  if (!entry) throw new Error(`Unknown linked repo "${alias}" (project.repos has: ${repos.map((r) => r.alias).join(', ') || 'none'}).`);
+  if (!existsSync(entry.absPath)) throw new Error(`Linked repo "${alias}" not found at ${entry.absPath}.`);
+  const matches = appLines(pkg, { name: entry.pkgName, repo: entry.repo, to: '0.0.0' });
+  if (!matches.length) throw new Error(`${dir}/package.json does not depend on "${entry.pkgName ?? entry.repo ?? alias}".`);
+  const { dep, from } = matches[0];
+  const field = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'].find((f) => pkg[f]?.[dep] === from);
+  if (!field) throw new Error(`Could not locate "${dep}" in ${dir}/package.json.`);
+  const links = readLinks();
+  if (!links[aliasKey]) { links[aliasKey] = { field, dep, orig: from }; saveLinks(links); }
+  // Unlink node_modules junction first so npm install in the worktree never mutates main's node_modules
+  unlinkModules(dir);
+  pkg[field][dep] = `file:${entry.absPath.replace(/\\/g, '/')}`;
+  writePkg(pkg);
+  console.log(`Linked "${alias}" locally in ${topic}: "${dep}" -> file:${entry.absPath.replace(/\\/g, '/')}\n  Run "npm install" in ${dir} to test locally. Remember to unlink (--unlink ${topic} ${alias}) and refresh package-lock.json before --finish.`);
 }

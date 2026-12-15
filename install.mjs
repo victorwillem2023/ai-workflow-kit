@@ -40,7 +40,7 @@ import { ALL, inList, inMinimal, LIBRARY, list, moduleNeeds, OPTIONAL, PARTS, re
 import { runMigrations } from './migrations/index.mjs';
 import { moveToWorkflowFolder } from './migrations/3.0.0-workflow-folder.mjs';
 import { moveKitPathsBack } from './kit-layout.mjs';
-import { addModuleSections, printReport, writeScripts } from './install-steps.mjs';
+import { addModuleSections, printReport, settleStarterFiles, writeScripts } from './install-steps.mjs';
 import { hookProblem } from './payload/workflow/tools/lib/hookcheck.mjs';
 import { STAGE_FOLDERS, mergeKitBlocks, rewriteChangedRules, keepNamedStageDocs, nameHelpersInCodeDocs, pruneStageCopies, stageSetup, unmarkEnteredStages, unmarkInstalled } from './install-docs.mjs';
 import { CONFIG_DIR, LEGACY, hasConfigFolder, nullPaths, readConfig, writeConfig, splitLegacy, without as withoutPaths } from './payload/workflow/tools/lib/config.mjs';
@@ -328,77 +328,62 @@ unmarkEnteredStages({ target, stages });
 const rulesRewritten = update ? rewriteChangedRules({ target, kit, fill, markAbsent, rules: false, grew: (n) => { claudeGrowth += n; } }) : [];
 migrate('claude');
 
-// each module's own section of CLAUDE.md, added once (install-steps.mjs)
-const sectionsDone = addModuleSections({ kit, target, modules, markFile, fill, markAbsent });
-// the gate's baseline, empty, so the docs can name it from the first day
-function ensureBaseline() {
-  const basePath = join(target, 'workflow', 'tools', 'baseline.json');
-  if (!existsSync(basePath)) writeFileSync(basePath, JSON.stringify({ boundaries: [], sizes: {}, docs: [], ruleRows: {} }, null, 2) + '\n');
+function finalizeInstall() {
+  // each module's own section of CLAUDE.md, added once (install-steps.mjs)
+  const sectionsDone = addModuleSections({ kit, target, modules, markFile, fill, markAbsent });
+  // empty gate baseline and starter files that do not live at their own names (install-steps.mjs)
+  settleStarterFiles({ target, done });
+
+  // Claude Code's settings: the kit's allow and deny rules a project lacks are added (install-config.mjs)
+  const claudeAdded = addClaudeRules({ target, kit });
+
+  // package.json's scripts, and tsconfig.gate.json after a framework starter whose tsconfig checks nothing (install-steps.mjs)
+  writeScripts({ kit, target, prefix, lang, langs: LANGS, modules, absentScripts, gateOnly, update, done });
+
+  // the config: a fresh one fitted to framework and language; on --update what the project lacks (install-config.mjs). (Paths as git writes them)
+  const wrote = (path) => done.added.some((f) => f.replace(/\\/g, '/') === path);
+  const addedSettings = settleConfig({ target, kit, fill, langConfig: LANGS[lang].config, framework, modules, update, justWritten: wrote('workflow/config.json'), claudeGrowth });
+  migrate('config');
+  // the team profile: pull requests and a team audience in a config this run wrote (workflow/guides/TEAM.md); an existing one is the project's
+  if (team && wrote('workflow/config.json')) {
+    const at = join(target, 'workflow/config.json'), was = readFileSync(at, 'utf8'), c = JSON.parse(was);
+    writeFileSync(at, rewriteJson(was, { ...c, project: { ...c.project, audience: 'team' }, session: { ...c.session, flow: 'pr' } }));
+  }
+  for (const list of [done.added, done.kept]) { const i = list.findIndex((f) => f.replace(/\\/g, '/') === LEGACY); if (i >= 0) list.splice(i, 1, `${CONFIG_DIR}/`); }
+  // a part or module added later: the "(not installed)" marks in the project's own text come out where it is there now
+  const unmarked = update ? unmarkInstalled({ target }) : [];
+
+  // a first install into a project with its own CLAUDE.md or canonical AGENTS.md: the kit's parts it lacks go at its end, between their markers
+  const kitPartsAdded = !update && (done.kept.includes('CLAUDE.md') || rulesFileOf(target) === 'AGENTS.md') ? mergeKitBlocks({ target, kit, fill, markAbsent }) : [];
+
+  // the project files written once, then the project's: Dependabot (without Renovate), .gitignore lines, .gitattributes
+  // (install-config.mjs)
+  const lfHint = writeProjectFiles({ target, kit, lang, langs: LANGS, modules, update, done, projectNode });
+
+  // (last of all the steps that change the settings: CLAUDE.md's budget above, the team profile, the modules)
+  // the settings into workflow/config/: only what differs from the kit's defaults, each key in its file (lib/config.mjs)
+  if (turnedOff.length && existsSync(join(target, LEGACY))) {
+    writeFileSync(join(target, LEGACY), `${formatJson(withoutPaths(JSON.parse(readFileSync(join(target, LEGACY), 'utf8')), turnedOff))}\n`);
+    for (let i = addedSettings.length - 1; i >= 0; i--) if (turnedOff.some((p) => addedSettings[i] === p || addedSettings[i].startsWith(`${p} `))) addedSettings.splice(i, 1);
+  }
+  const configSplit = existsSync(join(target, LEGACY)) ? splitLegacy(target, { replace: true }) : [];
+  const configMoved = hadConfigFolder ? [] : configSplit;
+  const agent = gateOnly ? undefined : opt('--agent') ?? /^agent=(.+)$/m.exec(mark)?.[1]?.trim();
+  if (opt('--agent') && agent !== 'claude') {
+    const config = readConfig(target);
+    const harness = { ...config.harness };
+    if (agent === 'opencode') harness.opencode = harness.opencode || {};
+    else harness[agent === 'antigravity' ? 'gemini' : agent] = true;
+    writeConfig(target, { ...config, harness });
+  }
+  const harnessLine = generate(target, gateOnly, kitPath);
+  writeFileSync(markFile, `# which ai-workflow-kit this project came from and what it chose (install.mjs writes it; running it again goes by it). The sha lines: each machinery file as the kit wrote it.\n${recordLines({ moduleFiles, agent, packages, version: kitVersion, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections: [...sectionsDone], profile, without, library, awake }).join('\n')}\n${[...stamp].filter(([f]) => existsSync(join(target, f))).sort().map(([f, h]) => `sha ${h} ${f}`).join('\n')}\n`);
+  // the report: what was done, what is the project's, and what to do next (install-steps.mjs)
+  printReport({ agent, kit, target, before, kitVersion, force, update, done, lang, langs: LANGS, profile, modules, lean, gateOnly, parts, without, phaseNow,
+    kitPartsAdded, harnessLine, addedSettings, claudeAdded, lfHint, rulesRewritten, written, stages, unmarked, requestsBefore, layout,
+    migrated, framework, devPackages, runtimePackages: needs.npm, configMoved });
+  // last and loud: the stop points must start (a hook script that cannot load lets every commit and push through: lib/hookcheck.mjs)
+  const hookLine = hookProblem(target);
+  if (hookLine) { console.log(`\n${hookLine}\n`); process.exitCode = 1; }
 }
-ensureBaseline();
-
-// starter files that are not meant to live at their own name
-// the kit's Claude Code rules and hooks go in the tracked .claude/settings.json (addClaudeRules), so a commit carries them
-const rename = [['gitignore.txt', null], ['package-scripts.json', null], ['settings.local.json', '.claude/settings.json']];
-for (const [name, to] of rename) {
-  const stray = join(target, name);
-  if (!existsSync(stray)) continue;
-  const text = readFileSync(stray, 'utf8');
-  if (to && !existsSync(join(target, to))) { mkdirSync(dirname(join(target, to)), { recursive: true }); writeFileSync(join(target, to), text); done.added.push(to); }
-  rmSync(stray);
-  done.added = done.added.filter((x) => x !== name);
-  done.kept = done.kept.filter((x) => x !== name);
-}
-
-// Claude Code's settings: the kit's allow and deny rules a project lacks are added (install-config.mjs)
-const claudeAdded = addClaudeRules({ target, kit });
-
-// package.json's scripts, and tsconfig.gate.json after a framework starter whose tsconfig checks nothing (install-steps.mjs)
-writeScripts({ kit, target, prefix, lang, langs: LANGS, modules, absentScripts, gateOnly, update, done });
-
-// the config: a fresh one fitted to framework and language; on --update what the project lacks (install-config.mjs). (Paths as git writes them)
-const wrote = (path) => done.added.some((f) => f.replace(/\\/g, '/') === path);
-const addedSettings = settleConfig({ target, kit, fill, langConfig: LANGS[lang].config, framework, modules, update, justWritten: wrote('workflow/config.json'), claudeGrowth });
-migrate('config');
-// the team profile: pull requests and a team audience in a config this run wrote (workflow/guides/TEAM.md); an existing one is the project's
-if (team && wrote('workflow/config.json')) {
-  const at = join(target, 'workflow/config.json'), was = readFileSync(at, 'utf8'), c = JSON.parse(was);
-  writeFileSync(at, rewriteJson(was, { ...c, project: { ...c.project, audience: 'team' }, session: { ...c.session, flow: 'pr' } }));
-}
-for (const list of [done.added, done.kept]) { const i = list.findIndex((f) => f.replace(/\\/g, '/') === LEGACY); if (i >= 0) list.splice(i, 1, `${CONFIG_DIR}/`); }
-// a part or module added later: the "(not installed)" marks in the project's own text come out where it is there now
-const unmarked = update ? unmarkInstalled({ target }) : [];
-
-// a first install into a project with its own CLAUDE.md or canonical AGENTS.md: the kit's parts it lacks go at its end, between their markers
-const kitPartsAdded = !update && (done.kept.includes('CLAUDE.md') || rulesFileOf(target) === 'AGENTS.md') ? mergeKitBlocks({ target, kit, fill, markAbsent }) : [];
-
-// the project files written once, then the project's: Dependabot (without Renovate), .gitignore lines, .gitattributes
-// (install-config.mjs)
-const lfHint = writeProjectFiles({ target, kit, lang, langs: LANGS, modules, update, done, projectNode });
-
-
-// (last of all the steps that change the settings: CLAUDE.md's budget above, the team profile, the modules)
-// the settings into workflow/config/: only what differs from the kit's defaults, each key in its file (lib/config.mjs)
-if (turnedOff.length && existsSync(join(target, LEGACY))) {
-  writeFileSync(join(target, LEGACY), `${formatJson(withoutPaths(JSON.parse(readFileSync(join(target, LEGACY), 'utf8')), turnedOff))}\n`);
-  for (let i = addedSettings.length - 1; i >= 0; i--) if (turnedOff.some((p) => addedSettings[i] === p || addedSettings[i].startsWith(`${p} `))) addedSettings.splice(i, 1);
-}
-const configSplit = existsSync(join(target, LEGACY)) ? splitLegacy(target, { replace: true }) : [];
-const configMoved = hadConfigFolder ? [] : configSplit;
-const agent = gateOnly ? undefined : opt('--agent') ?? /^agent=(.+)$/m.exec(mark)?.[1]?.trim();
-if (opt('--agent') && agent !== 'claude') {
-  const config = readConfig(target);
-  const harness = { ...config.harness };
-  if (agent === 'opencode') harness.opencode = harness.opencode || {};
-  else harness[agent === 'antigravity' ? 'gemini' : agent] = true;
-  writeConfig(target, { ...config, harness });
-}
-const harnessLine = generate(target, gateOnly, kitPath);
-writeFileSync(markFile, `# which ai-workflow-kit this project came from and what it chose (install.mjs writes it; running it again goes by it). The sha lines: each machinery file as the kit wrote it.\n${recordLines({ moduleFiles, agent, packages, version: kitVersion, kitRepo, lang, project, repo, prefix, modules, stages, skip, lean, parts, sections: [...sectionsDone], profile, without, library, awake }).join('\n')}\n${[...stamp].filter(([f]) => existsSync(join(target, f))).sort().map(([f, h]) => `sha ${h} ${f}`).join('\n')}\n`);
-// the report: what was done, what is the project's, and what to do next (install-steps.mjs)
-printReport({ agent, kit, target, before, kitVersion, force, update, done, lang, langs: LANGS, profile, modules, lean, gateOnly, parts, without, phaseNow,
-  kitPartsAdded, harnessLine, addedSettings, claudeAdded, lfHint, rulesRewritten, written, stages, unmarked, requestsBefore, layout,
-  migrated, framework, devPackages, runtimePackages: needs.npm, configMoved });
-// last and loud: the stop points must start (a hook script that cannot load lets every commit and push through: lib/hookcheck.mjs)
-const hookLine = hookProblem(target);
-if (hookLine) { console.log(`\n${hookLine}\n`); process.exitCode = 1; }
+finalizeInstall();

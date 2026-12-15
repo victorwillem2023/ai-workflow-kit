@@ -165,7 +165,7 @@ console.log(JSON.stringify({ ok: true, result: { launch: { outcome: { kind: 'str
 `);
     const viaOrca = spawnSync(process.execPath, ['workflow/scripts/session.mjs', '--spawn', '--task', 'review', '--stage', 'independentReview', '--builder', 'gemini-4-neon', '--prompt-file', promptFile], { cwd: dir, encoding: 'utf8', env: { ...process.env, WORKFLOW_ORCA: fakeOrca } });
     assert.equal(viaOrca.status, 0, viaOrca.stderr || viaOrca.stdout);
-    assert.match(viaOrca.stdout, /started in Orca \(codex gpt-6\.3-astra medium\) \[orca_session_id:rev-1\]/);
+    assert.match(viaOrca.stdout, /started via orca \(codex gpt-6\.3-astra medium\) \[orca_session_id:rev-1\]/);
     const passed = JSON.parse(readFileSync(logFile, 'utf8'));
     assert.equal(passed[0], 'agent');
     assert.equal(passed[1], 'launch');
