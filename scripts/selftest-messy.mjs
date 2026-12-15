@@ -25,7 +25,8 @@ const heavy = (kb) => {
 
 /** The app before any kit: a build that writes dist/app.js from src/web/main.ts, debt, and Node named in engines only. */
 const APP = {
-  'package.json': `${JSON.stringify({ name: 'messy-app', private: true, type: 'module', engines: { node: '>=26' }, scripts: { build: 'node scripts/build.mjs' } }, null, 2)}\n`,
+  'package.json': `${JSON.stringify({ name: 'messy-app', private: true, type: 'module', engines: { node: '>=26' }, scripts: { build: 'node scripts/build.mjs', start: 'node scripts/serve.mjs' } }, null, 2)}\n`,
+  'scripts/serve.mjs': `// Serves the built page on PORT.\nimport { createServer } from 'node:http';\nimport { readFileSync } from 'node:fs';\ncreateServer((_req, res) => { res.writeHead(200, { 'content-type': 'text/html' }); res.end(readFileSync('dist/index.html')); }).listen(Number(process.env.PORT || 8787), '127.0.0.1');\n`,
   // the build names its entry point the way esbuild scripts do (knip's start files are read from here)
   'scripts/build.mjs': `// Builds the page: dist/app.js from the entry point, with the map tiles inlined (heavy, on purpose).\nimport { mkdirSync, readFileSync, writeFileSync } from 'node:fs';\nconst entryPoints = ['src/web/main.ts'];\nmkdirSync('dist', { recursive: true });\nwriteFileSync('dist/app.js', entryPoints.map((f) => readFileSync(f, 'utf8')).join('\\n') + '\\nconst TILES = ' + JSON.stringify(readFileSync('src/web/tiles.txt', 'utf8')) + ';\\n');\nwriteFileSync('dist/index.html', '<!doctype html><title>Messy</title><main>Messy app is ready</main>');\n`,
   'src/web/main.ts': 'import { greet } from \'../core/greet\';\n\nexport function start(): string {\n  return greet(\'rider\');\n}\n',
