@@ -19,8 +19,10 @@ export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
  */
 export async function openBrowser({ width = 1280, height = 900, scale = 1, theme } = {}) {
   const profile = mkdtempSync(join(tmpdir(), 'workflow-browser-'));
+  const inCi = /^(1|true)$/i.test(process.env.CI ?? '');
   const child = spawn(findChrome(), ['--headless=new', '--remote-debugging-port=0', '--remote-debugging-address=127.0.0.1', `--user-data-dir=${profile}`,
-    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', `--window-size=${width},${height}`, `--force-device-scale-factor=${scale}`, 'about:blank'],
+    '--no-first-run', '--no-default-browser-check', '--disable-gpu', '--hide-scrollbars', `--window-size=${width},${height}`, `--force-device-scale-factor=${scale}`,
+    ...(process.platform === 'linux' && inCi ? ['--no-sandbox', '--disable-dev-shm-usage'] : []), 'about:blank'],
   { stdio: 'ignore', windowsHide: true });
   const waitFor = async (fn, what, ms = 15000, every = 150) => {
     const end = Date.now() + ms;

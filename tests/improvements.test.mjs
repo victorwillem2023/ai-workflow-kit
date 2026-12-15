@@ -81,7 +81,7 @@ test('read counts deduplicate tool IDs and distinguish chats and ranges', () => 
 });
 
 function project(t) {
-  const cwd = realpathSync(mkdtempSync(join(tmpdir(), 'kit-improve-')));
+  const cwd = (realpathSync.native ?? realpathSync)(mkdtempSync(join(tmpdir(), 'kit-improve-')));
   t.after(() => rmSync(cwd, { recursive:true, force:true, maxRetries:5 }));
   execFileSync('git',['init','-q'],{cwd});
   function run(status, ...args) {

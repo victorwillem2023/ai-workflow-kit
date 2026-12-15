@@ -175,18 +175,16 @@ const claimedKitFiles = (said) => /kept, because the project changed them \(\d+\
  * update itself says to do (its step 1, the map, the baseline), after which the full gate must pass and nothing may be lost.
  */
 async function runMessy({ name, dir, step, git, install }) {
-  const { messyAtOldKit, ownWorkLost, OLD_TAG } = await import(pathToFileURL(join(kit, 'scripts', 'selftest-messy.mjs')).href);
+  const { messyAtOldKit, ownWorkLost, expectedAfterUpdate, OLD_TAG } = await import(pathToFileURL(join(kit, 'scripts', 'selftest-messy.mjs')).href);
   const before = await messyAtOldKit({ dir, kit, step, git, installArgs: install.slice(2) });
   const updated = await step(`update from ${OLD_TAG}`, process.execPath, [...install, '--update']);
   const claimed = claimedKitFiles(updated);
   verdict(name, 'the update takes no kit file for the project\'s own', claimed ? [claimed] : []);
   const line = /^\s*step 1:\s*(npm i [^\n]+)$/m.exec(updated)?.[1];
   for (const part of line ? line.split('&&').map((p) => p.trim().split(/\s+/).slice(2)) : []) await step(`npm i ${part.join(' ')}`, 'npm', ['install', '--no-audit', '--no-fund', '--silent', ...part]);
-  // (what the update means to change is not lost: the moved doc paths, a kit check's old command that the kit replaced)
-  const { OLD_COMMANDS } = await import(pathToFileURL(join(kit, 'install-config.mjs')).href);
+  // (what the update means to change is not lost: moved doc paths, kit check/ignore migrations)
   const after = readConfig(dir);
-  const meant = JSON.parse(newConfigText(moveKitPaths(movePaths(JSON.stringify(before, null, 2)))));
-  for (const c of meant.checks ?? []) if (OLD_COMMANDS[c.name]?.includes(c.command)) c.command = after.checks.find((x) => x.name === c.name)?.command;
+  const meant = expectedAfterUpdate(before, after);
   verdict(name, 'the update keeps every setting and page the project had', [
     ...configLost(meant, after),
     ...ownWorkLost(dir)]);
@@ -269,12 +267,12 @@ async function runVariant(name) {
     git('commit', '-q', '-m', 'Start from the kit');
     await step('file map', process.execPath, ['workflow/tools/map.mjs']);
     await step('first baseline', process.execPath, ['workflow/tools/gate.mjs', '--update-baseline']);
+    git('add', '-A');
+    git('commit', '-q', '-m', 'The first baseline');
     // the full gate runs the project's whole test suite (npm test) itself: no separate run of it
     // the kit's own tests (workflow/tests) run once per self-test, here in the full variant's first gate (KIT_TESTS_IN); every
     // other gate runs the project's own tests and every check (WORKFLOW_KIT_TESTS=0), which is most of the time saved
     await step('full gate', process.execPath, ['workflow/tools/gate.mjs', '--all'], { WORKFLOW_KIT_TESTS: KIT_TESTS_IN.includes(name) ? '1' : '0' });
-    git('add', '-A');
-    git('commit', '-q', '-m', 'The first baseline');
     // the update starts from the layout an older kit left (every doc at the top of docs/), so moving a project over is proven too
     asOlderKitLeftIt(dir);
     git('add', '-A');

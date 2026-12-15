@@ -8,6 +8,11 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { readConfig } from '../payload/workflow/tools/lib/config.mjs';
+import { OLD_COMMANDS } from '../install-config.mjs';
+import { NEW_AUDIT, OLD_AUDIT, withIgnored } from '../migrations/4.77.0-gate-wastes-less.mjs';
+import { newConfigText } from '../migrations/3.0.0-workflow-folder.mjs';
+import { movePaths } from '../doc-layout.mjs';
+import { moveKitPaths } from '../kit-layout.mjs';
 
 export const OLD_TAG = 'v2.8.5';
 
@@ -89,6 +94,16 @@ export async function messyAtOldKit({ dir, kit, step, git, installArgs }) {
   makeItTheirs(dir);
   git('add', '-A'); git('commit', '-q', '-m', 'Our own settings, board and rules');
   return JSON.parse(readFileSync(join(dir, 'workflow.config.json'), 'utf8'));
+}
+
+/** Expected config after updating from OLD_TAG: accounts for doc/kit path moves and kit-owned check/ignore migrations. */
+export function expectedAfterUpdate(before, after) {
+  const meant = JSON.parse(newConfigText(moveKitPaths(movePaths(JSON.stringify(before, null, 2)))));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  for (const c of meant.checks ?? []) if (OLD_COMMANDS[c.name]?.includes(c.command)) c.command = after.checks.find((x) => x.name === c.name)?.command;
+  if (Array.isArray(meant.checks)) meant.checks = meant.checks.map((c) => (same(c, OLD_AUDIT) ? NEW_AUDIT : c));
+  if (Array.isArray(meant.ignoreChanged)) meant.ignoreChanged = withIgnored(meant.ignoreChanged) ?? meant.ignoreChanged;
+  return meant;
 }
 
 /** What the update must leave of the project's own: the CLAUDE.md rule, the notes page, the setting the kit does not know. */
