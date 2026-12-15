@@ -2,7 +2,7 @@
 // session scripts, a tiny map and check script, a fake `gh` that records its calls), so no test touches the real folders.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join, resolve } from 'node:path';
 import { readConfig } from '../tools/lib/config.mjs';
@@ -38,7 +38,7 @@ export const OPTION = { 'In progress': 'o3', 'Waiting for your check': 'o4', Don
 /** A throwaway project with its origin; `prefix` names the session folders (<prefix>-<topic>), as `session.prefix` does in a project. */
 export function makeRepo({ prefix = 'app' }: { prefix?: string } = {}): Repo {
   // a space and a "~" in the path, as in C:\Users\John Smith or a Windows short name (RUNNER~1): paths must survive both
-  const root = mkdtempSync(join(tmpdir(), 'session ~'));
+  const root = (realpathSync.native ?? realpathSync)(mkdtempSync(join(tmpdir(), 'session ~')));
   roots.push(root);
   const origin = join(root, 'origin.git');
   git(root, 'init', '--bare', '-b', 'main', origin);

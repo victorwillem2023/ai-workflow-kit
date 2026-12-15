@@ -54,6 +54,8 @@ function makeItTheirs(dir) {
   writeFileSync(claudeAt, readFileSync(claudeAt, 'utf8').replace(/^## Writing style.*$/m, (h) => `${h}\n- Say "ride", never "trip".`));
   mkdirSync(join(dir, 'notes'), { recursive: true });
   writeFileSync(join(dir, 'notes', 'ROUTES.md'), '# Routes\n\nHow we pick a route, in our own words.\n');
+  const envEx = join(dir, '.env.example');
+  if (existsSync(envEx) && !readFileSync(envEx, 'utf8').includes('APP_BUILT_AT')) appendFileSync(envEx, '\n# Build timestamp for /health\n# APP_BUILT_AT=2026-01-01T00:00:00Z\n');
 }
 
 /**
