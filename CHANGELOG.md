@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.1.3**: **Config-driven harness models, neutral skill tiers, Gemini Neon defaults, and orchestrator-independent `/next`.**
+  1. *Config-driven harness*: Removed hardcoded model names from `lib/harness.mjs` — OpenCode commands/config and `GEMINI.md` now derive models from `workflow/config/models.json` (and `harness.opencode` overrides).
+  2. *Neutral skill tiers & Gemini Neon starter config*: Switched all 23 skills from Claude-specific `model:` frontmatter to neutral `tier: plan|build|fast` and updated `starter/workflow/config/models.json` to `gemini-4-neon` (`low` for lightweight tasks, `medium` for everyday work, `high` for hard tasks).
+  3. *Orchestrator-independent `/next`*: When Orca is not configured, `/next` now continues directly into the chosen skill (which spawns fresh worktree subagents for builds) instead of asking you to open a new chat and retype `/work`.
+  After updating: existing projects keep their own `workflow/config/models.json` — copy `starter/workflow/config/models.json` if you want the new Gemini Neon low/medium/high defaults.
 - **5.1.2**: **Fix `session-repo.ts` test helper missing `models.mjs`.** Copies `workflow/tools/models.mjs` and its `lib/` imports (`levels.mjs`, `reviewdue.mjs`, `shipped.mjs`) into throwaway test repos so `session-*.test.ts` and `frommain.test.ts` run cleanly after 5.1.0's `session-adopt.mjs` import. After updating: nothing required.
 - **5.1.1**: **`/next` fills all free WIP slots.** Updated `/next` to recommend the full `today:` command (`/work <cards>`) when multiple free concurrency slots can run side by side, matching `board.wip` and the board output. After updating: nothing required.
 - **5.1.0**: **Configurable reply levels and cross-tool agent spawning.**
