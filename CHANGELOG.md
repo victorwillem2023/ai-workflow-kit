@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.2.5**: **Fix `verify --plan` on sensitive paths and guard `testPaths.heavy` in `gate.mjs`.**
+  1. *Sensitive-path matching in `workflow/tools/verify.mjs`*: Passes `matchesAny` as the 3rd argument to `sensitiveFiles(...)` so `npm run verify -- --plan` no longer throws `TypeError: matches is not a function` in repos with `config.sensitive.paths` configured.
+  2. *Guard `testPaths.heavy` in `workflow/tools/gate.mjs`*: Handles projects with a customized `testrun.mjs` that omit `testPaths.heavy`.
+  After updating: nothing required.
 - **5.2.4**: **Protect smoke test oracles, isolate sibling worktrees, serialize heavy gate runs, and add zero-token eval diagnostics.**
   1. *Oracle & waiver protection (`lib/loosened.mjs`, `lib/policy.mjs`, `gate.mjs`, `stop-points.mjs`)*: The gate's `loosened` check now flags deleted `tests/smoke/*.json` walks, `critical` turned off, or reduced step counts unless owner-accepted via `--ok-loosened`. `stop-points.mjs` blocks `gh pr edit --add-label` for bypass/waiver labels (`*-ok`, `skip-*`, `bypass-*`, `no-*`).
   2. *Sibling worktree isolation & heavy gate lock (`stop-points.mjs`, `lib/testrun.mjs`, `gate.mjs`)*: Agents inside a session worktree are blocked from editing or running mutating commands against sibling session worktrees. Local `typecheck` and `tests` serialize across parallel worktrees via `.git/workflow-heavy.lock` with dead-PID recovery.
