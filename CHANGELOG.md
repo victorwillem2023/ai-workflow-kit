@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.2.3**: **Fix Linux CI headless Chrome flags and remaining selftest matrix variants.**
+  1. *Linux CI headless Chrome (`workflow/scripts/browser.mjs`)*: Passes `--no-sandbox` and `--disable-dev-shm-usage` on Linux when `CI=true`/`1` so `starts.mjs` and browser checks start reliably on Ubuntu 24.04 CI runners.
+  2. *Selftest matrix fixes*: Uses `realpathSync.native` in `tests/improvements.test.mjs` for Windows 8.3 temp paths, commits the initial baseline before `full gate` in `scripts/selftest.mjs`, and accounts for the `4.77.0` `audit`/`ignoreChanged` migration in `scripts/selftest-messy.mjs`.
+  After updating: nothing required.
 - **5.2.2**: **Fix selftest CI failures and Windows stop-point path resolution.**
   1. *Canonical path resolution in `stop-points.mjs`*: `checkEdit()` now resolves Windows 8.3 short paths (such as `RUNNER~1` on GitHub Actions `windows-latest`) and symlinks/junctions before matching against `git worktree list`, preventing protected files like `workflow/levels.json` from bypassing the edit guard.
   2. *CI selftest green across Linux and Windows*: Updated `tests/models.test.mjs` for the v5.2.1 `started via orca` launcher output, extracted `linkRepo` (`session-extras.mjs`) and `settleStarterFiles` (`install-steps.mjs`) so `install.mjs` and `session.mjs` stay under the 400-line script cap, and formatted `modules/testing/starter/tests/property.example.ts` for Biome.
