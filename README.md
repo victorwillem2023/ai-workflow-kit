@@ -2,230 +2,187 @@
 
 **Scripts check. The AI reads the result. You decide.**
 
-A kit for building real apps with Claude Code, Codex, OpenCode or Antigravity (Gemini) that keeps the agent honest, cheap and on track: plans you
-approve, tests first, a gate of about 50 deterministic checks, one commit only when you say "done", and an architecture the
-agent cannot quietly bend.
+A kit for building real apps with Claude Code, Codex, OpenCode or Antigravity (Gemini) that keeps the agent honest, cheap and on track: plans you approve, risk-based verification, a gate of about 50 deterministic checks, one commit only when you say "done", and an architecture the agent cannot quietly bend.
 
 > Latest release: **`v5.2.1`**. What changed and why, version by version: [`CHANGELOG.md`](CHANGELOG.md).
-> The full tour of every part: **[`GUIDE.md`](GUIDE.md)**.
+> Full walkthrough and config reference: **[`GUIDE.md`](GUIDE.md)**.
 
 ---
 
-## Your first card
-
-Start with `/setup`, then use `/next` to pick a card. If the board is empty, describe one with `/idea`.
-Use `/work <number>` (or `/work 12 14 15`) to plan, build in parallel worktree subagents, try, and ship in one chat.
-Run `npm run doctor` in the installed app to check local prerequisites, settings and generated commands.
-
 ## Why this exists
 
-AI coding agents are good at writing code and bad at a few things that matter a lot once an app is real:
+AI coding agents write code fast, but struggle once an app becomes real:
 
 - They say **"done"** when it is not done.
 - They **drift**: a second copy of a rule here, a special case there, a test quietly loosened to get green.
 - They **forget** what you told them last week, and re-read half the repo every chat to find out again.
-- They **cost** more than they should, because every token read early is paid again on every later turn.
+- They **cost** more than they should, because every token read early is re-paid on every later turn.
 
-Most kits answer with more prompt text: longer rules, more IMPORTANT. This one answers with a different rule:
+Most kits answer with more prompt text. This one answers with a different rule:
 
-**Whatever a script can check, a script checks.** Layers, file sizes, copied code, secrets, stale docs, a rule loosened,
-the module map, what to build next, the weekly security report: all scripts that give the same answer every time and cost
-nothing to rerun. The model is kept for what needs judgement: the plan, the code, the review, and the words it says to you.
+**Whatever a script can check, a script checks.** Layers, module boundaries, file sizes, copied code, secrets, licences, stale docs, loosened rules, verification planning, and security reports all run as deterministic Node scripts. The model is kept for judgement: the plan, the code, the review, and the words it says to you.
 
-That makes it:
+- **Honest**: a script cannot be talked out of failing.
+- **Cheap**: a passing gate prints one line per check; a failure prints only the failing tail.
+- **Safe**: commits, pushes, and rule loosenings wait for *your* word, enforced by hooks and owner-only commands.
 
-- **Honest**: a check cannot be talked out of. A script does not say "done" when it is not.
-- **Cheap**: the agent reads one failing line, not a log. A passing gate prints one line per check.
-- **Safe**: commits and pushes wait for *your* word, held by hooks, not by the agent's good intentions.
-
-## What a day looks like
-
-```text
-/idea a button to export a PDF        → a card on your GitHub board (duplicates checked first)
-/work 42  (or /work 12 14 15)         → short plan saved to the card; on your yes, builds in worktree subagent(s) and stops
-   you try the URL(s) it gives you, and send feedback in the same chat
-"finish it"                           → ship gate, fresh-eyes review if big, one commit on local main
-session.mjs --push                    → only when you say so
-```
-
-Not sure what to type? **`/next`** reads the board, the security alerts and where the project stands, and tells you.
+---
 
 ## Quick start
 
-Run `node install.mjs --help` in the kit to compare profiles and see installer options.
-The installer keeps existing npm scripts. If `doctor` or `gate` already has another meaning,
-use `node workflow/tools/doctor.mjs` or `node workflow/tools/gate.mjs` in the app.
-Doctor flags custom gate wrappers for manual review and checks TypeScript package and executable
-files locally. Run the gate itself to verify the checks work.
-
-Needs Node 26+, git, the [GitHub CLI](https://cli.github.com/) for the board and your chosen coding agent.
+Needs **Node 26+**, **git**, the [GitHub CLI](https://cli.github.com/) (for the board), and your coding agent.
 
 ```sh
 git clone https://github.com/victorwillem2023/ai-workflow-kit
 gh auth login && gh auth refresh -s project      # the board lives in GitHub Projects
 
-cd my-app                                         # a git repo: new or existing
-node ../ai-workflow-kit/install.mjs . --dry-run   # see what it would add, change and keep
-node ../ai-workflow-kit/install.mjs .             # install (it prints the one npm line for the packages it needs)
+cd my-app                                         # any git repo: new or existing
+node ../ai-workflow-kit/install.mjs . --profile solo --agent claude --dry-run   # preview what it adds, changes and keeps
+node ../ai-workflow-kit/install.mjs . --profile solo --agent claude
 ```
 
-### Choose your agent
+Run `node ../ai-workflow-kit/install.mjs --help` to compare profiles (`minimal`, `solo`, `product`, `team`) and see all installer flags. The installer preserves existing npm scripts; if `doctor`, `gate`, or `status` already exists in your `package.json`, run `node workflow/tools/<name>.mjs` directly.
 
-Add `--agent` to the install or update command to enable an integration and tailor the instructions.
-For example, use `node ../ai-workflow-kit/install.mjs . --profile solo --agent codex`.
-Other integrations keep their settings. Omit the flag to keep the current choice.
-The minimal profile has no agent skills.
+### Pick your agent
 
-| Flag | In a fresh session | After setup |
+Pass `--agent` on install or update to enable an integration without overwriting other agent settings (omit it to keep your current choice; `minimal` has no skills):
+
+| Flag | First session | Day to day |
 |---|---|---|
 | `--agent claude` | `/setup` | `/next` |
-| `--agent codex` | Review AGENTS.md and trust the project hooks in `/hooks`, then use `$setup` | `$next` |
-| `--agent opencode` | Review the project plugin and OpenCode settings, then use `/setup` | `/next` |
-| `--agent antigravity` | Review GEMINI.md and .agents, then ask for the setup skill | Ask for the next skill |
+| `--agent codex` | Review `AGENTS.md` and trust project hooks in `/hooks`, then `$setup` | `$next` |
+| `--agent opencode` | Review the project plugin and `opencode.jsonc`, then `/setup` | `/next` |
+| `--agent antigravity` | Review `GEMINI.md` and `.agents/`, then ask for the setup skill | Ask for the next skill |
 
-Install the printed dependencies, then run `npm run doctor`. It checks generated files locally.
-Confirm hook trust in your agent. Setup interviews you (who the app is for, the product, the stack),
-writes your `CLAUDE.md`, settings and first docs, makes the board, runs the gate, and stops for your yes before one commit.
+After installing:
+1. Run the `npm install` line printed by the installer.
+2. Run `npm run doctor` to check local prerequisites, settings, and generated files.
+3. Confirm hook trust in your agent, then run `/setup`. It interviews you (audience, product, stack), writes your rules, config and first docs, creates the board, agrees on an initial architecture map, and stops for your yes before the first commit.
 
-### Pick up where you left off
+---
 
-The installed skills guide these checks when you invoke them. There is no background job.
+## How to use it
 
-| When you use | What the agent is instructed to do |
-|---|---|
-| `/setup` | Run local diagnostics and explain setup problems. |
-| `/next` | Check local status alongside the board. Ask which command to use for a short explanation. |
-| `/work` or `/spec` | Investigate recurring fixes and include a justified reshape in the same plan for approval. |
-| `/build` | Recheck model recommendations after two failed fixes for the same issue. |
-| `/check` | Run diagnostics when the gate fails. |
-| `/retro` | Review local usage as part of the monthly check when this skill is installed. |
+Most days you only need three commands — `/next`, `/idea`, and `/work`:
 
-Use `npm run status -- --commands` to see the local tools for your profile. The kit's paid quality benchmarks remain manual.
-For solo work, each card can land on local main and wait for your push approval. For a shared project,
-the team profile uses pull requests. Both workflows keep separate Git worktrees for parallel work.
+```text
+/idea a button to export a PDF        → adds a card to your GitHub board (duplicates checked first)
+/next                                 → shows the board, open sessions, and the best next card(s)
+/work 42  (or /work 12 14 15)         → saves a short plan to the card; on your yes, builds in fresh worktree subagent(s) and stops
+   you try the URL(s) it gives you and send feedback in the same chat
+"finish it"                           → runs gate:ship, fresh-eyes review if due, one commit on local main (or PR in team)
+node workflow/scripts/session.mjs --push → pushes only when you say so
+```
 
-Run `npm run status` in the app or session worktree. If the project already uses that script name,
-run `node workflow/tools/status.mjs`. It shows the branch, linked cards, spec approval and open work,
-Git changes, recorded gate results and a suggested next step. It runs locally without querying GitHub
-or rerunning checks. Untracked files leave previous passes unconfirmed. The ship comparison covers
-Git files only. The minimal profile shows project and gate information without session guidance.
+- **Not sure where you left off?** Run `npm run status` in the app or a session worktree to see the branch, linked cards, git changes, recorded gate results, and next step locally (no GitHub call, no checks rerun). Use `npm run status -- --commands` to list your profile's local tools, or `/next resume` in chat for unfinished sessions.
+- **Want to verify before coding or shipping?** `npm run verify -- --plan` picks the checks and tests that fit the risk of your change.
+- **Solo vs team**: Solo lands one commit per card on local `main` and waits for your push. `team` opens pull requests and requires both a passing gate and a reviewer approval (`npm run protect`). Both isolate parallel work in separate git worktrees.
 
-### Updates and recovery
+---
 
-From the app's Git root, preview with `node ../ai-workflow-kit/install.mjs . --update --dry-run`.
-Run `node ../ai-workflow-kit/install.mjs . --update --backup` to save a restore point, even when a
-generation step fails. Pause other edits during the run. The installer compares regular project files
-before and after in memory. It saves changed files and the old kit path in the worktree's Git directory.
-The next backed-up change replaces that restore point. Ignored kit paths are included, but arbitrary
-ignored files, symlinks, empty directories, dependencies and external services are outside the backup.
+## Configuration at a glance
 
-Preview recovery with `node ../ai-workflow-kit/install.mjs . --rollback --dry-run`. Remove `--dry-run`
-to restore. If a saved path changed afterward, rollback stops before writing. Unrelated later edits stay.
+Settings are split by topic so you only edit what differs from the kit's defaults (`null` turns a default off):
 
-### As the project grows
+| Where | What it controls | Check with |
+|---|---|---|
+| `workflow/config/*.json` | 7 focused files: `project` (surfaces, linked `repos`, `harness`), `code` (paths, seams, docs, UI), `rules` (layers, `modules`, sizes, naming), `gate` (commands, checks, speed), `security` (egress, `sensitive`, `licences`, `ai`), `board`, `sessions` (ports, `flow`, `launcher` / `orchestrator`). | `npm run config`<br>`npm run config -- <key>` |
+| `workflow/config/models.json` | Model roles (`fast`, `primary`, `deep`, optional `secondary`), per-skill assignments, stage overrides (`complexBuild`, `independentReview` / `opposite`), and fallbacks. Kept across updates. | `npm run models` |
+| `workflow/levels.json` | **Owner-only**: project `phase` (`prototype` \| `pilot` \| `production`), chat `replies` detail (`plain` \| `technical` \| `detailed`), per-check levels (`fail` \| `advise` \| `off`), and card-size thresholds. | `npm run levels`<br>`npm run phase` |
 
-Use [model routing](payload/workflow/guides/MODELS.md) to choose models and fallbacks.
-Run `npm run cost -- --efficiency --days 30` for context by command, repeated reads in Claude chats
-and tokens per measured shipment. Compare releases with `npm run cost -- --by-kit`.
+Full breakdown of every config file and key: **[`GUIDE.md#3-configuration`](GUIDE.md#3-configuration)** and [model routing](payload/workflow/guides/MODELS.md).
 
-Want only the safety net? `--profile minimal` installs the gate and its checks, with no agent skills,
-board or sessions. A fresh minimal install skips type declarations for the kit tools. Existing
-declarations stay in place on update. Use `--dry-run` to see the net file size change before npm installs dependencies.
+---
 
-### Find capabilities to review
+## Updates, recovery and maintenance
 
-In a solo, product or team project, run `npm run kit:usage -- --days 30` to list installed skills,
-guides, npm scripts and modules without observed activity. If that script name belongs to your project,
-run `node workflow/tools/usage.mjs --days 30`. The report reads dated local Claude Code messages
-and tool calls. Module activity is inferred from paths, skills and scripts associated with module files.
-The byte counts cover skill entry files and guides. Manual use, other agents and indirect calls can
-be missed. Without dated chats the report gives an inventory only. It never removes files.
+- **Update with a safety net** (from the app's git root):
+  ```sh
+  node ../ai-workflow-kit/install.mjs . --update --dry-run
+  node ../ai-workflow-kit/install.mjs . --update --backup
+  ```
+  Untouched kit files update, your edited files stay (use `--take <path>` to adopt the kit's copy), and migrations run once. `--backup` saves changed files in the worktree's git directory; recover with `--rollback --dry-run` and then `--rollback` (refuses to overwrite files you edited afterward).
+- **Track cost and unused parts**:
+  - `npm run cost -- --efficiency --days 30` (or `--by-kit`) reports token usage and context efficiency.
+  - `npm run kit:usage -- --days 30` lists installed skills, guides, scripts, and modules with no recent observed activity across Claude Code, Codex, and Antigravity (inventory only; never removes files).
+- **Add specialized guides on demand**: `npm run library -- --list`, `--show <name>`, or `--add <name>` brings in guides like `api`, `frontend`, `split`, or `ai-agents` only when your project needs them.
+- **Leave cleanly**: `node ../ai-workflow-kit/install.mjs . --uninstall` removes kit machinery and keeps your project files.
 
-### Compare skill quality in the kit checkout
-
-CI runs `npm run test:quality:audit` offline. Invalid scoring rules or records fail the check. Missing runs, past failures and score drops appear in the job summary.
-
-Run `npm run test:quality -- --summary` for the latest recorded score, change from the previous
-run and cost per passing trial, grouped by scenario, agent, judge and variant. This is offline.
-Use `--list` to browse the scenarios. The historical records without labels are grouped under Claude.
-
-Running `npm run test:quality -- spec-saved-trips work-stale-results` uses paid model calls.
-The scenarios test backward compatibility for saved data and handling of out-of-order responses.
-Use `--label <name>` to distinguish model configurations when running the same agent executable.
-Labels identify results only. The runner still requires a Claude-compatible CLI.
+---
 
 ## What's in the box
 
 | Part | What it does for you | Guide |
 |---|---|---|
-| **The gate** | ~50 checks in one command, quiet when it passes: layers, the module map, size, copies, reuse, secrets, stale docs, loosened rules, and only the tests your change can reach. | [The gate](GUIDE.md#3-the-gate) |
-| **Skills** | 25 slash commands from idea to market: `/next` `/idea` `/shape` `/spec` `/work` `/build` `/review` `/ship` `/debug` `/arch` `/launch` `/retro` and more, each on the right model (Opus plans, Sonnet builds, Haiku helps). | [Skills](GUIDE.md#2-the-skills) |
-| **Stop points** | Claude Code hooks: no commit without your "done", no push without your "push", no code written in the main folder. | [Stop points](GUIDE.md#4-stop-points-what-only-you-can-do) |
-| **The architecture map** | `/arch design` during setup gives a personal project one proposed map. Teams and customer projects compare three designs. Then each module is one folder with a `CLAUDE.md` saying what it may use, and the gate holds it. | [Architecture](GUIDE.md#6-architecture-the-module-map) |
-| **Sessions** | One card = one git worktree = one branch = one port = one commit. Up to three builders side by side, never on the same files. | [Sessions](GUIDE.md#5-sessions-and-the-board) |
-| **The board** | GitHub Projects as the only backlog. One goal at a time, a work-in-progress limit, a "where I stopped" line between sessions. | [The board](GUIDE.md#5-sessions-and-the-board) |
-| **Phases** | Prototype, pilot, production, read from facts about who depends on your app. Fast while you build, strict once people rely on it. | [Phases](GUIDE.md#7-phases-how-strict-the-kit-is) |
-| **Code health** | The step back: a part that keeps breaking is reshaped before its next fix. `/anatomy`, `npm run health`, seams and contracts. | [Code health](GUIDE.md#8-code-health-and-the-step-back) |
-| **Cost control** | A new chat per build, a file map that is searched not read, a test reporter that prints only failures, `npm run cost` per command. | [Tokens](GUIDE.md#9-keeping-sessions-cheap) |
-| **Modules** | UI boards with variants A/B/C, security guards, a production server, one-command deploy with rollback, a Helm chart, an AI wrapper with spend caps. | [Modules](GUIDE.md#10-modules) |
-| **Quality runs** | The kit tests its own text: planted bugs graded with and without the kit, so a rule that no longer helps a new model gets cut. | [Quality runs](GUIDE.md#12-how-the-kit-tests-itself) |
+| **Skills** | 24 slash commands from idea to launch (`/next`, `/idea`, `/shape`, `/spec`, `/work`, `/build`, `/ui`, `/review`, `/ship`, `/debug`, `/arch`, `/anatomy`, `/launch`, `/retro`, etc.) using neutral tiers routed by `models.json`. | [Skills](GUIDE.md#2-the-skills-and-how-to-run-a-card) |
+| **Configuration** | 7 topic files over defaults (`workflow/config/`), model routing (`models.json`), and owner-only strictness & reply detail (`workflow/levels.json`). | [Configuration](GUIDE.md#3-configuration) |
+| **Gate & verification** | `npm run verify -- --plan` for risk-based verification plus ~50 deterministic gate checks: layers, module map, sizes, copies, reuse, secrets, licences, style drift, stale docs, loosened rules, and reached tests. | [Gate & verification](GUIDE.md#4-the-gate-and-verification) |
+| **Stop points** | Cross-agent hooks (`stop-points.mjs`): no commit without "done", no push without "push", no code edits in the main folder, owner-only commands blocked from agents. | [Stop points](GUIDE.md#5-stop-points-what-only-you-can-do) |
+| **Sessions, board & multi-repo** | GitHub Projects backlog, one worktree/branch/port per card, single-chat `/work` with fresh worktree subagents, pluggable `session.launcher`, and unified `/next` across linked `project.repos`. | [Sessions & board](GUIDE.md#6-sessions-the-board-and-multi-repo-workspaces) |
+| **Architecture map** | `/arch design` agrees on a module map during setup (one proposal for personal apps, three compared for teams/customers). Each module is a folder with a `CLAUDE.md` enforced by the gate. | [Architecture](GUIDE.md#7-architecture-the-module-map) |
+| **Phases & replies** | `prototype`, `pilot`, `production` inferred from project facts (`npm run phase`), plus configurable chat detail (`plain`, `technical`, `detailed`). | [Phases & replies](GUIDE.md#8-phases-and-reply-detail) |
+| **Code health** | Repeated-fix detection, `/anatomy`, `npm run health`, `npm run move`, seams and contract tests. | [Code health](GUIDE.md#9-code-health-and-the-step-back) |
+| **Cost control** | Fresh subagent context per build, searched file map, quiet test output, `npm run cost`, `npm run kit:usage`. | [Tokens](GUIDE.md#10-keeping-sessions-cheap) |
+| **Modules & library** | Optional UI boards, security guards, testing fakes, production server, canary deploy, Helm cluster, AI wrapper, plus on-demand guides via `npm run library`. | [Modules & library](GUIDE.md#11-modules-and-the-guide-library) |
+| **Quality runs** | Planted-project evals graded with and without the kit so instructions that no longer earn their tokens get cut. | [Quality runs](GUIDE.md#13-how-the-kit-tests-itself) |
+
+---
+
+## Fits your setup
+
+- **Agents**: Claude Code natively; Codex, OpenCode, and Antigravity (Gemini) via `npm run harness` (writing commands, skills bridges, permissions, and stop-point hooks from the same skills). Run `npm run harness -- --migrate-agents-md` to make `AGENTS.md` canonical with `CLAUDE.md` as a shim. See [Codex setup](payload/workflow/guides/CODEX.md).
+- **Languages**: TypeScript gets everything. Python (via `uv`), Go, and Rust get the gate, native test/check commands, and core checks; TypeScript and Rust also get import layer rules.
+- **Profiles**: `minimal` (gate and checks only, no skills/board/sessions), `solo` (build loop + day-one modules), `product` (default; adds later-stage skills + production/deploy), `team` (PRs and required reviews). Adjust with `--with` and `--without`.
+- **Multi-repo & packages**: Link sibling repos via `project.repos` for a unified `/next` board and safe local package linking; set `project.surfaces: ["package"]` for libraries/engines (`npm run release`).
+- **Existing projects**: Your files stay untouched, kit rules append between markers in `CLAUDE.md`, and today's state becomes `baseline.json` so you only have to avoid getting worse.
+
+---
 
 ## Built on what the best AI-coding advice says
 
-You have probably read these ideas. The kit turns each into something that runs.
-
 | The practice | Where it comes from | How the kit holds it |
 |---|---|---|
-| Rules that must always hold belong in hooks and checks, not in prompt text | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) | The gate, the stop-point hooks, deny rules on the settings only you may change |
-| Give the agent a check to run before it says "done" | Claude Code best practices | `npm run gate`; `/ship` refuses to commit on a red gate |
-| Plan first, then build from the written spec in a fresh session | Claude Code best practices, [GitHub Spec Kit](https://github.github.com/spec-kit/) | `/spec` and `/work` stop at the plan; `/build` runs in a new chat |
-| Test-driven development; watch for the agent deleting or loosening tests | [Kent Beck, *Augmented Coding*](https://newsletter.kentbeck.com/p/augmented-coding-beyond-the-vibes) | `npm run verify -- --plan` picks checks that fit the risk (tests first for core rules, bugs, permissions, sensitive and data changes); `loosened` fails any rule or test loosened without your OK |
-| Tidy first: structure before behaviour | Kent Beck | The step back: a part that keeps breaking is reshaped before its next fix |
-| Keep `CLAUDE.md` short; scope rules to one folder | Claude Code best practices | A byte budget on `CLAUDE.md`; a `CLAUDE.md` per module folder |
-| Context is a scarce resource: load just in time, keep tool output small | [Anthropic, *Effective context engineering*](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | A searched file map, quiet tests, a gate that prints only the failing tail |
-| A reviewer that did not write the code | Claude Code best practices | `/review` in fresh eyes, due by the size and risk of a change |
+| Rules that must always hold belong in hooks and checks, not prompt text | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) | The gate, stop-point hooks, owner-only commands |
+| Give the agent a check to run before it says "done" | Claude Code best practices | `npm run gate`, `npm run verify -- --plan`; `/ship` refuses to commit on red |
+| Plan first, then build from the written plan in a fresh context | Claude Code best practices, [GitHub Spec Kit](https://github.github.com/spec-kit/) | `/work` saves the plan to the card, stops for yes, and builds in fresh worktree subagents |
+| Test-driven development; watch for loosened or deleted tests | [Kent Beck, *Augmented Coding*](https://newsletter.kentbeck.com/p/augmented-coding-beyond-the-vibes) | Risk-based verification (`npm run verify -- --plan`); `loosened` fails any rule or test weakened without your OK |
+| Tidy first: structure before behaviour | Kent Beck | The step back: a fragile part is reshaped before its next fix |
+| Keep root rules short; scope rules to one folder | Claude Code best practices | Byte budget on `CLAUDE.md`/`AGENTS.md`; a `CLAUDE.md` per module folder |
+| Context is scarce: load just in time, keep tool output small | [Anthropic, *Effective context engineering*](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Searched file map, quiet tests, one card at a time, on-demand guide library |
+| A reviewer that did not write the code | Claude Code best practices | `/review` in fresh eyes (or opposite model via `session.mjs --spawn`) |
 | Parallel agents in separate worktrees | Claude Code best practices | `session.mjs`: one worktree and port per card, file claims so two never collide |
-| Evals: deterministic graders first, several trials, regressions tracked | [Anthropic, *Demystifying evals*](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | `npm run test:quality`: planted projects, graded by script where possible, 3 runs each, scores kept |
+| Evals: deterministic graders first, several trials, track regressions | [Anthropic, *Demystifying evals*](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | `npm run test:quality`: planted projects, script graders first, 3 runs each, scores kept |
+
+---
 
 ## Measured, not claimed
 
-The kit grades its own skills on small planted projects with a known flaw, three runs each, once with the full kit and once
-"bare" (`CLAUDE.md` emptied, each skill cut to its front matter). On kit 4.94.0:
+The kit grades its own skills on small planted projects with a known flaw, three runs each, once with the full kit and once "bare" (`CLAUDE.md` emptied, each skill cut to its front matter). On kit 4.94.0:
 
 | | Full kit | Bare |
 |---|---|---|
 | Average score over 5 scenarios | **0.94** | 0.85 |
 | Runs that passed | **12 of 15** | 8 of 15 |
 
-The biggest gap is in planning: asked to spec a feature, the bare agent never once named the one home a rule should live in
-(0 of 3 passes, against 3 of 3 with the kit). And where the bare run scored *higher* (the code review scenario, 1.00 against
-0.93), that is the signal to cut text the model no longer needs. Raw scores: [`scripts/quality-scores.jsonl`](scripts/quality-scores.jsonl).
+The biggest gap is in planning: asked to spec a feature, the bare agent never once named the one home a rule should live in (0 of 3 passes vs 3 of 3 with the kit). Where the bare run scored higher (code review: 1.00 vs 0.93), that signals text to cut. Raw scores: [`scripts/quality-scores.jsonl`](scripts/quality-scores.jsonl).
 
-## Fits your setup
+In a kit checkout, `npm run test:quality:audit` and `npm run test:quality -- --summary` inspect and validate recorded scores offline (`--list` browses scenarios; running scenarios like `npm run test:quality -- spec-saved-trips work-stale-results` uses paid model calls, with `--label <name>` to tag model configurations).
 
-- **ChatGPT (Codex)** in a local checkout. Set `"codex": true` inside `harness` in `workflow/config/project.json`, run `npm run harness` and start a fresh session. Review and trust the project hooks in `/hooks` before relying on them. Try `$next`, `$spec <topic>` or `$ai-workflow` for the installed list. See [Codex setup](payload/workflow/guides/CODEX.md).
-- **Agents**: Claude Code as is; OpenCode and Antigravity (Gemini) through `npm run harness`, which writes their commands, skills bridge, permissions and stop-point hooks from the same skills.
-- **Languages**: TypeScript gets everything. Python (through uv), Go and Rust get the gate, tests and the main checks; the
-  kit's own tools are plain Node.
-- **Profiles**: `minimal` (the gate only), `solo` (the build loop, with the code's shape), `product` (every stage, the default), `team` (pull
-  requests and required reviews). `--with` and `--without` pick single parts.
-- **Existing projects**: install into them. Your files are kept, the kit's rules go at the end of your `CLAUDE.md` between
-  markers, and today's state becomes the baseline, so you are only held to not getting worse.
-- **Updates and leaving**: run the installer again to update (migrations run once, files you changed are kept and named).
-  `--uninstall` takes it all out again.
+---
 
 ## Honest about what is not there yet
 
 - Built and used first on Windows; everything except two `.cmd` helpers is plain Node and runs anywhere.
-- The production server module is TypeScript only for now.
+- The `production` server module is TypeScript only for now.
 - Feature-flag code, accessibility tests as kit code, and errors from a tracker becoming cards by themselves are **not yet** shipped.
-- A new part comes from a real project running into its lack, never ahead of one. Guides written before that rule
-  (service mesh, ads, agent-to-agent) live in the kit's library and say "Not yet tried in a real project" at the top.
+- New parts enter the kit from real projects running into their lack. Unproven guides (service mesh, ads, agent-to-agent) live in the library and say "Not yet tried in a real project" at the top.
+
+---
 
 ## Learn more
 
-- **[`GUIDE.md`](GUIDE.md)**: every part of the kit, what it does and why.
-- [`CHANGELOG.md`](CHANGELOG.md): every version, what it fixed and why.
-- In an installed project: `workflow/guides/WORKFLOW.md` (day to day) and `workflow/tools/README.md` (the reference).
+- **[`GUIDE.md`](GUIDE.md)**: every part of the kit, how to configure it, and why.
+- [`CHANGELOG.md`](CHANGELOG.md): every version, what changed and why.
+- In an installed project: `workflow/guides/WORKFLOW.md` (day to day) and `workflow/tools/README.md` (script reference).
 
 MIT licensed. See [`LICENSE`](LICENSE).

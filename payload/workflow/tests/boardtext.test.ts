@@ -65,7 +65,7 @@ describe('the board in text', () => {
     assert.deepEqual(full.slice(3, 6), lane('Can start (0)', ['no room: finish or try what is built first']), 'the lane to act on is always there, light when it is empty');
     const long = 'A title that goes on and on for far longer than any lane of the board could ever hold in one row of it';
     const cut = boardText(boardColumns({ ranked: [card(2, long, ['effort: medium', 'feature'])], all: [card(2, long, ['effort: medium', 'feature'])], plan: { limit: 1, count: 0, free: 1, sessions: [[2]], after: [] }, types: ['feature'], goal: [2] })!);
-    assert.deepEqual(cut, [...lane('Can start (1)', ['One session: /work 2', '#2  A title that goes on and on for far longer than any lane …  medium  feature  goal'], true)], 'a long title is cut, so its size and type still show; an empty lane is left out');
+    assert.deepEqual(cut, [...lane('Can start (1)', ['One session: /work 2', '#2  A title that goes on and on for far longer than any l…  medium  feature  goal'], true)], 'a long title is cut, so its size and type still show; an empty lane is left out');
   });
   it('shows a long wait list only in part, and says how much', () => {
     const many = Array.from({ length: 20 }, (_, i) => card(10 + i, 'Waits ' + i, [], 'Backlog', 'Depends on: #2'));

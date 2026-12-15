@@ -1,52 +1,45 @@
 # The AI workflow kit, part by part
 
-This guide explains every part of the kit: what it does, how you use it, and why it is built that way. Each section points
-to the file that does the work, so you can check any claim against the code. Short on time? Read [1](#1-the-idea) and
-[2](#2-the-skills), then come back for the rest when you need it.
+This guide explains how to use every part of the kit, how to configure it, and why it is built that way. Each section points to the file that does the work so you can check any claim against the code. Short on time? Read [1](#1-the-idea), [2](#2-the-skills-and-how-to-run-a-card), and [3](#3-configuration), then come back for the rest when you need it.
 
 **Contents**
 
 1. [The idea](#1-the-idea)
-2. [The skills](#2-the-skills)
-3. [The gate](#3-the-gate)
-4. [Stop points: what only you can do](#4-stop-points-what-only-you-can-do)
-5. [Sessions and the board](#5-sessions-and-the-board)
-6. [Architecture: the module map](#6-architecture-the-module-map)
-7. [Phases: how strict the kit is](#7-phases-how-strict-the-kit-is)
-8. [Code health and the step back](#8-code-health-and-the-step-back)
-9. [Keeping sessions cheap](#9-keeping-sessions-cheap)
-10. [Modules](#10-modules)
-11. [Installing, profiles, languages and agents](#11-installing-profiles-languages-and-agents)
-12. [How the kit tests itself](#12-how-the-kit-tests-itself)
-13. [The practices behind it](#13-the-practices-behind-it)
+2. [The skills and how to run a card](#2-the-skills-and-how-to-run-a-card)
+3. [Configuration](#3-configuration)
+4. [The gate and verification](#4-the-gate-and-verification)
+5. [Stop points: what only you can do](#5-stop-points-what-only-you-can-do)
+6. [Sessions, the board and multi-repo workspaces](#6-sessions-the-board-and-multi-repo-workspaces)
+7. [Architecture: the module map](#7-architecture-the-module-map)
+8. [Phases and reply detail](#8-phases-and-reply-detail)
+9. [Code health and the step back](#9-code-health-and-the-step-back)
+10. [Keeping sessions cheap](#10-keeping-sessions-cheap)
+11. [Modules and the guide library](#11-modules-and-the-guide-library)
+12. [Installing, profiles, agents and updates](#12-installing-profiles-agents-and-updates)
+13. [How the kit tests itself](#13-how-the-kit-tests-itself)
+14. [The practices behind it](#14-the-practices-behind-it)
 
 ---
 
 ## 1. The idea
 
-There are two ways to tell an AI agent what to do. You can **write it down** (a prompt, `CLAUDE.md`, a skill) and the model
-decides whether to follow it. Or you can **enforce it** (a script, a hook, a permission rule) and it happens every time,
-whatever the model decides. Anthropic's own [Claude Code best practices](https://code.claude.com/docs/en/best-practices)
-draw exactly this line: guidelines in text, rules that cannot have exceptions in hooks and checks.
+There are two ways to tell an AI agent what to do. You can **write it down** (a prompt, `CLAUDE.md`, a skill) and the model decides whether to follow it. Or you can **enforce it** (a script, a hook, a permission rule) and it happens every time. Anthropic's [Claude Code best practices](https://code.claude.com/docs/en/best-practices) draw this exact line: guidelines in text, non-negotiable rules in hooks and checks.
 
-The kit is built by pushing as much as possible to the enforced side:
+The kit pushes as much as possible to the enforced side:
 
-- **Scripts check, the AI reads the result.** If a script can tell whether something is right, a script does it. The model
-  reads one short line saying what failed.
-- **The model does what needs judgement**: the plan, the code, the review, and explaining things to you in plain words.
-- **You steer.** The agent plans and stops for your yes, builds and stops for you to try it, and commits only when you say
-  "done". Pushing is a separate word.
-- **Nothing ahead of need.** A new part of the kit comes from a real project running into its lack. That is why it has a
-  library of guides marked "Not yet tried in a real project" that no project gets by default.
+- **Scripts check, the AI reads the result.** If a script can tell whether something is right, a script does it. The model reads one short line saying what failed.
+- **The model does what needs judgement**: the plan, the code, the review, and explaining things to you.
+- **You steer.** The agent plans and stops for your yes, builds and stops for you to try it, and commits only when you say "done". Pushing is a separate word.
+- **Nothing ahead of need.** New parts enter the kit from real projects running into their lack. Specialized guides stay in an on-demand library until you need them.
 
-Ten working rules follow from that, and you will see them in every part below:
+Ten working rules follow from that:
 
 1. Scripts check, the AI reads the result.
-2. The board is the only backlog. The agent reads one card, never the list.
-3. One card, one type label (`feature`, `bug`, `ui`, `workflow`), one route.
+2. The board is the only backlog. The agent reads one card, never the whole list.
+3. One card, one type label (`feature`, `bug`, `ui`, `refactor`, `workflow`, `spike`), one route.
 4. Plan before code, and stop for a yes.
-5. Tests first, named as behaviour ("refuses a 20 MB upload", not "test upload").
-6. One card = one folder = one branch = one port = one commit.
+5. Verification fits the risk: tests first for rules, bugs, permissions, and data; named as behaviour ("refuses a 20 MB upload", not "test upload").
+6. One card = one worktree folder = one branch = one port = one commit.
 7. You try it, you say done.
 8. Docs ride in the same commit, and the gate fails a doc that names something gone.
 9. Read by the part, never whole.
@@ -54,390 +47,419 @@ Ten working rules follow from that, and you will see them in every part below:
 
 ---
 
-## 2. The skills
+## 2. The skills and how to run a card
 
-Skills are slash commands in `.claude/skills/`. Each one is a short text with a front matter that names its model: plans
-and judgements run on Opus, building on Sonnet, the cheap helpers on Haiku. Every skill's description is one line, because
-every agent reads every description in every chat.
+Skills live in `.claude/skills/` and are bridged to Codex, OpenCode and Antigravity by `npm run harness`. Each skill declares a neutral tier (`plan`, `build`, or `fast`) mapped to real models and effort levels in `workflow/config/models.json`. Every skill description is one line so every chat starts light.
 
-**Most days you need four**: `/next`, `/idea`, `/work <n>`, and `/build <topic>` in a new chat after you approve a plan.
+**Most days you need three commands**: `/next`, `/idea`, and `/work <n>` (or `/work 12 14 15` to run up to three cards side by side in one chat).
+
+### Running a card end to end
+
+1. **Pick**: Run `/next`. It shows the board, open sessions, and the best next card(s) to fill free WIP slots. Without an orchestrator configured, `/next` continues straight into the card you pick.
+2. **Plan**: `/work 42` reads card `#42`, runs `npm run verify -- --plan`, writes a short plan saved to the GitHub card (not a local spec file), and stops for your yes.
+3. **Build**: On your yes, `/work` creates a git worktree session and spawns a fresh worktree subagent to build and pass `npm run gate`. It stops and gives you the URL/summary to try.
+4. **Iterate**: Send feedback in the same chat until it feels right.
+5. **Ship**: Say `"finish it"` (or `"done"`). `/ship` runs `npm run gate:ship`, triggers a fresh-eyes `/review` when due, and makes one commit on local `main` (or opens a PR in the `team` profile).
+6. **Push**: Only when you say `"push"` or run `node workflow/scripts/session.mjs --push`.
+
+Use `npm run status` in the app or a session folder anytime to see the branch, linked cards, git changes, recorded gate results and next step locally without querying GitHub.
 
 ### Start
 | Command | What it does |
 |---|---|
-| `/next` | Shows the full board and asks about one next step. Use `/next board` for the graph alone. Safe at any moment; changes nothing. Haiku. |
-| `/setup` | Once, after installing. Interviews you (who it is for, the product, the stack), writes `CLAUDE.md`, the settings and the first docs, makes the board. New projects use `/shape` and `/arch design` before the first build. |
+| `/next` | Shows the board, open sessions, and recommends the next step (including parallel `/work` commands when WIP slots are free). `/next board` shows the graph alone; `/next resume` finds unfinished sessions. Safe at any moment; changes nothing. |
+| `/setup` | Once, after installing. Runs diagnostics, interviews you (audience, product, stack), writes `CLAUDE.md`, settings and first docs, creates the board, and runs `/shape` + `/arch design` on new projects before the first build. |
 
 ### Idea
 | Command | What it does |
 |---|---|
-| `/idea <sentence>` | A card in Backlog, after checking for a duplicate. At most one question. Haiku. |
-| `/shape <n>` | Is it worth building: the problem, today's alternative, the first users, the smallest version, how far the first version reaches, when to stop. |
-| `/spike <n>` | A throwaway try of the riskiest part, with a time limit. Its code never ships; what it taught goes in a decision record. |
+| `/idea <sentence>` | Adds a card in Backlog after checking for duplicates. At most one question. |
+| `/shape <n>` | Tests whether an idea is worth building: problem, current alternative, first users, smallest version, reach, and when to stop. |
+| `/spike <n>` | A time-boxed throwaway try of the riskiest part. Its code never ships; what it taught goes in a decision record. |
 
 ### Plan
 | Command | What it does |
 |---|---|
-| `/spec` | A plan with named tests: what the user sees, the files that change, the tests, the docs, security, and the end state (the best version, and whether this is it or a step toward it). Stops for your yes. |
-| `/estimate <card or idea>` | What a change really takes: cards, hours, and the cost a month now and at ten times the users. |
+| `/spec` | Plan-only entry: what the user sees, files that change, verification plan, docs, security, and end state. Saved to the GitHub card; stops for your yes. |
+| `/estimate <card or idea>` | What a change really takes: cards, hours, and monthly cost now and at 10x users. |
 | `/advise [question]` | Up to three advisors on a hard choice, each citing official docs, then a recommendation. You decide. |
-| `/arch` | The architecture: `/arch design` chooses a module map with you (see [section 6](#6-architecture-the-module-map)); `/arch <question>` is one hard-to-undo decision. |
-| `/tidy` | Keep the board clean: too much in progress, stalled work, duplicates, the week's focus (`/tidy sweep` for a full board pass). One batch of tidy-ups for one yes. |
-| `/anatomy` | How a part of the code is built, flow by flow, and its clean-up planned as cards. |
+| `/arch` | `/arch design` chooses a module map with you ([section 7](#7-architecture-the-module-map)); `/arch <question>` tackles one hard-to-undo decision. |
+| `/tidy` | Keeps the board clean: WIP limits, stalled work, duplicates, merged-session cleanup preview, and the week's focus (`/tidy focus`, `/tidy sweep`). One batch for one yes. |
+| `/anatomy` | Maps how a part of the code is built, flow by flow, and plans clean-up as cards. Never edits code. |
 
 ### Build and ship
 | Command | What it does |
 |---|---|
-| `/work <n>` | The one entry for a card. Takes the route its label says, plans, stops for yes, builds, stops for you to try it, ships on "done". |
-| `/build <topic>` | Builds an approved plan in its session folder, in a **new chat** (typing it is your yes). `/build a b c` runs up to three builders when their files do not overlap. |
-| `/ui <n>` | Choose the first Look, then build a live draft or pick from three mockups. |
-| `/review` | Fresh eyes on the finished change: the spec against the diff, in plain words. Changes no code. |
-| `/ship` | The gate, the docs against the spec, a review when one is due, then one commit. Never before you say done. |
-| `/debug <what you saw>` | The cause in the code and a failing test that shows it, then the fix. |
+| `/work <n>` | Main entry for one or several cards (`/work 12 14 15`). Follows the card's label route, plans for your yes, builds via fresh worktree subagents, stops for you to try it, and ships on "done". |
+| `/build <topic>` | Standalone or resume entry for an approved card in a separate chat. `/build a b c` runs up to three builders when their files do not overlap. |
+| `/ui <n>` | Chooses the first Look (`/ui look`), then builds a live draft or three mockups according to your levels. |
+| `/review` | Fresh eyes on the finished change: the plan against the diff, in plain words. Changes no code. |
+| `/ship` | Runs `gate:ship`, checks docs against the plan, runs a fresh review when due, then makes one commit. Never before you say done. |
+| `/debug <what you saw>` | Finds the cause in code, writes a failing test first, then fixes it. |
 
 ### Run and grow
 | Command | What it does |
 |---|---|
-| `/launch` | Before the first real deploy: platform, database, sizes, infrastructure tool, one decision at a time with today's prices. Writes the plan; never applies it. |
-| `/secops` | Reads the weekly security report and proposes a fix per finding. |
-| `/market` | Positioning, pricing, the landing page, channels, as cards. Never spends money or publishes. |
-| `/retro` | The weekly look back: what shipped, the code's health, what each card cost. Each lesson becomes a check or a rule. |
-| `/lesson <rule>` | Makes a correction last: a check when it can be checked, otherwise one line in the right file. |
+| `/launch` | Before the first real deploy: platform, database, sizes, infrastructure tool, one decision at a time with current prices. Writes the plan; never applies it. |
+| `/secops` | Reads the weekly security report and proposes a fix or card per finding. |
+| `/market` | Positioning, pricing, landing page, and channels as cards. Never spends money or publishes. |
+| `/retro` | Weekly/monthly look back: what shipped, code health, token cost, and unused kit capabilities. Lessons become checks or rules. |
+| `/lesson <rule>` | Makes a correction stick: adds a check when checkable, otherwise one line in the right file. |
 
-### Helpers (Haiku, read-only or no commit)
-`/check` explains a failing gate. `/docs` makes a small docs edit.
+### Helpers (fast tier, read-only or no commit)
+`/check` runs diagnostics and explains a failing gate. `/docs` makes a small hand-written docs edit.
 
-Which commands a project has depends on its profile ([section 11](#11-installing-profiles-languages-and-agents)) and on
-`project.audience`: a personal project (`me`) is never told to launch, market or review access.
+Which skills are installed depends on your profile ([section 12](#12-installing-profiles-agents-and-updates)) and `project.audience`: a personal project (`me`) is never prompted to launch, market, or review access.
 
 ---
 
-## 3. The gate
+## 3. Configuration
 
-`npm run gate` is the heart of the kit (`workflow/tools/gate.mjs`). It is plain Node, uses no AI, and gives the same answer
-every time. When it passes it prints one line per check. When it fails it prints only the short tail that explains why,
-so the agent reads a line, not a log.
+All project settings live under `workflow/config/` plus two companion files (`workflow/config/models.json` and `workflow/levels.json`). You never need to memorize which file holds which key:
 
-It runs about fifty checks. They fall into groups:
+```sh
+npm run config                   # list all 7 config files: your overrides vs kit defaults
+npm run config -- security.egress # show where a key lives and its effective value
+npm run models                   # validate and list model routing for every skill
+npm run levels                   # show current phase, check levels, process rules and reply detail
+```
+
+### How `workflow/config/` works
+
+The kit ships its defaults in `workflow/tools/lib/config-defaults.json` (replaced on every update). Your project's `workflow/config/*.json` files only store **what differs from those defaults**:
+
+- Objects merge key by key; arrays and primitives replace the default.
+- Set any key to `null` to turn a default off.
+- Never put the same top-level key in two files (the loader refuses duplicates).
+
+| File | Controls | Key settings you will actually edit |
+|---|---|---|
+| `project.json` | Identity, surfaces, linked repos, agent harnesses, deploy | `name`, `project.surfaces` (`web-phone`, `web`, `cli`, `api`, `package` + `usedBy`), `project.audience` (`me` \| `team` \| `customers`), `project.repos` (linked sibling repos), `harness` (`codex`, `gemini`, `opencode`, `agentsMd`, `private`), `commits.notes`, `deploy` |
+| `code.json` | Where code, tests, docs, seams and UI live | `roots`, `skipFiles`, `tests`, `parts`, `seams`, `map`, `docs` (`include`/`exclude`), `ui` (`boards`, `variants`, `tokens`, `feel`) |
+| `rules.json` | Structure, size, naming and architecture rules | `boundaries` (layer rules), `modules` (the module map), `size` (`maxLines`, `allowance`), `functions` (`maxLines`, `maxDepth`), `width.max`, `untested`, `copies`, `ratchets`, `naming`, `shapes`, `budget` |
+| `gate.json` | Commands, custom checks and performance targets | `commands` (`typecheck`, `testAll`, `testFiles`), `checks` (lint, leaks, unused, audit, speed, starts, style drift, custom checks), `performance` (`maxKb`, `goals`, `load`), `starts`, `testSeconds`, `ignoreChanged`, `scope`, `baseline` |
+| `security.json` | Protections, outbound hosts, licences and AI wrapper | `security` (`signIn`, `domains`, `egress`, `inputFolders`), `sensitive.paths`, `licences`, `data.migrations`, `ai.wrapper`, `updates` |
+| `board.json` | GitHub Projects board mapping | `board` (`owner`, `repo`, `project`, `field`, `columns`, `types`, `labels`, `wip`) |
+| `sessions.json` | Worktree sessions, flow and launchers | `session` (`prefix`, `flow`: `direct` \| `pr`, `orchestrator`: `none` \| `orca`, `launcher`: `{ command, args, cwd }`, `firstPort`, `mainPort`, `env`) |
+
+### Model routing (`workflow/config/models.json`)
+
+The installer creates `workflow/config/models.json` and preserves it across updates. It decouples skills from any single provider:
+
+- **`models`**: Named roles (starter defaults: `fast`, `primary`, `deep`, optional `secondary`), each with `model`, `effort` (`minimal`..`max`), optional `fallbacks`, `available` (`true`/`false`), and optional host hints (`agent`, `opencode: "provider/model-id"`, `codex: true`).
+- **`assignments`**: Maps each skill (`work`, `build`, `review`, `next`, etc.) to a role.
+- **`overrides`**: Stage-specific overrides (`complexBuild`, `designBoard`, `browserIteration`, `independentReview`). Setting `review` or `independentReview` to `"opposite"` picks a different model than the builder (requires distinct `primary` and `secondary` models).
+
+Run `npm run models -- build complexBuild` or `npm run models -- review independentReview builder=primary` to inspect what a stage resolves to. After changing native host fields (`opencode`, `codex`), run `npm run harness` and start a fresh session. Full details: `workflow/guides/MODELS.md`.
+
+### Strictness and reply detail (`workflow/levels.json`)
+
+Owner-only file (agents cannot edit it; they can only propose changes). Controls:
+
+- **`phase`**: `prototype`, `pilot`, or `production` ([section 8](#8-phases-and-reply-detail)).
+- **`replies`**: How much technical detail the agent puts in chat replies: `plain` (default), `technical`, or `detailed` (overridable per turn in chat). Saved card plans always keep exact paths, symbols, and test cases for the builder.
+- **`checks`**: Override any quality check to `fail`, `advise`, or `off`. Safety stops cannot be turned off.
+- **`process`**: Card-size thresholds (`always`, `small`, `medium`, `large`, `never`) for `spec`, `pitch`, `uiBoard`, `review`, `upkeep`, and `designs`.
+- **`reach`** and **`cache`**: `chain` vs `direct` test reach; `picked` vs `all` local test caching (CI always runs everything).
+- **`direction.goals`**: Optional ordering of where `/tidy focus` draws goals from.
+
+### Other project state files
+
+| File | Purpose |
+|---|---|
+| `workflow/tools/baseline.json` | Accepted pre-existing exceptions so existing projects only have to avoid getting worse. |
+| `workflow/names.json` | Plain-language names (<= 4 words) for parts, folders and code symbols used in hand-overs and figures (`npm run names`). |
+| `workflow/record` | Installer choices (version, profile, agent, modules, parts, library guides) used by `--update`. |
+
+---
+
+## 4. The gate and verification
+
+### Verification that fits the change (`npm run verify -- --plan`)
+
+Before editing or shipping, `npm run verify -- --plan` (`workflow/tools/verify.mjs`) inspects proposed files (`--files`, `--card`, `--plan-file`) or the current git diff and prints a compact verification plan:
+
+- Which checks are required based on the risk and phase (tests first for core rules, bugs, permissions, sensitive paths, and data changes).
+- Which existing tests the change reaches (distinguishing import reach from actual assertion coverage).
+- Structured one-off `Check:` entries for things a unit test should not cover, and direct browser inspection for visual-only changes.
+- Any declared tools that are unavailable locally, so nothing silently skips.
+
+### The gate (`npm run gate`)
+
+`npm run gate` (`workflow/tools/gate.mjs`) is plain Node, uses no AI, and gives the same answer every time. Passing checks print one line each; failing checks print only the short tail that explains why. A passing run is cached for identical files, base, flags and `.env` (`--fresh` forces a rerun).
+
+It runs about 50 checks across six groups:
 
 **Structure**
-- **layers**: which folders may not import which (`src/core` stays pure). Can follow imports through other files.
-- **modules**: with a module map, an import outside a module's allowed `uses`, past its front door, or of a package it
-  may not load fails ([section 6](#6-architecture-the-module-map)).
-- **circles**: files or folders importing each other in a loop.
-- **seams**: the kinds your app has several of (sports, payment providers, file formats) are declared once; scattered
-  `if (kind === 'x')` checks outside their home are counted and may not grow.
-- **contracts**: a rule every kind must keep is one test over every kind, so a new kind is checked the day it arrives.
-- **shapes** and **width**: a shared type may not gain optional fields, and a folder may not get wider than its limit.
+- **layers**: `boundaries` rules (e.g. `src/core` stays pure, no `node:` imports). `"reach": true` follows transitive imports while skipping lazy `import()` and type-only imports.
+- **modules**: Enforces `modules` in `rules.json`: allowed `uses`, front doors, package rules, one folder per module, and matching folder `CLAUDE.md` files ([section 7](#7-architecture-the-module-map)).
+- **circles**: Fails file or sibling-folder import cycles.
+- **seams** & **contracts**: Declared extension points (`seams`) cap scattered kind checks outside their home; `tests/contracts/` ensures every implementation satisfies shared rules.
+- **shapes** & **width**: Shared types may not gain optional fields; folders may not exceed `width.max`.
 
 **Size and shape**
-- **size**: counts lines that hold work (not blanks, comments, imports, braces). A new file over the limit fails; a big
-  old file may not grow past a small allowance per card.
-- **functions** and **nesting**: long or deeply nested functions may not appear or grow.
-- **copies** and **reuse**: two functions with the same body fail; new code that looks like code already there fails and
-  names the home to use, unless it says why it needs its own (`// own home: <why>`).
-- **ratchets**: counts of escape hatches (`any`, `@ts-ignore`, an empty `catch`, a `TODO` with no card) may only go down.
+- **size**: Counts work lines (ignoring blanks, comments, imports, braces). New files over the limit fail; existing large files have a small per-card allowance (`size.allowance`) before needing a split.
+- **functions** & **nesting**: Caps function length and nesting depth.
+- **copies** & **reuse**: Fails duplicate function bodies and new code duplicating an existing home (unless marked `// own home: <why>`).
+- **ratchets**: Counts escape hatches (`any`, `@ts-ignore`, empty `catch`, `TODO` without a card number) and only allows them to drop.
 
 **Honesty**
-- **loosened**: a change that makes the rules looser (a rule removed, a file excluded, a limit raised, a lower quality
-  score in the baseline) fails until **you** accept it in your own terminal with `npm run gate -- --ok-loosened`. The
-  agent cannot do this for you: the command refuses a pipe or an agent, and the settings deny it.
-- **scope**: a file the change touches that the plan never named is printed as a `scope:` line.
-- **spec**: an approved plan must name its end state and which seam it extends.
-- **waits**: a test that waits a fixed time (`sleep(50)`) is flagged; wait for the thing itself or use a fake clock.
+- **loosened**: Removing a rule, excluding a file, raising a limit, or weakening the baseline fails until **you** accept it in your own terminal with `npm run gate -- --ok-loosened`.
+- **scope**: Prints `scope:` lines for changed files not named in the approved plan, and `outgrew:` when an unplanned session grows past review size.
+- **waits**: Flags newly added fixed sleeps (`sleep(50)`, `setTimeout`) in tests unless marked `wait-ok: <reason>`.
 
 **Docs**
-- **docs**: a doc or a code comment naming a file or `npm run` script that no longer exists fails.
-- **covers**: a doc says which files it describes; when they change and the doc does not, the gate fails, unless the
-  plan says on purpose why not.
-- **map**: generated files (`docs/MAP.md`, the generated blocks in docs) must match what the generator would write now.
-- **budget**: `CLAUDE.md` may not grow past its byte budget, so a new rule must become a check or replace a line.
+- **docs** & **covers**: Fails docs or comments referencing deleted files/scripts, and docs whose covered source files changed without updating the doc.
+- **map** & **budget**: Keeps `docs/MAP.md` in sync and holds `CLAUDE.md`/`AGENTS.md` under their byte budget.
 
 **Safety**
-- **secrets**: a key or password in the added lines fails, naming the file and kind, never the value.
-- **signoff**: a change to a sensitive file (money, health, legal, personal data) needs a signed row from you, made with
-  `npm run signoff` in your own terminal.
-- **migrations**: an existing database migration may not be edited; a mistake is a new migration.
-- **ai**: a language-model SDK used anywhere but the one wrapper file fails.
-- **network**, **image**, **versions**, **settings**: outbound hosts on an allowlist, a non-root pinned container image,
-  pinned tool versions, every environment setting listed in `.env.example`.
+- **secrets**: Flags added keys, passwords or tracked `.env` files without printing the secret value.
+- **signoff**: Changes to `sensitive.paths` require a signed row from you via `npm run signoff` in your terminal.
+- **licences**: Checks external hosts and data files against `licences` in `security.json` (`npm run licences -- --draft`). Advised in prototype, fails from pilot on (skipped for personal `me` projects).
+- **migrations**, **ai**, **network**, **image**, **versions**, **settings**: Immutable migrations, single AI wrapper file, outbound egress allowlist, pinned tool versions, and `.env.example` completeness.
 
-**Tests**
-- **tests**: the gate reads the import graph and runs **only the tests your change can reach**. A test that passed with the
-  same code is skipped. `npm run gate:all` runs everything.
-- **typecheck**, **lint**, **untested**, **quality**, **starts** (the app opens on the dev server and the built app, with no
-  console errors), **page weight** and **speed** (each page on a slowed phone and slow 4G).
+**Tests and UI**
+- **tests**: Reads the import graph and runs only tests your change can reach (`npm run gate:all` runs everything).
+- **typecheck**, **lint**, **untested**, **style drift** (`npm run look -- --drift`), **starts** (dev and built app boot with no console errors, plus critical smoke walks), **page weight**, and **speed** (throttled mobile).
 
-**Advice** lines never fail the gate but are printed at the end: a change that adds a route, a file read or a fetch is told
-to run a security review; code that reads input with no test named for what it refuses is told so; SQL built from a value
-is flagged.
+**Advice lines** print at the end without failing the gate (e.g., new routes/fetches suggesting security review, input readers without hostile-input tests).
 
-**Baselines.** On an existing project, today's exceptions go in `workflow/baseline.json`. From then on the rule is simple:
-**don't make it worse**. `--update-baseline` may only lower numbers; raising one needs a written reason.
+**Baselines**: On existing projects, today's exceptions go in `workflow/tools/baseline.json`. `--update-baseline` only lowers numbers unless given `--allow-growth "<reason>"`; `--take <parts>` records only specific parts.
 
-The full reference, check by check: `workflow/tools/README.md`, *What it checks*.
+Full check-by-check reference: `workflow/tools/README.md`, *What it checks*.
 
 ---
 
-## 4. Stop points: what only you can do
+## 5. Stop points: what only you can do
 
-Some steps must wait for you no matter what the model decides. The kit holds them with Claude Code hooks and permission
-rules, not with the skills' wording alone (`workflow/scripts/stop-points.mjs`, `.claude/settings.local.json`):
+Rules that must never have exceptions are enforced by hooks and permissions (`workflow/scripts/stop-points.mjs`), wired into Claude Code, Codex, OpenCode and Antigravity by `npm run harness`:
 
-- **A commit** waits for your own "done" (or "commit", "finish it") in the chat. The hook reads your words from the chat's
-  transcript, so a file the agent writes cannot say "done" for you.
-- **A push** waits for your own "push".
-- **Code in the main folder** is refused: work happens in session folders.
-- **Owner-only commands** refuse to run from an agent or a pipe: accepting a loosened rule, approving an architecture
-  proposal, signing off a sensitive change, applying infrastructure, changing `workflow/levels.json`.
+- **Commits** wait for your own `"done"`, `"commit"`, or `"finish it"` in the chat transcript.
+- **Pushes** wait for your own `"push"`.
+- **Code edits in the main folder** are blocked: implementation happens in session worktrees.
+- **Owner-only commands** refuse to run from an agent or pipe: `--ok-loosened`, `npm run arch -- --approve`, `npm run signoff`, `npm run infra-apply`, and editing `workflow/levels.json`.
 
-This is a stop for an agent that would commit by mistake or take a shortcut. The lock against someone who sets out to get
-around it is on GitHub: branch protection and a required review (the `team` profile works through pull requests with a required review).
+These hooks stop accidental shortcuts by an agent. For hard repository-level enforcement on shared repos, use the `team` profile with GitHub branch protection (`npm run protect`) and required PR reviews.
 
 ---
 
-## 5. Sessions and the board
+## 6. Sessions, the board and multi-repo workspaces
 
 ### The board
-The backlog is a **GitHub Projects** board, reached only through `workflow/tools/lib/board.mjs` and `gh`. One card per idea,
-bug or wish, each with one type label that decides its route:
+The backlog is a **GitHub Projects** board accessed through `workflow/tools/board.mjs` and `gh`. Each card carries one type label that decides its route:
 
 | Label | Route |
 |---|---|
-| `feature` | A plan with named tests, then the build. |
-| `bug` | A failing test first, then the fix. A plan only if the fix is large. |
-| `ui` | A draft or three mockups, according to `uiBoard`. |
-| `workflow` | Like a feature, but nothing in the app changes. |
+| `feature` | Plan saved on the card with verification steps, then built on your yes. |
+| `bug` | Failing test first, then the fix (plan only if large). |
+| `ui` | First Look check, then a live draft or three mockups per your levels. |
+| `refactor` | Structural move or cleanup with no behaviour change. |
+| `workflow` | Tooling, docs, or process change (no app code changes). |
+| `spike` | Time-boxed experiment; code is discarded, findings saved in `docs/decisions/`. |
 
-The board keeps you focused: **one goal at a time** with a finish line (`/tidy focus`), a limit on cards in progress
-(`board.wip`), cards the agent makes wait for your yes, and a "where I stopped" line that opens the next session. A board
-that cannot be reached is one warning line, never a stop.
+The board enforces **one goal at a time** (`/tidy focus`), a work-in-progress cap (`board.wip`), and a "where I stopped" hand-off note between sessions. If GitHub is unreachable, board commands warn in one line and never block local work.
 
-### Sessions
-Every piece of work happens in its own **git worktree** next to your project (`../<prefix>-<topic>`), on its own branch and
-dev-server port (`workflow/scripts/session.mjs`). Work in progress never breaks the main folder or another session.
+### Sessions and worktrees
+Every piece of work runs in its own **git worktree** beside your repo (`../<prefix>-<topic>`), with its own branch and dev-server port (`workflow/scripts/session.mjs`):
 
-- `/next resume` finds unfinished work. Add the topic or card number for a specific folder and next check.
-  The local command `node workflow/scripts/session.mjs --resume` flags 14 days without observed edits.
-  This is a hint to check on the work. It never authorises deleting it.
-- `/tidy` offers a cleanup preview for merged sessions. Review it before approving removal.
-- A session does not start when a running one is changing the same files; it says which and how to go on.
-- `/build a b c` runs up to three builders at once, each in its own folder.
-- A big plan can list **work packages** (which files each owns, which go first) so several builders share one folder
-  without touching the same file.
-- `--finish` puts the one commit on your local `main`; `--push` sends it, only on your word.
-- With the [Orca](https://orca.dev) orchestrator (`session.mjs --connect orca`), each session gets its own
-  terminal running the Claude CLI, and `npm run schedule` runs the weekly jobs on Orca's schedule.
+- **Single-chat coordination**: `/work` plans in your main chat, then spawns fresh worktree subagents to build — giving each builder a clean context without forcing you to hop between chats. `/build <topic>` remains available if you want to run or resume a build in its own chat.
+- **Parallel safety**: A session will not start if another active session owns the same files. Large plans can split into non-overlapping work packages.
+- **Resuming & cleanup**: `/next resume` (or `session.mjs --resume`) surfaces unfinished sessions and flags 14 days without edits as a check-in hint (never auto-deletes). `/tidy` previews merged sessions before removing them.
+- **Landing**: `--finish` puts one commit on local `main` (`--push` pushes on your word). In `team` (`session.flow: "pr"`), `/ship` opens a PR and `--merge <topic>` lands it once gate + review pass.
+- **Tool-agnostic launchers & cross-tool spawning**: Configure `session.launcher` in `workflow/config/sessions.json` (`{ command, args, cwd }` with `{dir}`, `{prompt}`, `{agent}`, `{model}`, `{effort}`, `{topic}`, `{repo}` placeholders) or `"orchestrator": "orca"` to open sessions automatically. `session.mjs --spawn` launches a target or opposite agent (e.g., for fresh-eyes reviews) and falls back to printing a manual command when no launcher is configured.
 
-### A new chat per build
-`/work` plans and stops. `/build` runs in a **new chat**. The plan carries everything the build needs, so the build does
-not drag the whole planning conversation along on every feedback round. This is the single biggest saving in the kit.
+### Linked multi-repo workspaces
+If your app spans sibling repos (for example, an app plus an engine or shared package), declare them under `project.repos` in `workflow/config/project.json` (`{ "<alias>": { "path": "../...", "repo": "owner/name", "package": "..." } }`):
+
+- **Unified `/next` board**: `board --next`, `--today`, and `--room` merge parent and child repo cards and open worktrees into one ranked board (`place#7`, `route#12`), cross-repo dependency graph, and shared WIP cap.
+- **Automatic routing**: Picking mixed parent and child cards (`/work 1039 place#7`) routes each session into its own repo folder (`session.mjs --chat --repo <alias>`).
+- **Safe local package links**: `session.mjs --link` / `--unlink` temporarily link a sibling package during development while guarding against leaking `file:`/`link:` paths into `package.json` or lockfiles on ship or CI.
+- **Status**: `npm run status` reports linked repo worktrees and version drift locally.
 
 ---
 
-## 6. Architecture: the module map
+## 7. Architecture: the module map
 
-Most AI-built apps end up with an architecture nobody chose. The kit makes it a decision you take once and the gate holds.
+Most AI-built apps accumulate an accidental architecture. The kit makes architecture an explicit decision held by the gate.
 
-During setup a personal project starts with one proposed map traced through a real task. You approve the map.
-Teams and customer projects compare alternatives, as can any owner who asks.
+During `/setup`, a personal project starts with one proposed map traced through a real task. Teams and customer projects compare options with `/arch design` (any owner can ask for it too):
 
-**`/arch design`** (`.claude/skills/arch/design.md`) runs the full comparison in rounds:
-1. It reads the product, the code and the seams, and lists the forces (what will vary, what must never break, where it runs,
-   how big it gets, who works on it). You correct them.
-2. **Three architect agents**, each with one stance (layers with ports, a plug-in core, a pipeline, or what the forces call
-   for), each draw an option as a text figure: modules in tiers, plug-in points, the moves from today's code.
-3. **A critic** agent sees only the three answers and walks three likely future features through each, counting the files
-   each would open outside its own new folder.
-4. You pick. The result is a **proposal**, not an edit.
+1. Lists the project's forces (what varies, what must never break, scale, team). You correct them.
+2. **Three architect agents** each propose an option as a text figure (modules in tiers, seams, moves from today's code).
+3. **A critic agent** walks three likely future features through each option, counting files touched outside the new module.
+4. You pick. The result is a **proposal**, not an automatic edit.
 
-**The map** lives in `modules` in `workflow/config/rules.json`: each module's path, tier, front door, what it may use and
-what rules it owns. Agents cannot edit it. `npm run arch` helps around it:
+**The map** lives under `modules` in `workflow/config/rules.json` (each module's `path`, `tier`, `door`, `uses`, and `owns`). Agents cannot edit it directly.
 
 | Command | Does |
 |---|---|
-| `npm run arch -- --where <file>` | The file's module, tier, what it may use, and who uses it. |
-| `npm run arch -- --draft` | A first map drawn from the code as it is, with the loops to cut. |
-| `npm run arch -- --propose "<title>"` | A proposal to change the map. |
-| `npm run arch -- --fit` | Whether the app is outgrowing its map. |
-| `npm run arch -- --approve <n>` | **You only**, in your own terminal. |
+| `npm run arch -- --where <file>` | Shows a file's module, tier, allowed uses, and callers. |
+| `npm run arch -- --draft` | Drafts an initial map from today's code and lists import loops to cut. |
+| `npm run arch -- --propose "<title>"` | Writes a proposal to change the map in `docs/architecture/proposals/`. |
+| `npm run arch -- --fit` | Checks whether the app is outgrowing its map. |
+| `npm run arch -- --approve <n>` | **Owner only**, in your terminal. Writes the map and updates module `CLAUDE.md` files. |
 
-**One folder per module.** Each module is one folder with its front door inside it, so a new file lands in a module simply
-by where it is made. Each module folder has a **`CLAUDE.md`** saying what the module is, what it may use and what it owns,
-written from the map and checked by the gate. Claude Code loads it automatically when the agent reads a file there, so the
-rule is in front of the agent exactly when it matters.
-
-`/next` says when the architecture needs you (no map yet, a proposal waiting, the map being bent), and every `/work` plan
-says whether a change fits the map or needs a proposal first.
+**One folder per module.** Each module is one folder with its front door and a generated `CLAUDE.md` stating what it owns and may use. Coding agents load that file automatically when working in the folder, and the gate fails if it drifts from the map.
 
 ---
 
-## 7. Phases: how strict the kit is
+## 8. Phases and reply detail
 
-A weekend prototype and an app that takes money should not be held to the same rules. The kit reads the **phase** from facts
-about your project, never from a question (`workflow/tools/phase.mjs`):
+### Phases
+A weekend prototype and a paid product should not carry the same friction. `npm run phase` (`workflow/tools/phase.mjs`) reads facts about your project (deploy address, personal data record, payment packages, production infra) rather than guessing:
 
 | Phase | When | What changes |
 |---|---|---|
-| **prototype** | Nothing outside depends on the app | Structure checks advise; plans only for large cards; `/ship` runs the tests the change reaches. |
-| **pilot** | A few real people use it, or it keeps their data | Untested code, docs and errors fail; `/ship` runs the whole suite; screens are walked before hand-over. |
-| **production** | It takes money, or has an address people rely on | Every check fails; plans from medium cards. |
+| **prototype** | Nothing outside depends on it | Structure checks advise; plans only for large cards; `/ship` runs reached tests. |
+| **pilot** | Real users or their data | Untested code, docs, licences and errors fail; `/ship` runs the full suite; screens walked before hand-over. |
+| **production** | Takes money or people rely on it | Every check fails; plans from medium cards; required before production deploys. |
 
-The facts are things like a deploy address, personal data in the privacy record, a payment package or a production
-environment. The kit tells you when the facts fit a stricter phase; **you** switch.
+The kit tells you when facts fit a stricter phase; **you** edit `workflow/levels.json` to switch. Safety stops (commits, pushes, sign-off, secrets, migrations, AI wrapper, typecheck, tests) are always on in every phase. The gate prints any loosened checks on every run.
 
-The levels live in `workflow/levels.json`, which only you edit. Three kinds of rule are kept apart:
-- **Safety stops** (commit and push, sign-off, secrets, migrations, the AI wrapper, typecheck, tests): always on.
-- **Quality checks**: each `fail`, `advise` or `off`.
-- **First Look.** The first medium or large UI card with real content and no established Look offers three choices.
-  Teams and customers start with a recommendation for `/ui look`, private projects for a draft. You can also ask
-  for three mockups. Approval of a first draft records its visual language and tokens in `docs/STYLE.md`.
-  The separate `uiBoard` threshold still defaults to large in prototype.
-- **Process weight**: from which card size a plan, a pitch, a UI board or a fresh review is needed.
+### First Look
+The first medium or large UI card with real content and no established Look offers three choices: `/ui look` (recommended for teams/customers), a single live draft (recommended for personal projects), or three mockups. Approving a first draft records its visual tokens in `docs/STYLE.md`.
 
-The gate says on every run what is loosened, so a quiet project never looks cleaner than it is.
+### Reply detail (`replies`)
+Set `"replies"` in `workflow/levels.json` to `"plain"` (default, concise user-focused language), `"technical"` (names files, modules, and mechanisms), or `"detailed"` (full breakdown). You can override it for a single turn in chat. Saved GitHub card plans always keep exact paths, symbols, and pass/fail test cases regardless of chat reply style.
 
 ---
 
-## 8. Code health and the step back
+## 9. Code health and the step back
 
-AI agents are excellent at the quick patch. Left alone, a part of the code gets patched again and again until nobody can
-change it. The kit watches for that.
+Left unchecked, AI agents patch the same fragile area repeatedly. The kit watches for that:
 
-- **Repeated fixes.** `/next` points out existing prerequisite cards. During `/work` or `/spec`, the board supplies
-  recent changes and the agent traces the rule, its callers and tests. A recurring cause gets a regression test
-  and a concrete reshape in the same plan, before the fix. Frequent edits alone do not justify splitting a file.
-  File history takes priority over area activity and includes earlier obstacles and feedback counts.
-- **Repeated feedback.** When the same issue returns, the builder reproduces it and checks the earlier fix.
-  An underlying design flaw gets one revised plan for approval. Unrelated requests can proceed within the
-  approved scope. Two rounds alone trigger only a private comparison.
-  When you approve keeping the design, `/work` records it so the same warning stays quiet until fresh repairs.
-  Use `/anatomy` when you want a separate, deeper review.
-- **One home per rule.** The `reuse` check and the planning skills push a change into the rule's existing home instead of a
-  special case beside it. Every plan names its end state: the best version, not the quickest patch.
-- **`npm run health`**: what the state of the code says to work on, each with its principle: files changed often and too
-  big, changed often with no test, flaky tests, import circles, files builders said got in their way.
-- **`/anatomy`**: how a part is built flow by flow (kind checks in shared steps, rules written twice, look-alike functions)
-  and its clean-up as cards.
-- **`npm run move`**: moves files and folders with every import rewritten, so a reshape is one safe command.
-- **`npm run shipped`**: what each card really took (lines, files, days, tokens, rounds with you) against its size label.
+- **Repeated fixes**: During `/work` or `/spec`, recent file repair history surfaces automatically. A recurring root cause gets a regression test and a concrete reshape in the same plan before the fix.
+- **Repeated feedback**: When the same issue returns in a session, the builder reproduces it and checks the earlier fix. An underlying design flaw gets one revised plan for approval. If you approve keeping the design, `/work` records it so the warning stays quiet until fresh repairs.
+- **One home per rule**: The `reuse` check and planning skills push changes into the rule's existing home instead of adding special cases beside it.
+- **`npm run health`**: Reports median files touched per card, seam counts, optional-field growth, test growth vs code growth, and hotspots (churned large files, untested churn, flaky tests, import cycles, files builders flagged as obstacles).
+- **`/anatomy`**: Maps a flow's scattered kind checks, duplicate rules, and look-alike functions, and proposes cleanup cards.
+- **`npm run move`**: Renames files/folders and rewrites all TypeScript/JavaScript imports, config paths, and baseline entries in one safe command (`--door` adds an `index.ts` front door).
+- **`npm run shipped`**: Tracks actual lines, files, days, tokens, and feedback rounds per card against its effort label.
 
 ---
 
-## 9. Keeping sessions cheap
+## 10. Keeping sessions cheap
 
-An agent pays for every token it has read again on every later turn of the same chat. So the cost of a session is mostly
-what it read early and carried along. The kit cuts that at every step (`workflow/guides/TOKENS.md`):
+An agent re-pays for every token it read earlier on every later turn. The kit cuts context bloat at every step (`workflow/guides/TOKENS.md`):
 
-- **A tool before a model.** A model asked the same mechanical question twice means a script is missing; `/lesson` makes one.
-- **The right model per job.** Opus for plans and reviews, Sonnet for building, Haiku for the helpers.
-- **A new chat per build** ([section 5](#5-sessions-and-the-board)).
-- **A short root `CLAUDE.md`** with a byte budget; detail goes in folder `CLAUDE.md` files and docs read on demand.
-- **A file map that is searched, never read**: `npm run map -- --find <words>` prints at most 25 lines.
-- **Every source file opens with a one-line comment**, so `head -5` tells the agent whether to read further.
-- **Quiet output**: tests print only failures (a passing run once printed 684 KB), the gate prints one line per check.
-- **A never-read list** in `CLAUDE.md`: lock files, `dist/`, `.env`, data folders, generated files.
-- **`npm run cost`** shows tokens by model, command and day from Claude Code's own records; `--by-kit` shows whether a kit
-  update made a command cheaper; `--unused` names skills and scripts nothing used in two weeks.
+- **Scripts before models**: Mechanical checks run as Node scripts; the model reads one line.
+- **Right model per tier**: `workflow/config/models.json` routes lightweight commands to `fast`, builds to `primary`, and hard design/review work to `deep`.
+- **Fresh context per build**: `/work` spawns fresh worktree subagents so implementation never drags planning chatter through every feedback round.
+- **Short root rules**: Byte budget on `CLAUDE.md`/`AGENTS.md`; folder-specific rules live in module `CLAUDE.md` files loaded on demand.
+- **Searched file map**: `npm run map -- --find <words>` prints at most 25 matching lines; every source file opens with a one-line summary comment.
+- **Quiet output**: Tests print only failures; the gate prints one line per check.
+- **Cost and usage tracking**: `npm run cost` shows tokens by model, command, and day (`--efficiency --days 30`, `--by-kit`); `npm run kit:usage -- --days 30` lists installed skills, guides, scripts, and modules with no recent observed activity across Claude Code, Codex, and Antigravity.
 
 ---
 
-## 10. Modules
+## 11. Modules and the guide library
 
-Optional parts, each with machinery (kept up to date by the kit) and starter files (yours to change).
+### Optional modules
+Each module has kit-managed machinery (kept up to date on `--update`) and starter files (yours to edit). Add or remove with `--with <name>` / `--without <name>`.
 
-| Module | What you get |
+| Module | Included by default in | What you get |
+|---|---|---|
+| **ui** | `solo`, `product`, `team` (skipped for `package`-only repos) | `/ui` boards (A/B/C variants + screenshots), `/ui look`, `docs/STYLE.md` tokens, safe DOM helper, headless Chrome smoke walks, smoothness (`smooth.mjs`) and memory (`memory.mjs`) checks, style drift (`npm run look`). |
+| **security** | `solo`, `product`, `team` | Input guards (TS, Python, Go, Rust), safe fetch refusing private IPs with size/time caps, permissions table + test, hostile-input tests. |
+| **testing** | `solo`, `product`, `team` | Fake clock, fakes, test-data builders, and property-testing examples/recipes. |
+| **dev** | `solo`, `product`, `team` | Windows `dev.cmd` and `start.cmd`, dev check, `.env.example`. |
+| **production** | `product`, `team` | TypeScript server with validated settings, safe JSON logs, health/readiness, graceful shutdown, security headers, rate limits, personal data record. |
+| **deploy** | `product`, `team` | Dockerfile per language, `npm run deploy` with health-gated canary and automatic rollback, CI image build with Trivy scan and SBOM. |
+| **cluster** | Opt-in (`--with cluster`) | Hardened Helm chart and Argo CD apps per environment. |
+| **ai** | Opt-in (`--with ai`) | Single model wrapper with spend caps, limits, untrusted-data markers, leaked-instruction canary, schema validation, and `npm run cases`. |
+| **map** | Opt-in (`--with map`) | App map: yes/no decision trees and request pages. |
+
+### Package-only repos
+Set `"surfaces": ["package"]` (and optional `usedBy` app folders) in `workflow/config/project.json`. Web-only checks (`page weight`, `speed`, `starts`) and the `ui` module are skipped automatically, and `npm run release -- patch` (or `minor` / `major`) bumps versions cleanly and prints update lines for downstream apps.
+
+### On-demand guide library
+Specialized reference guides (API design, frontend frameworks, splitting a module into its own repo, common app parts like email/payments/uploads, building AI agents, A2A, service mesh, paid ads) stay out of your repo until needed:
+
+```sh
+npm run library -- --list          # see available guides and when each helps
+npm run library -- --show split    # read a guide directly from the kit
+npm run library -- --add split     # copy it into your project and keep it updated
+```
+
+---
+
+## 12. Installing, profiles, agents and updates
+
+### Install and verify
+Run from your project's git root (or pass the target path):
+
+```sh
+node ../ai-workflow-kit/install.mjs . --dry-run
+node ../ai-workflow-kit/install.mjs . --profile solo --agent claude
+```
+
+Install the printed npm dependencies, run `npm run doctor` to verify local prerequisites, settings and generated files, confirm hook trust in your agent, and run `/setup`.
+
+Run `node install.mjs --help` in the kit for all flags (`--profile`, `--agent`, `--with`, `--without`, `--lang`, `--project`, `--repo`, `--prefix`, `--skip`, `--take`, `--dry-run`, `--update`, `--backup`, `--rollback`, `--check`, `--uninstall`).
+
+### Profiles
+`--profile <name>` sets your starting point (default `product`):
+
+| Profile | What it includes |
 |---|---|
-| **ui** | `/ui` boards with variants A/B/C and four screenshots each; a style file with tokens for light and dark; a safe DOM helper; a project "Look" found with you in rounds; screenshots, screen walks, smoothness and memory checks in headless Chrome. |
-| **security** | Input guards (also in Rust, Python and Go), a fetch that refuses private addresses and caps size and time, a permissions table with its test, hostile-input tests. |
-| **testing** | A fake clock (a 4 s wait costs milliseconds), fakes and test-data builders. |
-| **production** | A server with checked settings, safe JSON logs, health and readiness, graceful shutdown, security headers, rate limits, and a record of personal data. TypeScript. |
-| **deploy** | A Dockerfile per language, `npm run deploy` to one host with a health-gated canary and automatic rollback, a release workflow that builds one image per commit, scanned with Trivy and kept with an SBOM. |
-| **cluster** | A hardened Helm chart and Argo CD apps per environment. Opt in. |
-| **ai** | One wrapper file that calls a model: spend caps, limits, untrusted text marked as data, a canary against leaked instructions, answers checked by a schema, and `npm run cases` as a quality score. Opt in. |
-| **map** | The app map: yes/no trees of what the app decides, and request pages. Opt in. |
-| **dev** | Windows `dev.cmd` and `start.cmd`, a dev check, `.env.example`. |
+| `minimal` | The gate, `verify`, `doctor`, `status`, `config`, `levels`, `models`, `map`, and CI checks only. No agent skills, board, or sessions. |
+| `solo` | The build loop (`setup`, `next`, `idea`, `work`, `spec`, `build`, `ship`, `review`, `check`, `docs`, `debug`, `lesson`, `arch`, `anatomy`, `shape`, `spike`, `tidy`), day-one modules (`ui`, `security`, `testing`, `dev`), board, sessions, and stop points. |
+| `product` | `solo` plus later-stage parts (`estimate`, `advise`, `launch`, `market`, `retro`, `secops`, `setup-check`) and the `production` and `deploy` modules. |
+| `team` | `product` plus PR flow (`session.flow: "pr"`), required GitHub reviews (`npm run protect`), and team roles. |
+
+`--with <part>` and `--without <part>` add or remove modules, later-stage parts, or library guides. Day-one architecture and hygiene tools (`arch`, `anatomy`, `shape`, `spike`, `tidy`) are always included in profiles with skills.
+
+### Agents and canonical `AGENTS.md`
+Use `--agent claude|codex|opencode|antigravity` on install or update to enable an integration while keeping existing ones:
+
+- **Claude Code**: Uses `.claude/skills/` and `.claude/settings.local.json` directly.
+- **Codex**: Enable `harness.codex: true` (or `--agent codex`), run `npm run harness`, review `AGENTS.md` and trust project hooks in `/hooks`, then use `$setup` / `$next`. See `workflow/guides/CODEX.md`.
+- **OpenCode**: `npm run harness` generates `.opencode/commands/`, `.opencode/plugins/stop-points.js`, and `opencode.jsonc` using models from `workflow/config/models.json`.
+- **Antigravity (Gemini)**: `npm run harness` writes `GEMINI.md`, `.agents/skills.json`, and `.agents/hooks.json` wired to `stop-points.mjs`.
+- **Canonical `AGENTS.md`**: Run `npm run harness -- --migrate-agents-md` to make `AGENTS.md` your canonical rules file (turning `CLAUDE.md` into an `@AGENTS.md` shim and updating `GEMINI.md`, `map`, and `gate`).
+
+### Languages and existing projects
+- **Languages**: TypeScript gets everything. Python (via `uv`), Go, and Rust get the gate, language-native check/test commands, and core checks; TypeScript and Rust also get import layer checks. Auto-detected from manifests or set with `--lang`.
+- **Existing projects**: Your files are preserved, kit rules are appended to `CLAUDE.md` between markers, and today's state becomes `baseline.json`. See `workflow/guides/TAKEOVER.md`.
+
+### Updating, backup, rollback and uninstalling
+- **Preview**: `node ../ai-workflow-kit/install.mjs . --update --dry-run` (or `--check` to see how far behind you are).
+- **Update with backup**: `node ../ai-workflow-kit/install.mjs . --update --backup`. Untouched kit files update, your edited files stay (use `--take <path>` to adopt the kit's copy), migrations run once, and a restore point is saved in the worktree's git directory.
+- **Rollback**: `node ../ai-workflow-kit/install.mjs . --rollback --dry-run`, then without `--dry-run`. Refuses to overwrite if a backed-up path was edited afterward; unrelated later edits stay intact.
+- **Uninstall**: `node ../ai-workflow-kit/install.mjs . --uninstall` removes kit machinery and leaves your project files.
 
 ---
 
-## 11. Installing, profiles, languages and agents
+## 13. How the kit tests itself
 
-**Install** with `node ../ai-workflow-kit/install.mjs .` (add `--dry-run` first to see what it would do). Then `/setup`.
+A kit that tells agents to test everything tests itself at four levels:
 
-**Profiles** say how much of the kit a project takes (`--profile <name>`, default `product`):
+1. **`npm run test:quick`**: Tests installer helpers, config, verification, and migrations in seconds, plus `scripts/text-sizes.mjs` so agent-read text never grows without a recorded reason.
+2. **`npm test`**: Installs the kit into fresh throwaway projects (TypeScript, lean, Vite, Python, Go, Rust, cluster, and an upgrade from an older tag) and runs map, baseline, and the full gate in each.
+3. **Skill tests** (`scripts/skilltest.mjs`): Runs headless agent sessions against a fake GitHub to verify stop points (no unasked commit, no board edit from a read-only command).
+4. **Quality runs** (`npm run test:quality`, `scripts/qualitytest.mjs`): Grades skill answers on small planted projects with known flaws, 3 trials each, using deterministic script graders first and a judge model only where needed. Scores live in `scripts/quality-scores.jsonl`. `npm run test:quality -- --summary` and `npm run test:quality:audit` inspect and validate records offline.
 
-| Profile | What it is |
-|---|---|
-| `minimal` | The gate and its checks only. The safety net and nothing else. |
-| `solo` | The build loop: setup, next, idea, work, spec, build, ship, review, check, find, docs, debug, lesson; arch, anatomy, shape, spike, tidy; the ui, security, testing and dev modules; the board, sessions, the stop points. |
-| `product` | Solo plus the later stages and the production and deploy modules. |
-| `team` | Product plus pull requests, a required review and team roles. |
+**The bare run**: `npm run test:quality -- --bare` strips `CLAUDE.md` and skill bodies to their front matter. Where the bare model scores just as high, the kit's text no longer pays for its tokens and gets cut. On kit 4.94.0 the full kit averaged 0.94 against 0.85 bare (3/3 vs 0/3 on planning).
 
-`--with <part>` and `--without <part>` adjust it. Only what a later stage needs is a part: what a project needs from day one
-(the code's shape with /arch and /anatomy too) is in every profile with commands.
-
-**Updating** is the same command again. Files you never changed are replaced, files you changed are kept and named
-(`--take <path>` takes the kit's), and migrations since your version run once. `--check` says how far behind you are;
-`--uninstall` takes the kit out and leaves what became yours.
-
-**Existing projects** work the same way: your files are kept, the kit's rules go at the end of your `CLAUDE.md` between
-markers, and `workflow/guides/TAKEOVER.md` is the path from there.
-
-**Languages**: TypeScript gets everything. Python (via uv), Go and Rust get the gate, their own check and test commands,
-and the main checks; TypeScript and Rust also get layer rules from their imports.
-
-**Agents**: Claude Code uses the skills as they are. For OpenCode, `npm run harness` writes one command per skill (with the
-model from its front matter), a stop-points plugin and an `opencode.jsonc` whose permissions mirror Claude Code's. For
-Antigravity (Gemini), `npm run harness` writes `.agents/skills.json` pointing at `.claude/skills`, `.agents/hooks.json` wired to
-`stop-points.mjs` and a `GEMINI.md` that includes `CLAUDE.md`. Free models are only used for
-the cheap helpers: a free model that runs out mid-build stalls it.
-
-All settings live in `workflow/config/`, one file per kind, holding only what you changed from the kit's defaults.
-`npm run config -- <key>` says where a setting lives.
+Every change to the kit itself is reviewed before commit by a fresh agent (`npm run review`) looking for bugs only.
 
 ---
 
-## 12. How the kit tests itself
+## 14. The practices behind it
 
-A kit that tells agents to test everything should test itself. It does, at four levels:
-
-1. **`npm run test:quick`**: the installer's helpers, in seconds, plus a check that the text agents read (skills,
-   `CLAUDE.md`, guides) has not grown without a written reason (`scripts/text-sizes.mjs`).
-2. **`npm test`**: installs the kit into fresh projects the way a person would (TypeScript, lean, Vite, Python, Go, Rust,
-   a cluster, and a messy old project updated from an older tag) and runs the map, baseline and full gate in each.
-3. **Skill tests** (`scripts/skilltest.mjs`): Claude Code runs headless in a throwaway project with a fake GitHub, and the
-   test checks what the agent really did: no commit you did not ask for, no board change from a read-only command.
-4. **Quality runs** (`npm run test:quality`, `scripts/qualitytest.mjs`): not whether the agent keeps the kit's promises, but
-   whether its answer is good. Each scenario plants a small project with a known flaw, runs the skill, and grades the answer
-   against points written beforehand: by a script where a script can tell, by a second model only where it cannot, each
-   point a yes or no. Each scenario runs three times. Scores are kept in `scripts/quality-scores.jsonl`, and a drop is a finding.
-
-**The bare run.** `npm run test:quality -- --bare` runs the same scenarios with the kit's text cut away. Where the bare score
-holds, the text no longer buys a better answer and gets cut. This is run whenever a new Claude model ships. On 4.94.0 the
-full kit averaged 0.94 against 0.85 bare; the planning scenario passed 3 of 3 with the kit and 0 of 3 without.
-
-Every change to the kit is also reviewed before it is committed by a fresh agent that had no part in it
-(`npm run review`), looking for bugs only.
-
----
-
-## 13. The practices behind it
-
-The kit did not invent these ideas. It makes them run.
+The kit turns established AI-coding practices into runnable scripts and hooks:
 
 | Practice | Source | In the kit |
 |---|---|---|
-| Rules with no exceptions go in hooks, deny rules and checks; text is for guidelines | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) | The gate, stop-point hooks, owner-only commands |
-| Give the agent a check to run before "done" | Claude Code best practices | `npm run gate`, `/ship` |
-| Write a spec, then build it in a fresh session | Claude Code best practices; [GitHub Spec Kit](https://github.github.com/spec-kit/) | `/spec` and `/work`, then `/build` in a new chat |
-| Keep `CLAUDE.md` short; scope rules to a folder; put procedures in skills | Claude Code best practices | `CLAUDE.md` budget, a `CLAUDE.md` per module, 25 skills |
-| A reviewer that did not write the code | Claude Code best practices | `/review`, `npm run review` for the kit itself |
-| Parallel sessions in separate worktrees | Claude Code best practices | `session.mjs` |
-| Red, green, refactor: the simplest failing test first | [Kent Beck, *Augmented Coding: Beyond the Vibes*](https://newsletter.kentbeck.com/p/augmented-coding-beyond-the-vibes) | Tests first, named as behaviour; a bug starts with a failing test |
-| Watch for loops, unasked-for features, and tests disabled or deleted | Kent Beck | `loosened`, `scope`, the step back |
-| Tidy first: structural change before behavioural change | Kent Beck | The step back; refactor cards; `npm run move` |
-| Context is finite: retrieve just in time, keep tool output small | [Anthropic, *Effective context engineering for AI agents*](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Searched file map, quiet tests, one card at a time |
-| Evals: code graders first, model graders where needed, several trials, track regressions | [Anthropic, *Demystifying evals for AI agents*](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | Quality runs, three runs each, scores kept and compared |
+| Non-negotiable rules belong in hooks, deny rules and checks; text is for guidelines | [Claude Code best practices](https://code.claude.com/docs/en/best-practices) | The gate, stop-point hooks, owner-only commands |
+| Give the agent a deterministic check before "done" | Claude Code best practices | `npm run gate`, `npm run verify -- --plan`, `/ship` |
+| Plan first, then build in a fresh context | Claude Code best practices; [GitHub Spec Kit](https://github.github.com/spec-kit/) | `/work` plans on the card, then builds in fresh worktree subagents |
+| Keep root rules short; scope rules to folders; put procedures in skills | Claude Code best practices | `CLAUDE.md`/`AGENTS.md` byte budget, module `CLAUDE.md` files, 24 skills |
+| A reviewer that did not write the code | Claude Code best practices | `/review` (and opposite-model `session.mjs --spawn`), `npm run review` |
+| Parallel agents in separate worktrees | Claude Code best practices | `session.mjs` worktrees, ports, and file claims |
+| Red, green, refactor; watch for loosened or deleted tests | [Kent Beck, *Augmented Coding: Beyond the Vibes*](https://newsletter.kentbeck.com/p/augmented-coding-beyond-the-vibes) | Risk-based verification, `loosened` check, failing test first on bugs |
+| Tidy first: structural change before behavioural change | Kent Beck | The step back, `refactor` cards, `npm run move` |
+| Context is finite: retrieve just in time, keep tool output small | [Anthropic, *Effective context engineering for AI agents*](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) | Searched file map, quiet tests, one card at a time, on-demand guide library |
+| Evals: code graders first, several trials, track regressions | [Anthropic, *Demystifying evals for AI agents*](https://www.anthropic.com/engineering/demystifying-evals-for-ai-agents) | `npm run test:quality`, 3 trials each, `--bare` comparisons, offline CI audit |
 
-Where the kit goes further than the usual advice: the agent cannot loosen its own rules, the architecture is a decision
-held by a check rather than a paragraph in a doc, and the kit measures whether its own instructions still earn their tokens.
+Where the kit goes further: the agent cannot loosen its own rules, the architecture is held by a check rather than a paragraph in a doc, and the kit measures whether its own instructions still earn their tokens.
