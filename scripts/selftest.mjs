@@ -40,7 +40,7 @@ const VARIANTS = {
   full: { args: ['--with', 'ai,map', '--stage', 'run'], files: { 'dist/index.html': '<!doctype html><title>Selftest</title><main>Selftest app is ready</main>' } },
   // lean: no installed text may name a command that is not installed without saying so
   lean: { args: ['--lean'], check: unmarkedMentions },
-  cluster: { args: ['--with', 'cluster'], needs: ['docker'] },
+  cluster: { args: ['--with', 'cluster'], needs: ['docker'], files: { 'dist/index.html': '<!doctype html><title>Selftest</title><main>Selftest app is ready</main>' } },
   // /setup's step for a framework starter: its files into the kit's format, once (setup/SKILL.md)
   // and the one thing Biome cannot fix by itself in Vite's demo (a button with no type), fixed as the setup agent would
   vite: {

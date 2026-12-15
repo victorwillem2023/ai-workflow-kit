@@ -102,7 +102,9 @@ export function expectedAfterUpdate(before, after) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
   for (const c of meant.checks ?? []) if (OLD_COMMANDS[c.name]?.includes(c.command)) c.command = after.checks.find((x) => x.name === c.name)?.command;
   if (Array.isArray(meant.checks)) meant.checks = meant.checks.map((c) => (same(c, OLD_AUDIT) ? NEW_AUDIT : c));
-  if (Array.isArray(meant.ignoreChanged)) meant.ignoreChanged = withIgnored(meant.ignoreChanged) ?? meant.ignoreChanged;
+  if (Array.isArray(meant.ignoreChanged)) {
+    meant.ignoreChanged = (withIgnored(meant.ignoreChanged) ?? meant.ignoreChanged).map((g) => (g === 'workflow/config.json' ? 'workflow/config/**' : g));
+  }
   return meant;
 }
 
