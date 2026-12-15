@@ -190,7 +190,9 @@ async function runMessy({ name, dir, step, git, install }) {
     ...ownWorkLost(dir)]);
   verdict(name, 'after the update every doc pointed at is there', missingDocPointers(dir));
   await step('file map', process.execPath, ['workflow/tools/map.mjs']);
-  await step('baseline, as the update says', process.execPath, ['workflow/tools/gate.mjs', '--update-baseline']);
+  await step('baseline, as the update says', process.execPath, ['workflow/tools/gate.mjs', '--update-baseline', '--allow-growth', 'kit update']);
+  git('add', '-A');
+  git('commit', '-q', '-m', 'Baseline after the update');
   // (the kit's own tests here too: an old project with a board set is where they found real bugs)
   await step('full gate after the update', process.execPath, ['workflow/tools/gate.mjs', '--all'], { WORKFLOW_KIT_TESTS: '1' });
   await converges({ name, dir, git, step });
