@@ -10,6 +10,7 @@ section (`grep -n '^## '` lists them), never whole. The flow runs in Claude Code
 | Command | What it does |
 |---|---|
 | `npm run gate` | layer rules, file size, doc references, typecheck, then only the tests the change can reach. A pass is recorded: the same files, base, flags and `.env` again stop at once (`--fresh` runs it). An advised step says whose it is; in a prototype, advice on untouched files is one count |
+| `npm run verify -- --plan` | read-only verification planner (`lib/verify.mjs`): lists required checks, reached tests (noting reach != assertion coverage), optional methods, unavailable tools, and open questions from the diff (`--files a,b` / `--card <n>` / `--plan-file <path>` before edits; `--json`, `--ship`). Never installs packages or counts a recommendation as a pass |
 | `npm run gate:all` | the same with the whole suite |
 | `npm run test:one -- <file>` | one test file, as quietly as `npm test` (the project's tests; `test:kit`: the kit's) |
 | `npm run gate -- --fresh` | the picked tests even when they passed before with the same code (skipped otherwise) |

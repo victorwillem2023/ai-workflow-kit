@@ -15,7 +15,7 @@ Work in the session folder `../{{PREFIX}}-<topic>`.
 2. **Changed files**: `git diff $(git merge-base main HEAD) --stat`, then the diff of non-generated files (always from merge-base, never `git diff main`).
 3. **New files**: `git ls-files --others --exclude-standard` — read each relevant new file whole (never `git add` them).
 4. **Beside it**: `node workflow/scripts/session.mjs --beside <topic>` for active rules in neighbouring sessions.
-5. **As built**: `npm run picture -- <topic> --built` — flag broken rules (`verdict:`, *Worth checking*) or unexpected parts.
+5. **As built & verification plan**: `npm run picture -- <topic> --built` and `npm run verify -- --plan --ship` (reuse current output if the diff has not changed) alongside the actual gate output.
 
 ## 2. Answer these
 
@@ -29,9 +29,7 @@ Security trigger, answer the first three groups only.
 - **Does it contradict a session beside it?** A rule this change decides otherwise than a session `--beside` names is a finding, unless the spec's "Beside:" line says the owner chose it.
 - **Were tests bent to pass?** List every existing test whose expectation changed
   (`git diff $(git merge-base main HEAD) -- tests`), and whether the spec meant that change.
-- **Would each new test fail for the mistake it is named for?** A test that asserts nothing, repeats the code's own sum,
-  fakes the app's own code, pins a whole sentence or the code's shape, or a new small file beside its feature's test file is
-  a finding (`workflow/guides/TESTING.md`).
+- **Does verification fit the risk?** Flag both missing protection (assertions that would not catch the intended failure, bent expectations, waived mandatory checks, or untested gaps left unexplained) and redundant assertions (filler or duplicate tests for risks already covered, prose/shape pinning, app-code fakes, or a tiny new file beside the feature's test file — `workflow/guides/TESTING.md`).
 
 **Does it move toward the end state?** The spec's "End state:" line says what the best version is.
 - **Two ways of doing one thing**: a second path beside an old one for the same job, a special case (`if` this kind, else the

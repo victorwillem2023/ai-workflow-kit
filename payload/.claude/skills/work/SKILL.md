@@ -35,10 +35,10 @@ Run `node workflow/scripts/session.mjs --sync; npm run updates -- --short`.
 Do **not** write a local `workflow/specs/*.md` file — the GitHub card holds the plan.
 
 - Route special types: `ui` → `/ui <n>`; `spike` → `/spike <n>`; plan-only request (no build yet) → `/spec <n>`.
-- With a module map (`npm run arch`), confirm each touched file fits (`npm run arch -- --where <file>`) or propose a map change first (`--propose`).
+- With a module map (`npm run arch`), confirm each touched file fits (`npm run arch -- --where <file>`) or propose a map change first (`--propose`). Run `npm run verify -- --plan --files <paths>` before choosing checks (`workflow/guides/TESTING.md`).
 - **How the plan reads** (match `replies` in `workflow/levels.json`, per `workflow/guides/WORDS.md`, *Reply level*, or an inline `"plain"`/`"tech"`/`"detailed"` override):
   1. What goes wrong or is missing with one real example, what it looks like once built, and any real risk, reshape, or trade-off (resolve reversible details yourself).
-  2. Put file paths, symbols, and concrete pass/fail test cases in the saved card plan (step 3); include them in chat only for `technical`/`detailed`.
+  2. Put file paths, symbols, and chosen verification methods with expected outcomes in the saved card plan (step 3); include them in chat only for `technical`/`detailed`.
   3. For multiple cards: state once whether they run combined, stacked, or side by side.
   4. Include `npm run picture -- <topic> --files a,b` only when it adds structure or a warning.
   5. End with `Needed from you:` and one clear ask (or numbered choices).
@@ -61,11 +61,11 @@ On approval, stay in **this same chat** (no chat hopping):
 3. **Create session worktree(s)**:
    `node workflow/scripts/session.mjs <topic> --card <n> --approved` (add `--security` when security triggers apply; use `--card 12,14` when combined; `--on <base>` when stacked; at most the remaining free slots from `--room` in parallel).
 4. **Delegate each worktree to a fresh builder subagent** (all independent worktrees launched in parallel in one turn; use your agent's subagent tool with the build model from `npm run models -- build` — or build directly in the worktree only for a tiny single-file bug):
-   - Give each builder ONLY: the approved plan text, the absolute worktree folder path, and these rules:
+   - Give each builder ONLY: the approved plan text, the compact `verify --plan` output, the absolute worktree folder path, and these rules:
      - Work ONLY in `<folder>` (never edit main or another session).
      - Run `node workflow/scripts/session.mjs --beside <topic>` and read `CLAUDE.md` of touched folders first.
-     - Write failing tests first (in each feature's existing test file), implement the fix/feature, fix related in-scope issues, and run `npm run gate` until green (a failing `signoff` check on sensitive files is the owner's step: leave it failing and report it, never run `npm run signoff` or edit `SIGNOFFS.md`).
-     - Report what changed, what tests check, any questions/unrelated findings, and **never commit or push**.
+     - Refresh `npm run verify -- --plan` once affected paths are known. Follow the planned verification method (lasting tests first in the feature's test file when required, or reuse/run the chosen check), fix related in-scope issues, and run `npm run gate` until green (a failing `signoff` check on sensitive files is the owner's step: leave it failing and report it, never run `npm run signoff` or edit `SIGNOFFS.md`).
+     - Report what changed, observed check results and any gaps, any questions/unrelated findings, and **never commit or push**.
    - *(If the owner explicitly wants a separate Orca tab/chat for a card, `/build <topic>` still works standalone.)*
 
 ## 4. Hand over and handle feedback (same chat)

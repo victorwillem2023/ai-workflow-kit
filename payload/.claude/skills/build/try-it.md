@@ -12,24 +12,8 @@ Used by `/build` step 5, `/work` step 4, `/ui` stage 2, and every feedback round
   that first, and never hand over a link that does not open. For a check on the owner's phone add `--lan` (it prints the
   address on the Wi-Fi), and for a check that needs their real data add `--copy-data` (it runs on a copy; the real data is
   never opened). Never edit the session's `.env` for either: both end by themselves when the server is stopped.
-  **Walk it first** (the ui module; in a prototype only a critical path, `"critical": true`, else skip this). Write
-  `tests/smoke/<topic>.json`: three to eight steps from the spec's "What the user sees", in the owner's words (`{ "type": "Goal distance",
-  "text": "10" }`, `{ "click": "Make plan" }`, `{ "see": "14 weeks" }`; the form is at the top of `workflow/scripts/walk.mjs`). Then `cd <session folder> && node workflow/scripts/walk.mjs <topic>`: one line when it passes,
-  the failed step when not. Fix a failed step before the hand-over; never read the page yourself to check it. The walk is
-  committed with the feature, and *Try this* below gives the steps it passed. A screen that swipes, scrolls or animates is
-  also measured first (`smooth.mjs`, the ui module; `workflow/guides/SCREENS.md`, *Feel*): a STUTTERS line is fixed before the hand-over.
-  A card that changes what a timed walk does (`performance.speed.walks`): `npm run speed -- --walks` in the session folder, and
-  its lines go in *Try this* as before and after ("swipe to the next card: 0.9 s on slow 4G, was 1.4 s"), never "it feels faster".
-- **It has no screen** (rules, a calculation, an API, an import): the builder writes a small try command,
-  `workflow/specs/<topic>.try.<ext>`, in the session folder, in the project's language (`npx tsx workflow/specs/<topic>.try.ts ...`,
-  `python workflow/specs/<topic>.try.py ...`). `workflow/specs/` is ignored, so it is never committed, and it goes with the spec
-  at `/ship`. The try command:
-  - takes the owner's own inputs as arguments, in the words of the spec (`--goal 21.1 --race 2027-04-11 --weekly 25 ...`);
-  - runs the real code;
-  - prints the result as a person reads it (a table of weeks, not JSON), with any warning or refusal in words;
-  - without arguments, prints its usage with one example.
-
-  Give the command with `cd <session folder> &&` in front.
+  **Reuse existing walks or inspect directly** (the ui module): reuse a matching `tests/smoke/*.json` walk when a user journey changed (write a new walk for a new critical path, `"critical": true`, and run `cd <session folder> && node workflow/scripts/walk.mjs <topic>`). For **visual-only or copy changes**, inspect the rendered result directly with `workflow/scripts/browser.mjs` or `shots.mjs` when a browser is available (state viewport, action, and observed result); if no browser is available, state what remains for the owner. Fix any failed walk or `smooth.mjs` STUTTERS before handover; report timed walk before/after numbers (`npm run speed -- --walks`) when applicable.
+- **It has no screen** (rules, a calculation, an API, an import): run an existing project command directly when one covers it (for rewrites, run on the same inputs before and after with `npm run measure` where applicable; parity alone does not prove new requirements). Only write a temporary script, `workflow/specs/<topic>.try.<ext>` (gitignored, cleaned at `/ship` and abandon, preserving owner files), when no existing command fits. Use synthetic data or approved `--copy-data`, run the real code, and print readable results. Give the command with `cd <session folder> &&` in front.
 - **Both** (a new screen and rules behind it): the link, and the command for the cases the screen cannot reach yet.
 - **A server or screen change** (a new route above all) ends with `npm run starts` passing in the session folder: the page opens
   on the dev server and the built app. A walk of a path a person cannot do without gets `"critical": true`.
@@ -42,7 +26,7 @@ Aim for a one-minute check. Use examples and plain words without file or functio
 2. **Try this**: one action and its expected result for a simple fix. For multiple cases or risk, give two or three numbered steps. Each gives exactly what to type
    or click, with the real values, and exactly what should appear, with its numbers. Never "check that it looks right": say
    what right is, from the tests or from running it yourself, never from a guess. Use the owner's own numbers last where relevant.
-3. **What changed** includes the full figure when supplied. Add only missing context or risks. Show each Watch finding once.
+3. **What changed** includes the full figure when supplied, plus plain-word check evidence: what ran and passed, any skipped/unavailable checks, and manual observations labelled separately (reusing gate results; never counting a planned check or owner step as a pass). Show each Watch finding once.
 4. **Not in this card**, only when something is: what is missing on purpose, a line each with its card (sorted as below).
 5. **Needed from you:** the builder's *Questions* first, numbered, each a choice with your pick first and what each answer
    would change; then "say **done** when it works, or tell me what is wrong".

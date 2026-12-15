@@ -46,8 +46,8 @@ One sign we can see after it ships (people use it weekly, an error goes away, a 
 we look, and when. `/ship` puts it on the card, so the look-back is not forgotten. "Nothing to measure" is fine for a fix.
 
 ## Tests (written first)
-Each test named above, in the file that holds its feature (never a file per card); then any other.
-For `src/core` / `src/pipeline` a behaviour change needs one. Hostile input: add a test for each refused case.
+Run `npm run verify -- --plan --files <paths>` first. List each check (reused test, new lasting test in the feature's test file, browser walk, or one-off check) with its method and expected outcome.
+For core behaviour, bugs, permissions, sensitive rules, and data integrity, keep lasting tests first. Hostile input: refuse each case. One-off checks record method, expected result, and observed outcome.
 
 ## Docs that change
 The guide part (`docs/guide/<part>.md`), `README.md`, `docs/ARCHITECTURE.md`, or "none".

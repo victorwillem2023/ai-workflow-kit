@@ -11,8 +11,8 @@ Weekly, in a fresh main-folder chat. Read the numbers and ask.
 ## 1. The numbers
 
 - `npm run retro`: what shipped each week for 8 weeks and the streak, the health moves since a week ago, what the shipped
-  cards took against their effort labels, the next cards; "the tests grew faster than the app": say so, and offer its
-  clean-up card unless `npm run board -- --search clean-up` finds one.
+  cards took against their effort labels, the next cards; "the tests grew faster than the app": pass health/duplication/timing/coverage
+  evidence and offer a single-feature clean-up pilot (`workflow/guides/TESTS-CLEANUP.md`; similarity alone never authorizes deletion) unless `--search clean-up` finds one.
 - `npm run health`: the code-health numbers.
 - `npm run cost`: give this week's total AI use and costliest command in one line.
 - `npm run cost -- --by-kit`: pass on a line only when it ends in "% more" or "% less" (a kit update changed a command's cost).

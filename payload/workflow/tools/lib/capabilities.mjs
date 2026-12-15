@@ -6,6 +6,7 @@ const entries = [
   ['gate', 'gate', 'Check the current change', true],
   ['gate:all', 'gate', 'Run the full checks', true, '--all'],
   ['gate:ship', 'gate', 'Check readiness to ship', false, '--ship'],
+  ['verify', 'verify', 'Plan verification for a change', true],
   ['map', 'map', 'Refresh the project map', true],
   ['models', 'models', 'Show model recommendations'],
   ['harness', 'harness', 'Regenerate agent files'],

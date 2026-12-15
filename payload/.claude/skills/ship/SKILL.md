@@ -25,7 +25,7 @@ In the main folder, run `node workflow/scripts/session.mjs --check-main`.
 
 ## 2. Ship gate & fresh-eyes review
 
-1. Run **`npm run gate:ship`** in the session folder. Stop and report output if it fails.
+1. Run **`npm run gate:ship`** and **`npm run verify -- --plan --ship`** (or reuse current results for the same final diff) in the session folder. Stop and report output if the gate fails or mandatory checks/evidence are missing.
 2. **Fresh-eyes review** when the gate's `review:` line says due: spawn ONE fresh read-only reviewer (`npm run models -- review independentReview builder=<model>`, or cross-tool: `node workflow/scripts/session.mjs --spawn <topic> --task review --stage independentReview --builder <model> --prompt-file <file>`) with:
    > In `<session folder>`, review `git diff $(git merge-base main HEAD)` and untracked files (`git ls-files --others --exclude-standard`) against the card's approved plan following `.claude/skills/review/SKILL.md` [plus security review if security triggers apply]. Change no file. Report findings worst first with file and line.
    - Fix findings backed by the plan; show the rest to the owner.

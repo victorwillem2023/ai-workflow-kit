@@ -27,9 +27,8 @@ card first and leave a comment on it when you stop.
    with the keyboard.
 4. <Project rules that came out of boards: shared empty/loading/error states, the one bottom sheet on phones, and so on.>
 5. **New screen or part**: follow `/ui` step 0 for the Look and the card's board or draft. For a non-ui card ask to relabel or split first.
-- **A script that needs a real browser** (walk a flow, measure the page): `workflow/scripts/browser.mjs` (`openBrowser`);
-  `workflow/scripts/memory.mjs` checks that the page lets go of what it drew, `workflow/scripts/smooth.mjs` that a swipe or scroll
-  drops no frames (`workflow/guides/SCREENS.md`, *Feel*), `workflow/scripts/weigh.mjs` what the build weighs.
+- **A script that needs a real browser** (walk a flow, inspect visual-only changes, measure the page): `workflow/scripts/browser.mjs` (`openBrowser`) or `shots.mjs` (for visual-only work, note viewport, action, and expected result; if unavailable, note what remains for the owner);
+  `workflow/scripts/memory.mjs`, `smooth.mjs` (`workflow/guides/SCREENS.md`, *Feel*), and `weigh.mjs` measure leaks, jank, and bundle weight.
 6. **Browser feedback** is one numbered list per round: one pass per round, with before and after pictures (`workflow/scripts/shots.mjs`).
 7. If you must deviate from a board, say so in the commit body and in your reply, and write it in the board's notes file (`docs/STYLE.md`
    too when a token, component or rule changes). Never leave code and style sheet disagreeing.

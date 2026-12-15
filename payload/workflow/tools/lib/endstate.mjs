@@ -63,6 +63,75 @@ const ITEM_SECTIONS = ['What the user sees', 'When it fails'];
 // word for no name yet ("TBD", "none yet", "?", a bare "walk")
 const testName = (text) => /\bTests?:\s*(.*)$/i.exec(text)?.[1].trim().replace(/^["'`]|["'`.]+$/g, '').trim() ?? '';
 const named = (text) => { const n = testName(text); return Boolean(n) && !n.startsWith('<') && !/<name>/i.test(n) && !/^(?:none|tbd|todo|later|n\/a|walk|\?+)(?:\s+yet)?$/i.test(n); };
+const FIELD_PLACEHOLDER = /^(?:none|tbd|todo|later|n\/a|pending|unknown|unchecked|unverified|untested|unavailable|missing|no\s+result|not\s+(?:yet\s+)?(?:run|executed|tested|checked|verified)|did\s+not\s+run|\?+)(?:\s+yet)?$/i;
+const OBSERVED_UNRUN = /^(?:none|tbd|todo|later|n\/a|pending|unknown|unchecked|unverified|untested|unavailable|no\s+result|not\s+(?:yet\s+)?(?:run|executed|tested|checked|verified)|did\s+not\s+run|\?+)(?:\s+yet)?(?:\b|$)/i;
+const CHECK_TEMPLATE = /^<[a-zA-Z][^>]*>$|<method>|<expected>|<outcome>/i;
+const FAILED_OBSERVATION = /^(?:broken|skipped?|blocked|aborted|crashed|timed?\s+out|not\s+pass(?:ed|ing)?|did\s+not\s+pass|unsuccessful)\b|(?<!\b(?:0|no|zero)\s)\bfail(?:ed|s|ing|ure|ures)?\b/i;
+const isFieldPlaceholder = (v) => !v || CHECK_TEMPLATE.test(v) || FIELD_PLACEHOLDER.test(v);
+const isObservedPlaceholder = (v, expected = '') => {
+  if (!v || CHECK_TEMPLATE.test(v)) return true;
+  if (expected && v.trim().toLowerCase() === expected.trim().toLowerCase()) return false;
+  return FIELD_PLACEHOLDER.test(v) || OBSERVED_UNRUN.test(v);
+};
+const isFailedObservation = (v, expected = '') => {
+  if (!v) return false;
+  if (expected && v.trim().toLowerCase() === expected.trim().toLowerCase()) return false;
+  return FAILED_OBSERVATION.test(v);
+};
+
+function blankQuoted(s) {
+  return s.replace(/"[^"]*"|`[^`]*`|(?<![a-zA-Z0-9])'[^']*'(?![a-zA-Z0-9])/g, (m) => ' '.repeat(m.length));
+}
+
+function checkSpan(s) {
+  const outsideQuotes = blankQuoted(s);
+  const m = /(?:^|[\s.;])Check:(?=\s|$)/i.exec(outsideQuotes);
+  if (!m) return null;
+  const after = m.index + m[0].length;
+  // Stop the Check span before any subsequent standalone `Test:` / `Tests:` marker (with whitespace after colon)
+  const rest = outsideQuotes.slice(after);
+  const nextTest = /\sTests?:\s/i.exec(rest);
+  const end = nextTest ? after + nextTest.index : s.length;
+  return { start: m.index, after, end };
+}
+
+/** Remove only the standalone Check: span before parsing Test: so `Check: npm run test:one` is not misread, while trailing `Test: "..."` is preserved. */
+const withoutCheck = (text) => {
+  const s = String(text ?? '');
+  const span = checkSpan(s);
+  return span ? `${s.slice(0, span.start)} ${s.slice(span.end)}`.trim() : s;
+};
+
+/**
+ * Parse a structured one-off check on a spec bullet:
+ *   Check: <method> | expected: <expected result> | observed: <actual outcome>
+ * Never matches inside a quoted Test: name, preserves apostrophes, backticks, and shell pipes in method,
+ * and never executes anything from plan text.
+ */
+export function parseOneOffCheck(text) {
+  const s = String(text ?? '');
+  const span = checkSpan(s);
+  if (!span) return null;
+  const tail = s.slice(span.after, span.end).trim();
+  if (!tail) return { method: '', expected: '', observed: '' };
+  const parts = tail.split(/\s*\|\s*(?=(?:expected|observed|actual|outcome)\s*:)/i).map((p) => p.trim()).filter(Boolean);
+  const method = (parts[0] ?? '').replace(/^method:\s*/i, '').trim();
+  let expected = '';
+  let observed = '';
+  for (const part of parts.slice(1)) {
+    const exp = /^expected:\s*(.*)$/i.exec(part);
+    if (exp) { expected = exp[1].trim(); continue; }
+    const obs = /^(?:observed|actual|outcome):\s*(.*)$/i.exec(part);
+    if (obs) { observed = obs[1].trim(); continue; }
+  }
+  return { method, expected, observed };
+}
+
+const hasValidCheckPlan = (text) => {
+  const c = parseOneOffCheck(text);
+  return Boolean(c && !isFieldPlaceholder(c.method) && !isFieldPlaceholder(c.expected));
+};
+const hasItemVerification = (text) => named(withoutCheck(text)) || hasValidCheckPlan(text);
 // the template's answer when nothing changes or can fail: "nothing", "- None.", "Nothing changes on screen", "Nothing can fail: ..."
 const NOTHING = /^(?:(?:[-*]|\d+\.)\s*)?["'`]?(?:nothing|none|no change)(?:\W*$|:\s|\s+(?:changes on screen|can fail|on screen)\b)/i;
 
@@ -95,12 +164,16 @@ export function itemTestProblems(specs) {
   for (const [name, text] of specs) {
     if (!isApproved(text)) continue;
     const sections = ITEM_SECTIONS.map((s) => sectionOf(text, s));
-    const bare = sections.flatMap((s) => s.bullets).filter((b) => !named(b.text));
+    const bare = sections.flatMap((s) => s.bullets).filter((b) => !hasItemVerification(b.text));
     const prose = ITEM_SECTIONS.filter((_, i) => sections[i].prose && !sections[i].bullets.length);
-    const says = [...bare.map((b) => `workflow/specs/${name}:${b.line}: "${b.text.replace(/^[-*\d.]+\s*/, '').slice(0, 60)}" names no test: end it with Test: "<the test that fails without it>", Test: walk <name> or Test: owner tries it`),
+    const says = [...bare.map((b) => {
+      const c = parseOneOffCheck(b.text);
+      if (c) return `workflow/specs/${name}:${b.line}: Check entry needs a non-empty method and expected result (Check: <method> | expected: <expected> | observed: <outcome>)`;
+      return `workflow/specs/${name}:${b.line}: "${b.text.replace(/^[-*\d.]+\s*/, '').slice(0, 60)}" names no test: end it with Test: "<the test that fails without it>", Test: walk <name> or Test: owner tries it`;
+    }),
       ...prose.map((t) => `workflow/specs/${name}: "${t}" is a paragraph: write each item as a bullet ending with its Test:`)];
     if (!says.length) continue;
-    const any = sections.some((x) => x.bullets.some((b) => named(b.text)));
+    const any = sections.some((x) => x.bullets.some((b) => hasItemVerification(b.text)));
     if (any) fails.push(...says);
     else advice.push(`advice: workflow/specs/${name}: its items name no test: end each item of "What the user sees" and "When it fails" with its Test: (/spec, Tests)`);
   }
@@ -119,8 +192,20 @@ export function missingTests(specs, { testTexts, walks }) {
   const out = [];
   for (const [name, text] of specs) {
     if (!isApproved(text)) continue;
-    for (const b of ITEM_SECTIONS.flatMap((s) => sectionOf(text, s).bullets).filter((x) => named(x.text))) {
-      const raw = /\bTests?:\s*(.*)$/i.exec(b.text)?.[1].trim() ?? '';
+    for (const b of ITEM_SECTIONS.flatMap((s) => sectionOf(text, s).bullets)) {
+      const oneOff = parseOneOffCheck(b.text);
+      if (oneOff) {
+        if (isFieldPlaceholder(oneOff.method) || isFieldPlaceholder(oneOff.expected)) {
+          out.push(`workflow/specs/${name}:${b.line}: Check entry is incomplete: specify method and expected result`);
+        } else if (isObservedPlaceholder(oneOff.observed, oneOff.expected)) {
+          out.push(`workflow/specs/${name}:${b.line}: Check "${oneOff.method.slice(0, 60)}" has no observed outcome yet (empty, pending, or unknown)`);
+        } else if (isFailedObservation(oneOff.observed, oneOff.expected)) {
+          out.push(`workflow/specs/${name}:${b.line}: Check "${oneOff.method.slice(0, 60)}" did not pass (observed: ${oneOff.observed.slice(0, 60)})`);
+        }
+      }
+      const testPart = withoutCheck(b.text);
+      if (!named(testPart)) continue;
+      const raw = /\bTests?:\s*(.*)$/i.exec(testPart)?.[1].trim() ?? '';
       const q = /^["'`]/.exec(raw)?.[0];
       // a closing ' is one no letter follows (the user's plan keeps its apostrophe)
       const end = q === "'" ? raw.slice(1).search(/'(?![a-z])/i) + 1 : q ? raw.indexOf(q, 1) : -1;

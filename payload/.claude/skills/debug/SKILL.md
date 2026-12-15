@@ -35,11 +35,9 @@ and what calls it, not the whole file. When `project.repos` links sibling packag
 Say the cause in one sentence a person understands, with the evidence: the log line and the code line. Not sure yet: say what
 would tell the possible causes apart, and check that first.
 
-## 4. Show it with a test
+## 4. Show it with a check
 
-A failing test named for what the app should do ("refuses a race date in the past with that reason"), in its feature's test
-file, with the values from step 1, run so that it fails for the reason found. When a test cannot reach it (a timing, or an outside service), say why,
-and how it was shown instead.
+Once the affected paths are known, run `npm run verify -- --plan --files <paths>`. Reuse or extend an existing failing case in the feature's test file when possible; otherwise add a failing test named for what the app should do ("refuses a race date in the past with that reason") with the values from step 1, run so it fails for the reason found. When a test cannot reach it (a timing, or an outside service), say why, and how it was shown instead.
 
 **A page that gets slow or heavy** (with the ui module), before any script of your own:
 - it grows the longer it is used: `node workflow/scripts/memory.mjs <url> --step "<one round, in the page>" --detached` repeats

@@ -10,7 +10,7 @@ For workflow commands use `npm run models -- <skill>` when `workflow/config/mode
 - **Stages** ("ready to deploy", "what now?"): read `/next` (`workflow/tools/stage.mjs` and `workflow/guides/WORKFLOW.md`). Stage commands (`/setup`, `/launch`, `/market`, `/advise`, `/arch`, `/secops`) are typed by the owner: suggest, never run.
 - **Stack & licences**: `docs/STACK.md` is decided. Propose new libraries, services, or third-party data/APIs with their licence (`workflow/guides/LICENCES.md`) in the plan first; flag any non-commercial restriction upfront.
 - **Plan before code** for anything bigger than a small fix (`/work <n>`), and wait for the owner's yes.
-- **Anchor with tests**: No behaviour change in `src/core` without a test first in its feature's test file, named for what the app now does. Check facts, not prose; code shape belongs in the gate, not tests.
+- **Verify to fit the change**: Run `npm run verify -- --plan` first; pick the smallest reliable check (`workflow/guides/TESTING.md`). Tests first for core rules, bugs, permissions, sensitive, and data; a planned check is never a pass.
 - **Docs in the same commit**: update `README.md`, guide parts (or `/docs catch-up` when allowed), `docs/ARCHITECTURE.md` (layers/flow), `docs/code/<folder>.md` (moved parts), any `<!-- covers: ... -->` doc, and `npm run map`.
 - **Backlog is GitHub**: read one card (`npm run board -- --show <n>`), never the whole list. Use `--block <n> "<reason>"`, `--focus`, and `--stopped "<line>"`.
 - **Stay in scope**: fix a related finding in the same part/flow within the card's size (note `Also fixed:` in the spec and report). Propose a card for unrelated work; ask if a related finding makes the card much bigger.
@@ -26,6 +26,7 @@ For workflow commands use `npm run models -- <skill>` when `workflow/config/mode
 npm test             # project tests, offline, failures + total (test:kit: kit tests)
 npm run typecheck    # must be clean
 npm run gate         # checks + reached tests while building
+npm run verify -- --plan  # deterministic verification plan for the change
 npm run gate:ship    # ship gate before --finish (workflow/levels.json sets scope)
 npm run gate:all     # full suite when requested
 npm run test:one -- <file>  # single test file, quiet

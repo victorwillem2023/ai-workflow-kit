@@ -89,3 +89,26 @@ export function untestedFiles(graph, isSource, isTest) {
   }
   return [...graph.imports.keys()].filter((f) => isSource(f) && !isTest(f) && !reached.has(f)).sort();
 }
+
+/**
+ * Diagnostic line for an untested source file.
+ * Points to existing feature tests and legitimate entry-point configuration,
+ * and warns against import-only filler tests. Never infers safety from a filename.
+ */
+export function untestedDiagnostic(file, testFiles = []) {
+  const parts = String(file).replace(/\\/g, '/').split('/');
+  const stem = (parts.at(-1) ?? '').replace(/\.[^.]+$/, '').toLowerCase();
+  const parent = (parts.length > 1 ? parts.at(-2) : '').toLowerCase();
+  const tokens = new Set([...stem.split(/[^a-z0-9]+/), parent].filter((t) => t && t.length >= 3 && !['src', 'lib', 'web', 'core', 'app', 'utils'].includes(t)));
+  const nearby = [...testFiles]
+    .filter((t) => {
+      const low = t.toLowerCase();
+      return [...tokens].some((tok) => low.includes(tok));
+    })
+    .sort()
+    .slice(0, 3);
+  const hint = nearby.length
+    ? ` Existing feature tests nearby: ${nearby.join(', ')}.`
+    : '';
+  return `${file}: no test reaches it via imports.${hint} Cover a real behaviour in a feature test, configure a legitimate entry point in "untested.ignore" (workflow/config/rules.json), or report a genuine mismatch — never add an import-only filler test.`;
+}

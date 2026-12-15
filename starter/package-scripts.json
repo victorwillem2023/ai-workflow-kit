@@ -7,6 +7,7 @@
   "gate": "node workflow/tools/gate.mjs",
   "gate:all": "node workflow/tools/gate.mjs --all",
   "gate:ship": "node workflow/tools/gate.mjs --ship",
+  "verify": "node workflow/tools/verify.mjs",
   "map": "node workflow/tools/map.mjs",
   "board": "node workflow/tools/board.mjs",
   "config": "node workflow/tools/config.mjs",

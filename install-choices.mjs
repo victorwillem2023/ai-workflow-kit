@@ -87,7 +87,7 @@ export const PROFILES = {
  * project that wants only the safety net has no commands, no CLAUDE.md and no guides of the kit's.
  */
 export const MINIMAL = [
-  'workflow/tools/lib/', 'workflow/tools/gate.mjs', 'workflow/tools/doctor.mjs', 'workflow/tools/models.mjs', 'workflow/tools/status.mjs',
+  'workflow/tools/lib/', 'workflow/tools/gate.mjs', 'workflow/tools/verify.mjs', 'workflow/tools/doctor.mjs', 'workflow/tools/models.mjs', 'workflow/tools/status.mjs',
   'workflow/tools/usage.mjs', 'workflow/tools/map.mjs', 'workflow/tools/levels.mjs', 'workflow/tools/config.mjs',
   'workflow/tools/licences.mjs', 'workflow/tools/leaks.mjs', 'workflow/tools/unused.mjs', 'workflow/tools/perfbudget.mjs',
   'workflow/tools/speed.mjs', 'workflow/tools/starts.mjs', 'workflow/tools/drift.mjs',
@@ -96,7 +96,7 @@ export const MINIMAL = [
 ];
 export const inMinimal = (key) => MINIMAL.some((m) => (m.endsWith('/') ? key.startsWith(m) : key === m));
 /** The npm scripts a minimal install adds: the checks and what they run. */
-export const MINIMAL_SCRIPTS = ['doctor', 'status', 'test', 'test:full', 'test:kit', 'typecheck', 'gate', 'gate:all', 'map', 'levels', 'config', 'licences'];
+export const MINIMAL_SCRIPTS = ['doctor', 'status', 'test', 'test:full', 'test:kit', 'typecheck', 'gate', 'gate:all', 'verify', 'map', 'levels', 'config', 'licences'];
 
 export const list = (s) => String(s ?? '').split(',').map((m) => m.trim()).filter(Boolean);
 // --take and --skip name files, folders (workflow/tools/** or workflow/tools/) or, for --take, all

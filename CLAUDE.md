@@ -4,7 +4,7 @@ This repository is the kit, not a project that uses it: `install.mjs` copies `pa
 This file is never installed (a project's `CLAUDE.md` comes from `starter/CLAUDE.md`).
 
 ## Every change
-- **Quick checks**: `npm run test:quick` (seconds). Text agents read may not grow without a reason: `node scripts/text-sizes.mjs`
+- **Scripts first, checks that fit the risk**: run `npm run test:quick` (seconds) and `node scripts/text-sizes.mjs` before judging by hand. Pick the smallest reliable check for each risk; test behaviour rather than grepping prompt wording. Text agents read may not grow without a reason: `node scripts/text-sizes.mjs`
   says which grew and how to record why (`--accept <file> "<why>"`). Shorten first.
 - **Kit tests that need a project** (`payload/workflow/tests`): install into a throwaway folder in the scratchpad and run them
   there. A change to a `.ts` or `.d.mts` file: `npm run typecheck` (`scripts/typecheck.mjs`, about 15 s once its packages

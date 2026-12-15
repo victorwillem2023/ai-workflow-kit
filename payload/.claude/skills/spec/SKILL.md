@@ -16,7 +16,7 @@ Run `/shape <n>` first when the card has no *Pitch* comment and either `npm run 
 
 - `npm run board -- --show <n> --spots`. For flagged churn (`step back:` / `code:`), inspect the rule, callers, and tests; include a warranted reshape before the fix.
 - `spike` cards go to `/spike`; `ui` cards go to `/ui`.
-- Check the flow (`docs/anatomy/<flow>.md` if installed), relevant seam (`seams` in `workflow/config/code.json`, plus `tests/contracts/`), `docs/ARCHITECTURE.md` (*Rules and where each lives*), and search `docs/MAP.md` (`--find` / `--uses`).
+- Check the flow (`docs/anatomy/<flow>.md` if installed), relevant seam (`seams` in `workflow/config/code.json`, plus `tests/contracts/`), `docs/ARCHITECTURE.md` (*Rules and where each lives*), search `docs/MAP.md` (`--find` / `--uses`), and run `npm run verify -- --plan --files <paths>` before choosing checks (`workflow/guides/TESTING.md`).
 
 ## 2. End state first, then owner questions
 
@@ -33,7 +33,7 @@ Run `/shape <n>` first when the card has no *Pitch* comment and either `npm run 
 
 ## 3. Save the plan on the card and stop for a yes
 
-Present the plan per `replies` in `workflow/levels.json` (`workflow/guides/WORDS.md`, *Reply level*), ending with `Needed from you:`. Keep file paths, tests, and doc updates in the saved card plan (show them in chat for `technical`/`detailed`).
+Present the plan per `replies` in `workflow/levels.json` (`workflow/guides/WORDS.md`, *Reply level*), ending with `Needed from you:`. Keep file paths, verification methods with expected outcomes, and doc updates in the saved card plan (show them in chat for `technical`/`detailed`). Optional recommendations may be adjusted with a reason; mandatory checks cannot be waived.
 
 On the owner's yes, save the approved plan to the GitHub card:
 `npm run board -- --plan-save <n> --touches "<files>" --approved --text "<concise plan>"` (or `--body-file <file>`), and move the card to *Ready* (`npm run board -- --move <n> "Ready"`). If saving a draft before approval, omit `--approved` and leave the card in its current column.

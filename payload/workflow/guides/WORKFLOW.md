@@ -131,6 +131,7 @@ Run `/ui <n>` again to build the pick in a fresh chat. Below that threshold, try
 | see the running sessions, the files each one changes, and unpushed work | `node workflow/scripts/session.mjs --list` |
 | park a card ("waiting for X") | `npm run board -- --block <n> "<reason>"` |
 | move a card by hand | `npm run board -- --move <n> "<column>"` |
+| plan checks for a change | `npm run verify -- --plan` (`--files a,b` before edits; `--json`, `--ship`) |
 | run the checks yourself | `npm run gate` (quick), `npm run gate:ship` (what /ship runs: everything in pilot and production, the reached tests in a prototype), `npm run gate:all` (everything) |
 | see which phase the project is in, and what the next one needs | `npm run phase` |
 

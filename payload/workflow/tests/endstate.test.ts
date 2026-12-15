@@ -83,4 +83,85 @@ describe('each item of a spec names the test that fails without it', () => {
     assert.match(walked('later'), /walk trips is critical, but past the five a prototype walks: take the mark off one/);
   });
 
+  it('supports structured one-off Check entries and rejects empty, pending, or unknown outcomes at completion', () => {
+    const valid = items(
+      '- Longer label fits at phone and desktop widths. Check: browser inspect 375px and 1280px | expected: no wrap or overflow | observed: passed on both widths',
+      'nothing',
+    );
+    assert.deepEqual(itemTestProblems([['a.md', valid]]).fails, []);
+    assert.deepEqual(missingTests([['a.md', valid]], { testTexts: [], walks: new Set() }), []);
+
+    const pending = items(
+      '- Longer label fits. Check: browser inspect 375px | expected: no overflow | observed: pending',
+      'nothing',
+    );
+    assert.deepEqual(itemTestProblems([['a.md', pending]]).fails, [], 'valid at planning time');
+    assert.match(missingTests([['a.md', pending]], { testTexts: [], walks: new Set() })[0] ?? '', /no observed outcome/);
+
+    const unknown = items(
+      '- Longer label fits. Check: browser inspect 375px | expected: no overflow | observed: unknown',
+      'nothing',
+    );
+    assert.match(missingTests([['a.md', unknown]], { testTexts: [], walks: new Set() })[0] ?? '', /no observed outcome/);
+
+    const failed = items(
+      '- Longer label fits. Check: browser inspect 375px | expected: no overflow | observed: failed, label overflows',
+      'nothing',
+    );
+    assert.match(missingTests([['a.md', failed]], { testTexts: [], walks: new Set() })[0] ?? '', /did not pass/);
+
+    const missingObs = items(
+      '- Longer label fits. Check: browser inspect 375px | expected: no overflow',
+      'nothing',
+    );
+    assert.match(missingTests([['a.md', missingObs]], { testTexts: [], walks: new Set() })[0] ?? '', /no observed outcome/);
+
+    const incomplete = items(
+      '- A. Test: "a"\n- B. Check: browser inspect | expected: TBD',
+      'nothing',
+    );
+    assert.match(itemTestProblems([['a.md', incomplete]]).fails[0] ?? '', /Check entry needs a non-empty method and expected result/);
+
+    const htmlTagTest = items(
+      '- A. Test: "a"\n- Escapes HTML. Test: "rejects <script> tags"\n- Keeps method tag. Test: "rejects <method> tags"\n- Quoted check word. Test: "check: refuses expired tokens"',
+      'nothing',
+    );
+    assert.deepEqual(itemTestProblems([['a.md', htmlTagTest]]).fails, [], 'legitimate test names containing HTML tags or "check:" stay valid');
+
+    const notRunWithNote = items(
+      '- Fits. Check: inspect browser | expected: no overflow | observed: not run (no browser)\n- Works. Check: inspect | expected: ok | observed: did not pass',
+      'nothing',
+    );
+    const notRunOut = missingTests([['a.md', notRunWithNote]], { testTexts: [], walks: new Set() });
+    assert.equal(notRunOut.length, 2);
+    assert.match(notRunOut[0], /no observed outcome/);
+    assert.match(notRunOut[1], /did not pass/);
+
+    const both = items(
+      '- Refuses expired. Test: "rejects expired tokens" Check: inspect response | expected: 401 | observed: passed',
+      'nothing',
+    );
+    assert.match(missingTests([['a.md', both]], { testTexts: [], walks: new Set() })[0] ?? '', /is in no test file/, 'Check never shadows missing named Test');
+
+    const apostropheAndBacktick = items(
+      "- Owner's label. Check: `npm run measure` | expected: user's name unchanged | observed: passed\n- Owner's second check. Check: inspect | expected: user's name | observed: failed",
+      'nothing',
+    );
+    assert.deepEqual(itemTestProblems([['a.md', apostropheAndBacktick]]).fails, []);
+    const apOut = missingTests([['a.md', apostropheAndBacktick]], { testTexts: [], walks: new Set() });
+    assert.equal(apOut.length, 1);
+    assert.match(apOut[0], /did not pass/);
+
+    const pipelinesAndCommands = items(
+      '- Runs single file. Check: npm run test:one -- tests/cart.test.ts | expected: <100 ms | observed: passed\n- Pipeline. Check: npm test | grep passed | expected: missing field shows an error | observed: missing field shows an error\n- Error expected. Check: submit invalid form | expected: error message shown | observed: error message shown\n- Failure word. Check: inspect | expected: ok | observed: failure\n- Counted failure. Check: npm test | expected: all pass | observed: 0 passed, 1 failed\n- Not executed. Check: inspect browser | expected: no overflow | observed: not yet run',
+      'nothing',
+    );
+    assert.deepEqual(itemTestProblems([['a.md', pipelinesAndCommands]]).fails, []);
+    const pipeOut = missingTests([['a.md', pipelinesAndCommands]], { testTexts: [], walks: new Set() });
+    assert.equal(pipeOut.length, 3);
+    assert.match(pipeOut[0], /did not pass/);
+    assert.match(pipeOut[1], /did not pass/);
+    assert.match(pipeOut[2], /no observed outcome/);
+  });
+
 });

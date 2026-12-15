@@ -42,7 +42,7 @@ import { commentRefs, findStaleRefs, placesOf, newStaleRefs, staleKey } from './
 import { diagramProblems, diagramsIn } from './lib/diagram.mjs';
 import { codeTest } from './lib/lang.mjs';
 import { longFunctions, copiedFunctions, deepFunctions, copiedTests } from './lib/funclen.mjs';
-import { folderCycles, groupKey, importCycles, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
+import { folderCycles, groupKey, importCycles, untestedDiagnostic, untestedFiles } from './lib/structure.mjs'; import { appSteps } from './lib/apps.mjs';
 import { clashAdvice, clashes, claimOf, stackOf } from './lib/claims.mjs'; import { changedIn, mainOf, neverIn, sessionClaims, specOf } from './lib/sessionclaims.mjs'; import { gatePassAdvice, gatePassOf, isTreeish, recordGatePass, recordShipPass, recordShipTime, shipPassAdvice, shipPassOf, treeOf, untrackedInputs } from './lib/shippass.mjs'; import { onlyCheck, onlyFiles } from './lib/only.mjs'; import { longRowLine, longRuleRows, newLongRuleRows, ruleTestProblems } from './lib/rulerows.mjs';
 import { parseScore, qualityVerdict } from './lib/quality.mjs';
 import { countPatterns, risen } from './lib/ratchet.mjs';
@@ -543,7 +543,8 @@ const steps = [
   }],
   untested && ['untested', () => {
     const fresh = untested.filter((f) => !(baseline.untested ?? []).includes(f));
-    if (fresh.length) return { ok: false, out: fresh.map((f) => `${f}: no test reaches it. Add a test that uses it (a file that only starts the app goes in "untested.ignore" in the config)`).join('\n') };
+    const projectTests = [...files.keys()].filter((f) => isTest(f) && !matchesAny(f, KIT_TESTS));
+    if (fresh.length) return { ok: false, out: fresh.map((f) => untestedDiagnostic(f, projectTests)).join('\n') };
     return { ok: true, note: `${untested.length} known` };
   }],
   config.ui?.boards === 'components' && config.ui.variants && ['variants', () => {

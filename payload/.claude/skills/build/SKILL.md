@@ -27,8 +27,8 @@ For several topics at once (`/build a b c`) or multi-package specs, read `.claud
 - **Build directly in this chat** for small/medium cards on the build model touching no sensitive file; otherwise spawn a fresh builder subagent (`npm run models -- build`).
 - Rules for every builder:
   1. Work ONLY in the session folder (never edit main or another session).
-  2. Run `node workflow/scripts/session.mjs --beside <topic>` and read `CLAUDE.md` of every folder you touch.
-  3. Write failing tests first (in each feature's existing test file), then implement the code.
+  2. Run `node workflow/scripts/session.mjs --beside <topic>`, read `CLAUDE.md` of every folder you touch, and refresh `npm run verify -- --plan` once affected paths are known.
+  3. Follow the planned verification method (`workflow/guides/TESTING.md`): write lasting tests first in the feature's existing test file when required, or reuse existing checks / run the planned one-off check.
   4. Fix related in-scope problems in the same change; list unrelated findings separately.
   5. After two failed attempts on the same issue, run `node workflow/tools/models.mjs build attempts=2` and report any recommended handoff.
   6. Run `npm run gate` until green. A failing `signoff` check on sensitive files is the owner's step: leave it failing and report it (never run `npm run signoff` or edit `SIGNOFFS.md`). Never re-run hoping a flaky test passes; report it with output.
