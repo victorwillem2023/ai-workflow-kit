@@ -1,7 +1,7 @@
 // What a change loosens in the code rules and the baseline (workflow/tools/lib/loosened.mjs), for the gate's `loosened` stop.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { acceptText, grownBaseline, looserRules, notAccepted } from '../../workflow/tools/lib/loosened.mjs';
+import { acceptText, grownBaseline, looserRules, looserSmoke, notAccepted } from '../../workflow/tools/lib/loosened.mjs';
 
 const KEYS = ['boundaries', 'size', 'ratchets', 'naming'];
 const rules: Record<string, any> = {
@@ -98,5 +98,21 @@ describe('the owner\'s OK', () => {
     const ok = acceptText(['size > maxLines: raised 400 -> 500'], null, '2026-12-09');
     assert.deepEqual(notAccepted(['size > maxLines: raised 400 -> 500', 'width > max: raised 25 -> 30'], ok), ['width > max: raised 25 -> 30']);
     assert.equal(JSON.parse(acceptText(['size > maxLines: raised 400 -> 500'], ok, '2026-12-10')).ok.length, 1);
+  });
+});
+
+describe('smoke walks made looser', () => {
+  const walk = JSON.stringify({ critical: true, steps: [{ goto: '/' }, { click: 'Save' }] });
+  it('flags a deleted walk, critical turned off, or fewer steps', () => {
+    assert.deepEqual(looserSmoke(walk, null, 'tests/smoke/save.json'), ['tests/smoke/save.json: smoke walk deleted']);
+    assert.deepEqual(looserSmoke(walk, JSON.stringify({ critical: false, steps: [{ goto: '/' }] }), 'tests/smoke/save.json'), [
+      'tests/smoke/save.json: critical turned off',
+      'tests/smoke/save.json: steps reduced 2 -> 1',
+    ]);
+  });
+  it('allows adding steps or turning critical on', () => {
+    assert.deepEqual(looserSmoke(walk, JSON.stringify({ critical: true, steps: [{ goto: '/' }, { click: 'Save' }, { see: 'Saved' }] }), 'tests/smoke/save.json'), []);
+    assert.deepEqual(looserSmoke(JSON.stringify({ critical: false, steps: [{ goto: '/' }] }), walk, 'tests/smoke/save.json'), []);
+    assert.deepEqual(looserSmoke(null, walk, 'tests/smoke/new.json'), []);
   });
 });

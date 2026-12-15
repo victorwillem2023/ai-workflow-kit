@@ -10,7 +10,17 @@ const provider = fake ? fakeProvider((c) => ({ summary: c.user.slice(0, 80) })) 
 const prices = fake ? { AI_PRICE_INPUT_USD_PER_MTOK: '0', AI_PRICE_OUTPUT_USD_PER_MTOK: '0' } : {};
 const cap = Number(process.env.AI_CASES_BUDGET_USD ?? 2);
 const settings = aiSettingsFromEnv({ AI_MONTHLY_BUDGET_USD: String(cap), AI_USER_DAILY_BUDGET_USD: String(cap), ...process.env, ...prices });
-const ai = createAi({ provider, spend: memorySpend(), ...settings, monthlyBudgetUsd: cap, userDailyBudgetUsd: cap });
+let totalUsd = 0;
+const ai = createAi({
+  provider,
+  spend: memorySpend(),
+  ...settings,
+  monthlyBudgetUsd: cap,
+  userDailyBudgetUsd: cap,
+  log: (_event, fields) => {
+    if (typeof fields.usd === 'number') totalUsd += fields.usd;
+  },
+});
 
 const features: Record<string, (input: Record<string, string>) => Promise<unknown>> = {
   // an example: replace it with the app's real features
@@ -21,4 +31,8 @@ export async function run(feature: string, input: Record<string, string>): Promi
   const f = features[feature];
   if (!f) throw new Error(`no feature "${feature}" in cases/run.ts`);
   return f(input);
+}
+
+export async function spent(): Promise<number> {
+  return totalUsd;
 }

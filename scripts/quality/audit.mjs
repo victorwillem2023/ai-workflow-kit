@@ -44,7 +44,22 @@ export function auditQuality(scenarios, records) {
     const last = history.at(-1);
     const prev = history.slice(0, -1).findLast(r => r.runs === last.runs);
     if (!last.ok) warnings.push(key + ' failed on ' + last.kit);
-    if (prev && last.score < prev.score) warnings.push(key + ' dropped from ' + prev.score + ' (' + prev.kit + ') to ' + last.score + ' (' + last.kit + ')');
+    if (prev && last.score < prev.score) {
+      const noise = prev.score - last.score <= Math.sqrt(0.25 / last.runs) ? ` (within noise for ${last.runs} runs)` : '';
+      warnings.push(key + ' dropped from ' + prev.score + ' (' + prev.kit + ') to ' + last.score + ' (' + last.kit + ')' + noise);
+    }
+    if (history.length >= 2) {
+      const recent = history.slice(-2);
+      if (recent.every(r => r.score >= 0.95)) {
+        warnings.push(key + ' is saturated (>=0.95 across last 2 runs): try --bare or --without to trim kit text');
+      }
+      if (recent.every(r => r.passed === 0)) {
+        warnings.push(key + ' failed 0/' + last.runs + ' across last 2 runs: check for an ambiguous scenario or flawed judge point');
+      } else {
+        const stuck = Object.keys(last.share).filter(id => recent.every(r => r.share[id] === 0));
+        if (stuck.length) warnings.push(key + ' point ' + stuck.join(', ') + ' scored 0 across last 2 runs: check whether the point or scenario is flawed');
+      }
+    }
   }
   return { errors, warnings, measured: measured.size };
 }

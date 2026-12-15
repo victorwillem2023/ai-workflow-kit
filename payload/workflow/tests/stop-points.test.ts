@@ -2,7 +2,7 @@
 // agent's command that commits or pushes without them is refused with a reason.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { deniedShell, editVerdict, HOLDS_MS, needsWord, nextNote, notedFromTranscript, saidInPrompt, typedPrint, verdict } from '../../workflow/scripts/stop-points.mjs';
+import { deniedShell, editVerdict, HOLDS_MS, needsWord, nextNote, notedFromTranscript, saidInPrompt, siblingShell, typedPrint, verdict } from '../../workflow/scripts/stop-points.mjs';
 
 describe('code is written only in a session folder', () => {
   const main = 'C:\\work\\app';
@@ -254,5 +254,41 @@ describe("the owner's words from Claude Code's transcript", () => {
     assert.deepEqual(notedFromTranscript(real), { commit: Date.parse(at) });
     const wait = `${real}\n${agyLine('USER_INPUT', 'USER_EXPLICIT', '<USER_REQUEST>\nwait\n</USER_REQUEST>', '2026-12-11T23:59:30Z')}`;
     assert.deepEqual(notedFromTranscript(wait), {});
+  });
+});
+
+describe('PR waiver labels and sibling session worktrees', () => {
+  it('refuses adding bypass or waiver PR labels, and allows ordinary labels', () => {
+    for (const cmd of [
+      'gh pr edit 42 --add-label schema-break-ok',
+      'gh -R org/repo pr edit 42 --add-label skip-ci',
+      'gh pr edit 42 "--add-label" skip-ci',
+      'gh pr edit 42 --add-label "bug,skip-ci"',
+      'gh pr edit 42 -l bypass-gate',
+      'gh pr edit 42 --add-label=no-review',
+    ]) {
+      assert.match(deniedShell(cmd) ?? '', /bypass or waiver PR label/, cmd);
+    }
+    assert.equal(deniedShell('gh pr edit 42 --add-label bug'), null);
+    assert.equal(deniedShell('gh pr edit 42 --add-label "area: routes"'), null);
+    assert.equal(deniedShell('gh pr edit 42 --title "use --add-label skip-ci here"'), null);
+  });
+
+  it('refuses editing or mutating a sibling session worktree from inside another session worktree', () => {
+    const main = 'C:\\work\\app';
+    const wtA = 'C:\\work\\app-alpha';
+    const wtB = 'C:\\work\\app-beta';
+    const wts = [main, wtA, wtB];
+    assert.match(editVerdict(main, `${wtB}\\src\\a.ts`, { worktree: wtA, worktrees: wts }) ?? '', /another session folder \(app-beta\)/);
+    assert.equal(editVerdict(main, `${wtA}\\src\\a.ts`, { worktree: wtA, worktrees: wts }), null, 'own worktree allowed');
+    assert.equal(editVerdict(main, `${wtB}\\src\\a.ts`, { worktree: main, worktrees: wts }), null, 'from main allowed');
+
+    assert.match(siblingShell('git merge ../app-beta', { main, worktree: wtA, worktrees: wts }) ?? '', /another session folder \(app-beta\)/);
+    assert.match(siblingShell('cp x.ts ../app-beta/src/x.ts', { main, worktree: wtA, worktrees: wts }) ?? '', /another session folder \(app-beta\)/);
+    assert.equal(siblingShell('git status', { main, worktree: wtA, worktrees: wts }), null);
+    assert.equal(siblingShell('git -C ../app-beta status', { main, worktree: wtA, worktrees: wts }), null, 'read-only git -C allowed');
+    assert.equal(siblingShell('git restore -- src/app-beta/a.ts', { main, worktree: wtA, worktrees: wts }), null, 'same-named subdir in own worktree allowed');
+    assert.equal(siblingShell('cat ../app-beta/src/a.ts', { main, worktree: wtA, worktrees: wts }), null, 'read-only allowed');
+    assert.equal(siblingShell('git merge ../app-beta', { main, worktree: main, worktrees: wts }), null, 'from main allowed');
   });
 });

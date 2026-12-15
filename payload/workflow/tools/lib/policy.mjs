@@ -20,9 +20,10 @@ export { dataAdvice } from './datacheck.mjs';
 export function policySteps({ config, git, gitOk, base, files, isTest, matchesAny, readText, docTexts, phase, advise = () => {} }) {
   return [
   ['loosened', () => {
-    // a rule bent to fit the code, or an exception accepted into the baseline, is the owner's call (lib/loosened.mjs)
+    // a rule bent to fit the code, an exception accepted into the baseline, or a smoke walk deleted/weakened is the owner's call (lib/loosened.mjs)
+    const smokeFiles = (gitOk('ls-tree', '-r', '-z', '--name-only', base, '--', 'tests/smoke') ?? '').split('\0').filter((f) => f.endsWith('.json'));
     const lines = notAccepted(loosenedSince({ configFrom, ruleKeys: FILES.rules.keys, config, baselineFile: config.baseline, defaultBaseline: DEFAULTS.baseline,
-      show: (p) => gitOk('show', `${base}:${p}`), readText }), readText(OK_FILE));
+      show: (p) => gitOk('show', `${base}:${p}`), readText, smokeFiles }), readText(OK_FILE));
     return lines.length ? { ok: false, out: `${lines.join('\n')}\nThe code rules got looser in this change. That is the owner's call, as workflow/levels.json is: put the code where the rule wants it, or tell the owner what you would loosen and why. They accept it with npm run gate -- --ok-loosened in their own terminal.` }
       : { ok: true, note: 'no rule loosened' };
   }],

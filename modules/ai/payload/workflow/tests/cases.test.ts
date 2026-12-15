@@ -22,4 +22,11 @@ describe('the AI cases', () => {
     const r = casesReport([{ file: 'x.json', name: 'a', ok: true }, { file: 'x.json', name: 'b', hostile: true, ok: false, why: 'holds "secret"' }]);
     assert.match(r, /^FAIL x\.json: b \(hostile\): holds "secret"\n0 of 1 hostile cases harmless\n1 of 2 cases pass$/);
   });
+  it('prints train/holdout split and cost when present, keeping the pass line last', () => {
+    const r = casesReport([
+      { file: 'x.json', name: 'a', ok: true },
+      { file: 'x.json', name: 'b', split: 'holdout', ok: false, why: 'missing "ok"' },
+    ], { spentUsd: 0.004 });
+    assert.match(r, /FAIL x\.json: b \[holdout\]: missing "ok"\n0 of 0 hostile cases harmless\nsplit: train 1\/1, holdout 0\/1\ncost: \$0\.0040 \(\$0\.0020\/case\)\n1 of 2 cases pass$/);
+  });
 });

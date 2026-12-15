@@ -28,6 +28,25 @@ test('audit separates invalid definitions and scores from missing or failing eva
   assert.equal(auditQuality({ work: scenario }, [{ ...baseline, share: { a: 1 } }]).measured, 0);
 });
 
+test('audit flags saturation, repeated zero-pass scenarios, stuck points, and noisy drops', () => {
+  const sat = { ...baseline, kit: '2' };
+  const satReport = auditQuality({ work: scenario }, [baseline, sat]);
+  assert.match(satReport.warnings.join(' '), /saturated/);
+
+  const zero1 = { ...baseline, kit: '1', passed: 0, ok: false, score: 0, share: { a: 0, b: 0 } };
+  const zero2 = { ...zero1, kit: '2' };
+  const zeroReport = auditQuality({ work: scenario }, [zero1, zero2]);
+  assert.match(zeroReport.warnings.join(' '), /failed 0\/3 across last 2 runs/);
+
+  const stuck1 = { ...baseline, kit: '1', passed: 2, ok: true, score: 0.5, share: { a: 0, b: 1 } };
+  const stuck2 = { ...stuck1, kit: '2' };
+  const stuckReport = auditQuality({ work: scenario }, [stuck1, stuck2]);
+  assert.match(stuckReport.warnings.join(' '), /point a scored 0 across last 2 runs/);
+
+  const dropReport = auditQuality({ work: scenario }, [baseline, drop]);
+  assert.match(dropReport.warnings.join(' '), /within noise for 3 runs/);
+});
+
 test('bug plans can place the count explicitly without a magic word', () => {
   const point = id => QUALITY['work-bug-home'].points.find(p => p.id === id).test;
   const home = point('home-line'), named = point('names-home');

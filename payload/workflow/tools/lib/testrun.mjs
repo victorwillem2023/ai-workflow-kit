@@ -19,7 +19,7 @@ const slug = (f) => f.replace(/[^\w.-]+/g, '-');
 export function recordPaths(gitOk) {
   const own = gitOk('rev-parse', '--git-dir') ?? '.git';
   const common = gitOk('rev-parse', '--git-common-dir') ?? own;
-  return { passed: join(own, 'workflow-tests-passed.json'), flaky: join(common, 'workflow-flaky.json'), cards: join(common, 'workflow-flaky'), gates: join(common, 'workflow-gates') };
+  return { passed: join(own, 'workflow-tests-passed.json'), flaky: join(common, 'workflow-flaky.json'), cards: join(common, 'workflow-flaky'), gates: join(common, 'workflow-gates'), heavy: join(common, 'workflow-heavy.lock') };
 }
 
 /** The flaky list's lines (a deleted test is left out), each naming the card text with what failed. */
@@ -47,18 +47,36 @@ export function keepFlaky(paths, flaky, passedNow, failedNow) {
   });
 }
 
+const pidAlive = (pid) => {
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e?.code === 'EPERM'; }
+};
+
 /**
- * Runs `fn` while holding `lock` (a folder: making one is atomic), so two gates finishing at once do not read the same list
- * and the second write lose what the first added (a test just seen flaky). Waits up to 3 s; a lock older than 30 s is left
- * from a gate that died and is taken over. Never blocks the gate: without the lock it goes on, as before.
+ * Runs `fn` while holding `lock` (a folder: making one is atomic), so two gates finishing at once do not collide on a shared
+ * file or thrash CPU running heavy builds/tests simultaneously. Records the holder's PID so a crashed gate's lock is cleared
+ * immediately; otherwise clears after `staleMs`. Never blocks forever: past `waitMs` it proceeds.
  */
-export function withLock(lock, fn) {
+export function withLock(lock, fn, { waitMs = 3_000, staleMs = 30_000, pollMs = 50 } = {}) {
   const nap = new Int32Array(new SharedArrayBuffer(4));
+  const pidFile = join(lock, 'pid');
+  const deadline = Date.now() + waitMs;
   let held = false;
-  for (let i = 0; i < 60 && !held; i++) {
-    try { mkdirSync(lock); held = true; } catch {
-      try { if (Date.now() - statSync(lock).mtimeMs > 30_000) rmSync(lock, { recursive: true, force: true }); } catch { /* gone meanwhile */ }
-      if (!held) Atomics.wait(nap, 0, 0, 50);
+  while (!held) {
+    try {
+      mkdirSync(lock);
+      held = true;
+      try { writeFileSync(pidFile, String(process.pid)); } catch { /* best effort */ }
+    } catch {
+      try {
+        const pid = Number(readFileSync(pidFile, 'utf8').trim());
+        const hasPid = Number.isInteger(pid) && pid > 0;
+        if (hasPid ? !pidAlive(pid) : Date.now() - statSync(lock).mtimeMs > staleMs) rmSync(lock, { recursive: true, force: true });
+      } catch {
+        try { if (Date.now() - statSync(lock).mtimeMs > staleMs) rmSync(lock, { recursive: true, force: true }); } catch { /* gone meanwhile */ }
+      }
+      if (Date.now() >= deadline) break;
+      Atomics.wait(nap, 0, 0, pollMs);
     }
   }
   try { return fn(); } finally { if (held) rmSync(lock, { recursive: true, force: true }); }

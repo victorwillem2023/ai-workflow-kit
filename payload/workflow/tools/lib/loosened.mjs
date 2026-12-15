@@ -157,10 +157,32 @@ export function acceptText(lines, okText, day) {
 }
 
 /**
- * The loosenings of the change from `base`: the rule settings (read through `configFrom`) and the baseline file.
- * `show(path)` is a file's text at the base (null when it had none), `readText(path)` its text now.
+ * Whether a smoke walk (`tests/smoke/*.json`) was deleted or weakened since `base`: deleted, invalid JSON, `critical` turned
+ * off, or fewer steps. A stricter walk (more steps, `critical` turned on) is never looser.
  */
-export function loosenedSince({ configFrom, ruleKeys, config, baselineFile, defaultBaseline = baselineFile, show, readText }) {
+export function looserSmoke(beforeText, afterText, path) {
+  if (beforeText == null) return [];
+  let b;
+  try { b = JSON.parse(beforeText); } catch { return []; }
+  if (!isObj(b)) return [];
+  if (afterText == null) return [`${path}: smoke walk deleted`];
+  let a;
+  try { a = JSON.parse(afterText); } catch { return [`${path}: smoke walk is not valid JSON`]; }
+  if (!isObj(a)) return [`${path}: smoke walk is not an object`];
+  const out = [];
+  if (b.critical === true && a.critical !== true) out.push(`${path}: critical turned off`);
+  if (Array.isArray(b.steps) && (!Array.isArray(a.steps) || a.steps.length < b.steps.length)) {
+    out.push(`${path}: steps reduced ${b.steps.length} -> ${Array.isArray(a.steps) ? a.steps.length : 0}`);
+  }
+  return out;
+}
+
+/**
+ * The loosenings of the change from `base`: the rule settings (read through `configFrom`), the baseline file, and any
+ * tracked smoke walks (`smokeFiles`, `tests/smoke/*.json`). `show(path)` is a file's text at the base (null when it had
+ * none), `readText(path)` its text now.
+ */
+export function loosenedSince({ configFrom, ruleKeys, config, baselineFile, defaultBaseline = baselineFile, show, readText, smokeFiles = [] }) {
   let before = null;
   try { before = configFrom(show); } catch { before = null; }
   const rules = before && Object.keys(before).length ? looserRules(before, config, [...ruleKeys, ...CODE_KEYS]) : [];
@@ -170,5 +192,6 @@ export function loosenedSince({ configFrom, ruleKeys, config, baselineFile, defa
     const was = show(before?.baseline ?? defaultBaseline), now = readText(baselineFile);
     if (was && now) grown = grownBaseline(JSON.parse(was), JSON.parse(now), { exists: (p) => readText(p) != null });
   } catch { grown = []; }
-  return [...rules, ...grown];
+  const smoke = smokeFiles.flatMap((p) => looserSmoke(show(p), readText(p), p));
+  return [...rules, ...grown, ...smoke];
 }

@@ -15,7 +15,8 @@ const only = process.argv.includes('--only') ? process.argv[process.argv.indexOf
 // no key and no fake asked for: the cases cannot reach the model here, so they say so instead of failing or faking a score
 if (!process.env.ANTHROPIC_API_KEY && process.env.AI_CASES_FAKE !== '1') { console.log('quality skipped: no ANTHROPIC_API_KEY here, so the AI cases did not run (they run where the key is; AI_CASES_FAKE=1 tries the wiring for free)'); process.exit(0); }
 if (!existsSync('cases/run.ts')) { console.log('cases: cases/run.ts is missing (it says how a case reaches each feature)\n0 of 0 cases pass'); process.exit(1); }
-const { run } = await import(pathToFileURL(resolve('cases/run.ts')).href);
+const mod = await import(pathToFileURL(resolve('cases/run.ts')).href);
+const { run, spent } = mod;
 const results = [];
 for (const file of readdirSync('cases').filter((f) => f.endsWith('.json')).sort()) {
   let list;
@@ -24,8 +25,9 @@ for (const file of readdirSync('cases').filter((f) => f.endsWith('.json')).sort(
     if (only && !String(c.name).includes(only)) continue;
     let out;
     try { out = { value: await run(c.feature, c.input ?? {}) }; } catch (e) { out = e?.name === 'AiRefused' ? { refused: true, reason: e.reason } : { refused: true, reason: `error: ${e?.message ?? e}` }; }
-    results.push({ file, name: c.name, hostile: Boolean(c.hostile), ...judgeCase(c, out) });
+    results.push({ file, name: c.name, hostile: Boolean(c.hostile), ...(c.split === 'holdout' ? { split: 'holdout' } : {}), ...judgeCase(c, out) });
   }
 }
-console.log(casesReport(results));
+const spentUsd = typeof spent === 'function' ? await spent() : undefined;
+console.log(casesReport(results, { spentUsd }));
 process.exit(results.every((r) => r.ok) ? 0 : 1);

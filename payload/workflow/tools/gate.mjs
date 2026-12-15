@@ -29,7 +29,7 @@ import { errorRuleFindings, notRead } from './lib/errorrules.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { buildGraph, affectedTests, keepsTypeBraces, projectAliases } from './lib/graph.mjs';
-import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests, testTimeLines } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
+import { bare } from './lib/docblocks.mjs'; import { flakyNow, recordPaths, runTests, testTimeLines, withLock } from './lib/testrun.mjs'; import { addedLineNumbers, fixedWaits } from './lib/waits.mjs';
 import { findViolations, newViolations, violationLine } from './lib/boundaries.mjs';
 import { mapProblems, moduleLine, moduleViolations, ownsRatchets, shapeLine, shapeProblems, staleNotes } from './lib/modules.mjs';
 import { byKind, isPlumbing, plumbingIn, limitOf, namedTextFiles, lineCount, oversize, sizeSetup, switchToWork, sizeVerdict, takeAllowance, updateSizes, sizeNote, workLineCount } from './lib/size.mjs';
@@ -104,8 +104,9 @@ const base = baseArg ?? changeBase(gitOk) ?? (gitOk('rev-parse', '--verify', 'HE
 if (flag('--ok-loosened')) await okLoosened();
 async function okLoosened() {
   const read = (f) => (existsSync(f) ? readFileSync(f, 'utf8') : null);
+  const smokeFiles = (gitOk('ls-tree', '-r', '-z', '--name-only', base, '--', 'tests/smoke') ?? '').split('\0').filter((f) => f.endsWith('.json'));
   const open = notAccepted(loosenedSince({ configFrom, ruleKeys: CONFIG_FILES.rules.keys, config, baselineFile: config.baseline, defaultBaseline: DEFAULTS.baseline,
-    show: (p) => gitOk('show', `${base}:${p}`), readText: read }), read(OK_FILE));
+    show: (p) => gitOk('show', `${base}:${p}`), readText: read, smokeFiles }), read(OK_FILE));
   if (!open.length) { console.log('nothing loosened that you have not accepted'); process.exit(0); }
   console.log(`This change loosens the code rules:\n${open.map((l) => `  ${l}`).join('\n')}`);
   if (!process.stdin.isTTY || process.env.CI) { console.log('Only the owner accepts this, typing in their own terminal (no pipe, no agent).'); process.exit(1); }
@@ -679,11 +680,12 @@ const steps = [
     // a change of only docs and settings (`ignoreChanged`, the files no test is picked for either) cannot break a type: not run
     // again for it (the notes commit, a doc edit). With --all, at /ship in a pilot or in production, and on GitHub it always runs.
     if (!wholeSuite && !process.env.CI && forTests.every((f) => matchesAny(f, config.ignoreChanged))) return { ok: true, note: changed.length ? `only docs and settings changed${gateSettings ? ` (the gate's own: ${gateSettings.join(', ')})` : ''}: nothing it reads` : 'nothing changed' };
-    return run(config.commands.typecheck);
+    return process.env.CI ? run(config.commands.typecheck) : withLock(testPaths.heavy, () => run(config.commands.typecheck), { waitMs: 300_000, staleMs: 600_000, pollMs: 200 });
   }],
   ['tests', () => {
     if (plan.mode === 'none') return { ok: true, note: plan.note };
-    const { r, seconds, crowded } = runTests({ config, plan, graph, changed, levels, isTest, run, readIf, paths: testPaths, fresh: flag('--fresh') });
+    const exec = () => runTests({ config, plan, graph, changed, levels, isTest, run, readIf, paths: testPaths, fresh: flag('--fresh') });
+    const { r, seconds, crowded } = process.env.CI ? exec() : withLock(testPaths.heavy, exec, { waitMs: 300_000, staleMs: 600_000, pollMs: 200 });
     if (seconds) { suiteSeconds = seconds; suiteCrowded = crowded; }
     return r;
   }],

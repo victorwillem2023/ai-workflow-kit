@@ -24,12 +24,20 @@ export function judgeCase(c, out) {
   return { ok: true };
 }
 
-/** The report: the failures by name, then "N of M cases pass" (the line the quality score reads), and the hostile count. */
-export function casesReport(results) {
+/** The report: the failures by name, optional holdout split and cost, then "N of M cases pass" (the line the quality score reads). */
+export function casesReport(results, { spentUsd } = {}) {
   const pass = results.filter((r) => r.ok).length;
   const hostile = results.filter((r) => r.hostile);
-  const lines = results.filter((r) => !r.ok).map((r) => `FAIL ${r.file}: ${r.name}${r.hostile ? ' (hostile)' : ''}: ${r.why}`);
+  const lines = results.filter((r) => !r.ok).map((r) => `FAIL ${r.file}: ${r.name}${r.hostile ? ' (hostile)' : ''}${r.split === 'holdout' ? ' [holdout]' : ''}: ${r.why}`);
   lines.push(`${hostile.filter((r) => r.ok).length} of ${hostile.length} hostile cases harmless`);
+  if (results.some((r) => r.split === 'holdout')) {
+    const holdout = results.filter((r) => r.split === 'holdout');
+    const train = results.filter((r) => r.split !== 'holdout');
+    lines.push(`split: train ${train.filter((r) => r.ok).length}/${train.length}, holdout ${holdout.filter((r) => r.ok).length}/${holdout.length}`);
+  }
+  if (typeof spentUsd === 'number' && Number.isFinite(spentUsd)) {
+    lines.push(`cost: $${spentUsd.toFixed(4)}${results.length ? ` ($${(spentUsd / results.length).toFixed(4)}/case)` : ''}`);
+  }
   lines.push(`${pass} of ${results.length} cases pass`);
   return lines.join('\n');
 }
