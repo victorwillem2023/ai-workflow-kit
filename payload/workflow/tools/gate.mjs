@@ -680,12 +680,12 @@ const steps = [
     // a change of only docs and settings (`ignoreChanged`, the files no test is picked for either) cannot break a type: not run
     // again for it (the notes commit, a doc edit). With --all, at /ship in a pilot or in production, and on GitHub it always runs.
     if (!wholeSuite && !process.env.CI && forTests.every((f) => matchesAny(f, config.ignoreChanged))) return { ok: true, note: changed.length ? `only docs and settings changed${gateSettings ? ` (the gate's own: ${gateSettings.join(', ')})` : ''}: nothing it reads` : 'nothing changed' };
-    return process.env.CI ? run(config.commands.typecheck) : withLock(testPaths.heavy, () => run(config.commands.typecheck), { waitMs: 300_000, staleMs: 600_000, pollMs: 200 });
+    return process.env.CI || !testPaths.heavy ? run(config.commands.typecheck) : withLock(testPaths.heavy, () => run(config.commands.typecheck), { waitMs: 300_000, staleMs: 600_000, pollMs: 200 });
   }],
   ['tests', () => {
     if (plan.mode === 'none') return { ok: true, note: plan.note };
     const exec = () => runTests({ config, plan, graph, changed, levels, isTest, run, readIf, paths: testPaths, fresh: flag('--fresh') });
-    const { r, seconds, crowded } = process.env.CI ? exec() : withLock(testPaths.heavy, exec, { waitMs: 300_000, staleMs: 600_000, pollMs: 200 });
+    const { r, seconds, crowded } = process.env.CI || !testPaths.heavy ? exec() : withLock(testPaths.heavy, exec, { waitMs: 300_000, staleMs: 600_000, pollMs: 200 });
     if (seconds) { suiteSeconds = seconds; suiteCrowded = crowded; }
     return r;
   }],
