@@ -22,6 +22,7 @@ import { unlinkModules } from './session-stop.mjs'; import { orcaRun, quoted } f
 import { readConfig, updateConfig } from '../tools/lib/config.mjs';
 import { detectAgent } from '../tools/lib/agents.mjs';
 import { readModels, resolve as resolveModel } from '../tools/models.mjs';
+import { runCustomLauncher } from '../tools/lib/launcher.mjs';
 export { detectAgent };
 
 /** Who makes the session folders and runs the agents in them: 'orca', or '' (the kit itself, in folders next to the main one). */
@@ -132,15 +133,15 @@ export function* objectsIn(x, depth = 0) {
 }
 const samePath = (a, b) => typeof a === 'string' && resolve(a).replace(/\\/g, '/').toLowerCase() === resolve(b).replace(/\\/g, '/').toLowerCase();
 
-/** This project's id in Orca (`--repo id:<it>`), added to Orca when it is not there yet; null when Orca cannot say. */
-export function orcaRepo(why = {}) {
+/** A project's id in Orca (`--repo id:<it>`), added to Orca when it is not there yet; null when Orca cannot say. */
+export function orcaRepo(why = {}, repoDir = main) {
   const find = () => {
-    for (const o of objectsIn(orca(['repo', 'list'], why))) if (o.id && Object.values(o).some((v) => samePath(v, main))) return String(o.id);
+    for (const o of objectsIn(orca(['repo', 'list'], why))) if (o.id && Object.values(o).some((v) => samePath(v, repoDir))) return String(o.id);
     return null;
   };
   const id = find();
   if (id || orcaDown) return id;
-  orca(['repo', 'add', '--path', main], why);
+  orca(['repo', 'add', '--path', repoDir], why);
   return find();
 }
 
@@ -224,29 +225,40 @@ export function resolveAgent(env = process.env, why = {}) {
 const cliCommand = (agent, prompt) => (agent.split(/\s+/)[0].toLowerCase() === 'opencode' ? `${agent} --prompt ${quoted(prompt)}` : `${agent} ${quoted(prompt)}`);
 const firstLine = (s) => { const line = String(s ?? '').split(/\r?\n/)[0].trim(); return line.length > 120 ? `${line.slice(0, 117)}...` : line; };
 
-/** The agent in the session's folder (explicit agent/model/effort, else the current or configured agent, with `prompt`); else what to run by hand. */
-export function startAgent(dir, topic, prompt, { agent: wantAgent, model, effort, promptFile } = {}) {
+/** The agent in the session's folder (custom `session.launcher`, else configured orchestrator, else what to run by hand). */
+export function startAgent(dir, topic, prompt, { agent: wantAgent, model, effort, promptFile, repo = '' } = {}) {
   const why = {};
   const agent = wantAgent || resolveAgent(process.env, why);
   const spec = [agent, model, effort].filter(Boolean).join(' ');
   const preview = firstLine(prompt);
   const manualPrompt = promptFile ? `using prompt from ${promptFile}` : preview;
+  const where = repo ? ` [${repo}]` : '';
+  if (sessionCfg.launcher?.command) {
+    const res = runCustomLauncher(sessionCfg.launcher, { dir, mainDir: main, prompt, agent, model, effort, topic, repo });
+    if (res.started) {
+      console.log(`  agent:  started via ${res.via}${where} (${spec}): ${preview}`);
+      return { started: true, via: res.via, dir, agent, model, effort };
+    }
+    why.said = res.error;
+  }
   if (/^[a-z0-9_-]+$/i.test(agent)) {
+    if (active && repo && !sessionCfg.launcher?.command && !sameDir(dir, main)) orcaRepo(why, dir);
     const args = ['agent', 'launch', '--agent', agent, '--worktree', `path:${dir}`, ...(model ? ['--model', model] : []), ...(model && effort ? ['--effort', effort] : []), '--prompt', prompt];
-    const made = active ? orca(args, why) : null;
+    const made = active && !sessionCfg.launcher?.command ? orca(args, why) : null;
     if (made) {
       const handle = made?.result?.launch?.outcome?.handle ?? made?.result?.agentTerminalHandle ?? [...objectsIn(made)].find((o) => typeof o.handle === 'string' && o.handle)?.handle;
-      console.log(`  agent:  started in Orca (${spec})${handle ? ` [${handle}]` : ''}: ${preview}`);
-      return { started: true, agent, model, effort, handle };
+      console.log(`  agent:  started via ${ORCHESTRATOR}${where} (${spec})${handle ? ` [${handle}]` : ''}: ${preview}`);
+      return { started: true, via: ORCHESTRATOR, dir, agent, model, effort, handle };
     }
     const manual = agent === 'antigravity' ? `Open a new Antigravity chat (${spec}) in ${dir} and run: ${manualPrompt}` : `Open a terminal in ${dir} (${spec}) and run: ${promptFile ? `${agent} (${manualPrompt})` : cliCommand(agent, preview)}`;
-    console.log(`  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}${manual}`);
-    return { started: false, agent, model, effort };
+    console.log(`  agent:  ${why.said ? `Launcher did not start it (${why.said}). ` : ''}${manual}`);
+    return { started: false, dir, agent, model, effort };
   }
   const command = cliCommand(agent, prompt);
-  const made = active ? orca(['terminal', 'create', '--worktree', `path:${dir}`, '--title', topic, '--command', command], why) : null;
-  console.log(made ? `  agent:  started in Orca, in a terminal of its own: ${cliCommand(agent, preview)}` : `  agent:  ${why.said ? `Orca did not start it (${why.said}). ` : ''}Open a terminal in ${dir} and run: ${promptFile ? `${agent} (${manualPrompt})` : cliCommand(agent, preview)}`);
-  return { started: Boolean(made), agent, model, effort };
+  if (active && repo && !sessionCfg.launcher?.command && !sameDir(dir, main)) orcaRepo(why, dir);
+  const made = active && !sessionCfg.launcher?.command ? orca(['terminal', 'create', '--worktree', `path:${dir}`, '--title', topic, '--command', command], why) : null;
+  console.log(made ? `  agent:  started via ${ORCHESTRATOR}${where}, in a terminal of its own: ${cliCommand(agent, preview)}` : `  agent:  ${why.said ? `Launcher did not start it (${why.said}). ` : ''}Open a terminal in ${dir} and run: ${promptFile ? `${agent} (${manualPrompt})` : cliCommand(agent, preview)}`);
+  return { started: Boolean(made), dir, agent, model, effort };
 }
 
 /** Spawns a fresh agent (optionally resolved from workflow/config/models.json by task/stage/builder) in `dir` with `prompt` or `promptFile`. */

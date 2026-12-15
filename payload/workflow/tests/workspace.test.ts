@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { formatWorkspaceLines, linkedRepos, localLinkDeps, localLinkLock, packageDrift, parseCardRef, parseWorktrees, siblingStatus } from '../../workflow/tools/lib/workspace.mjs';
+import { formatWorkspaceLines, linkedRepos, localLinkDeps, localLinkLock, packageDrift, parseCardRef, parseWorktrees, resolveChatTargets, siblingStatus } from '../../workflow/tools/lib/workspace.mjs';
+import { expandTemplate, hasLauncher, runCustomLauncher } from '../../workflow/tools/lib/launcher.mjs';
 
 describe('linkedRepos and qualified card refs', () => {
   it('resolves shorthand and object project.repos entries and parses local, alias, and full refs', () => {
@@ -96,5 +97,28 @@ describe('siblingStatus and formatWorkspaceLines', () => {
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('resolveChatTargets and custom launcher', () => {
+  it('routes parent and child /work commands and expands custom launcher templates', () => {
+    const repos = [{ alias: 'route', path: '../route-engine', absPath: '/ws/route-engine', repo: 'me/route-engine', pkgName: null }];
+    assert.deepEqual(resolveChatTargets('/work 10 route#12', '/ws/app', repos), [
+      { dir: '/ws/app', alias: null, prompt: '/work 10' },
+      { dir: '/ws/route-engine', alias: 'route', prompt: '/work 12' },
+    ]);
+    assert.equal(hasLauncher({ orchestrator: 'none', launcher: { command: 'my-tool', args: ['{dir}'] } }), true);
+    assert.equal(expandTemplate('{dir} {prompt}', { dir: '/ws/route-engine', prompt: '/work 12' }), '/ws/route-engine /work 12');
+    const calls: { cmd: unknown; args: unknown; opts: unknown }[] = [];
+    const res = runCustomLauncher(
+      { command: 'my-tool', args: ['{dir}', '{prompt}'] },
+      { dir: '/ws/route-engine', prompt: '/work 12' },
+      (cmd, args, opts) => { calls.push({ cmd, args, opts }); return { status: 0, stdout: '', stderr: '' }; },
+    );
+    assert.equal(res.started, true);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].cmd, 'my-tool');
+    assert.deepEqual(calls[0].args, ['/ws/route-engine', '/work 12']);
+    assert.equal((calls[0].opts as { cwd?: string })?.cwd, '/ws/route-engine');
   });
 });

@@ -52,6 +52,77 @@ export function parseCardRef(raw, boardRepo, repos = []) {
   return { number: n, repo: byAlias.repo, alias: byAlias.alias, label: `${byAlias.alias}#${n}` };
 }
 
+/**
+ * Resolves where a `--chat "<prompt>"` command should start: parent (`mainDir`) or linked child repo(s).
+ * - With `explicitRepo` (`--repo <alias>`): routes to that child repo and strips `<alias>#` from card refs in `prompt`.
+ * - Without `explicitRepo`: if `prompt` is a `/work <refs...>` command (or carries `<alias>#<n>` refs), splits by repo so
+ *   parent cards launch in `mainDir` and each linked child's cards launch in its `absPath` with bare numbers.
+ */
+export function resolveChatTargets(prompt, mainDir, repos = [], explicitRepo = '') {
+  const text = String(prompt ?? '').trim();
+  const findAlias = (name) => repos.find((r) => r.alias.toLowerCase() === String(name ?? '').toLowerCase());
+  const findByHead = (head) => {
+    const h = String(head ?? '').toLowerCase();
+    return repos.find((r) => r.alias.toLowerCase() === h || (r.repo && r.repo.toLowerCase() === h)) ?? null;
+  };
+  const escapeRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const stripEntry = (s, entry) => {
+    const heads = [entry.alias, ...(entry.repo ? [entry.repo] : [])].map(escapeRe).join('|');
+    return s.replace(new RegExp(`(?<![\\w./-])(?:${heads})#(\\d+)`, 'gi'), '$1');
+  };
+  if (explicitRepo) {
+    const entry = findByHead(explicitRepo);
+    if (!entry) throw new Error(`Unknown linked repo "${explicitRepo}"${repos.length ? ` (project.repos has: ${repos.map((r) => r.alias).join(', ')})` : ''}.`);
+    return [{ dir: entry.absPath, alias: entry.alias, prompt: stripEntry(text, entry) }];
+  }
+  const work = /^(\/work)\s+(.+)$/i.exec(text);
+  if (work && repos.length) {
+    const tokens = work[2].trim().split(/\s+/);
+    const groups = new Map(); // '' (parent) or alias -> tokens[]
+    let allCardRefs = true;
+    for (const tok of tokens) {
+      const qual = /^([\w.-]+(?:\/[\w.-]+)?)#([1-9]\d*)$/.exec(tok);
+      const bare = /^#?([1-9]\d*)$/.exec(tok);
+      if (qual) {
+        const entry = findByHead(qual[1]);
+        if (!entry) { allCardRefs = false; break; }
+        groups.set(entry.alias, [...(groups.get(entry.alias) ?? []), qual[2]]);
+      } else if (bare) {
+        groups.set('', [...(groups.get('') ?? []), bare[1]]);
+      } else {
+        allCardRefs = false;
+        break;
+      }
+    }
+    if (allCardRefs && groups.size > 0) {
+      const out = [];
+      for (const [key, nums] of groups) {
+        if (!key) out.push({ dir: mainDir, alias: null, prompt: `${work[1]} ${nums.join(' ')}` });
+        else {
+          const entry = findAlias(key);
+          out.push({ dir: entry.absPath, alias: entry.alias, prompt: `${work[1]} ${nums.join(' ')}` });
+        }
+      }
+      return out;
+    }
+  }
+  // Other commands or prompts containing qualified card refs (e.g. "/build route#12", "/spec owner/repo#7"):
+  // route to the child repo when all qualified refs belong to a single linked repo and no bare parent card ref is mixed in.
+  if (repos.length) {
+    const hasBareCard = /^\/[a-z]+\s+/i.test(text) && text.split(/\s+/).slice(1).some((tok) => /^#?[1-9]\d*$/.test(tok));
+    const matched = new Set();
+    for (const m of text.matchAll(/(?<![\w./-])([\w.-]+(?:\/[\w.-]+)?)#([1-9]\d*)\b/g)) {
+      const entry = findByHead(m[1]);
+      if (entry) matched.add(entry.alias);
+    }
+    if (matched.size === 1 && !hasBareCard) {
+      const entry = findAlias([...matched][0]);
+      return [{ dir: entry.absPath, alias: entry.alias, prompt: stripEntry(text, entry) }];
+    }
+  }
+  return [{ dir: mainDir, alias: null, prompt: text }];
+}
+
 /** Local file: or link: dependencies in a package.json (forbidden when shipping to main). */
 export function localLinkDeps(pkg) {
   const out = [];

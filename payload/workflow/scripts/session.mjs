@@ -60,7 +60,7 @@ import { existsSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'no
 import { basename, dirname, join, resolve } from 'node:path';
 import { heldMessage, removeEmptyStrangers, removeFolder, unlinkModules } from './session-stop.mjs'; import { adopt, release, connect, prepare, orcaCreate, orcaNote, orcaCards, startAgent, spawnAgent, sessionNote, asTyped } from './session-adopt.mjs';
 import { git, gitQuiet, main, PREFIX, folderOf, sameDir, MAIN_PORT, FLOW, usedPorts, mainState, waiting, looseMessage, catchUp, cardOf, moveAndSay, sayPartial, isAncestor, looseWork, stageLoose, stopServer, ensurePackages, ensureShortcuts, rebaseOn, remakeMap, runChecks, finishChecks, dropSpecs, CHECKPOINT } from './session-core.mjs';
-import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs'; import { readConfig } from '../tools/lib/config.mjs'; import { linkedRepos, localLinkDeps, localLinkLock } from '../tools/lib/workspace.mjs'; import { appLines } from '../tools/lib/release.mjs'; import { rewriteJson } from '../tools/lib/jsonlayout.mjs';
+import { sync, checkMain, commitNotes, carryNotes, onOf, branchExists, stackedOn, restack, recordShip } from './session-extras.mjs'; import { serve, catchUpSession, handover } from './session-live.mjs'; import { beside, checkClaims, claimLines } from './session-claims.mjs'; import { MAIN, ORIGIN_MAIN } from '../tools/lib/branch.mjs'; import { markPushed, STOPPED_FILE } from '../tools/lib/stopped.mjs'; import { readConfig } from '../tools/lib/config.mjs'; import { linkedRepos, localLinkDeps, localLinkLock, resolveChatTargets } from '../tools/lib/workspace.mjs'; import { appLines } from '../tools/lib/release.mjs'; import { rewriteJson } from '../tools/lib/jsonlayout.mjs';
 
 async function make(topic, card, on, start, anyway, approved = false, security = false) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(topic)) throw new Error('The topic is lower case words with dashes, like hill-repeats.');
@@ -400,7 +400,14 @@ try {
   else if (a === '--carry-notes' && b) carryNotes(b);
   else if (a === '--adopt') await adopt(valueOf('--card'), has('--approved'));
   else if (a === '--release') release();
-  else if (a === '--chat' && textOf('--chat')) startAgent(main, promptOf('--chat'), promptOf('--chat'));
+  else if (a === '--chat' && textOf('--chat')) {
+    const repos = linkedRepos(readConfig(main), main);
+    const targets = resolveChatTargets(promptOf('--chat'), main, repos, textOf('--repo'));
+    for (const t of targets) {
+      if (!existsSync(t.dir)) throw new Error(`Linked repo "${t.alias}" folder not found: ${t.dir}`);
+    }
+    for (const t of targets) startAgent(t.dir, t.prompt, t.prompt, { repo: t.alias ?? '' });
+  }
   else if (a === '--spawn') {
     const topic = b && !b.startsWith('--') ? b : undefined;
     const dir = topic ? folderOf(topic) : main;
@@ -421,7 +428,7 @@ try {
   else if (a === '--unlink') linkRepo(b, argv[2], true);
   else if (a === '--restack' && b) { if (!onOf(b)) console.log(`"${b}" is not built on another session.`); else if (!restack(b)) process.exit(1); }
   else if (a && !a.startsWith('--')) await make(a, valueOf('--card'), valueOf('--on'), promptOf('--start'), has('--anyway'), has('--approved'), has('--security'));
-  else console.log('usage: node workflow/scripts/session.mjs <topic> [--card <n>[,<m>]] [--on <topic>] [--approved] [--start "<prompt>"] [--anyway] | --beside [<topic>] | --chat "<prompt>" | --adopt [--card <n>] [--approved] | --release | --connect orca | --check-main | --sync | --commit-notes "<subject>" | --carry-notes <topic> | --serve <topic> [--lan] [--copy-data] [--phone] | --catch-up <topic> | --handover <topic> | --restack <topic> | --finish <topic> [--subject "<approved subject>"] [--body "<why>"] [--no-checks] [--keep-commits] [--partial "<what is left>"] | --push [--no-checks] | --merge <topic> | --remove <topic> | --drop spike-<topic> | --clean [--yes] | --list | --resume [<topic> | --card <n>]');
+  else console.log('usage: node workflow/scripts/session.mjs <topic> [--card <n>[,<m>]] [--on <topic>] [--approved] [--start "<prompt>"] [--anyway] | --beside [<topic>] | --chat "<prompt>" [--repo <alias>] | --adopt [--card <n>] [--approved] | --release | --connect orca | --check-main | --sync | --commit-notes "<subject>" | --carry-notes <topic> | --serve <topic> [--lan] [--copy-data] [--phone] | --catch-up <topic> | --handover <topic> | --restack <topic> | --finish <topic> [--subject "<approved subject>"] [--body "<why>"] [--no-checks] [--keep-commits] [--partial "<what is left>"] | --push [--no-checks] | --merge <topic> | --remove <topic> | --drop spike-<topic> | --clean [--yes] | --list | --resume [<topic> | --card <n>]');
 } catch (e) {
   console.error(e.stderr?.toString().trim() || e.message);
   process.exit(1);

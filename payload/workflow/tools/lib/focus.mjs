@@ -4,13 +4,13 @@
 // its cards are done `board --next` offers only those. The pick is kept outside the repo (git's common folder), so it needs no
 // commit and every session folder sees the same one.
 import { rankCards, STARTABLE, BUILT } from './rank.mjs';
-import { isDone } from './cardgraph.mjs'; // closed, or in the Done column: --finish puts a card there and nothing closes it
+import { cardTag, cmpCardId, isDone } from './cardgraph.mjs'; // closed, or in the Done column: --finish puts a card there and nothing closes it
 
 /** The area label performance, refactoring and test work goes under. */
 export const HEALTH = 'area: Code health';
 const DOING = 'In progress';
 const EFFORT = { small: 1, medium: 2, large: 4 };
-const list = (cards) => cards.map((c) => `#${c.number}`).join(', ');
+const list = (cards) => cards.map((c) => cardTag(c.number)).join(', ');
 const name = (theme) => String(theme).replace(/^area:\s*/i, '');
 
 /** A card's theme: its first area label from the config, else 'no area'. */
@@ -101,7 +101,7 @@ export function renderSweep(groups, theme = null, from = 0, size = 25) {
 }
 
 /** The cards an agent made on its own that wait for the owner's yes (the label lib/rank.mjs TO_SORT), oldest first. */
-export const toSort = (cards, label) => cards.filter((c) => c.state === 'open' && c.labels.includes(label)).sort((a, b) => a.number - b.number);
+export const toSort = (cards, label) => cards.filter((c) => c.state === 'open' && c.labels.includes(label)).sort((a, b) => cmpCardId(a.number, b.number));
 
 /**
  * The cards to let go: open, not started, untouched for more than `days` (56), with no high value and nothing waiting on them
@@ -140,7 +140,7 @@ export function roomToStart(cards, limit = 2, sessions = null) {
 
 /** The work in progress as lines, one per session (or per card no session holds), then the leftover sessions to clean. */
 export function roomLines({ work, leftover }) {
-  const said = ({ cards: [first, ...rest] }) => (!first ? 'no card' : `#${first.number} ${first.title}${rest.length ? ` and ${rest.length} more (${list(rest)})` : ''}`);
+  const said = ({ cards: [first, ...rest] }) => (!first ? 'no card' : `${cardTag(first.number)} ${first.title}${rest.length ? ` and ${rest.length} more (${list(rest)})` : ''}`);
   return [...work.map((w) => `  ${w.topic ?? 'no session'}: ${said(w)}`),
     ...(leftover.length ? [`left over: ${leftover.join(', ')}: clean ${leftover.length === 1 ? 'it' : 'them'} with node workflow/scripts/session.mjs --clean`] : [])];
 }
@@ -257,7 +257,7 @@ export function goalLine(g, s, { sessions = null, now = new Date() } = {}) {
 export function whereYouWere(cards) {
   const open = cards.filter((c) => c.state === 'open');
   const doing = open.filter((c) => c.column === DOING), check = open.filter((c) => BUILT.includes(c.column));
-  const say = (c) => `#${c.number} ${c.title.length > 60 ? `${c.title.slice(0, 57).trimEnd()}...` : c.title}`;
+  const say = (c) => `${cardTag(c.number)} ${c.title.length > 60 ? `${c.title.slice(0, 57).trimEnd()}...` : c.title}`;
   return [doing.length ? `in progress: ${doing.map(say).join('; ')}` : '', check.length ? `built, waiting for you to try: ${check.map(say).join('; ')}` : ''].filter(Boolean).join(' | ');
 }
 

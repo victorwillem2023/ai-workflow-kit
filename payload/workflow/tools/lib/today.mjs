@@ -8,12 +8,15 @@
 // them cannot be checked against the others (said, never hidden). Its files, where they are known, are checked first: what a
 // running session really changes and what a waiting spec names (`claims`, lib/claims.mjs), else its "Touches" line.
 import { roomToStart } from './focus.mjs';
-import { cardGraph } from './cardgraph.mjs';
+import { cardGraph, cardTag } from './cardgraph.mjs';
 import { meet, touchedPaths } from './claims.mjs';
 
 const smallCard = (c) => c.labels.some((l) => /^effort:\s*small$/i.test(l));
-const short = (s) => String(s).replace(/^area:\s*/i, '');
-const tags = (ns) => ns.map((n) => `#${n}`).join(', ');
+const short = (s) => String(s).replace(/^(?!area:)[\w.-]+:/i, '').replace(/^area:\s*/i, '');
+const tags = (ns) => ns.map(cardTag).join(', ');
+const isCardId = (x) => typeof x === 'number' || (typeof x === 'string' && /^[\w.-]+#\d+$/.test(x));
+const repoOf = (c) => c.alias ?? '';
+const scopeParts = (c, list) => (c.alias ? list.map((p) => `${c.alias}:${p}`) : list);
 /** The folders a card's "Touches" line names ("Touches: src/web/controller.ts, src/core/geo.ts"): a guess from its text. */
 export const touchedParts = (body) => {
   const line = /^\W*touches\W*[:.]\s*(.+)$/im.exec(String(body ?? ''))?.[1] ?? '';
@@ -31,9 +34,9 @@ export function today(ranked, { all = ranked, places = new Map(), areas = [], li
   const room = roomToStart(all, limit, sessions);
   // no effort label, in an area whose cards ship small here (lib/shipped.mjs smallAreas): joins like a small card
   const small = (c) => smallCard(c) || (!c.labels.some((l) => /^effort:/i.test(l)) && areas.some((a) => c.labels.includes(a) && smallAreas[a] != null));
-  const partsOf = (c) => { const p = places.get(c.number); if (p?.length) return [...p]; const t = touchedParts(c.body); if (t.length) return t; const a = areas.find((x) => c.labels.includes(x)); return a ? [a] : []; };
+  const partsOf = (c) => { const p = places.get(c.number); if (p?.length) return scopeParts(c, [...p]); const t = touchedParts(c.body); if (t.length) return scopeParts(c, t); const a = areas.find((x) => c.labels.includes(x)); return a ? scopeParts(c, [a]) : []; };
   // `written`: a card's Touches line read as a claim is (short paths made whole); still a guess, so not `exact`
-  const filesOf = (c) => claims.get(c.number) ?? written.get(c.number) ?? touchedPaths(c.body);
+  const filesOf = (c) => scopeParts(c, claims.get(c.number) ?? written.get(c.number) ?? touchedPaths(c.body));
   const held = new Map(); // a part -> the card that changes it: the running ones first, then the ones picked here
   const heldFiles = []; // { by, files, running }: the same, by the files themselves
   // known exactly: a claim, not a guess from the map, a folder or an area; two exact claims are compared by their files only
@@ -46,14 +49,14 @@ export function today(ranked, { all = ranked, places = new Map(), areas = [], li
   const after = [];
   for (const c of ranked) {
     const parts = partsOf(c);
-    const join = small(c) && picked.find((s) => s.small && s.cards.length < perSession && parts.some((p) => s.parts.includes(p)));
+    const join = small(c) && picked.find((s) => s.small && s.repo === repoOf(c) && s.cards.length < perSession && parts.some((p) => s.parts.includes(p)));
     // a part held by work outside the session it would join (running, or another picked session) makes it wait, joined or not
     const mine = filesOf(c);
     // (never against its own session: a card a session holds whose board move failed is still ranked)
     const onFile = heldFiles.filter((h) => !h.cards?.includes(c.number)).map((h) => [meet(mine, h.files)[0], h]).find(([f, h]) => f && !(join && join.cards.includes(h.by)));
     const clash = onFile ?? parts.map((p) => [p, held.get(p)]).find(([, h]) => h && !(h.exact && exact(c)) && !(join && join.cards.includes(h.by)));
     if (clash) { after.push({ card: c.number, by: clash[1].by, place: clash[0], running: clash[1].running }); continue; }
-    const s = join || (picked.length < room.room ? { cards: [], small: small(c), parts: [] } : null);
+    const s = join || (picked.length < room.room ? { cards: [], small: small(c), parts: [], repo: repoOf(c) } : null);
     if (!s) continue; // the room is full: it comes on a later day
     if (!join) picked.push(s);
     s.cards.push(c.number);
@@ -71,8 +74,8 @@ export function today(ranked, { all = ranked, places = new Map(), areas = [], li
   return { limit, count: room.count, free: room.room, sessions: picked.map((s) => s.cards), after, unknown: picked.filter((s) => !s.parts.length).flatMap((s) => s.cards) };
 }
 
-const who = (by) => (typeof by === 'number' ? `#${by}` : `session "${by}"`);
-export const afterWords = (a) => (a.needs ? `#${a.card} needs #${a.by} first` : `#${a.card} after ${who(a.by)}${a.running ? ' (in progress)' : ''}, both change ${short(a.place)}`);
+const who = (by) => (isCardId(by) ? cardTag(by) : `session "${by}"`);
+export const afterWords = (a) => (a.needs ? `${cardTag(a.card)} needs ${cardTag(a.by)} first` : `${cardTag(a.card)} after ${who(a.by)}${a.running ? ' (in progress)' : ''}, both change ${short(a.place)}`);
 
 /** Today's plan as lines: the one command first, then what waits and why. */
 export function todayLines(t, { show = 4 } = {}) {
@@ -80,7 +83,7 @@ export function todayLines(t, { show = 4 } = {}) {
   const after = t.after.length ? [`after: ${t.after.slice(0, show).map(afterWords).join('; ')}${t.after.length > show ? `; and ${t.after.length - show} more` : ''}`] : [];
   if (!t.sessions.length) return [`today: ${t.free} of ${t.limit} free, but nothing can start beside the work running`, ...after];
   const nums = t.sessions.flat();
-  const grouped = t.sessions.filter((s) => s.length > 1).map((s) => `${s.map((n) => `#${n}`).join(' + ')} in one session`);
+  const grouped = t.sessions.filter((s) => s.length > 1).map((s) => `${s.map(cardTag).join(' + ')} in one session`);
   const how = t.sessions.length > 1 ? `${t.sessions.length} sessions side by side` : nums.length > 1 ? 'one session' : 'one card';
   const left = t.free - t.sessions.length;
   return [`today: ${t.free} of ${t.limit} free -> /work ${nums.join(' ')} (${how}${grouped.length && t.sessions.length > 1 ? `; ${grouped.join('; ')}` : ''}${left > 0 ? `; ${left} place${left === 1 ? '' : 's'} left: nothing else can start beside these` : ''})`,
@@ -89,8 +92,8 @@ export function todayLines(t, { show = 4 } = {}) {
 
 /** One card asked about (--together <n>): whether it fits beside the work running, and if not, what it waits for. */
 export function besideLine(t, number) {
-  if (t.sessions.flat().includes(number)) return `board: #${number} fits beside the work running (${t.count} of ${t.limit} in progress, ${t.free} free): /work ${number}`;
+  if (t.sessions.flat().includes(number)) return `board: ${cardTag(number)} fits beside the work running (${t.count} of ${t.limit} in progress, ${t.free} free): /work ${number}`;
   const a = t.after.find((x) => x.card === number);
-  if (a) return `board: #${number} waits: ${afterWords(a)}`;
-  return `board: no room for #${number} now (${t.count} of ${t.limit} in progress): finish or try what is built first`;
+  if (a) return `board: ${cardTag(number)} waits: ${afterWords(a)}`;
+  return `board: no room for ${cardTag(number)} now (${t.count} of ${t.limit} in progress): finish or try what is built first`;
 }

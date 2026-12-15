@@ -32,8 +32,14 @@ export interface SiblingStatus extends LinkedRepo {
   kitVersion: string | null;
   kitBehind: boolean;
 }
+export interface ChatTarget {
+  dir: string;
+  alias: string | null;
+  prompt: string;
+}
 export function linkedRepos(config: unknown, root?: string, readJson?: (file: string) => unknown): LinkedRepo[];
 export function parseCardRef(raw: unknown, boardRepo: string, repos?: LinkedRepo[]): CardRef | null;
+export function resolveChatTargets(prompt: string, mainDir: string, repos?: LinkedRepo[], explicitRepo?: string): ChatTarget[];
 export function localLinkDeps(pkg: unknown): LocalLinkDep[];
 export function localLinkLock(lock: unknown): { dep: string; spec: string }[];
 export function packageDrift(appPkg: unknown, siblingPkg: unknown, opts?: { repo?: string | null; pkgName?: string | null }): PackageDrift | null;

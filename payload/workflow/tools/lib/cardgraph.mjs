@@ -86,6 +86,61 @@ function setDepends(body, numbers, awayItems = null) {
   return existing.test(text) ? text.replace(existing, line) : `${text.replace(/\s*$/, '')}\n\n${line}\n`;
 }
 
+/** Displays a card id: bare number 42 -> "#42", qualified "route#12" -> "route#12". */
+export const cardTag = (id) => (typeof id === 'string' && id.includes('#') ? id : `#${id}`);
+
+/** Stable order over mixed card ids (parent numbers numerically first, then qualified child ids). */
+export const cmpCardId = (a, b) => (typeof a === 'number' && typeof b === 'number' ? a - b : typeof a === 'number' ? -1 : typeof b === 'number' ? 1 : String(a).localeCompare(String(b)));
+
+// any alias#n dependency on a dependency line (e.g. "Depends on: route#12" or "Depends on: 3d#12")
+const ALIAS_REF = /(?<![\w./-])([\w.-]+)#(\d+)/g;
+
+function resolvedDeps(cards) {
+  const byNo = new Map(cards.map((c) => [c.number, c]));
+  const repoToAlias = new Map();
+  const aliasSet = new Map();
+  for (const c of cards) {
+    if (c.repo) repoToAlias.set(String(c.repo).toLowerCase(), c.alias ?? null);
+    if (c.alias) aliasSet.set(String(c.alias).toLowerCase(), c.alias);
+  }
+  const mapRef = (ref) => {
+    const [repo, n] = ref.split('#');
+    const k = repo.toLowerCase();
+    if (!repoToAlias.has(k)) return null;
+    const alias = repoToAlias.get(k);
+    const id = alias ? `${alias}#${Number(n)}` : Number(n);
+    return byNo.has(id) ? id : null;
+  };
+  const resolver = (c) => {
+    const local = new Set();
+    const external = [];
+    for (const n of dependsOn(c.body)) local.add(c.alias ? `${c.alias}#${n}` : n);
+    if (aliasSet.size) {
+      for (const m of String(c.body ?? '').matchAll(LINE)) {
+        for (const a of m[1].replace(ELSEWHERE, '').matchAll(ALIAS_REF)) {
+          const canon = aliasSet.get(a[1].toLowerCase());
+          if (canon) local.add(`${canon}#${Number(a[2])}`);
+        }
+      }
+    }
+    const rawAway = c.waitsElsewhere ?? dependsElsewhere(c.body);
+    for (const ref of rawAway) {
+      const hit = mapRef(ref);
+      if (hit != null) local.add(hit);
+      else external.push(ref);
+    }
+    // Also check all dependsElsewhere (not only waitsElsewhere) so closed cross-repo cards resolve as done in-graph
+    for (const ref of dependsElsewhere(c.body)) {
+      const hit = mapRef(ref);
+      if (hit != null) local.add(hit);
+    }
+    local.delete(c.number);
+    return { local: [...local], external };
+  };
+  resolver.inGraph = (ref) => mapRef(ref) != null;
+  return resolver;
+}
+
 /** The graph as text: each card that nothing waits on at the top, what depends on it indented below, so the order reads down. */
 export function renderTree(cards) {
   const open = cards.filter((c) => !isDone(c));
@@ -98,13 +153,13 @@ export function renderTree(cards) {
   const draw = (n, depth) => {
     const c = byNo.get(n);
     const away = elsewhere.get(n) ? ` (waits on another repo: ${elsewhere.get(n).join(', ')})` : '';
-    lines.push(`${'  '.repeat(depth)}${depth ? '└ ' : ''}#${n} ${c?.title ?? ''}${shown.has(n) ? ' (above)' : away}`);
+    lines.push(`${'  '.repeat(depth)}${depth ? '└ ' : ''}${cardTag(n)} ${c?.title ?? ''}${shown.has(n) ? ' (above)' : away}`);
     if (shown.has(n)) return;
     shown.add(n);
-    for (const k of (children.get(n) ?? []).sort((a, b) => a - b)) draw(k, depth + 1);
+    for (const k of (children.get(n) ?? []).sort(cmpCardId)) draw(k, depth + 1);
   };
-  for (const c of open.filter((x) => !(waitsFor.get(x.number) ?? []).length).sort((a, b) => a.number - b.number)) draw(c.number, 0);
-  if (loops.length) lines.push('', ...loops.map((l) => `LOOP: ${l.map((n) => `#${n}`).join(' waits for ')} waits for #${l[0]}: none of them can start; take one dependency out`));
+  for (const c of open.filter((x) => !(waitsFor.get(x.number) ?? []).length).sort((a, b) => cmpCardId(a.number, b.number))) draw(c.number, 0);
+  if (loops.length) lines.push('', ...loops.map((l) => `LOOP: ${l.map(cardTag).join(' waits for ')} waits for ${cardTag(l[0])}: none of them can start; take one dependency out`));
   return lines.join('\n');
 }
 
@@ -126,15 +181,13 @@ export function needsLine(deps, elsewhere = []) {
  *  elsewhere: Map<n, ["owner/repo#852"]> (cards in other repos it still waits for: open there, or not looked at), loops: [[n...]] }. */
 export function cardGraph(cards) {
   const byNo = new Map(cards.map((c) => [c.number, c]));
-  const deps = new Map(cards.map((c) => [c.number, dependsOn(c.body).filter((d) => d !== c.number)]));
+  const resolve = resolvedDeps(cards);
   const waitsFor = new Map(), unknown = new Map(), elsewhere = new Map();
   for (const c of cards.filter((x) => !isDone(x))) {
-    // the ones still open there (the board looked: waitsElsewhere), else every one named: it waits until it is closed there
-    const away = c.waitsElsewhere ?? dependsElsewhere(c.body);
-    if (away.length) elsewhere.set(c.number, away);
-    const ds = deps.get(c.number);
-    waitsFor.set(c.number, ds.filter((d) => byNo.has(d) && !isDone(byNo.get(d))));
-    const missing = ds.filter((d) => !byNo.has(d));
+    const { local, external } = resolve(c);
+    if (external.length) elsewhere.set(c.number, external);
+    waitsFor.set(c.number, local.filter((d) => byNo.has(d) && !isDone(byNo.get(d))));
+    const missing = local.filter((d) => !byNo.has(d));
     if (missing.length) unknown.set(c.number, missing);
   }
   // who needs whom, the other way round: dependents[n] = the open cards that list n
@@ -151,14 +204,15 @@ export function cardGraph(cards) {
   return { waitsFor, unlocks, unlocked, unknown, elsewhere, loops: findLoops(waitsFor) };
 }
 
-/** Cards that wait for each other in a circle (none of them can ever start): each loop once, smallest number first. */
+/** Cards that wait for each other in a circle (none of them can ever start): each loop once, smallest id first. */
 function findLoops(waitsFor) {
   const loops = [], seen = new Set();
   const visit = (n, path) => {
     if (path.includes(n)) {
       const loop = path.slice(path.indexOf(n));
-      const key = [...loop].sort((a, b) => a - b).join(',');
-      if (!seen.has(key)) { seen.add(key); const i = loop.indexOf(Math.min(...loop)); loops.push([...loop.slice(i), ...loop.slice(0, i)]); }
+      const sorted = [...loop].sort(cmpCardId);
+      const key = sorted.join(',');
+      if (!seen.has(key)) { seen.add(key); const i = loop.indexOf(sorted[0]); loops.push([...loop.slice(i), ...loop.slice(0, i)]); }
       return;
     }
     if (path.length > 50) return;
@@ -170,25 +224,27 @@ function findLoops(waitsFor) {
 
 /**
  * The open cards a card finished in the last `days` (3) let start: every card they wait for is done now, and one of those
- * was done that recently. [{ card, by: [numbers] }], in number order. Only cards in a column work starts from (`startable`:
+ * was done that recently. [{ card, by: [numbers] }], in id order. Only cards in a column work starts from (`startable`:
  * not one in progress, built and waiting for a check, blocked or off the board); a card waiting for the owner's yes is kept:
  * a planned card that was sorted aside must not drop out of view when its turn comes.
  */
 export function freshlyUnlocked(cards, { days = 3, now = Date.now(), startable = ['Backlog', 'Ready'], shippedAt = {} } = {}) {
   const byNo = new Map(cards.map((c) => [c.number, c]));
+  const resolve = resolvedDeps(cards);
   // when it was done: closed on GitHub, else shipped (the kit's record: --finish moves a card to Done and nothing closes it);
   // never its last edit, or a comment on a card done weeks ago would unlock its followers again
   const doneAt = (c) => Date.parse(c.closedAt ?? shippedAt[c.number] ?? '') || 0;
   const out = [];
   for (const c of cards) {
     if (isDone(c) || !startable.includes(c.column)) continue;
-    const ds = dependsOn(c.body).map((n) => byNo.get(n)).filter(Boolean);
-    // a card in another repo counts once the board read it closed there (closedElsewhere), with when
-    const there = Object.entries(c.closedElsewhere ?? {});
-    if ((!ds.length && !there.length) || !ds.every(isDone) || (c.waitsElsewhere ?? dependsElsewhere(c.body)).length) continue;
+    const { local, external } = resolve(c);
+    const ds = local.map((n) => byNo.get(n)).filter(Boolean);
+    // a card in another repo counts once the board read it closed there (closedElsewhere), skipping repos already resolved in-graph
+    const there = Object.entries(c.closedElsewhere ?? {}).filter(([r]) => !resolve.inGraph(r));
+    if ((!ds.length && !there.length) || !ds.every(isDone) || external.length) continue;
     const recent = (at) => now - (Date.parse(at ?? '') || 0) <= days * 86_400_000;
     const by = [...ds.filter((d) => now - doneAt(d) <= days * 86_400_000).map((d) => d.number), ...there.filter(([, at]) => recent(at)).map(([r]) => r)];
     if (by.length) out.push({ card: c, by });
   }
-  return out.sort((a, b) => a.card.number - b.card.number);
+  return out.sort((a, b) => cmpCardId(a.card.number, b.card.number));
 }

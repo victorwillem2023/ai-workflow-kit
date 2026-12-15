@@ -6,7 +6,7 @@
 // lib/shipped.mjs calibrate): then a medium and a large card count as what they really were here, and a card in an area whose
 // cards run bigger than their label counts as that much more. The reason says so, so the sum can still be argued with.
 
-import { cardGraph } from './cardgraph.mjs';
+import { cardGraph, cardTag, cmpCardId } from './cardgraph.mjs';
 import { sizedFrom } from './shipped.mjs';
 
 const WORTH = { high: 3, medium: 2, low: 1 };
@@ -64,10 +64,10 @@ export function rankCards(cards, { firstVersion, columns = STARTABLE, built = BU
       // what it opens is worth what those cards are worth
       const opens = [...(unlocked.get(c.number) ?? [])].map((n) => byNo.get(n)).filter(Boolean).reduce((t, d) => t + scoreCard(d, firstVersion, measured).score, 0);
       const on = parts.get(c.number)?.on ?? [];
-      const top = on.length ? `starts on top of ${on.map((n) => `#${n}`).join(' and ')} (built, waiting for your check)` : '';
+      const top = on.length ? `starts on top of ${on.map(cardTag).join(' and ')} (built, waiting for your check)` : '';
       return { ...s, unlocks: u, worth: Math.round((s.score + opens) * 100) / 100, on, why: [top, u ? `unlocks ${u} card${u === 1 ? '' : 's'}` : '', s.why].filter(Boolean).join(', ') };
     })
-    .sort((a, b) => Number(b.v1) - Number(a.v1) || b.worth - a.worth || a.on.length - b.on.length || b.unlocks - a.unlocks || (a.column === 'Ready' ? -1 : 0) - (b.column === 'Ready' ? -1 : 0) || a.number - b.number);
+    .sort((a, b) => Number(b.v1) - Number(a.v1) || b.worth - a.worth || a.on.length - b.on.length || b.unlocks - a.unlocks || (a.column === 'Ready' ? -1 : 0) - (b.column === 'Ready' ? -1 : 0) || cmpCardId(a.number, b.number));
 }
 
 /**

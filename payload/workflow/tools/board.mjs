@@ -56,7 +56,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { renderTriage, triage, triageLine } from './lib/triage.mjs';
 import { commentCard, missingLabels, unlabelCard, adoptCard, closeCard, createCard, dependCard, touchCard, savePlan, readPlan, moveCard, rateCard, blockCard, readCard, writeBody, searchCards, checkBoard, initBoard, labelGroups, listCards, BoardError } from './lib/board.mjs';
 import { inbox, rankCards, STARTABLE, TO_SORT, TOOL_ISSUES, topTie, waitingCards } from './lib/rank.mjs';
-import { dependsElsewhere, dependsOn, freshlyUnlocked, isDone, needsLine, renderTree } from './lib/cardgraph.mjs';
+import { cardGraph, cardTag, dependsElsewhere, dependsOn, freshlyUnlocked, isDone, needsLine, renderTree } from './lib/cardgraph.mjs';
 import { ghRun } from './lib/gh.mjs';
 import { moveCards } from './lib/cardmove.mjs';
 import { MAIN, ORIGIN_MAIN } from './lib/branch.mjs';
@@ -85,19 +85,24 @@ const run = (args, input) => ghRun(args, input); // lib/gh.mjs
 // The cards each session folder carries (branch.<topic>.card, kept by workflow/scripts/session.mjs), for the limit on work in
 // progress (lib/focus.mjs roomToStart): [{ topic, cards, finished }]. Read once per run; no git, no sessions: every card counts.
 let sessionsNow;
-const sessionCards = () => (sessionsNow ??= (() => {
+let sessionsRepos = [];
+const sessionCards = (repos = sessionsRepos) => (sessionsNow ??= (() => {
   const git = (cwd, ...args) => { try { return execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true }).trim(); } catch { return null; } };
-  // the first worktree git lists is the main folder
-  return (git(root, 'worktree', 'list', '--porcelain') ?? '').split(/\r?\n\r?\n/).filter((b) => b.trim()).slice(1).flatMap((block) => {
-    const dir = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
-    const topic = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
-    if (!dir || !topic || !existsSync(dir)) return [];
-    const cards = (git(root, 'config', '--get', `branch.${topic}.card`) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
-    // without a card only the folder can say: finished when nothing is loose and its commits are on main (what session.mjs --clean takes away)
-    const finished = !cards.length && git(dir, 'status', '--porcelain') === '' && git(root, 'merge-base', '--is-ancestor', topic, MAIN) !== null
-      && (git(root, 'reflog', 'show', '--format=%H', `refs/heads/${topic}`) ?? '').split('\n').filter(Boolean).length > 1;
-    return [{ topic, cards, finished }];
-  });
+  const fromDir = (cwd, alias = null) => {
+    const defBranch = alias ? (git(cwd, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD')?.replace(/^origin\//, '') || (git(cwd, 'rev-parse', '--verify', MAIN) ? MAIN : 'master')) : MAIN;
+    return (git(cwd, 'worktree', 'list', '--porcelain') ?? '').split(/\r?\n\r?\n/).filter((b) => b.trim()).slice(1).flatMap((block) => {
+      const dir = /^worktree (.+)$/m.exec(block)?.[1]?.trim();
+      const topic = /^branch refs\/heads\/(.+)$/m.exec(block)?.[1]?.trim();
+      if (!dir || !topic || !existsSync(dir)) return [];
+      const cards = (git(cwd, 'config', '--get', `branch.${topic}.card`) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0)
+        .map((n) => (alias ? `${alias}#${n}` : n));
+      // without a card only the folder can say: finished when nothing is loose and its commits are on its default branch (what session.mjs --clean takes away)
+      const finished = !cards.length && git(dir, 'status', '--porcelain') === '' && git(cwd, 'merge-base', '--is-ancestor', topic, defBranch) !== null
+        && (git(cwd, 'reflog', 'show', '--format=%H', `refs/heads/${topic}`) ?? '').split('\n').filter(Boolean).length > 1;
+      return [{ topic: alias ? `${alias}/${topic}` : topic, cards, finished }];
+    });
+  };
+  return [...fromDir(root), ...repos.filter((r) => r.absPath && existsSync(r.absPath)).flatMap((r) => fromDir(r.absPath, r.alias))];
 })());
 
 const argv = process.argv.slice(2);
@@ -464,7 +469,7 @@ function anatomyPlans() {
  */
 function unlockedLines(all) {
   const shippedAt = Object.fromEntries(shippedRecords(root).flatMap((r) => r.cards.map((n) => [n, r.at])));
-  return freshlyUnlocked(all, { startable: STARTABLE, shippedAt }).map(({ card, by }) => `unlocked: ${by.map((d) => (typeof d === 'number' ? `#${d}` : d)).join(', ')} ${by.length === 1 ? 'is' : 'are'} done, so #${card.number} ${card.title} can start${card.labels.includes(TO_SORT) ? ` (still to sort: /work ${card.number} lets it in and starts it)` : ''}`);
+  return freshlyUnlocked(all, { startable: STARTABLE, shippedAt }).map(({ card, by }) => `unlocked: ${by.map(cardTag).join(', ')} ${by.length === 1 ? 'is' : 'are'} done, so ${cardTag(card.number)} ${card.title} can start${card.labels.includes(TO_SORT) ? ` (still to sort: /work ${card.number} lets it in and starts it)` : ''}`);
 }
 
 /** The stopping note (board --stopped "<text>") and, asked of git now, the finished features not pushed (lib/stopped.mjs). */
@@ -651,21 +656,30 @@ async function withinFocus(config, all, ranked) {
   const parkedLine = parked.length ? [`(parked while it ran: #${parked.join(', #')}: look at them first for the next goal)`] : [];
   if (f.finished) return { ranked, before: [...before, `next goal: "${readFocus().theme}" is done: pick the next one, with its plan (${FOCUS_STEP})`, ...parkedLine, ...laterLines(notedLater(board, f.cards, readFocus()?.picked ?? readFocus()?.since))], after: [...sort, ...due, ...anatomyNote(config)], line: null };
   const mine = new Set(f.cards);
+  // any card (including in a linked child repo) that a goal card transitively depends on is part of the goal
+  const { waitsFor: goalWaits } = cardGraph(all);
+  const queue = [...f.cards];
+  while (queue.length) {
+    for (const d of goalWaits.get(queue.shift()) ?? []) if (!mine.has(d)) { mine.add(d); queue.push(d); }
+  }
   // a later part of the goal is the goal's, not outside it
-  const goalOwn = new Set([...f.cards, ...f.later]);
-  const outside = ranked.filter((c) => !goalOwn.has(c.number)).length;
+  const goalOwn = new Set([...mine, ...f.later]);
+  const outside = ranked.filter((c) => !goalOwn.has(c.number) && !c.alias).length;
   const urgent = urgentOutside(all, { cards: [...goalOwn] });
   const after = [
-    ...(urgent.length ? [`(outside the focus but urgent: ${urgent.map((c) => `#${c.number} ${c.title}`).join('; ')}: a bug of high value)`] : []),
+    ...(urgent.length ? [`(outside the focus but urgent: ${urgent.map((c) => `${cardTag(c.number)} ${c.title}`).join('; ')}: a bug of high value)`] : []),
     ...(outside ? [`(${outside} other card${outside === 1 ? '' : 's'} can be started but wait${outside === 1 ? 's' : ''} for a later goal)`] : []), ...sort, ...due, ...anatomyNote(config)];
   // the goal's waves first (lib/goalplan.mjs), then its clean-up plan's order (its flow page's "Cards:" line): the reshaping
-  // before fixes on the old shape
+  // before fixes on the old shape; linked child repo cards outside the goal come after goal cards so the unified board shows them
   const plan = goalPlan(all, f, ranked);
   const waveAt = new Map(plan.waves.flatMap((w, i) => w.map((x) => [x.card, i])));
   const planAt = (c) => { const i = f.plan.indexOf(c.number); return i < 0 ? Infinity : i; };
-  const key = (c) => [waveAt.get(c.number) ?? Infinity, planAt(c)];
-  const kept = ranked.filter((c) => mine.has(c.number));
-  const byKey = (a, b) => { const [x, y] = [key(a), key(b)]; return x[0] !== y[0] ? (x[0] < y[0] ? -1 : 1) : x[1] === y[1] ? 0 : x[1] < y[1] ? -1 : 1; };
+  const key = (c) => [mine.has(c.number) ? 0 : 1, waveAt.get(c.number) ?? Infinity, planAt(c)];
+  const kept = ranked.filter((c) => mine.has(c.number) || Boolean(c.alias));
+  const byKey = (a, b) => {
+    const [x, y] = [key(a), key(b)];
+    return x[0] !== y[0] ? x[0] - y[0] : x[1] !== y[1] ? (x[1] < y[1] ? -1 : 1) : x[2] === y[2] ? 0 : x[2] < y[2] ? -1 : 1;
+  };
   const focus = readFocus();
   const planSaid = [waveLine(plan), growthLine(growthOf(focus, f.cards)), ...(focus?.goal && !focus.finish ? ['(no finish line written for this goal: /tidy focus writes it with its plan, so new cards know whether they belong in it)'] : [])].filter(Boolean);
   // what the goal's own rule missed, and a goal too big for one go (lib/goalcards.mjs)
@@ -688,6 +702,20 @@ async function main() {
   const triageOptions = () => ({ wip: board.wip ?? 2, backlogMax: board.backlogMax ?? 30, firstVersion: board.labels?.milestone?.[0], columns: board.columns, toolIssues, sessions: sessionCards() });
   const sameRepo = (a, b) => String(a ?? '').toLowerCase() === String(b ?? '').toLowerCase();
   const repos = linkedRepos(config, mainOf(root));
+  sessionsRepos = repos;
+  const workspaceCards = () => {
+    const own = listCards(board, run).map((c) => ({ ...c, repo: board.repo, alias: null, rawNumber: c.number }));
+    const children = [];
+    for (const r of repos) {
+      if (!r.repo || sameRepo(r.repo, board.repo)) continue;
+      try {
+        for (const c of listCards({ ...board, repo: r.repo }, run)) {
+          children.push({ ...c, number: `${r.alias}#${c.number}`, rawNumber: c.number, repo: r.repo, alias: r.alias });
+        }
+      } catch { /* sibling unreadable: carry on */ }
+    }
+    return [...own, ...children];
+  };
   const cardRef = (s) => {
     const r = parseCardRef(s, board.repo, repos);
     if (!r) throw new BoardError(`"${s ?? ''}" is not a card number${repos.length ? ` (or alias#n: ${repos.map((x) => x.alias).join(', ')})` : ''}. ${usage}`);
@@ -846,7 +874,7 @@ async function main() {
     }
   } else if (argv.includes('--next')) {
     // what to build next, by the owner's labels and a fixed sum (lib/rank.mjs), never by a model's taste
-    const all = listCards(board, run);
+    const all = workspaceCards();
     const everyRanked = rankCards(all, { firstVersion: board.labels?.milestone?.[0], columns: board.columns.filter((c) => STARTABLE.includes(c)), measured: measured() });
     // a picked focus block keeps the offer to its own cards (lib/focus.mjs); what the owner was on is said first
     const focus = await withinFocus(config, all, everyRanked);
@@ -856,18 +884,18 @@ async function main() {
     if (!ranked.length) console.log('board: no open card can be started (Backlog, Needs a board or decision, Ready), or each waits for another');
     // a tie at the top is said as one, never dressed up as an order (the card number is no reason): the owner picks, once
     const tie = topTie(ranked);
-    if (tie.length) console.log(`board: ${tie.map((c) => `#${c.number}`).join(', ')} are equal: nothing in the graph or the labels puts one first, so which comes first is yours to say (the board tidy-up, /tidy, asks once and keeps it as value labels)`);
+    if (tie.length) console.log(`board: ${tie.map((c) => cardTag(c.number)).join(', ')} are equal: nothing in the graph or the labels puts one first, so which comes first is yours to say (the board tidy-up, /tidy, asks once and keeps it as value labels)`);
     const tied = new Set(tie.map((c) => c.number));
     // under a card, the file it is likely to change that the code's state points at (lib/cardcode.mjs): from its title and its area's shipped cards
     const shown = ranked.slice(0, Math.max(n, tie.length));
     const code = codeLines(config, shown, all);
-    for (const c of shown) console.log(`${tied.has(c.number) ? '= ' : ''}#${c.number} ${c.title} | ${c.column} | ${c.why} (score ${c.score})${code.has(c.number) ? `\n  ${code.get(c.number)}` : ''}`);
+    for (const c of shown) console.log(`${tied.has(c.number) ? '= ' : ''}${cardTag(c.number)} ${c.title} | ${c.column} | ${c.why} (score ${c.score})${code.has(c.number) ? `\n  ${code.get(c.number)}` : ''}`);
     // the graph first: cards that wait for an open card are not offered, but said, with what they wait for
     const { waiting: held, loops, elsewhere: away } = waitingCards(all, { columns: board.columns.filter((c) => STARTABLE.includes(c)) });
-    if (held.length) console.log(`(waiting for other cards: ${held.map((c) => `#${c.number} for ${c.waitsFor.map((d) => `#${d}`).join(', ')}`).join('; ')}; the tree: npm run board -- --graph)`);
+    if (held.length) console.log(`(waiting for other cards: ${held.map((c) => `${cardTag(c.number)} for ${c.waitsFor.map(cardTag).join(', ')}`).join('; ')}; the tree: npm run board -- --graph)`);
     // a card waiting on one in another repo that is still open there (lib/board.mjs reads it): not offered, said
-    if (away.length) console.log(`(waiting on another repo until it is closed there: ${away.map((c) => `#${c.number} for ${c.on.join(', ')}`).join('; ')})`);
-    for (const l of loops) console.log(`(LOOP: ${l.map((x) => `#${x}`).join(' -> ')} -> #${l[0]} wait for each other, so none can start)`);
+    if (away.length) console.log(`(waiting on another repo until it is closed there: ${away.map((c) => `${cardTag(c.number)} for ${c.on.join(', ')}`).join('; ')})`);
+    for (const l of loops) console.log(`(LOOP: ${l.map(cardTag).join(' -> ')} -> ${cardTag(l[0])} wait for each other, so none can start)`);
     const noEdges = all.filter((c) => c.state === 'open' && c.column).every((c) => !c.body);
     if (noEdges && ranked.length > 1) console.log('(no card says what it depends on: a card that needs another first gets "Depends on: #n" (npm run board -- --depends <n> <m>), or the order can start one too early)');
     const unvalued = ranked.filter((c) => /value not set/.test(c.why) && !tied.has(c.number)).length;
@@ -882,27 +910,13 @@ async function main() {
     for (const l of offers) console.log(l);
     boardFigure(config, all, ranked, plan, focus.goal, offers, brief);
     for (const l of focus.after) console.log(l);
-    // linked repos on the shared board: active or top startable cards per sibling repo
-    for (const r of repos) {
-      if (!r.repo || sameRepo(r.repo, board.repo)) continue;
-      try {
-        const sibAll = listCards({ ...board, repo: r.repo }, run).filter((c) => c.state === 'open' && c.column && c.column !== 'Done');
-        const active = sibAll.filter((c) => ['In progress', 'Waiting for your check'].includes(c.column));
-        const startable = rankCards(sibAll, { columns: board.columns.filter((c) => STARTABLE.includes(c)) }).slice(0, 2);
-        const parts = [
-          ...active.map((c) => `${r.alias}#${c.number} ${c.title} (${c.column})`),
-          ...startable.map((c) => `${r.alias}#${c.number} ${c.title} (${c.column})`),
-        ];
-        if (parts.length) console.log(`linked (${r.alias}): ${parts.join('; ')}`);
-      } catch { /* sibling unreadable: carry on */ }
-    }
     // more cards opened than closed this week: said, never asked (lib/focus.mjs)
     const balance = balanceLine(all);
     if (balance) console.log(balance);
     const line = triageLine(triage(all, triageOptions()));
     if (line) console.log(line);
   } else if (argv.includes('--today')) {
-    const all = listCards(board, run);
+    const all = workspaceCards();
     const ranked = (await withinFocus(config, all, rankCards(all, { firstVersion: board.labels?.milestone?.[0], columns: board.columns.filter((c) => STARTABLE.includes(c)), measured: measured() }))).ranked;
     console.log(todayLines(await todayFor(board, all, ranked)).join('\n'));
   } else if (argv.includes('--unsorted')) {
@@ -952,7 +966,7 @@ async function main() {
   } else if (argv.includes('--room')) {
     // the limit on work in progress, as an exit code: /work and /build ask before they start one more
     // work, not cards: the cards one session carries count once (lib/focus.mjs roomToStart)
-    const r = roomToStart(listCards(board, run), board.wip ?? 2, sessionCards());
+    const r = roomToStart(workspaceCards(), board.wip ?? 2, sessionCards());
     if (r.room) { console.log([`board: ${r.count} in progress, the limit is ${r.limit}: room for ${r.room} more`, ...roomLines(r)].join('\n')); return; }
     console.log(`board: STOP, ${r.count} pieces of work are in progress and the limit is ${r.limit}:\n${roomLines(r).join('\n')}\nFinish one, or park one (npm run board -- --move <n> "Ready"), before starting another.`);
     process.exitCode = 3;
