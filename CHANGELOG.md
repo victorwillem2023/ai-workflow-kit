@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.2.0**: **Verification that fits the change.**
+  1. *Deterministic verification planner (`npm run verify -- --plan`)*: Read-only script (`workflow/tools/verify.mjs`, `lib/verify.mjs`) inspects proposed files (`--files`, `--card`, `--plan-file`) or the actual git diff, reuses the dependency graph, `lib/testplan.mjs`, phase settings, sensitive paths, and tool availability (distinguishing declared vs runnable tools and import reach vs assertion coverage) in compact text and `--json`.
+  2. *Connected workflows and decision table*: Wired `/spec`, `/work`, `/build`, `/debug`, `/review`, and `/ship` to the planner; replaced blanket quotas in `TESTING.md` with a risk-based decision table; shortened the rule in `starter/CLAUDE.md`; added a runnable property-testing example (`modules/testing/starter/tests/property.example.ts`) plus TypeScript/Python/Rust/Go recipes (`property-recipes.md`) with zero absent imports.
+  3. *One-off checks, visual inspection, and sharper gate/cleanup rules*: Added structured `Check:` entries in `lib/endstate.mjs` (rejecting empty, pending, unknown, or failed outcomes at completion while preserving existing specs); allowed direct browser inspection for visual-only changes in `try-it.md` and `src/web/CLAUDE.md`; improved the gate's `untested` diagnostic (`lib/structure.mjs`) to point to nearby feature tests and warn against import-only filler tests; and updated `TESTS-CLEANUP.md` and `/retro` for failure-grouped single-feature consolidation.
+  After updating: nothing required (`npm run verify -- --plan` is registered automatically).
 - **5.1.3**: **Config-driven harness models, neutral skill tiers, Gemini Neon defaults, and orchestrator-independent `/next`.**
   1. *Config-driven harness*: Removed hardcoded model names from `lib/harness.mjs` — OpenCode commands/config and `GEMINI.md` now derive models from `workflow/config/models.json` (and `harness.opencode` overrides).
   2. *Neutral skill tiers & Gemini Neon starter config*: Switched all 23 skills from Claude-specific `model:` frontmatter to neutral `tier: plan|build|fast` and updated `starter/workflow/config/models.json` to `gemini-4-neon` (`low` for lightweight tasks, `medium` for everyday work, `high` for hard tasks).
