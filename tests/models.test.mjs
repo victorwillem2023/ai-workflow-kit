@@ -9,8 +9,36 @@ import { join } from 'node:path';
 import { codexFiles } from '../payload/workflow/tools/lib/codex.mjs';
 import { commandFile } from '../payload/workflow/tools/lib/harness.mjs';
 
-test('stage choices and actual builder take precedence over defaults', () => {
+function multiModelConfig() {
+  return validate({
+    models: {
+      primary: { model: 'gpt-6.3-astra', effort: 'medium' },
+      secondary: { model: 'gemini-4-neon', effort: 'medium' },
+      deep: { model: 'gpt-6.3-astra', effort: 'high' },
+    },
+    assignments: { build: 'secondary', review: 'opposite', spec: 'primary', next: 'secondary', ui: 'primary' },
+    overrides: { complexBuild: 'primary', designBoard: 'deep', browserIteration: 'secondary', independentReview: 'opposite' },
+  });
+}
+
+test('starter models.json uses gemini-4-neon with low, medium and high efforts', () => {
   const c = readModels('starter');
+  for (const entry of Object.values(c.models)) {
+    assert.equal(entry.model, 'gemini-4-neon');
+    assert.ok(['low', 'medium', 'high'].includes(entry.effort));
+  }
+  assert.equal(resolve(c, 'next').effort, 'low');
+  assert.equal(resolve(c, 'work').effort, 'medium');
+  assert.equal(resolve(c, 'build').effort, 'medium');
+  assert.equal(resolve(c, 'build', 'complexBuild').effort, 'high');
+  assert.equal(resolve(c, 'arch').effort, 'high');
+  assert.equal(resolve(c, 'review').effort, 'high');
+  assert.equal(resolve(c, 'ui', 'designBoard').effort, 'high');
+  assert.equal(resolve(c, 'ui', 'browserIteration').effort, 'medium');
+});
+
+test('stage choices and actual builder take precedence over defaults', () => {
+  const c = multiModelConfig();
   assert.equal(resolve(c, 'build').role, 'secondary');
   assert.equal(resolve(c, 'build', 'complexBuild').role, 'primary');
   assert.equal(resolve(c, 'ui', 'designBoard').effort, 'high');
@@ -25,7 +53,7 @@ test('stage choices and actual builder take precedence over defaults', () => {
 });
 
 test('independent review checks the actual model even for fixed reviewer roles', () => {
-  const c = readModels('starter');
+  const c = multiModelConfig();
   const builder = resolve(c, 'build', 'complexBuild');
   const review = source => resolve(c, 'review', 'independentReview', source);
   assert.throws(() => review(), /requires builder/);
@@ -36,13 +64,26 @@ test('independent review checks the actual model even for fixed reviewer roles',
   assert.equal(review('secondary').role, 'deep');
 });
 
-test('listing shows how to request independent review without guessing the builder', () => {
-  const run = (...args) => spawnSync(process.execPath, ['../payload/workflow/tools/models.mjs', ...args], { cwd: 'starter', encoding: 'utf8' });
-  const list = run();
+test('listing shows configured models and independentReview syntax when enabled', () => {
+  const run = (cwd, ...args) => spawnSync(process.execPath, [join(process.cwd(), 'payload/workflow/tools/models.mjs'), ...args], { cwd, encoding: 'utf8' });
+  const list = run('starter');
   assert.equal(list.status, 0, list.stderr);
-  assert.match(list.stdout, /independentReview builder=/);
-  assert.equal(run('review', 'independentReview').status, 1);
-  assert.match(run('review', 'independentReview', 'builder=primary').stdout, /secondary/);
+  assert.match(list.stdout, /\/work gemini-4-neon medium/);
+  assert.match(list.stdout, /\/build gemini-4-neon high \(deep, complexBuild\)/);
+
+  const dir = mkdtempSync(join(tmpdir(), 'kit-models-list-'));
+  try {
+    const cfgDir = join(dir, 'workflow/config');
+    mkdirSync(cfgDir, { recursive: true });
+    writeFileSync(join(cfgDir, 'models.json'), JSON.stringify(multiModelConfig(), null, 2));
+    const multiList = run(dir);
+    assert.equal(multiList.status, 0, multiList.stderr);
+    assert.match(multiList.stdout, /independentReview builder=/);
+    assert.equal(run(dir, 'review', 'independentReview').status, 1);
+    assert.match(run(dir, 'review', 'independentReview', 'builder=primary').stdout, /secondary/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test('reject invalid routing before generating commands', () => {
@@ -54,7 +95,7 @@ test('reject invalid routing before generating commands', () => {
     c => c.overrides.complexBuild = 'opposite',
     c => c.models.primary.model = c.models.secondary.model,
   ]) {
-    const c = readModels('starter');
+    const c = multiModelConfig();
     change(c);
     assert.throws(() => validate(c));
   }
@@ -71,7 +112,7 @@ test('provider model pins are opt-in', () => {
 });
 
 test('agentOf resolves explicit agent or infers from model name, and rejects invalid agent', () => {
-  const c = readModels('starter');
+  const c = multiModelConfig();
   assert.equal(resolve(c, 'review', 'independentReview', 'gemini-4-neon').agent, 'codex');
   assert.equal(resolve(c, 'build').agent, 'antigravity');
   assert.equal(agentOf({ model: 'claude-4-sonnet' }), 'claude');
@@ -91,6 +132,7 @@ test('session --spawn launches opposite agent via orchestrator and falls back cl
     git('config', 'user.name', 'Test');
     const install = spawnSync(process.execPath, ['install.mjs', dir, '--profile', 'solo', '--lang', 'ts', '--project', 'Demo', '--repo', 'demo/demo', '--prefix', 'dm'], { encoding: 'utf8' });
     assert.equal(install.status, 0, install.stderr || install.stdout);
+    writeFileSync(join(dir, 'workflow/config/models.json'), JSON.stringify(multiModelConfig(), null, 2));
     git('add', '-A');
     git('commit', '-q', '-m', 'init');
 

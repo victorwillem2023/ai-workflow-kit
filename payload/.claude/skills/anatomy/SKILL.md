@@ -1,7 +1,7 @@
 ---
 name: anatomy
 description: How a part of the code is built, its clean-up planned as cards ("/anatomy", "/anatomy <part> short", "the code feels taped together"). Read-only.
-model: opus
+tier: build
 ---
 
 # /anatomy  or  /anatomy <flow>  or  /anatomy <part> short

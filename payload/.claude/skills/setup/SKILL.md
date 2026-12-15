@@ -1,7 +1,7 @@
 ---
 name: setup
 description: Set up the project for the AI workflow right after the kit is installed: interviews the owner, fills CLAUDE.md and the settings, makes the board.
-model: opus
+tier: build
 disable-model-invocation: true
 ---
 
@@ -104,7 +104,7 @@ be reachable by other people (a tunnel, a deploy)?
 out, sample files, recorded inputs)? If yes: the command that runs them and prints "N of M", for `quality` in the config.
 
 **8. Agents and models**: Confirm the agents doctor listed and ask which paid and free models to use (the kit's defaults:
-`npm run config -- harness`, the models in `workflow/tools/lib/harness.mjs` DEFAULTS)? Which folders hold private data that must never be read or sent to a model provider?
+`npm run config -- harness` and `workflow/config/models.json`)? Which folders hold private data that must never be read or sent to a model provider?
 
 ## 3. Write
 

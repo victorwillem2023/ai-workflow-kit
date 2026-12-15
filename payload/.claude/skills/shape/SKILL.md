@@ -1,7 +1,7 @@
 ---
 name: shape
 description: Ask whether an idea is worth building before any plan ("/shape 14", "/shape <idea>"): the problem, the first users, the smallest version, the sign.
-model: opus
+tier: build
 ---
 
 # /shape <card number>  or  /shape <an idea in a sentence>

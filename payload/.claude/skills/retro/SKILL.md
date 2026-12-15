@@ -1,7 +1,7 @@
 ---
 name: retro
 description: The weekly look back ("/retro", "how did the week go?"): the week's numbers, what went well and what got in the way, each lesson a check or a rule.
-model: sonnet
+tier: build
 ---
 
 # /retro

@@ -1,7 +1,7 @@
 ---
 name: launch
 description: Decide and set up where the app runs before its first real deploy ("/launch", "put it online"): the decision record and the plan. Never applies it.
-model: opus
+tier: build
 disable-model-invocation: true
 ---
 

@@ -21,12 +21,33 @@ const KNOWN = {
 };
 
 export const DEFAULTS = {
-  model: 'deepseek/deepseek-v4-pro',          // the flow: Build, every command that builds or ships, subagents
-  planModel: 'deepseek/deepseek-v4-pro',      // the skills whose front matter says `model: opus` (they plan or judge: /setup /spec /work /review)
-  cheapModel: 'opencode/glm-5.3-flash-free',  // only the skills whose front matter says `model: haiku` (jobs you start and can rerun)
-  smallModel: 'opencode/deepseek-v4.1-flash-free', // session titles
-  exploreModel: 'deepseek/deepseek-flash',    // code searches by the explore subagent
+  model: '',
+  planModel: '',
+  cheapModel: '',
+  smallModel: '',
+  exploreModel: '',
 };
+
+/** Derives OpenCode model defaults from `workflow/config/models.json` (`routing`) using explicit `provider/model` OpenCode pins only. */
+export function modelsFromRouting(routing) {
+  if (!routing?.models || !routing?.assignments) return {};
+  const idOf = (...tasks) => {
+    for (const t of tasks) {
+      const role = routing.assignments[t];
+      const entry = role && routing.models[role];
+      if (entry?.opencode) return entry.opencode;
+    }
+    return '';
+  };
+  const model = idOf('build', 'work');
+  const planModel = idOf('arch', 'review', 'spec');
+  const cheapModel = idOf('next', 'check', 'idea');
+  return {
+    ...(model ? { model } : {}),
+    ...(planModel ? { planModel } : {}),
+    ...(cheapModel ? { cheapModel, smallModel: cheapModel, exploreModel: cheapModel } : {}),
+  };
+}
 
 /** The front matter of a SKILL.md: name, description, model (and optional neutral tier: plan|build|fast). */
 export function frontMatter(text) {
@@ -46,8 +67,6 @@ function shortSays(description) {
   return cut.length > 100 ? cut.slice(0, 97).trimEnd() + '...' : cut;
 }
 
-const CHEAP = new Set(['haiku']);
-
 /** The text of .opencode/commands/<name>.md for one skill. `cfg` is the config's harness.opencode block (models). */
 export function commandFile(name, skillText, cfg = {}, rulesFile = 'CLAUDE.md') {
   const fm = frontMatter(skillText);
@@ -56,13 +75,14 @@ export function commandFile(name, skillText, cfg = {}, rulesFile = 'CLAUDE.md') 
   const models = { ...DEFAULTS, ...cfg };
   const cheap = !cfg.commandModel && tier === 'fast';
   const readOnly = k.readOnly ?? /\bread-only\b/i.test(fm.description);
-  const says = (k.says ?? shortSays(fm.description || name)) + (cheap ? ' (free model)' : '');
+  const picked = cfg.commandModel ?? (cheap ? models.cheapModel || models.model : tier === 'plan' ? models.planModel || models.model : models.model);
+  const says = (k.says ?? shortSays(fm.description || name)) + (cheap && picked && /(?:^|[:/_-])free(?:$|[#:_-])/i.test(picked) ? ' (free model)' : '');
   const extra = [k.extra, readOnly ? 'Change no file.' : ''].filter(Boolean).join(' ');
   return [
     '---',
     `description: ${says}`,
     `agent: ${readOnly ? 'plan' : 'build'}`,
-    `model: ${cfg.commandModel ?? (cheap ? models.cheapModel : tier === 'plan' ? models.planModel ?? models.model : models.model)}`,
+    ...(picked ? [`model: ${picked}`] : []),
     '---',
     '',
     `Load the skill \`${name}\` with the skill tool (it is \`.claude/skills/${name}/SKILL.md\`) and follow it step by step, exactly as written, with ${rulesFile}'s rules. Arguments: $ARGUMENTS`,
@@ -105,15 +125,16 @@ export function opencodeConfig({ project, cfg = {}, claudeSettings, private: pri
     const glob = p.endsWith('/') ? `${p}*` : p;
     for (const action of ['read', 'glob', 'grep', 'edit']) permissions.push(rule(action, glob, 'deny'));
   }
+  const agentModel = (m) => (m ? { model: m } : {});
   const body = {
     $schema: 'https://opencode.ai/config.json',
-    model: models.model,
-    small_model: models.smallModel,
+    ...(models.model ? { model: models.model } : {}),
+    ...(models.smallModel ? { small_model: models.smallModel } : {}),
     agents: {
-      plan: { model: models.model },
-      build: { model: models.model },
-      general: { model: models.model },
-      explore: { model: models.exploreModel },
+      plan: agentModel(models.planModel || models.model),
+      build: agentModel(models.model),
+      general: agentModel(models.model),
+      explore: agentModel(models.exploreModel || models.cheapModel || models.model),
     },
     permissions,
   };
@@ -190,17 +211,32 @@ export function claudeShim(project) {
   ].join('\n');
 }
 
-export function geminiMd(project, rulesFile = 'CLAUDE.md') {
+export function geminiMd(project, rulesFile = 'CLAUDE.md', routing = null) {
+  const pick = (...tasks) => {
+    if (!routing?.models || !routing?.assignments) return '';
+    for (const t of tasks) {
+      const role = routing.assignments[t];
+      const e = role && routing.models[role];
+      if (e) return `${e.model} (${e.effort})`;
+    }
+    return '';
+  };
+  const plan = pick('arch', 'review', 'spec');
+  const build = pick('build', 'work');
+  const fast = pick('next', 'check', 'idea');
+  const mainChat = plan || build || fast
+    ? `- **Main chat**: \`plan\` -> **${plan || 'high effort'}**; \`build\` -> **${build || 'medium effort'}**; \`fast\` -> **${fast || 'low effort'}** (from \`workflow/config/models.json\`).`
+    : '- **Main chat**: `plan` -> high effort; `build` -> medium effort; `fast` -> low effort (configure exact models in `workflow/config/models.json`).';
   return [
     `# ${project}`,
     '',
     `Follow all rules in \`${rulesFile}\` (included below) and read each folder's \`CLAUDE.md\` before editing files there.`,
     '',
     '## Antigravity models and subagents',
-    'For workflow commands follow workflow/config/models.json when present. If the selected model is unavailable, name the handoff. The mapping below is the fallback.',
-    'When a skill names a tier (`plan`/`build`/`fast`) or Claude model (`Opus`/`Sonnet`/`Haiku`) or the `Task` tool, map it to Antigravity:',
-    '- **Main chat**: `plan`/Opus -> **Gemini 4 Neon High** (plans, `/spec`, `/review`, `/arch`, sensitive builds); `build`/Sonnet -> **Gemini 4 Neon Medium** (`/build`, `/ship`, `/debug`, `/tidy`); `fast`/Haiku -> **Flash** (`/next`, `/idea`, `/check`, `/docs`, `/lesson`).',
-    '- **Subagents (`invoke_subagent`)**: `TypeName: "research"` for read-only work (reviews, code searches, `/advise` and `/arch` advisors); `TypeName: "self"` for builds that edit files. Map `Model`: `plan`/Opus -> `"pro"`, `build`/Sonnet -> `"inherit"` (on a Neon Medium chat), `fast`/Haiku -> `"flash"` (`"flash_lite"` for trivial lookups). Send follow-ups to the same subagent via `send_message`.',
+    'For workflow commands follow workflow/config/models.json when present. If the selected model is unavailable, name the handoff.',
+    'When a skill names a tier (`plan`/`build`/`fast`) or the `Task` tool, map it to Antigravity:',
+    mainChat,
+    '- **Subagents (`invoke_subagent`)**: `TypeName: "research"` for read-only work (reviews, code searches, `/advise` and `/arch` advisors); `TypeName: "self"` for builds that edit files. Map `Model`: `plan` -> `"pro"`, `build` -> `"inherit"`, `fast` -> `"flash"` (`"flash_lite"` for trivial lookups). Send follow-ups to the same subagent via `send_message`.',
     '',
     `@[${rulesFile}](${rulesFile})`,
     '',

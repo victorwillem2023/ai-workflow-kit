@@ -1,7 +1,7 @@
 ---
 name: arch
 description: The app's architecture, chosen with the owner in rounds and held by the gate ("/arch design"), or the architecture panel of /advise for one decision that is hard to undo ("/arch one repo or several?"). Read-only. Run from the main folder.
-model: opus
+tier: plan
 disable-model-invocation: true
 ---
 

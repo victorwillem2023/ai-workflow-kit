@@ -1,7 +1,7 @@
 ---
 name: estimate
 description: What a change would really take before deciding ("/estimate 23", "/estimate <idea>"): the work, the costs now and at 10 times the users. Read-only.
-model: opus
+tier: build
 ---
 
 # /estimate <card number>  or  /estimate <a change in a sentence>

@@ -109,7 +109,7 @@
     }
   },
   "harness": {
-    "opencode": { "$comment": "the models are the kit's (DEFAULTS in workflow/tools/lib/harness.mjs); name model, planModel, cheapModel, smallModel or exploreModel here only to choose another" },
+    "opencode": { "$comment": "models come from workflow/config/models.json; name model, planModel, cheapModel, smallModel or exploreModel here only to override for OpenCode" },
     "gemini": true,
     "private": [".env", "data/"],
     "codex": false,

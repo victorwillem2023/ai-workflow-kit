@@ -1,7 +1,7 @@
 ---
 name: advise
 description: The advisory board on a big question ("/advise <question>", "/advise roadmap", "/advise ai"): advisors apart, then a recommendation. Read-only.
-model: opus
+tier: build
 disable-model-invocation: true
 ---
 

@@ -1,7 +1,7 @@
 ---
 name: lesson
 description: Make the owner's correction last ("/lesson <rule>", "remember this"): a check when it can be checked, else one line in the right file.
-model: haiku
+tier: fast
 ---
 
 # /lesson <what went wrong, or what to do from now on>

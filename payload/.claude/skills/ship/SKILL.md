@@ -1,7 +1,7 @@
 ---
 name: ship
 description: Finish a session once the owner says it is done: gate:ship, fresh-eyes review when due, docs check, one commit on main (or PR). Never before.
-model: sonnet
+tier: build
 ---
 
 # /ship <topic>

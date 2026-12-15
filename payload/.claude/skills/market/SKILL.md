@@ -1,7 +1,7 @@
 ---
 name: market
 description: Bring the app to market ("/market", "get users", "pricing"): positioning, the landing page, the channels, as cards. Never spends money or publishes.
-model: opus
+tier: build
 disable-model-invocation: true
 ---
 

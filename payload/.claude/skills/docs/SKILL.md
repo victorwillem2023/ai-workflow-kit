@@ -1,7 +1,7 @@
 ---
 name: docs
 description: A small edit to the hand-written docs ("/docs <what>"), one "/docs catch-up" pass after shipped features, or "/docs names". Never touches code.
-model: sonnet
+tier: fast
 ---
 
 # /docs <what to change>  or  /docs catch-up  or  /docs names

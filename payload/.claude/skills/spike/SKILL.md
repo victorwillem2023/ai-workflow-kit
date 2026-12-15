@@ -1,7 +1,7 @@
 ---
 name: spike
 description: Try an unproven idea cheaply before building it ("/spike 14", "/spike <question>"): a throwaway prototype with a time limit, then build or drop.
-model: sonnet
+tier: build
 ---
 
 # /spike <card number>  or  /spike <question>

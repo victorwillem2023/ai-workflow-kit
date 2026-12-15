@@ -1,7 +1,7 @@
 // Multi-agent support: the OpenCode command files, the first opencode.jsonc and AGENTS.md are written from the skills.
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { addMissingRules, AGY_HOOKS, AGY_SKILLS, agentsMd, commandFile, DEFAULTS, frontMatter, geminiMd, mergeAgyHooks, mergeAgySkills, opencodeConfig, shellPatterns } from '../../workflow/tools/lib/harness.mjs';
+import { addMissingRules, AGY_HOOKS, AGY_SKILLS, agentsMd, commandFile, frontMatter, geminiMd, mergeAgyHooks, mergeAgySkills, modelsFromRouting, opencodeConfig, shellPatterns } from '../../workflow/tools/lib/harness.mjs';
 
 const skill = (name: string, description: string, model = '') =>
   `---\nname: ${name}\ndescription: ${description}\n${model ? `model: ${model}\n` : ''}---\n\n# /${name}\n`;
@@ -11,17 +11,30 @@ describe('harness: OpenCode commands from the skills', () => {
     assert.deepEqual(frontMatter(skill('find', 'Answer a question. Read-only.', 'haiku')), { name: 'find', description: 'Answer a question. Read-only.', model: 'haiku' });
     assert.deepEqual(frontMatter('# no front matter'), { name: '', description: '', model: '' });
   });
-  it('a flow skill runs on the paid model with the build agent', () => {
-    const f = commandFile('work', skill('work', 'Work on one card.'));
-    assert.match(f, /^agent: build$/m);
-    assert.match(f, new RegExp(`^model: ${DEFAULTS.model}$`, 'm'));
-    assert.match(f, /\.claude\/skills\/work\/SKILL\.md/);
-    assert.match(f, /\$ARGUMENTS/);
+  it('a flow skill uses build agent and takes its model from config (or omits model when unconfigured)', () => {
+    const bare = commandFile('work', skill('work', 'Work on one card.'));
+    assert.match(bare, /^agent: build$/m);
+    assert.doesNotMatch(bare, /^model:/m);
+    assert.match(bare, /\.claude\/skills\/work\/SKILL\.md/);
+    assert.match(bare, /\$ARGUMENTS/);
+    const routed = commandFile('work', skill('work', 'Work on one card.'), modelsFromRouting({
+      models: { primary: { model: 'gemini-4-neon', effort: 'medium', opencode: 'google/gemini-4-neon' } },
+      assignments: { build: 'primary' },
+    }));
+    assert.match(routed, /^model: google\/gemini-4-neon$/m);
+    const unqualified = commandFile('work', skill('work', 'Work on one card.'), modelsFromRouting({
+      models: { primary: { model: 'gemini-4-neon', effort: 'medium' } },
+      assignments: { build: 'primary' },
+    }));
+    assert.doesNotMatch(unqualified, /^model:/m);
   });
-  it('a skill marked model: haiku runs on the free model and says so', () => {
-    const f = commandFile('idea', skill('idea', 'Add a card.', 'haiku'));
-    assert.match(f, new RegExp(`^model: ${DEFAULTS.cheapModel}$`, 'm'));
-    assert.match(f, /^description: .*\(free model\)$/m);
+  it('a skill marked model: haiku runs on the cheap model from config and labels free models only when free', () => {
+    const free = commandFile('idea', skill('idea', 'Add a card.', 'haiku'), { cheapModel: 'vendor/fast-free' });
+    assert.match(free, /^model: vendor\/fast-free$/m);
+    assert.match(free, /^description: .*\(free model\)$/m);
+    const paid = commandFile('idea', skill('idea', 'Add a card.', 'haiku'), { cheapModel: 'vendor/fast' });
+    assert.match(paid, /^model: vendor\/fast$/m);
+    assert.doesNotMatch(paid, /\(free model\)/);
   });
   it('a read-only skill gets the plan agent and is told to change no file', () => {
     const f = commandFile('check', skill('check', 'Run the checks. Read-only; never fixes.', 'haiku'));
@@ -59,7 +72,9 @@ describe('harness: opencode.jsonc and AGENTS.md', () => {
     assert.equal(last('read', '*.env'), 'deny');
     assert.equal(last('read', '*.env.example'), 'allow');
     for (const action of ['read', 'glob', 'grep', 'edit']) assert.equal(last(action, 'data/*'), 'deny');
-    assert.equal(json.agents.build.model, DEFAULTS.model);
+    assert.equal(json.agents.build.model, undefined);
+    const routedJson = JSON.parse(opencodeConfig({ project: 'Demo', cfg: { model: 'vendor/main' }, claudeSettings: settings }).replace(/^\/\/.*$/gm, ''));
+    assert.equal(routedJson.agents.build.model, 'vendor/main');
     assert.match(text, /^\/\/ OpenCode for Demo/);
     assert.match(text, /\{ "action": "shell", "resource": "\*", "effect": "ask" \}/, 'one rule per line');
   });
@@ -92,19 +107,27 @@ describe('harness: opencode.jsonc and AGENTS.md', () => {
     assert.match(t, /Read `CLAUDE\.md`/);
     assert.equal(t.trim().split('\n').filter((l) => l.trim()).length, 2, 'a title and the pointer, nothing else');
   });
-  it('GEMINI.md includes CLAUDE.md inline and maps models and subagents for Antigravity', () => {
-    const t = geminiMd('Demo');
-    assert.match(t, /^# Demo/);
-    assert.match(t, /@\[CLAUDE\.md\]\(CLAUDE\.md\)/);
-    assert.match(t, /folder's `CLAUDE\.md`/);
-    assert.match(t, /Neon High/);
-    assert.match(t, /Neon Medium/);
-    assert.match(t, /invoke_subagent/);
-    assert.match(t, /"research"/);
-    assert.match(t, /"self"/);
-    assert.match(t, /"pro"/);
-    assert.match(t, /"inherit"/);
-    assert.match(t, /"flash"/);
+  it('GEMINI.md includes CLAUDE.md inline and derives model labels from models.json routing', () => {
+    const bare = geminiMd('Demo');
+    assert.match(bare, /^# Demo/);
+    assert.match(bare, /@\[CLAUDE\.md\]\(CLAUDE\.md\)/);
+    assert.match(bare, /folder's `CLAUDE\.md`/);
+    assert.match(bare, /workflow\/config\/models\.json/);
+    assert.match(bare, /invoke_subagent/);
+    assert.match(bare, /"research"/);
+    assert.match(bare, /"self"/);
+    assert.match(bare, /"pro"/);
+    assert.match(bare, /"inherit"/);
+    assert.match(bare, /"flash"/);
+    const routed = geminiMd('Demo', 'CLAUDE.md', {
+      models: {
+        fast: { model: 'my-model', effort: 'low' },
+        primary: { model: 'my-model', effort: 'medium' },
+        deep: { model: 'my-model', effort: 'high' },
+      },
+      assignments: { arch: 'deep', build: 'deep', work: 'primary', next: 'fast' },
+    });
+    assert.match(routed, /`plan` -> \*\*my-model \(high\)\*\*; `build` -> \*\*my-model \(high\)\*\*; `fast` -> \*\*my-model \(low\)\*\*/);
   });
   it('Antigravity skills.json points at .claude/skills and hooks.json wires stop-points from .agents/', () => {
     const skills = JSON.parse(AGY_SKILLS);

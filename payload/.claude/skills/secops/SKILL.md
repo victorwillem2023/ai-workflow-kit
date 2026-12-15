@@ -1,7 +1,7 @@
 ---
 name: secops
 description: Act on the weekly security report ("/secops", "what did the security scan find?"): a fix proposed per finding, made on the owner's yes.
-model: sonnet
+tier: plan
 disable-model-invocation: true
 ---
 

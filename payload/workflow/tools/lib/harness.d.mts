@@ -1,12 +1,13 @@
-export const DEFAULTS: { model: string; cheapModel: string; smallModel: string; exploreModel: string };
+export const DEFAULTS: { model: string; planModel: string; cheapModel: string; smallModel: string; exploreModel: string };
+export function modelsFromRouting(routing: { models?: Record<string, { model?: string; effort?: string; opencode?: string }>; assignments?: Record<string, string> } | null | undefined): Partial<typeof DEFAULTS>;
 export function frontMatter(text: string): { name: string; description: string; model: string; tier?: string };
-export function commandFile(name: string, skillText: string, cfg?: Partial<typeof DEFAULTS>, rulesFile?: string): string;
+export function commandFile(name: string, skillText: string, cfg?: Partial<typeof DEFAULTS> & { commandModel?: string }, rulesFile?: string): string;
 export function shellPatterns(claudeSettings: unknown, kind?: "allow" | "deny"): string[];
 export function opencodeConfig(o: { project: string; cfg?: Partial<typeof DEFAULTS>; claudeSettings?: unknown; private?: string[] }): string;
 export function addMissingRules(text: string, claudeSettings: unknown): { text: string; added: string[]; manual: string[] };
 export function agentsMd(project: string): string;
 export function claudeShim(project: string): string;
-export function geminiMd(project: string, rulesFile?: string): string;
+export function geminiMd(project: string, rulesFile?: string, routing?: { models?: Record<string, { model?: string; effort?: string }>; assignments?: Record<string, string> } | null): string;
 export const AGY_SKILLS: string;
 export const AGY_HOOKS: string;
 export const AGY_STOP_POINTS_HOOK: Record<string, unknown>;

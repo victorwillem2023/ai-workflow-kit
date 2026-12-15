@@ -1,7 +1,7 @@
 ---
 name: spec
 description: Plan a card in depth and save the plan on its GitHub card without starting a build ("/spec 42", "/spec 42,43"). Writes no code and no local spec file.
-model: opus
+tier: build
 ---
 
 # /spec <card number>  or  /spec <card1,card2>

@@ -75,7 +75,7 @@ the owner, never a value from memory.
 ## Suggested model for the build
 One line: **Sonnet** (OpenCode `model` / Antigravity Neon Medium, `inherit`) by default: the plan decides every seam, file and test name, so the build is coding;
 **Opus** (Antigravity Neon High, `pro`) when the build still needs a design decision (unclear seam, new shared type, tricky algorithm) or touches a sensitive
-file. A free or Flash model only for docs and copy that are easy to check. Add one reason.
+file. Neon Low (or a fast model) only for docs and copy that are easy to check. Add one reason.
 
 ## Out of scope
 Things noticed but not part of this change.

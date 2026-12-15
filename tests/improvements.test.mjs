@@ -48,10 +48,15 @@ test('effort and actual size select the build stage, fallback respects independe
   assert.equal(buildStage(levels, small, 'small', {sensitive:['src/private.ts']}), 'complexBuild');
   assert.equal(buildStage(levels, small, 'large'), 'complexBuild');
   assert.equal(buildStage(levels, { lines: 801, files: 3 }), 'complexBuild');
-  const c = readModels('starter');
-  c.models.primary.fallbacks = ['deep', 'secondary'];
-  c.models.primary.opencode = 'vendor/same';
-  c.models.secondary.opencode = 'vendor/same';
+  const c = validate({
+    models: {
+      primary: { model: 'gpt-6.3-astra', effort: 'medium', fallbacks: ['deep', 'secondary'], opencode: 'vendor/same' },
+      secondary: { model: 'gemini-4-neon', effort: 'medium', opencode: 'vendor/same' },
+      deep: { model: 'gpt-6.3-astra', effort: 'high' },
+    },
+    assignments: { build: 'secondary', review: 'opposite' },
+    overrides: { complexBuild: 'primary', independentReview: 'opposite' },
+  });
   assert.throws(() => pick(c, 'review', 'independentReview', 'primary'), /must differ/);
   c.models.secondary.opencode = 'vendor/second';
   assert.equal(pick(c, 'review', 'independentReview', 'vendor/same').role, 'secondary');

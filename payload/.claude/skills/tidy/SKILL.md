@@ -1,7 +1,7 @@
 ---
 name: tidy
 description: Keep the board from piling up and the focus clear ("/tidy", "what should I focus on", "the board is a mess"): one batch of tidy-ups for a yes.
-model: sonnet
+tier: fast
 ---
 
 # /tidy

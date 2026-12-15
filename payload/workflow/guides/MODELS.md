@@ -4,8 +4,8 @@ For workflow commands use `npm run models -- <skill>` when `workflow/config/mode
 
 Edit `workflow/config/models.json`. The installer keeps this project file across updates.
 Run `npm run models` to validate and list preferences, including skills from optional modules.
-Use `npm run models -- build` for one skill. For example, change assignments.build to primary
-to give routine builds to Astra. Change models.primary once to try a different planner everywhere.
+Use `npm run models -- build` for one skill. For example, change assignments.build to deep
+to give routine builds high effort. Change models.primary once to try a different default everywhere.
 The defaults are recommendations. No command here sends code to another service or buys access.
 
 - `npm run models -- build complexBuild` selects the complex implementation role.

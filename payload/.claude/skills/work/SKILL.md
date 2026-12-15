@@ -1,7 +1,7 @@
 ---
 name: work
 description: Work one or several board cards from start to finish in one chat ("/work 42", "/work 12 14 15", "/work bugs"): plan for a yes, build in parallel worktree subagents, hand over, ship on done.
-model: opus
+tier: build
 ---
 
 # /work <card> [<card2> <card3>]  or  /work bugs  or  /work (no number: what to build next)

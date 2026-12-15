@@ -1,7 +1,7 @@
 ---
 name: check
 description: Run the checks and say in plain words what failed ("/check", "/check all", "why does the gate fail?"). Read-only: never fixes, never commits.
-model: haiku
+tier: fast
 ---
 
 # /check [all]

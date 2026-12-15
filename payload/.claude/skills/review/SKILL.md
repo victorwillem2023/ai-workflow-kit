@@ -1,7 +1,7 @@
 ---
 name: review
 description: Review a finished build with fresh eyes before it ships ("/review <topic>"): the approved plan against the diff, in plain words. Changes no code.
-model: opus
+tier: plan
 ---
 
 # /review <topic>

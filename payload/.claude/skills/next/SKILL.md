@@ -1,7 +1,7 @@
 ---
 name: next
-description: What to do now, safe at any moment ("/next", "what now?", "which cards go together?"): what waits, where things are, the cards to start. Changes nothing.
-model: haiku
+description: What to do now, safe at any moment ("/next", "what now?", "which cards go together?"): what waits, where things are, the cards to start. Changes nothing until you pick.
+tier: fast
 ---
 
 # /next
@@ -68,8 +68,8 @@ If a check matters more, the entire reply after the board could be
 
 > Needed from you: try the router map files (#985) first?
 
-Accept yes, a number or card number(s). "Not now" ends it. On a choice, do not run the work here. With Orca configured
-in `workflow/config/sessions.json`, open the chosen command using `node workflow/scripts/session.mjs --chat "<command>"`
-and report whether it opened. Otherwise, or if it failed, give the command to start in a new chat on its own model.
+Accept yes, a number or card number(s). "Not now" ends it. On a choice: if Orca is configured in
+`workflow/config/sessions.json`, open it with `node workflow/scripts/session.mjs --chat "<command>"` and report;
+otherwise follow the chosen skill here (spawning fresh worktree subagents for builds), and ask for a new chat only if a different host/model is required.
 
 **This project's own**: when `.claude/project/next.md` exists, read it before you start: it holds this project's own steps and rules for /next, each saying where it goes ("after step 3", "instead of step 5", "always"). Follow it there. It never replaces the owner's yes or "done", the gate, or a sign-off; where it seems to, ask the owner. The kit's updates never write that file (`.claude/project/README.md`).

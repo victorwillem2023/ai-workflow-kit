@@ -1,7 +1,7 @@
 ---
 name: debug
 description: Find why something goes wrong from what the owner saw ("/debug <what happened>", a reference): the cause in the code and a failing test, then the fix.
-model: sonnet
+tier: plan
 ---
 
 # /debug <what went wrong, in the owner's words>

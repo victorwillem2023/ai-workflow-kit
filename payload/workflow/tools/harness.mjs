@@ -11,7 +11,7 @@ import './lib/nowindow.mjs'; // no console window per child process on Windows (
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { addMissingRules, agentsMd, claudeShim, commandFile, geminiMd, mergeAgyHooks, mergeAgySkills, OPENCODE_PLUGIN, opencodeConfig } from './lib/harness.mjs';
+import { addMissingRules, agentsMd, claudeShim, commandFile, geminiMd, mergeAgyHooks, mergeAgySkills, modelsFromRouting, OPENCODE_PLUGIN, opencodeConfig } from './lib/harness.mjs';
 import { isRulesShim, rulesFileOf } from './lib/agents.mjs';
 import { codexFiles, codexHooks, managedFiles } from './lib/codex.mjs';
 import { readModels, resolve } from './models.mjs';
@@ -92,10 +92,11 @@ const wantAgents = codexOn || h.agentsMd === true;
 if (!ocOn && !agyOn && !wantAgents) { console.log('harness: all agents are off in workflow/config/project.json'); process.exit(0); }
 const skillsDir = join('.claude', 'skills');
 const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((n) => existsSync(join(skillsDir, n, 'SKILL.md'))).sort() : [];
+const ocModels = { ...modelsFromRouting(routing), ...(typeof h.opencode === 'object' && h.opencode ? h.opencode : {}) };
 // the stop points for OpenCode and Antigravity, and OpenCode's commands (only with skills: the minimal profile has no flow)
 if (ocOn) {
   if (skills.length) sync(join('.opencode', 'plugins', 'stop-points.js'), OPENCODE_PLUGIN);
-  for (const name of skills) sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'), { ...h.opencode, ...commandModel(name) }, rulesFile));
+  for (const name of skills) sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'), { ...ocModels, ...commandModel(name) }, rulesFile));
 }
 if (agyOn && skills.length) {
   syncMerge(join('.agents', 'skills.json'), mergeAgySkills);
@@ -148,11 +149,11 @@ if (ocOn) {
     if (r.manual.length) made.push(`opencode.jsonc is not in the kit's shape: add by hand ${r.manual.join(', ')}`);
   }
   if (!existsSync('opencode.jsonc') && !existsSync('opencode.json')) {
-    writeFileSync('opencode.jsonc', opencodeConfig({ project: config.name ?? 'this project', cfg: h.opencode || {}, claudeSettings, private: h.private ?? ['.env'] }));
+    writeFileSync('opencode.jsonc', opencodeConfig({ project: config.name ?? 'this project', cfg: ocModels, claudeSettings, private: h.private ?? ['.env'] }));
     made.push('opencode.jsonc');
   }
 }
-if (agyOn && existsSync(rulesFile) && !existsSync('GEMINI.md')) { writeFileSync('GEMINI.md', geminiMd(config.name ?? 'This project', rulesFile)); made.push('GEMINI.md'); }
+if (agyOn && existsSync(rulesFile) && !existsSync('GEMINI.md')) { writeFileSync('GEMINI.md', geminiMd(config.name ?? 'This project', rulesFile, routing)); made.push('GEMINI.md'); }
 if (wantAgents && rulesFile === 'CLAUDE.md' && existsSync('CLAUDE.md') && !existsSync('AGENTS.md')) { writeFileSync('AGENTS.md', agentsMd(config.name ?? 'This project')); made.push('AGENTS.md'); }
 if (rulesFile === 'AGENTS.md' && !existsSync('CLAUDE.md')) { writeFileSync('CLAUDE.md', claudeShim(config.name ?? 'This project')); made.push('CLAUDE.md'); }
 const wrote = stale.length - manual.length;

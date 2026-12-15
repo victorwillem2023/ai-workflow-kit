@@ -1,7 +1,7 @@
 ---
 name: idea
 description: Put an idea, bug or wish on the board as a Backlog card ("/idea <text>", "add this bug", "put this on the board"), after looking for the same card.
-model: haiku
+tier: fast
 ---
 
 # /idea <a sentence>

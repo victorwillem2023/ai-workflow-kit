@@ -1,7 +1,7 @@
 ---
 name: build
 description: Build or resume a card/topic in its session worktree from the approved plan on GitHub ("/build <topic>", "/build 42"). Normally invoked automatically inside /work.
-model: sonnet
+tier: build
 ---
 
 # /build <topic or card number>
