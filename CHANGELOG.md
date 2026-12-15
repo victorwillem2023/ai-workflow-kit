@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.2.4**: **Protect smoke test oracles, isolate sibling worktrees, serialize heavy gate runs, and add zero-token eval diagnostics.**
+  1. *Oracle & waiver protection (`lib/loosened.mjs`, `lib/policy.mjs`, `gate.mjs`, `stop-points.mjs`)*: The gate's `loosened` check now flags deleted `tests/smoke/*.json` walks, `critical` turned off, or reduced step counts unless owner-accepted via `--ok-loosened`. `stop-points.mjs` blocks `gh pr edit --add-label` for bypass/waiver labels (`*-ok`, `skip-*`, `bypass-*`, `no-*`).
+  2. *Sibling worktree isolation & heavy gate lock (`stop-points.mjs`, `lib/testrun.mjs`, `gate.mjs`)*: Agents inside a session worktree are blocked from editing or running mutating commands against sibling session worktrees. Local `typecheck` and `tests` serialize across parallel worktrees via `.git/workflow-heavy.lock` with dead-PID recovery.
+  3. *Zero-token eval visibility (`scripts/quality/audit.mjs`, `modules/ai` `cases`)*: Offline `test:quality --audit` now warns on saturated (`>=0.95`) scenarios, repeated `0/N` or stuck points, and drops within binomial noise. In `modules/ai`, `npm run cases` supports optional `"split": "holdout"` and reports total/per-case spend from `createAi` with no extra model calls.
+  After updating: nothing required.
 - **5.2.3**: **Fix Linux CI headless Chrome flags and remaining selftest matrix variants.**
   1. *Linux CI headless Chrome (`workflow/scripts/browser.mjs`)*: Passes `--no-sandbox` and `--disable-dev-shm-usage` on Linux when `CI=true`/`1` so `starts.mjs` and browser checks start reliably on Ubuntu 24.04 CI runners.
   2. *Selftest matrix fixes*: Uses `realpathSync.native` in `tests/improvements.test.mjs` for Windows 8.3 temp paths, commits the initial baseline before `full gate` in `scripts/selftest.mjs`, and accounts for the `4.77.0` `audit`/`ignoreChanged` migration in `scripts/selftest-messy.mjs`.
