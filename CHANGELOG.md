@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.3.1**: **Auto-wire the live UI loop into `session --serve`, `/ui`, and standalone `npm run ui:loop`.**
+  1. *Automatic UI loop in `session.mjs --serve` (`session-live.mjs`, `session-stop.mjs`, `/ui`)*: When the `ui` module is installed, `session.mjs --serve <topic>` automatically starts the loopback `ui-loop` proxy alongside the dev server (skip with `--no-ui-loop`), verifies session ownership (`cwd` + normalized `target`), opens the proxied URL in Orca, and stops it cleanly on `--finish`/`--remove`.
+  2. *Zero-ceremony `npm run ui:loop` (`workflow/scripts/ui-loop-launch.mjs`, `ui-loop.mjs`)*: Automatically reads `PORT` from `.env` (supporting quotes and inline comments), auto-creates or reuses a marked `ui-loop` session worktree when launched on `main` (skip with `--no-worktree`, `--allow-main`, or explicit `--target`), and auto-starts `npm run dev` for loopback targets when nothing is listening yet (skip with `--no-dev`).
+  After updating: nothing required — `session.mjs --serve` and `npm run ui:loop` pick up the new behaviour automatically.
 - **5.3.0**: **Live UI loop (`npm run ui:loop`) in the `ui` module.**
   1. *Zero-coupling reverse proxy & CSS hot-swap (`workflow/scripts/ui-loop.mjs`)*: Plain Node ESM HTTP/WebSocket proxy (`--target`, `--port`, `--agent`, `--model`, `--no-worker`) that preserves Vite/dev HMR (including TLS upstreams), injects `/__kit/overlay.js` into HTML responses, enforces same-origin JSON checks on `/__kit/*` mutations, and pushes SSE signals to hot-swap watched stylesheets (`ui.cssWatch`) in place without reloading the page.
   2. *Shadow DOM element-picker overlay (`workflow/scripts/ui-loop-overlay.mjs`)*: Floating pill + `Alt+Shift+P` toggle with an element picker (selector, tag/classes, trimmed HTML, bounding box, computed styles, viewport, URL, recent console errors, and optional `window.__kitContext?.()`), live queue status, and one-click Revert last / Revert to before #N.
