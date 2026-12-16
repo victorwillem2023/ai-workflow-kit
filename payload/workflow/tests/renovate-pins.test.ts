@@ -7,10 +7,19 @@ import { join } from 'node:path';
 import { lines } from '../../workflow/tools/lib/text.mjs';
 
 const tools = 'workflow/tools';
+const DOCKER_TOOLS = ['infracheck.mjs', 'infraplan.mjs', 'load.mjs', 'secops.mjs'];
 const renovate = existsSync('renovate.json') ? JSON.parse(readFileSync('renovate.json', 'utf8')) : null;
+const skipReason = !renovate
+  ? 'no renovate.json here (the policy lives in a config repository)'
+  : (() => {
+      const files = existsSync(tools) ? readdirSync(tools).filter((n) => n.endsWith('.mjs')) : [];
+      const hasDockerTools = DOCKER_TOOLS.some((f) => files.includes(f));
+      const hasAnyPins = hasDockerTools || files.some((f) => /\/\/ renovate: docker/.test(readFileSync(join(tools, f), 'utf8')));
+      return hasAnyPins ? false : 'no Docker-pinned tool scripts installed here';
+    })();
 
 describe('the pinned tool images', () => {
-  it('are each found by the Renovate pattern for the file they are in', { skip: !renovate && 'no renovate.json here (the policy lives in a config repository)' }, () => {
+  it('are each found by the Renovate pattern for the file they are in', { skip: skipReason }, () => {
     const managers = (renovate.customManagers ?? []).filter((m: { datasourceTemplate?: string }) => m.datasourceTemplate === 'docker');
     const missed: string[] = [];
     let pins = 0;
