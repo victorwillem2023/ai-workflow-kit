@@ -2,6 +2,9 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.3.2**: **Skip `renovate-pins.test.ts` when no Docker-pinned tools are installed.**
+  1. *Lean/solo `test:kit` fix (`workflow/tests/renovate-pins.test.ts`)*: Skips cleanly when `renovate.json` is present but none of the optional Docker-pinned tool scripts (`infracheck.mjs`, `infraplan.mjs`, `load.mjs`, `secops.mjs`) or `// renovate: docker` pins are installed, while keeping the `pins > 0` check whenever they are present.
+  After updating: nothing required.
 - **5.3.1**: **Auto-wire the live UI loop into `session --serve`, `/ui`, and standalone `npm run ui:loop`.**
   1. *Automatic UI loop in `session.mjs --serve` (`session-live.mjs`, `session-stop.mjs`, `/ui`)*: When the `ui` module is installed, `session.mjs --serve <topic>` automatically starts the loopback `ui-loop` proxy alongside the dev server (skip with `--no-ui-loop`), verifies session ownership (`cwd` + normalized `target`), opens the proxied URL in Orca, and stops it cleanly on `--finish`/`--remove`.
   2. *Zero-ceremony `npm run ui:loop` (`workflow/scripts/ui-loop-launch.mjs`, `ui-loop.mjs`)*: Automatically reads `PORT` from `.env` (supporting quotes and inline comments), auto-creates or reuses a marked `ui-loop` session worktree when launched on `main` (skip with `--no-worktree`, `--allow-main`, or explicit `--target`), and auto-starts `npm run dev` for loopback targets when nothing is listening yet (skip with `--no-dev`).
