@@ -3,7 +3,7 @@
 // serves /__kit/prompts, /__kit/revert, and /__kit/events (SSE for live queue status + CSS hot-swap),
 // and runs an automatic one-by-one worker that applies queued UI notes as soon as they are submitted.
 // Usage: node workflow/scripts/ui-loop.mjs [--target http://127.0.0.1:8788] [--port 8799] [--host 127.0.0.1]
-//        [--agent <claude|codex|opencode|gemini>] [--model <name>] [--no-worker] [--allow-main]
+//        [--agent <claude|codex|opencode|gemini>] [--model <name>] [--no-worker] [--no-dev] [--no-worktree] [--allow-main]
 import '../tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { spawn, spawnSync } from 'node:child_process';
 import http from 'node:http';
@@ -15,6 +15,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { matchesAny } from '../tools/lib/glob.mjs';
 import { overlayScript } from './ui-loop-overlay.mjs';
+import { ensureDevServer, ensureUiWorktree, resolveTargetUrl } from './ui-loop-launch.mjs';
 import {
   claimNext,
   enqueuePrompt,
@@ -38,10 +39,14 @@ const WIN = process.platform === 'win32';
 export function parseUiLoopArgs(argv) {
   const opts = {
     target: 'http://127.0.0.1:8788',
+    targetExplicit: false,
     port: 8799,
+    portExplicit: false,
     host: '127.0.0.1',
     allowMain: false,
     worker: true,
+    dev: true,
+    worktree: true,
     agent: undefined,
     model: undefined,
   };
@@ -54,7 +59,9 @@ export function parseUiLoopArgs(argv) {
     const a = argv[i];
     if (a === '--allow-main') { opts.allowMain = true; continue; }
     if (a === '--no-worker') { opts.worker = false; continue; }
-    if (a === '--target') { opts.target = val(i++, 'target'); continue; }
+    if (a === '--no-dev') { opts.dev = false; continue; }
+    if (a === '--no-worktree') { opts.worktree = false; continue; }
+    if (a === '--target') { opts.target = val(i++, 'target'); opts.targetExplicit = true; continue; }
     if (a === '--host') { opts.host = val(i++, 'host'); continue; }
     if (a === '--agent') { opts.agent = val(i++, 'agent'); continue; }
     if (a === '--model') { opts.model = val(i++, 'model'); continue; }
@@ -63,6 +70,7 @@ export function parseUiLoopArgs(argv) {
       const n = Number(raw);
       if (!/^\d+$/.test(raw) || n < 0 || n > 65535) throw new Error(`--port must be 0..65535, not "${raw}"`);
       opts.port = n;
+      opts.portExplicit = true;
       continue;
     }
     throw new Error(`Unknown option ${a}`);
@@ -485,7 +493,7 @@ export async function startUiLoop(options = {}) {
       return;
     }
     if (urlPath === '/__kit/prompts' && req.method === 'GET') {
-      try { sendJson(res, 200, listQueue(cwd)); } catch (e) { sendJson(res, 500, { error: e.message }); }
+      try { sendJson(res, 200, { ...listQueue(cwd), cwd, target: targetUrl.origin }); } catch (e) { sendJson(res, 500, { error: e.message }); }
       return;
     }
     if (urlPath === '/__kit/prompts' && req.method === 'POST') {
@@ -567,17 +575,63 @@ export async function startUiLoop(options = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {
   let opts;
   try { opts = parseUiLoopArgs(process.argv.slice(2)); } catch (e) { console.error(e.message); process.exit(1); }
-  startUiLoop(opts).then((loop) => {
-    const info = listQueue(process.cwd());
+  let stopDev = async () => {};
+  let activeLoop = null;
+  let stopping = false;
+  const shutdown = () => {
+    if (stopping) return;
+    stopping = true;
+    Promise.resolve(activeLoop?.close()).finally(() => stopDev()).finally(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+
+  (async () => {
+    // Skip auto-worktree when --target was explicitly supplied so we never edit a new worktree while proxying another checkout.
+    const wt = ensureUiWorktree(process.cwd(), {
+      allowMain: opts.allowMain,
+      worker: opts.worker,
+      noWorktree: !opts.worktree || opts.targetExplicit,
+    });
+    if (wt.created) console.log(`Started UI session worktree: ${wt.cwd} (branch: ${wt.branch})`);
+    else if (wt.reused) console.log(`Reusing UI session worktree: ${wt.cwd} (branch: ${wt.branch})`);
+    else if (wt.error) console.log(`Note: could not auto-start UI session worktree (${wt.error}). Running on main (edits blocked; pass --allow-main to edit directly).`);
+
+    const workDir = wt.cwd;
+    const target = resolveTargetUrl(workDir, opts);
+    const parsedTarget = new URL(target);
+    const targetPort = Number(parsedTarget.port || (parsedTarget.protocol === 'https:' ? 443 : 80));
+    const localTarget = /^(?:127\.0\.0\.1|localhost|::1|\[::1\])$/i.test(parsedTarget.hostname);
+    let port = opts.port;
+    if (localTarget && port > 0 && targetPort === port) {
+      if (opts.portExplicit) throw new Error(`Proxy --port ${port} cannot match local --target port ${targetPort}.`);
+      port = port + 1 <= 65535 ? port + 1 : port - 1;
+    }
+
+    const dev = await ensureDevServer(workDir, target, { noDev: !opts.dev, onStop: (fn) => { stopDev = fn; } });
+    stopDev = dev.stop;
+    if (stopping) { await stopDev(); return; }
+    if (dev.started) console.log(`Started dev server at ${target}`);
+    else if (dev.error) console.log(`Warning: dev server did not start (${dev.error}).`);
+
+    let loop;
+    try {
+      loop = await startUiLoop({ ...opts, cwd: workDir, target, port });
+    } catch (err) {
+      await stopDev();
+      throw err;
+    }
+    activeLoop = loop;
+    if (stopping) { await loop.close(); await stopDev(); return; }
+    const info = listQueue(workDir);
     console.log(`UI loop proxy listening at ${loop.url} -> ${loop.target}`);
-    console.log(`Branch: ${info.branch || '(detached)'}${info.onMain && !opts.allowMain ? ' (main — edits blocked; use a session worktree)' : ''}`);
+    console.log(`Open: ${loop.url} (click the UI pill or press Alt+Shift+P)`);
+    console.log(`Branch: ${info.branch || '(detached)'}${info.onMain && !opts.allowMain ? ' (main — edits blocked; use a session worktree or --allow-main)' : ''}`);
     console.log(`UI paths: ${info.uiPaths.join(', ')} | CSS watch: ${info.cssWatch.join(', ')}`);
     const resolvedModel = opts.model ?? process.env.KIT_UI_LOOP_MODEL ?? DEFAULT_WORKER_MODELS[loop.workerAgent];
     console.log(`Worker: ${opts.worker ? (loop.workerAgent ? `auto (${loop.workerAgent}${resolvedModel ? ` / ${resolvedModel}` : ''})` : 'idle (no agent CLI on PATH; consume via ui-loop-queue.mjs)') : 'disabled (--no-worker)'}`);
-    const stop = () => { loop.close().then(() => process.exit(0)); };
-    process.on('SIGINT', stop);
-    process.on('SIGTERM', stop);
-  }, (e) => {
+    if (wt.created || wt.reused) console.log(`When done: node workflow/scripts/session.mjs --finish ${wt.branch}`);
+  })().catch((e) => {
     console.error(e.message);
     process.exit(1);
   });

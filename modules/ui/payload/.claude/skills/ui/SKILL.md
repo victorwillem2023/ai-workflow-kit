@@ -115,14 +115,12 @@ stage 1. It is a brief, not the design: redraw it on the project's tokens and pa
    `npm run gate` until it passes. A *style drift* line names a value the change adds outside the style: use the token it
    names, or ask the owner before adding a new one to the tokens and `docs/STYLE.md`.
 
-   The server runs through `node workflow/scripts/session.mjs --serve <topic>` (in the main folder; it waits until the link
-   answers). Never tell the owner to start or rebuild anything.
+   The server runs through `node workflow/scripts/session.mjs --serve <topic>` (in the main folder; it starts the dev server and live UI loop proxy). Never tell the owner to start or rebuild anything.
 3. **After, then stop**: take the **after** pictures with the same command (same width, theme and clicks), and look at them.
-   Then stop and hand it over as `.claude/skills/build/try-it.md` says: the link, what to click with example values, and what differs
+   Then stop and hand it over as `.claude/skills/build/try-it.md` says: the UI loop link (`Alt+Shift+P` prompt window), what to click with example values, and what differs
    from the board and why, a line; the edge cases (an empty list, a long name) and the before and after paths come on "details". The hand-over
    starts with `--handover <topic>` (try-it.md): main comes in and the card moves to *Waiting for your check*.
-4. **Feedback rounds**: ask for feedback as one numbered list per round ("1. the chip is too tall 2. ..."); with Orca, elements
-   the owner clicked in the session's browser tab count as items too (`try-it.md`, *Feedback that comes from the orchestrator*). One pass per round:
+4. **Feedback rounds**: the owner can submit UI notes in the in-app prompt window (applied by the UI loop worker, or queued when no CLI is on PATH) or as a numbered list in chat ("1. the chip is too tall 2. ..."); Orca clicks count too (`try-it.md`). One pass per round:
    - answer every number: done, or why not;
    - change only `src/web`. A number that needs core logic is said out loud and becomes its own card (`/idea`);
    - new after pictures from the same commands, then stop again;

@@ -28,6 +28,8 @@ const pidOf = (s) => (/^\d+$/.test(String(s).trim()) ? Number(String(s).trim()) 
 const kept = (dir, what) => join(tmpdir(), `${basename(dir)}-${createHash('sha1').update(resolve(dir).toLowerCase()).digest('hex').slice(0, 8)}-${what}`);
 /** Where --serve records the process it started for the session in `dir`. */
 export const pidFileOf = (dir) => kept(dir, 'dev.pid');
+/** Where --serve records the ui-loop proxy it started for the session in `dir`. */
+export const uiLoopPidFileOf = (dir) => kept(dir, 'ui-loop.pid');
 /** Where --serve --copy-data puts the session's copy of the data. */
 export const dataCopyOf = (dir) => kept(dir, 'data');
 
@@ -162,7 +164,7 @@ function waitUntilStopped(port, look, pids) {
  * the project's ports (`mainPort`, `firstPort`).
  */
 export function stopSessionServer(dir, deps = {}) {
-  const recorded = stopRecorded(dir, deps);
+  const recorded = stopRecorded(dir, deps, pidFileOf(dir)) + stopRecorded(dir, deps, uiLoopPidFileOf(dir));
   const r = stopByPort(dir, deps);
   return recorded ? { ...r, stopped: r.stopped + recorded, recorded } : r;
 }
@@ -172,8 +174,7 @@ export function stopSessionServer(dir, deps = {}) {
  * .env names was never found by its port, and kept the folder busy). The number may be another program's by now, so it is only
  * stopped when it is still a node or npm process that names this folder (on Windows: the kit's own launcher, lib/hidden.mjs).
  */
-function stopRecorded(dir, deps) {
-  const file = pidFileOf(dir);
+function stopRecorded(dir, deps, file = pidFileOf(dir)) {
   if (!existsSync(file)) return 0;
   const pid = pidOf(readFileSync(file, 'utf8'));
   try { unlinkSync(file); } catch { /* read once is enough */ }

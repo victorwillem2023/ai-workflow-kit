@@ -6,7 +6,7 @@ import { cpSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } fro
 import { networkInterfaces, tmpdir } from 'node:os';
 import { isAbsolute, join, resolve } from 'node:path';
 import { startHidden } from '../tools/lib/hidden.mjs';
-import { dataCopyOf, pidFileOf } from './session-stop.mjs'; import { orcaNote, orcaOpen } from './session-adopt.mjs'; import { MAIN } from '../tools/lib/branch.mjs';
+import { dataCopyOf, pidFileOf, uiLoopPidFileOf } from './session-stop.mjs'; import { orcaNote, orcaOpen } from './session-adopt.mjs'; import { MAIN } from '../tools/lib/branch.mjs';
 import { CHECKPOINT, FIRST_PORT, PREFIX, cardOf, eachCard, moveAndSay, catchUp, conflictsIn, ensurePackages, folderEnv, folderOf, git, gitQuiet, keepBoth, looseWork, stageLoose, main, mainState, mapPages, writePages, pagesFailed, mapScript, npmRun, sessionCfg, splitConflicts, stopServer } from './session-core.mjs';
 
 // "serve" under "session" in workflow/config/sessions.json: `lan` is what makes the app listen on every address (its own setting names),
@@ -37,6 +37,52 @@ function copyData(dir) {
   return { from, to };
 }
 
+const uiLoopPortOf = (port) => (Number(port) + 1000 <= 65535 ? Number(port) + 1000 : Number(port) - 1000);
+const samePath = (a, b) => (process.platform === 'win32' ? resolve(a).toLowerCase() === resolve(b).toLowerCase() : resolve(a) === resolve(b));
+
+/** True when a ui-loop proxy at `baseUrl` answers and belongs to `dir` + `devUrl`. */
+async function uiLoopForDir(baseUrl, dir, devUrl) {
+  try {
+    const res = await fetch(`${baseUrl}/__kit/prompts`, { signal: AbortSignal.timeout(1500) });
+    if (!res.ok) return false;
+    const data = await res.json();
+    return typeof data?.cwd === 'string' && samePath(data.cwd, dir) && data.target === new URL(devUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
+/** Starts the session's ui-loop proxy on 127.0.0.1 when the ui module is installed, so the prompt window is live automatically. */
+async function ensureUiLoop(dir, topic, devUrl, port, { answersAt }) {
+  const script = join(dir, 'workflow/scripts/ui-loop.mjs');
+  if (!existsSync(script)) return null;
+  const basePort = uiLoopPortOf(port);
+  const step = basePort + 10 <= 65535 ? 1 : -1;
+  const candidates = Array.from({ length: 10 }, (_, i) => basePort + i * step);
+  // First check all candidate ports for an existing proxy belonging to this session so we never duplicate it.
+  for (const p of candidates) {
+    const u = `http://127.0.0.1:${p}`;
+    if (await uiLoopForDir(u, dir, devUrl)) return { url: u, port: p };
+  }
+  let proxyPort = null;
+  let proxyUrl = null;
+  for (const p of candidates) {
+    const u = `http://127.0.0.1:${p}`;
+    if (!(await answersAt(u))) { proxyPort = p; proxyUrl = u; break; }
+  }
+  if (!proxyPort || !proxyUrl) return null;
+  const log = join(tmpdir(), `${PREFIX}-${topic.replace(/[^\w.-]/g, '-')}-ui-loop.log`);
+  // Always keep the editing proxy bound to loopback (127.0.0.1), even in --lan mode.
+  const args = [script, '--target', devUrl, '--port', String(proxyPort), '--no-dev', '--no-worktree'];
+  const pid = startHidden(process.execPath, args, { cwd: dir, log, env: folderEnv(dir) });
+  if (pid) writeFileSync(uiLoopPidFileOf(dir), String(pid));
+  for (let i = 0; i < 40; i++) {
+    if (await uiLoopForDir(proxyUrl, dir, devUrl)) return { url: proxyUrl, port: proxyPort };
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  return null;
+}
+
 /**
  * Starts the session's dev server in the background (unless its port answers already) and waits until the link answers, so the
  * owner only opens it. Its output goes to a file outside the folder (a file inside would be uncommitted work), and the process is
@@ -44,7 +90,7 @@ function copyData(dir) {
  * a PORT or data folder left set in the shell. `lan`: it listens on every address, for a phone on the same Wi-Fi. `copyData`: it
  * runs on a copy of the real data. Neither is written into the folder: both end when the server is stopped.
  */
-export async function serve(topic, { lan = false, copyData: withCopy = false, phone = false } = {}) {
+export async function serve(topic, { lan = false, copyData: withCopy = false, phone = false, noUiLoop = false } = {}) {
   const dir = folderOf(topic);
   if (!existsSync(dir)) throw new Error(`${dir} is not there.`);
   const env = join(dir, '.env');
@@ -61,7 +107,13 @@ export async function serve(topic, { lan = false, copyData: withCopy = false, ph
   const special = lan || withCopy;
   // asked to run another way than a server that is up may run: that one is stopped first
   if (special) stopServer(dir);
-  else if (await answers() && await stillAnswers()) { console.log([`The dev server runs already: ${url}`, ...(phone ? [orcaOpen(dir, url, SERVE.device)].filter(Boolean) : []), watch].join('\n')); return; }
+  else if (await answers() && await stillAnswers()) {
+    const loop = noUiLoop ? null : await ensureUiLoop(dir, topic, url, port, { lan: false, answersAt });
+    const openUrl = loop?.url ?? url;
+    const loopLine = loop ? `  UI loop: ${loop.url}   (in-app prompt window: Alt+Shift+P)` : '';
+    console.log([`The dev server runs already: ${url}`, loopLine, ...(phone ? [orcaOpen(dir, openUrl, SERVE.device)].filter(Boolean) : []), watch].filter(Boolean).join('\n'));
+    return;
+  }
   ensurePackages('before the dev server starts');
   const scripts = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')).scripts ?? {};
   if (!scripts.dev) throw new Error(`${dir} has no "dev" script, so there is nothing to open: a change without a screen is tried with a command (.claude/skills/build/try-it.md).`);
@@ -84,8 +136,11 @@ export async function serve(topic, { lan = false, copyData: withCopy = false, ph
     if (await answers()) {
       if (!(await stillAnswers())) throw new Error(`The dev server answered at ${url} and then stopped. Its last lines (${log}):\n${lastLines()}`);
       if (lan) said.push(await lanLines(address, port, answersAt));
+      const loop = noUiLoop ? null : await ensureUiLoop(dir, topic, url, port, { lan, answersAt });
+      const openUrl = loop?.url ?? url;
+      if (loop) said.push(`  UI loop: ${loop.url}   (in-app prompt window: Alt+Shift+P)`);
       // with an orchestrator the link opens where the session is: its own browser tab (--phone: as a phone)
-      const tab = orcaOpen(dir, url, phone ? SERVE.device : undefined);
+      const tab = orcaOpen(dir, openUrl, phone ? SERVE.device : undefined);
       console.log([`The dev server runs: ${url} (--finish stops it)`, ...said, ...(tab ? [tab] : []), watch].join('\n'));
       return;
     }

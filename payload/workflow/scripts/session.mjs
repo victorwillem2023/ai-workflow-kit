@@ -364,7 +364,7 @@ try {
     spawnAgent(dir, topic ?? 'main', { task: textOf('--task'), stage: textOf('--stage'), builder: textOf('--builder'), agent: textOf('--agent'), model: textOf('--model'), effort: textOf('--effort'), prompt: promptOf('--prompt'), promptFile: textOf('--prompt-file') });
   }
   else if (a === '--connect') connect(b);
-  else if (a === '--serve' && b) await serve(b, { lan: has('--lan'), copyData: has('--copy-data'), phone: has('--phone') });
+  else if (a === '--serve' && b) await serve(b, { lan: has('--lan'), copyData: has('--copy-data'), phone: has('--phone'), noUiLoop: has('--no-ui-loop') });
   else if (a === '--catch-up' && b) catchUpSession(b);
   else if (a === '--handover' && b) await handover(b);
   else if (a === '--push') push({ noChecks: has('--no-checks') });

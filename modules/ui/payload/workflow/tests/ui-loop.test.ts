@@ -16,6 +16,12 @@ import {
   startUiLoop,
 } from '../scripts/ui-loop.mjs';
 import {
+  ensureDevServer,
+  ensureUiWorktree,
+  readEnvPort,
+  resolveTargetUrl,
+} from '../scripts/ui-loop-launch.mjs';
+import {
   claimNext,
   enqueuePrompt,
   isUiPath,
@@ -254,6 +260,91 @@ describe('live UI loop', () => {
     } finally {
       await loop.close();
       await new Promise<void>((ok) => upstream.close(() => ok()));
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('reads .env PORT, auto-starts dev server when absent, and respects launch flags', async () => {
+    const dir = makeTempRepo('session/ui-launch');
+    try {
+      assert.equal(readEnvPort(dir), undefined);
+      assert.equal(resolveTargetUrl(dir, parseUiLoopArgs([])), 'http://127.0.0.1:8788');
+      writeFileSync(join(dir, '.env'), 'PORT="4317"\n');
+      assert.equal(readEnvPort(dir), 4317);
+      assert.equal(resolveTargetUrl(dir, parseUiLoopArgs([])), 'http://127.0.0.1:4317');
+      assert.equal(
+        resolveTargetUrl(dir, parseUiLoopArgs(['--target', 'http://127.0.0.1:9999'])),
+        'http://127.0.0.1:9999',
+      );
+      const flags = parseUiLoopArgs(['--no-dev', '--no-worktree']);
+      assert.deepEqual([flags.dev, flags.worktree], [false, false]);
+
+      // Auto-start dev server on a free port, verify it answers, then stop cleanly
+      const probe = http.createServer();
+      await new Promise<void>((ok) => probe.listen(0, '127.0.0.1', ok));
+      const freePort = (probe.address() as { port: number }).port;
+      await new Promise<void>((ok) => probe.close(() => ok()));
+
+      writeFileSync(join(dir, 'dev-srv.cjs'), `require('http').createServer((q,s)=>s.end('dev-ok')).listen(Number(process.env.PORT),'127.0.0.1');`);
+      writeFileSync(join(dir, 'package.json'), JSON.stringify({ scripts: { dev: 'node dev-srv.cjs' } }));
+      const target = `http://127.0.0.1:${freePort}`;
+      const dev = await ensureDevServer(dir, target, { timeoutMs: 10000 });
+      try {
+        assert.equal(dev.started, true, dev.error);
+        assert.equal(await (await fetch(target)).text(), 'dev-ok');
+        const again = await ensureDevServer(dir, target);
+        assert.equal(again.started, false);
+        assert.equal(again.alreadyRunning, true);
+      } finally {
+        await dev.stop();
+      }
+      let stillListening = true;
+      for (let i = 0; i < 15 && stillListening; i++) {
+        try { await fetch(target, { signal: AbortSignal.timeout(300) }); } catch { stillListening = false; break; }
+        await new Promise((r) => setTimeout(r, 100)); // wait-ok: polling socket close after dev.stop()
+      }
+      assert.equal(stillListening, false, 'dev server stopped after dev.stop()');
+    } finally {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 });
+    }
+  });
+
+  it('auto-creates and reuses a ui-loop worktree when launched on main with session.mjs', () => {
+    const dir = makeTempRepo('main');
+    const wtDir = join(dir, '..', `ui-wt-${Date.now()}`);
+    try {
+      // Without session.mjs, stays on main without failing
+      const noSess = ensureUiWorktree(dir);
+      assert.equal(noSess.created, false);
+      assert.equal(noSess.cwd, dir);
+
+      // With --allow-main or --no-worktree, skips auto-worktree even if session.mjs exists
+      mkdirSync(join(dir, 'workflow/scripts'), { recursive: true });
+      writeFileSync(
+        join(dir, 'workflow/scripts/session.mjs'),
+        `import { execFileSync } from 'node:child_process';
+const topic = process.argv[2];
+const target = ${JSON.stringify(wtDir)};
+execFileSync('git', ['worktree', 'add', '-q', '-b', topic, target, 'main'], { cwd: process.cwd() });
+console.log('  folder: ' + target);`,
+      );
+      assert.equal(ensureUiWorktree(dir, { allowMain: true }).created, false);
+      assert.equal(ensureUiWorktree(dir, { noWorktree: true }).created, false);
+
+      // First launch on main creates the ui-loop worktree
+      const created = ensureUiWorktree(dir);
+      assert.equal(created.created, true, created.error);
+      assert.equal(created.branch, 'ui-loop');
+      assert.equal(created.cwd, wtDir);
+
+      // Second launch on main reuses the existing ui-loop worktree
+      const reused = ensureUiWorktree(dir);
+      assert.equal(reused.created, false);
+      assert.equal(reused.reused, true);
+      assert.equal(reused.cwd, wtDir);
+    } finally {
+      try { git(['worktree', 'remove', '--force', wtDir], dir); } catch { /* ignore */ }
+      rmSync(wtDir, { recursive: true, force: true });
       rmSync(dir, { recursive: true, force: true });
     }
   });

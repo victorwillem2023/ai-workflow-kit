@@ -3,10 +3,10 @@
 // instead. Runs in throwaway repos (workflow/tests/session-repo.ts), on a port picked free here.
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { networkInterfaces } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { commitIn, git, makeRepo, PORTS, roots, run, type Repo, ran } from './session-repo';
 
 // (as an app does: the environment's PORT first, the folder's .env only when it names none)
@@ -110,5 +110,26 @@ describe('serving a session for the owner to try', () => {
     assert.equal(out.ok, false, out.out);
     assert.match(out.out, /The dev server answered at http:\/\/127\.0\.0\.1:\d+ and then stopped/);
     assert.doesNotMatch(out.out, /The dev server runs/);
+  });
+
+  const hasUiLoop = existsSync(resolve('workflow/scripts/ui-loop.mjs'));
+  it('starts the live UI loop proxy alongside the dev server when the ui module is present, and stops it on --finish', { skip: !hasUiLoop && 'ui module not installed' }, async () => {
+    const r = await withDev(true);
+    for (const f of ['ui-loop.mjs', 'ui-loop-launch.mjs', 'ui-loop-overlay.mjs', 'ui-loop-queue.mjs']) {
+      copyFileSync(resolve('workflow/scripts', f), join(r.wt('a'), 'workflow/scripts', f));
+    }
+    git(r.wt('a'), 'add', '-A'); git(r.wt('a'), 'commit', '-qm', 'ui-loop scripts');
+    const out = run(r, '--serve', 'a');
+    assert.ok(out.ok, out.out);
+    const m = /UI loop: (http:\/\/127\.0\.0\.1:\d+)/.exec(out.out);
+    assert.ok(m, `expected UI loop URL in output:\n${out.out}`);
+    const proxyUrl = m[1];
+    const promptsRes = await fetch(`${proxyUrl}/__kit/prompts`);
+    assert.equal(promptsRes.status, 200);
+    const fin = run(r, '--finish', 'a', '--no-checks');
+    assert.ok(fin.ok, fin.out);
+    let stillUp = true;
+    try { await fetch(`${proxyUrl}/__kit/prompts`, { signal: AbortSignal.timeout(1000) }); } catch { stillUp = false; }
+    assert.equal(stillUp, false, 'ui-loop proxy stopped on --finish');
   });
 });

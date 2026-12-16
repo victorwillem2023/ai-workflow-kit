@@ -7,10 +7,14 @@ export const DEFAULT_WORKER_MODELS: Record<string, string>;
 
 export interface UiLoopCliOptions {
   target: string;
+  targetExplicit: boolean;
   port: number;
+  portExplicit: boolean;
   host: string;
   allowMain: boolean;
   worker: boolean;
+  dev: boolean;
+  worktree: boolean;
   agent?: string;
   model?: string;
 }
