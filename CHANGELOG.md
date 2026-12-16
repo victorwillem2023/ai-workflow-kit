@@ -2,6 +2,11 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.3.0**: **Live UI loop (`npm run ui:loop`) in the `ui` module.**
+  1. *Zero-coupling reverse proxy & CSS hot-swap (`workflow/scripts/ui-loop.mjs`)*: Plain Node ESM HTTP/WebSocket proxy (`--target`, `--port`, `--agent`, `--model`, `--no-worker`) that preserves Vite/dev HMR (including TLS upstreams), injects `/__kit/overlay.js` into HTML responses, enforces same-origin JSON checks on `/__kit/*` mutations, and pushes SSE signals to hot-swap watched stylesheets (`ui.cssWatch`) in place without reloading the page.
+  2. *Shadow DOM element-picker overlay (`workflow/scripts/ui-loop-overlay.mjs`)*: Floating pill + `Alt+Shift+P` toggle with an element picker (selector, tag/classes, trimmed HTML, bounding box, computed styles, viewport, URL, recent console errors, and optional `window.__kitContext?.()`), live queue status, and one-click Revert last / Revert to before #N.
+  3. *Automatic one-by-one worker & instant git revert (`workflow/scripts/ui-loop-queue.mjs`)*: Stores the queue untracked in the worktree's git dir, refuses edits on `main` by default, enforces `ui.paths` guardrails (rolling back any out-of-scope edits and marking `needs-card`), runs an automatic FIFO worker with warm session reuse (`agy` with fast Gemini default, plus `gemini`/`codex`/`opencode`/`claude`), and snapshots/restores changed UI files via `git write-tree` without polluting `git log`.
+  After updating: `npm run ui:loop` is added automatically for projects with the `ui` module (`ui.paths` defaults to `["src/web/**", "index.html"]` and `ui.cssWatch` to `["src/web/css/**"]`).
 - **5.2.5**: **Fix `verify --plan` on sensitive paths and guard `testPaths.heavy` in `gate.mjs`.**
   1. *Sensitive-path matching in `workflow/tools/verify.mjs`*: Passes `matchesAny` as the 3rd argument to `sensitiveFiles(...)` so `npm run verify -- --plan` no longer throws `TypeError: matches is not a function` in repos with `config.sensitive.paths` configured.
   2. *Guard `testPaths.heavy` in `workflow/tools/gate.mjs`*: Handles projects with a customized `testrun.mjs` that omit `testPaths.heavy`.
