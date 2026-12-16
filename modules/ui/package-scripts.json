@@ -1,3 +1,4 @@
 {
-  "look": "node workflow/scripts/look.mjs"
+  "look": "node workflow/scripts/look.mjs",
+  "ui:loop": "node workflow/scripts/ui-loop.mjs"
 }

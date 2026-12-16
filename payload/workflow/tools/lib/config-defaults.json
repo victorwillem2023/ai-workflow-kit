@@ -18,6 +18,8 @@
     "boards": "html",
     "variants": "src/variants",
     "tokens": "src/web/styles.css",
+    "paths": ["src/web/**", "index.html"],
+    "cssWatch": ["src/web/css/**"],
     "feel": ["swipe", "drag", "pinch", "scroll", "gesture", "animation", "animate", "transition", "loading"]
   },
   "ratchets": [

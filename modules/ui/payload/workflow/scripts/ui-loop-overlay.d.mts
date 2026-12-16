@@ -1,0 +1,1 @@
+export function overlayScript(): string;
