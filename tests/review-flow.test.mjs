@@ -3,10 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { reviewDue } from '../payload/workflow/tools/lib/reviewdue.mjs';
-import { parseVerdict, reviewInput } from '../payload/workflow/tools/lib/reviewer.mjs';
+import { parseVerdict, reviewInput, reviewTarget, reviewerCommand } from '../payload/workflow/tools/lib/reviewer.mjs';
 import { loadReview, saveReview, recordVerdict, nextStep, requireReview, reviewMetrics, gatePassed } from '../payload/workflow/tools/lib/reviewstate.mjs';
 import { reviewContext } from '../payload/workflow/tools/lib/reviewcontext.mjs';
 import { recordShipPass, recordGatePass, untrackedInputs, treeOf } from '../payload/workflow/tools/lib/shippass.mjs';
@@ -51,6 +51,53 @@ test('two rechecks survive a restart and stop even if another change is made', (
   assert.equal(nextStep({...context('4'),scope:'approved revision'},s),'review');
   const blockedOnce = recordVerdict(context('a'),{history:[],repairs:0},blocked,1);
   assert.equal(nextStep({key:'new',scope:'approved revision',tree:'new',due:true},blockedOnce),'review');
+});
+
+function modelsProject(t, config) {
+  const dir = mkdtempSync(join(tmpdir(),'kit-review-model-'));
+  t.after(() => rmSync(dir,{recursive:true,force:true,maxRetries:5}));
+  mkdirSync(join(dir,'workflow/config'),{recursive:true});
+  writeFileSync(join(dir,'workflow/config/models.json'),JSON.stringify(config));
+  return dir;
+}
+
+test('review resolves the configured model, effort and agent from models.json', t => {
+  const gemini = modelsProject(t,{models:{reviewer:{model:'gemini-4-neon',effort:'high'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const pick = reviewTarget(gemini);
+  assert.equal(pick.agent,'antigravity');
+  assert.equal(pick.model,'gemini-4-neon');
+  assert.equal(pick.effort,'high');
+  const agy = reviewerCommand(pick);
+  assert.equal(agy.bin,'agy');
+  assert.deepEqual(agy.args.slice(0,2),['--mode','plan']);
+  assert.ok(agy.args.includes('gemini-4-neon') && agy.args.includes('high'));
+
+  const codex = modelsProject(t,{models:{reviewer:{model:'gpt-6.3-astra',effort:'high'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const codexCmd = reviewerCommand(reviewTarget(codex));
+  assert.equal(codexCmd.bin,'codex');
+  assert.ok(codexCmd.args.includes('gpt-6.3-astra'));
+  assert.ok(codexCmd.args.includes('model_reasoning_effort="high"'));
+
+  const claude = modelsProject(t,{models:{reviewer:{model:'claude-sonnet-5-5',effort:'medium'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const claudeCmd = reviewerCommand(reviewTarget(claude));
+  assert.equal(claudeCmd.bin,'claude');
+  assert.ok(claudeCmd.args.includes('claude-sonnet-5-5'));
+  assert.ok(claudeCmd.args.includes('medium'));
+
+  const opencode = modelsProject(t,{models:{reviewer:{model:'gemini-4-neon',effort:'medium',agent:'opencode',opencode:'google/gemini-4-neon'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const openCmd = reviewerCommand(reviewTarget(opencode));
+  assert.equal(openCmd.bin,'opencode');
+  assert.ok(openCmd.args.includes('google/gemini-4-neon#medium'));
+
+  const opposite = modelsProject(t,{
+    models:{primary:{model:'gpt-6.3-astra',effort:'high'},secondary:{model:'claude-sonnet-5-5',effort:'medium'}},
+    assignments:{build:'primary',review:'opposite'},overrides:{independentReview:'opposite'}
+  });
+  assert.throws(() => reviewTarget(opposite),/requires builder/);
+  assert.equal(reviewTarget(opposite,'primary').agent,'claude');
+  const empty = mkdtempSync(join(tmpdir(),'kit-no-models-'));
+  t.after(() => rmSync(empty,{recursive:true,force:true,maxRetries:5}));
+  assert.throws(() => reviewTarget(empty),/models\.json/);
 });
 
 test('review input ignores removed secrets but refuses new ones', t => {
@@ -142,9 +189,15 @@ test('fresh install and update enforce readiness in an actual session including 
   const held = handover();
   assert.notEqual(held.status,0);
   assert.match(held.stderr + held.stdout,/Review pending/);
-  const missing = spawnSync(process.execPath,['workflow/tools/review.mjs','--run','unavailable'],{cwd:dir,encoding:'utf8'});
-  assert.equal(missing.status,1);
-  assert.match(missing.stderr,/authorized/);
+  const fakeBin = join(root,'fake-bin');
+  mkdirSync(fakeBin,{recursive:true});
+  const win = process.platform === 'win32';
+  writeFileSync(join(fakeBin,win?'agy.cmd':'agy'),win ? '@echo off\r\nexit /b 1\r\n' : '#!/bin/sh\nexit 1\n');
+  if (!win) execFileSync('chmod',['+x',join(fakeBin,'agy')]);
+  const path = [fakeBin,...process.env.PATH.split(delimiter).filter(d => existsSync(join(d,win?'git.exe':'git')))].join(delimiter);
+  const missing = spawnSync(process.execPath,['workflow/tools/review.mjs','--run'],{cwd:dir,encoding:'utf8',env:{...process.env,PATH:path}});
+  assert.equal(missing.status,1,missing.stdout + missing.stderr);
+  assert.match(missing.stderr,/review failed or unavailable/);
   saveReview(dir,recordVerdict(c,loadReview(dir),clean,1));
   assert.match(node(dir,'workflow/tools/review.mjs'),/Review ready/);
   const ready = handover();

@@ -6,7 +6,7 @@ import { reviewContext, reviewFile } from './lib/reviewcontext.mjs';
 import { launchReview } from './lib/reviewer.mjs';
 import { gatePassed, loadReview, nextStep, recordVerdict, saveReview } from './lib/reviewstate.mjs';
 
-function run(dir, host, builder) {
+function run(dir, { shouldRun = false, builder } = {}) {
   const ctx = reviewContext(dir);
   let state = loadReview(dir);
   let step = nextStep(ctx,state);
@@ -14,9 +14,9 @@ function run(dir, host, builder) {
   if (step === 'skip') return console.log('Review skipped. No required trigger.');
   if (step === 'review' || step === 'recheck') {
     console.log('Independent ' + step + ' required. ' + ctx.why.join(', '));
-    if (!host) throw Error('Run node workflow/tools/review.mjs --run <codex|claude> [builder] in the session.');
+    if (!shouldRun) throw Error('Run node workflow/tools/review.mjs --run [builder] in the session.');
     const started = Date.now();
-    const verdict = launchReview(dir,ctx,state.history.at(-1),host,builder);
+    const verdict = launchReview(dir,ctx,state.history.at(-1),builder);
     if (reviewContext(dir).key !== ctx.key) throw Error('The review inputs changed. Run checks again.');
     state = recordVerdict(ctx,state,verdict,Math.ceil((Date.now()-started)/1000));
     saveReview(dir,state);
@@ -48,8 +48,11 @@ if (import.meta.main) {
   try {
     const dir = process.cwd();
     const lock = reviewFile(dir) + '.lock';
+    const args = process.argv.slice(2), at = args.indexOf('--run');
+    const raw = at >= 0 ? args[at + 1] : undefined;
+    const builder = raw && !raw.startsWith('--') ? raw.replace(/^builder=/, '') : undefined;
     claim(lock);
-    try { run(dir, process.argv[2] === '--run' ? process.argv[3] : null, process.argv[4]); }
+    try { run(dir, { shouldRun: at >= 0, builder }); }
     finally { rmSync(lock); }
   } catch (e) { console.error('Review stopped. ' + e.message); process.exitCode = 1; }
 }

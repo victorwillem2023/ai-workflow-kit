@@ -1,5 +1,6 @@
 // Launch a new read-only CLI session. Only this process can return the verdict to the coordinator.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { secretsIn } from './secrets.mjs';
 import { addedLines } from './securityscan.mjs';
@@ -86,24 +87,61 @@ export function reviewInput(dir, ctx, previous) {
   return input;
 }
 
-export function launchReview(dir, ctx, previous, host, builder) {
+const AGENT_ALIASES = { agy: 'antigravity', gemini: 'antigravity' };
+const AGENTS = ['codex', 'claude', 'antigravity', 'opencode'];
+/** The review role, model, effort and agent resolved from workflow/config/models.json. */
+export function reviewTarget(dir, builder) {
   const cfg = readModels(dir);
-  const pick = cfg?.overrides?.independentReview ? resolve(cfg, 'review', 'independentReview', builder) : null;
-  if (pick && pick.agent !== host) throw Error('Independent review requires ' + pick.agent + ' ' + pick.model + '.');
-  const model = pick ? ['--model', pick.model] : [];
-  const args = host === 'codex' ? ['exec','--ephemeral','--sandbox','read-only',...model,'-']
-    : host === 'claude' ? ['-p','--no-session-persistence','--output-format','json','--tools','Read,Grep,Glob,Bash',
-      '--allowedTools','Read,Grep,Glob,Bash(git diff:*),Bash(git show:*),Bash(git ls-files:*),Bash(git grep:*)','--permission-mode','dontAsk',...model] : null;
-  if (!args) throw Error('Use an authorized read-only reviewer CLI (codex or claude).');
-  const opts = {cwd:dir, input:reviewInput(dir,ctx,previous), encoding:'utf8', windowsHide:true, timeout:600000, maxBuffer:16<<20};
-  let r = spawnSync(host,args,opts);
-  // Only fixed CLI switches and a validated model identifier go through cmd. The prompt stays on stdin.
-  if (process.platform === 'win32' && r.error?.code === 'ENOENT') {
-    const line = [host + '.cmd', ...args.map(a => '"' + a + '"')].join(' ');
-    r = spawnSync(process.env.ComSpec || 'cmd.exe',['/d','/s','/c',line],{...opts,windowsVerbatimArguments:true});
+  if (!cfg) throw Error('Missing workflow/config/models.json. Add a review model or run npm run models -- review.');
+  const pick = cfg.overrides?.independentReview ? resolve(cfg, 'review', 'independentReview', builder) : resolve(cfg, 'review', undefined, builder);
+  const raw = pick.agent ?? (pick.opencode ? 'opencode' : undefined);
+  const agent = AGENT_ALIASES[raw] ?? raw;
+  if (!AGENTS.includes(agent)) throw Error('Review model ' + pick.model + ' has no supported agent in workflow/config/models.json. Use "agent": "codex", "claude", "antigravity" or "opencode".');
+  return { ...pick, agent };
+}
+/** CLI binary and fixed arguments for a resolved review target (no prompt yet). */
+export function reviewerCommand(pick) {
+  const model = pick.model ? ['--model', pick.model] : [];
+  const effort = pick.effort;
+  if (pick.agent === 'codex')
+    return { bin: 'codex', args: ['exec', '--ephemeral', '--sandbox', 'read-only', ...model, ...(effort ? ['-c', 'model_reasoning_effort="' + effort + '"'] : []), '-'] };
+  if (pick.agent === 'claude')
+    return { bin: 'claude', args: ['-p', '--no-session-persistence', '--output-format', 'json', '--tools', 'Read,Grep,Glob,Bash',
+      '--allowedTools', 'Read,Grep,Glob,Bash(git diff:*),Bash(git show:*),Bash(git ls-files:*),Bash(git grep:*)', '--permission-mode', 'dontAsk', ...model, ...(effort ? ['--effort', effort] : [])] };
+  if (pick.agent === 'antigravity')
+    return { bin: 'agy', args: ['--mode', 'plan', ...model, ...(effort ? ['--effort', effort] : [])], promptFile: true };
+  const id = pick.opencode ?? pick.model;
+  return { bin: 'opencode', args: ['run', ...(id ? ['--model', pick.opencode && effort ? id + '#' + effort : id] : []), '--agent', 'plan'] };
+}
+function runCli(bin, args, opts) {
+  let r = spawnSync(bin, args, opts);
+  // On Windows a CLI may be a .cmd wrapper; unknown CLI arguments never go through the shell.
+  if (process.platform === 'win32' && ['ENOENT', 'EINVAL'].includes(r.error?.code)) {
+    const line = [bin + '.cmd', ...args.map(a => '"' + String(a).replace(/"/g, '\\"') + '"')].join(' ');
+    r = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/s', '/c', line], { ...opts, windowsVerbatimArguments: true });
   }
-  if (r.status !== 0 || !r.stdout.trim()) throw Error(host + ' review failed or unavailable (' + (r.error?.code ?? r.status) + '). No pass recorded.');
-  const result = host === 'claude' ? JSON.parse(r.stdout) : {result:r.stdout};
-  if (result.is_error) throw Error('Reviewer failed. No pass recorded.');
-  return { ...parseVerdict(result.result, ctx.security), host, model:pick?.model, cost:result.total_cost_usd };
+  return r;
+}
+export function launchReview(dir, ctx, previous, builder) {
+  const pick = reviewTarget(dir, builder);
+  const cmd = reviewerCommand(pick);
+  const input = reviewInput(dir, ctx, previous);
+  const opts = { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 600000, maxBuffer: 16 << 20 };
+  let cleanup = null;
+  if (cmd.promptFile) {
+    // Large patches do not fit in a Windows command argument; agy reads the prompt from a temp file.
+    const temp = mkdtempSync(join(tmpdir(), 'kit-review-prompt-'));
+    const file = join(temp, 'prompt.txt');
+    writeFileSync(file, input, { mode: 0o600 });
+    cmd.args.push('--add-dir', temp, '--print', 'Read ' + file + ' and follow it exactly. Return only the requested JSON.');
+    cleanup = () => rmSync(temp, { recursive: true, force: true, maxRetries: 5 });
+  } else opts.input = input;
+  try {
+    const r = runCli(cmd.bin, cmd.args, opts);
+    if (r.status !== 0 || !String(r.stdout ?? '').trim())
+      throw Error(pick.agent + ' review failed or unavailable (' + (r.error?.code ?? r.status) + '). No pass recorded.');
+    const result = pick.agent === 'claude' ? JSON.parse(r.stdout) : { result: r.stdout };
+    if (result.is_error) throw Error('Reviewer failed. No pass recorded.');
+    return { ...parseVerdict(result.result, ctx.security), host: pick.agent, model: pick.model, role: pick.role, cost: result.total_cost_usd };
+  } finally { cleanup?.(); }
 }

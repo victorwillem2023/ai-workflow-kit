@@ -66,7 +66,7 @@ Use `npm run status` in the app or a session folder anytime to see the branch, l
 
 ### Quality before and after handover
 
-A fresh reviewer checks functional changes, tests, configuration and shared rules. Small copy or stylesheet edits can skip review when no other trigger applies. Security, sensitive files, size, labels and repeatedly edited files still trigger it. Add project-specific paths under `review.shared` in `workflow/config/gate.json`, for example `["rules/**"]`. The project needs an authorized Codex or Claude CLI for required reviews. Each pass uses that provider and can incur charges. The coordinator uses the existing authorized provider and respects independent model overrides. A missing reviewer, missing mandatory evidence or unavailable linked card stops readiness.
+A fresh reviewer checks functional changes, tests, configuration and shared rules. Small copy or stylesheet edits can skip review when no other trigger applies. Security, sensitive files, size, labels and repeatedly edited files still trigger it. Add project-specific paths under `review.shared` in `workflow/config/gate.json`, for example `["rules/**"]`. Required reviews use the review model, effort and agent configured in `workflow/config/models.json` (Codex, Claude, Antigravity or OpenCode), plus `overrides.independentReview` when set; each pass can incur charges with that provider. A missing reviewer, missing mandatory evidence or unavailable linked card stops readiness.
 
 The builder gets two repair rounds. It reruns checks and gets an independent recheck each time. Advice alone never blocks. You decide changes in scope and unresolved issues. Save revised approved requirements to restart a stopped cycle. You still decide when to ship.
 

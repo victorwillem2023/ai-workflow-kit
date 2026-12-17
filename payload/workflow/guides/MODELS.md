@@ -14,7 +14,7 @@ The defaults are recommendations. No command here sends code to another service 
   Omit the builder only for a preview. The tool assumes the ordinary build assignment.
   Independent review requires the actual builder. For example, after a complex build using primary,
   run `npm run models -- review independentReview builder=primary`. A fixed reviewer using the same model fails.
-  Always use a fresh reviewer when required. An opposite recommendation does not perform the review.
+  Always use a fresh reviewer when required. `node workflow/tools/review.mjs --run [builder]` resolves this configuration itself and launches the configured agent (Codex, Claude, Antigravity or OpenCode). An opposite recommendation does not perform the review.
 
 ## Build size and availability
 
