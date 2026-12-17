@@ -2,6 +2,10 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.4.1**: **Independent review follows `workflow/config/models.json`.**
+  1. *Configured review model and agent (`lib/reviewer.mjs`, `review.mjs`, `/build`, `/ship`, `MODELS.md`)*: `review.mjs --run [builder]` resolves the review role, model, effort and agent from `workflow/config/models.json` (including `overrides.independentReview` and `opposite` when a builder is given) and launches the matching CLI: Codex, Claude, Antigravity (`agy`), or OpenCode. The model config drives the reviewer instead of forcing Codex or Claude.
+  2. *Agent-specific invocation*: Codex gets its model and reasoning effort, Claude its model and effort, Antigravity reads the full review input from a temporary prompt file in plan mode, and OpenCode uses its configured `opencode` provider/model with the effort variant.
+  After updating: nothing required; reviews use whatever `workflow/config/models.json` selects.
 - **5.4.0**: **Independent pre-handover review, bounded repairs, and quality tracking across shipments.**
   1. *Independent review before handover and ship (`workflow/tools/review.mjs`, `lib/reviewer.mjs`, `lib/reviewstate.mjs`, `lib/reviewcontext.mjs`, `/build`, `/work`, `/ship`)*: Runs a fresh read-only Codex or Claude session on the gated change (including untracked files, base and approved plan), validates evidence for requirements, architecture, maintainability, edge cases, tests and uncertainty (plus security when triggered), sends confirmed blockers back for at most two repair rounds with independent rechecks, and stops for owner decisions or missing evidence. The pass is tied to the exact tree, base, plan and policy; handover, finish and PR merge enforce it.
   2. *Functional review triggers (`lib/reviewdue.mjs`, `gate.mjs`, `lib/config.mjs`, `/review`)*: Functional code, tests, configuration, assets, workflow/shared paths and configured `review.shared` paths require review; ordinary prose and styles may skip unless another trigger applies. Cached gate passes recompute review advice from the current board plan.
