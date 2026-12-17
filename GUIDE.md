@@ -104,6 +104,7 @@ After landing, `npm run health` and `/retro` show persistent changes in structur
 | `/review` | Fresh eyes on the finished change: the plan against the diff, in plain words. Changes no code. |
 | `/ship` | Runs `gate:ship`, checks docs against the plan, checks the current review, then makes one commit. Never before you say done. |
 | `/debug <what you saw>` | Finds the cause in code, writes a failing test first, then fixes it. |
+| `/vibe-smells [symptom]` | Names a negative surprise (something broke, fixes multiplying, a repeated instruction, a caveat on "done"), fixes the incident, and leaves a check or rule so it cannot come back. |
 
 ### Run and grow
 | Command | What it does |

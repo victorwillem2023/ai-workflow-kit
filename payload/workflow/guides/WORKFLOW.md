@@ -48,6 +48,7 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Build | `/work <n>` | The main entry for one or several cards (`/work 12 14 15`): plans for your yes, builds in parallel worktree subagents, hands over, and ships on done — all in one chat. |
 | Build | `/build <topic>` | Standalone or resume entry for an approved card in its own chat (normally run inside `/work`). |
 | Build | `/ui <n>` | Same, for a `ui` card (`/work` sends you there by itself). |
+| Build | `/vibe-smells <what you noticed>` | A negative surprise (something broke, the same instruction again, a "done" with a caveat): names the smell, fixes the incident and leaves a check or rule that keeps it away. |
 | Ship | `/spec`, `/review`, `/ship` | Plan-only (`/spec`), fresh-eyes review (`/review`), and ship (`/ship`); `/work` drives them automatically. |
 | Ship | `node workflow/scripts/session.mjs --push` | Direct mode only. Sends finished features on request. For PRs use `--merge <topic>`. |
 | Run | `/launch` | Where it runs, before the first real deploy; writes `infra/` and the environments. Never applies. |
