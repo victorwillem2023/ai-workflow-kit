@@ -1,4 +1,6 @@
 // Keep PRs in their original session until GitHub confirms the reviewed commit landed.
+import { landed } from '../tools/pilot.mjs';
+import { requireReview } from '../tools/lib/reviewstate.mjs';
 import { existsSync } from 'node:fs';
 import { git, gitQuiet, gh, ghRun, folderOf, main, FLOW, mainState, catchUp, cardOf, sayPartial, moveAndSay,
   looseWork, stopServer, ensureShortcuts, dropSpecs, isAncestor } from './session-core.mjs';
@@ -58,6 +60,7 @@ export async function merge(topic) {
   const ref = gitQuiet(main, 'config', '--get', 'branch.' + topic + '.kitPR') || topic;
   let pr = pullRequest(ref, topic, head);
   if (pr.state !== 'MERGED') {
+    if (existsSync(dir)) requireReview(dir);
     requestMerge(pr, head, readConfig(main).project?.audience === 'team');
     pr = pullRequest(pr.url, topic, head);
   }
@@ -69,6 +72,7 @@ export async function merge(topic) {
   if (!isAncestor(main, pr.mergeCommit.oid, MAIN)) throw new Error('The merge is not on local main yet. Session kept.');
   const card = cardOf(topic);
   const partial = gitQuiet(main, 'config', '--get', 'branch.' + topic + '.kitPartial');
+  landed(main, topic, partial);
   const current = gitQuiet(main, 'rev-parse', '--verify', 'refs/heads/' + topic);
   if (current !== head || (existsSync(dir) && (gitQuiet(dir, 'branch', '--show-current') !== topic || looseWork(dir)))) {
     console.log('New local work detected. The session, specs and branch are kept.');

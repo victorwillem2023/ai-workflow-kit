@@ -35,7 +35,7 @@ export function recordShip(topic, dir, card, subject) {
     const said = execFileSync(process.execPath, [join(main, 'workflow', 'tools', 'shipped.mjs'), '--record', topic, '--dir', dir, ...(card ? ['--card', card] : []), '--subject', subject],
       { cwd: main, encoding: 'utf8', timeout: 60_000, stdio: ['ignore', 'pipe', 'ignore'] }).trim();
     if (said) console.log(said);
-  } catch { /* no record this time */ }
+  } catch { console.warn('Shipment metrics unavailable. Check npm run shipped before relying on pilot counts.'); }
 }
 
 /**

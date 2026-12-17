@@ -2,6 +2,13 @@
 
 Used by `/build` step 5, `/work` step 4, `/ui` stage 2, and every feedback round. Give one link or command and concrete steps.
 
+## Independent review
+
+Before every handover, catch up with main (`node workflow/scripts/session.mjs --catch-up <topic>`). In the session run the gate then `node workflow/tools/review.mjs --run <codex|claude> [builder]` with the authorized CLI and actual builder role if configured. Respect model overrides and data restrictions. Never submit your own verdict.
+- Ready or skipped: continue. If inputs change, repeat before handover. Include fixes, observed checks and uncertainty in plain words.
+- Repair (exit 2): send all evidenced blockers to the builder together. Fix within plan, add regression protection, rerun gate and review. Two repair rounds maximum. Never relax checks, expectations, limits or sign-offs.
+- Owner (3), scope change, disputed evidence or unavailable review: stop and explain the decision or blocker. Resume with updated approved requirements. Advice alone never blocks.
+
 ## 1. Make it ready to try
 
 **Link only to a visible change.** For rules, calculations, APIs, data or a placeholder screen, give the try command alone.

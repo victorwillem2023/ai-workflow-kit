@@ -34,11 +34,8 @@ For several topics at once (`/build a b c`) or multi-package specs, read `.claud
   6. Run `npm run gate` until green. A failing `signoff` check on sensitive files is the owner's step: leave it failing and report it (never run `npm run signoff` or edit `SIGNOFFS.md`). Never re-run hoping a flaky test passes; report it with output.
   7. Never commit or push.
 
-## 4. Hand over, feedback, and ship
+## 4. Independent review before each handover
 
-- Run `node workflow/scripts/session.mjs --handover <topic>` (and `--serve <topic>` for screens).
-- Hand over per `.claude/skills/build/try-it.md` and stop while the owner tries it.
-- Apply numbered feedback rounds, re-run `npm run gate`, and hand over again.
-- Only when the owner explicitly says done (`"finish it"`, `"commit and push"`): run `/ship <topic>`.
+Follow `try-it.md` (including after numbered feedback). Only on explicit "finish it" or "commit and push" run /ship.
 
 **This project's own**: when `.claude/project/build.md` exists, read it before you start; it never overrides the owner's yes, "done", the gate, or a sign-off.

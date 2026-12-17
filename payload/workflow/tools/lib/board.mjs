@@ -278,7 +278,11 @@ export function savePlan(board, run, number, { text, touches = [], approvedOn = 
 /** Reads the latest kit plan comment saved on card #number, or null when none exists. */
 export function readPlan(board, run, number) {
   const res = ghJson(run, `reading plan comments on #${number}`, ['issue', 'view', String(number), '--repo', board.repo, '--json', 'comments']);
-  const comments = Array.isArray(res.comments) ? res.comments : [];
+  return latestPlan(res.comments);
+}
+
+export function latestPlan(input) {
+  const comments = Array.isArray(input) ? input : [];
   const plan = [...comments].reverse().find((c) => String(c.body ?? '').trimStart().startsWith(PLAN_MARK));
   if (!plan) return null;
   const body = String(plan.body).trim();

@@ -32,5 +32,6 @@ export function repoProjects(run: GhRunner, repo: string): { number: number; tit
 export function touchCard(board: Board, run: GhRunner, number: number, paths: string[]): string[];
 export const PLAN_MARK: string;
 export function savePlan(board: Board, run: GhRunner, number: number, plan: { text: string; touches?: string[]; approvedOn?: string | null }): { number: number; approvedOn: string | null; touches: string[] };
+export function latestPlan(input: unknown): ReturnType<typeof readPlan>;
 export function readPlan(board: Board, run: GhRunner, number: number): { body: string; approvedOn: string | null; createdAt: string | null } | null;
 export function missingLabels(board: unknown, number: number, labels: string[]): string[];

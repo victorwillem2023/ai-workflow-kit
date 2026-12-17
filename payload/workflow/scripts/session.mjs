@@ -52,6 +52,8 @@
 // workflow/config/ ({main} in a value is the main folder: use it to share a big data folder instead of copying it).
 // The board is reached through workflow/tools/lib/board.mjs; a board that cannot be reached is one warning line, never a stop.
 // WORKFLOW_GH (tests): a node script that stands in for the gh command.
+import { landed } from '../tools/pilot.mjs';
+import { requireReview } from '../tools/lib/reviewstate.mjs';
 import '../tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import '../tools/lib/frommain.mjs'; // a session folder with an older kit than the main folder's: the main folder's copy runs instead (lib/frommain.mjs)
 import { merge, openPullRequest } from './session-pr.mjs';
@@ -208,12 +210,14 @@ async function finish(topic, o) {
     throw e;
   }
   if (!o.noChecks) finishChecks(dir, sat);
+  requireReview(dir);
   const card = cardOf(topic);
   const subject = git(dir, 'log', '-1', '--format=%s');
   recordShip(topic, dir, card, subject); // what it took, kept for the retro and the ranking (workflow/tools/shipped.mjs)
   if (FLOW === 'pr') return openPullRequest(topic, dir, card, subject, o);
   if (git(main, 'branch', '--show-current') === MAIN) git(main, 'merge', '--ff-only', topic);
   else git(main, 'fetch', '.', `${topic}:main`); // only the ref moves: the branch checked out in the main folder is left alone
+  landed(main, topic, o.partial !== undefined);
   dropSpecs(topic, [main, dir]); // on main now: the commit says what was built
   // the sessions built on this one leave its old commits behind and sit on main now (or say what is in the way)
   for (const s of stackedOn(topic)) restack(s, original);

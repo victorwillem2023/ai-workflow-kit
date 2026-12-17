@@ -57,12 +57,20 @@ Skills live in `.claude/skills/` and are bridged to Codex, OpenCode and Antigrav
 
 1. **Pick**: Run `/next`. It shows the board, open sessions, and the best next card(s) to fill free WIP slots. Without an orchestrator configured, `/next` continues straight into the card you pick.
 2. **Plan**: `/work 42` reads card `#42`, runs `npm run verify -- --plan`, writes a short plan saved to the GitHub card (not a local spec file), and stops for your yes.
-3. **Build**: On your yes, `/work` creates a git worktree session and spawns a fresh worktree subagent to build and pass `npm run gate`. It stops and gives you the URL/summary to try.
+3. **Build**: On your yes, `/work` creates a git worktree session and spawns a fresh worktree subagent to build and pass `npm run gate`. It reviews changes that need checking and fixes confirmed blockers before you try them.
 4. **Iterate**: Send feedback in the same chat until it feels right.
-5. **Ship**: Say `"finish it"` (or `"done"`). `/ship` runs `npm run gate:ship`, triggers a fresh-eyes `/review` when due, and makes one commit on local `main` (or opens a PR in the `team` profile).
+5. **Ship**: Say `"finish it"` (or `"done"`). `/ship` runs `npm run gate:ship`, verifies the review still matches the final change, and makes one commit on local `main` (or opens a PR in the `team` profile).
 6. **Push**: Only when you say `"push"` or run `node workflow/scripts/session.mjs --push`.
 
 Use `npm run status` in the app or a session folder anytime to see the branch, linked cards, git changes, recorded gate results and next step locally without querying GitHub.
+
+### Quality before and after handover
+
+A fresh reviewer checks functional changes, tests, configuration and shared rules. Small copy or stylesheet edits can skip review when no other trigger applies. Security, sensitive files, size, labels and repeatedly edited files still trigger it. Add project-specific paths under `review.shared` in `workflow/config/gate.json`, for example `["rules/**"]`. The project needs an authorized Codex or Claude CLI for required reviews. Each pass uses that provider and can incur charges. The coordinator uses the existing authorized provider and respects independent model overrides. A missing reviewer, missing mandatory evidence or unavailable linked card stops readiness.
+
+The builder gets two repair rounds. It reruns checks and gets an independent recheck each time. Advice alone never blocks. You decide changes in scope and unresolved issues. Save revised approved requirements to restart a stopped cycle. You still decide when to ship.
+
+After landing, `npm run health` and `/retro` show persistent changes in structure and repeated findings. At 25 distinct completed cards the kit prints a one-time comparison with earlier work. Run `node workflow/tools/pilot.mjs` to read the saved report. Counts and reports stay in this clone's Git metadata. They start when this version is installed. Other clones maintain their own history.
 
 ### Start
 | Command | What it does |
@@ -94,7 +102,7 @@ Use `npm run status` in the app or a session folder anytime to see the branch, l
 | `/build <topic>` | Standalone or resume entry for an approved card in a separate chat. `/build a b c` runs up to three builders when their files do not overlap. |
 | `/ui <n>` | Chooses the first Look (`/ui look`), then builds a live draft or three mockups according to your levels. |
 | `/review` | Fresh eyes on the finished change: the plan against the diff, in plain words. Changes no code. |
-| `/ship` | Runs `gate:ship`, checks docs against the plan, runs a fresh review when due, then makes one commit. Never before you say done. |
+| `/ship` | Runs `gate:ship`, checks docs against the plan, checks the current review, then makes one commit. Never before you say done. |
 | `/debug <what you saw>` | Finds the cause in code, writes a failing test first, then fixes it. |
 
 ### Run and grow

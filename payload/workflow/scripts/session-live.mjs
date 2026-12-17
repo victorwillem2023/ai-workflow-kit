@@ -1,5 +1,6 @@
 // A session while it is being built: its dev server for the owner to try (--serve, also on the Wi-Fi and on a copy of the data),
 // main brought into it mid-build (--catch-up), and the hand-over before the owner tries it (--handover). Built on session-core.mjs; used by workflow/scripts/session.mjs.
+import { requireReview } from '../tools/lib/reviewstate.mjs';
 import '../tools/lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -220,6 +221,7 @@ export async function handover(topic) {
   if (!existsSync(folderOf(topic))) throw new Error(`${folderOf(topic)} is not there.`);
   catchUpSession(topic, { again: `--handover ${topic}` });
   const card = cardOf(topic);
+  requireReview(folderOf(topic));
   orcaNote(folderOf(topic), 'in-review', 'built: ready for your check');
   if (card) await moveAndSay(card, 'Waiting for your check', `Built in session "${topic}": ready for your check`);
   else console.log(`No card is kept with "${topic}" (started without --card): move it to "Waiting for your check" by hand.`);

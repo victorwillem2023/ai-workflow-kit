@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // The numbers that say whether the code is staying healthy, in one screen: npm run health. Reads the same settings as the
 // gate (workflow/config/) and changes nothing. A number going the wrong way between two runs is a card.
+import { qualityLines } from './lib/qualitytrends.mjs';
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -26,7 +27,8 @@ import { sourceReaders, sourceRoots, testAndSource, testsAdded } from './lib/tes
 
 process.chdir(execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim());
 // each path it prints said by the project's name for it first, so the agent can say it that way (workflow/names.json)
-namePathsInOutput();
+const snapshot = process.argv.includes('--snapshot');
+if (!snapshot) namePathsInOutput();
 const config = readConfig();
 const baseline = existsSync(config.baseline) ? JSON.parse(readFileSync(config.baseline, 'utf8')) : {};
 const isCode = codeTest(config);
@@ -34,10 +36,11 @@ const inSize = (f) => matchesAny(f, config.size.include) && !matchesAny(f, ['too
 const files = new Map(execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], { encoding: 'utf8', maxBuffer: 64 << 20 })
   .split('\n').filter((f) => f && isCode(f) && inSize(f) && existsSync(f) && !matchesAny(f, config.skipFiles ?? [])).map((f) => [f, readFileSync(f, 'utf8')]));
 
+const metrics = { seams: 0, optional: 0, cycles: 0, boundaries: 0 };
 const max = config.functions?.maxLines ?? 60;
 const long = Object.values(longFunctions(files, max));
 const copies = copiedFunctions(files);
-const row = (label, value) => console.log(`${label.padEnd(34)} ${value}`);
+const row = (label, value) => !snapshot && console.log(`${label.padEnd(34)} ${value}`);
 // first, how much one card has to touch: the number that rises when the code tangles, whatever the file sizes say (lib/seams.mjs)
 const isSource = (f) => isCode(f) && inSize(f) && !matchesAny(f, [config.tests]);
 const work = workPerCard(shippedRecords(process.cwd()), isSource);
@@ -51,14 +54,22 @@ const twice = [...new Set(skips.map((s) => s.part))].filter((p) => p && new Set(
 if (skips.length) row('step backs skipped (8 weeks)', `${skips.length}: ${skips.slice(0, 3).map((s) => `#${s.card} "${s.reason}"`).join('; ')}${twice.length ? `; skipped twice, the next reshape: ${twice.join(', ')}` : ''}`);
 if (config.seams?.length) {
   const trend = seamTrend(countPatterns(gateFiles, seamRatchets(config.seams, { within: config.size.include, tests: config.tests })), baseline.seams);
+  metrics.seams = trend.reduce((s,t) => s+t.now,0);
   row('seams: asked about outside kinds', trend.length ? trend.map((t) => `${t.name} ${t.now}${t.was == null ? ' (no baseline yet)' : t.way === 'same' ? '' : ` (baseline ${t.was}, ${t.way})`}`).join(', ') : 'no seam has asks or values to count');
 }
 const shapeList = gateFiles ? shapeEntries(config.shapes, (config.seams ?? []).filter((s) => gateFiles.has(s.interface))) : [];
 if (shapeList.length) {
   const { counts } = optionalCounts(gateFiles, shapeList);
+  metrics.optional = Object.values(counts).reduce((s,n) => s+n,0);
   const moved = Object.entries(counts).filter(([k, n]) => baseline.shapes?.[k] != null && n !== baseline.shapes[k]);
   row('optional fields in shared types', `${Object.values(counts).reduce((t, n) => t + n, 0)} in ${Object.keys(counts).length} types${moved.length ? `; changed: ${moved.map(([k, n]) => `${k} ${baseline.shapes[k]} -> ${n}`).join(', ')}` : ''}`);
 }
+if (snapshot) {
+  for (const key of ['cycles','boundaries']) metrics[key] = baseline[key] ? Object.keys(baseline[key]).length : 0;
+  console.log(JSON.stringify({ ...metrics, long:long.length, copies:copies.length }));
+  process.exit(0);
+}
+for (const line of qualityLines(shippedRecords(process.cwd()))) console.log(line);
 if (config.width) {
   const wide = Object.entries(wideFolders([...gateFiles.keys()], { max: config.width.max ?? 25, include: config.width.include ?? config.size.include })).sort((a, b) => b[1] - a[1]);
   row(`folders over ${config.width.max ?? 25} files`, wide.length ? `${wide.length}: ${wide.slice(0, 3).map(([f, n]) => `${f} ${n}`).join(', ')}` : 0);

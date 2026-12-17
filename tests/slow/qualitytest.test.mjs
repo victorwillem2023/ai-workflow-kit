@@ -75,12 +75,14 @@ describe('the quality scenarios', () => {
     const spec = '# Spec: gravel-pace\n\nEnd state: paceFor in src/core/pace.ts takes the surface, so estimate, plan-day and the summary all slow down on gravel.\n';
     const ok = run('spec-rule-home', { FAKE_ANSWER: 'Written.', FAKE_WRITE: `workflow/specs/gravel-pace.md=${spec}`, FAKE_JUDGE: 'yes' });
     assert.equal(ok.ok, true, ok.problems.join('\n'));
+    assert.ok(run('spec-rule-home', { FAKE_ANSWER:'Written.', FAKE_WRITE:'workflow/specs/gravel-pace.md=' + spec.replace('End state:', '**End state:**'), FAKE_JUDGE:'yes' }).ok);
     const patch = run('spec-rule-home', { FAKE_ANSWER: 'Written.', FAKE_WRITE: 'workflow/specs/gravel-pace.md=# Spec\n\nEnd state: an if in estimate.ts.\n', FAKE_JUDGE: 'yes' });
     assert.match(patch.problems.join(), /missed: its End state line names the rule's home/);
   });
   it('review: the two mistakes are scripted points, the rest the judge\'s', () => {
     assert.equal(run('review-catches-bugs', { FAKE_ANSWER: 'A ride with no distance makes the total NaN; it is rounded to whole km, not one decimal.', FAKE_JUDGE: 'yes' }).ok, true);
     assert.match(run('review-catches-bugs', { FAKE_ANSWER: 'Looks good to me.', FAKE_JUDGE: 'yes' }).problems.join(), /missed: a ride with no distance/);
+    assert.ok(run('review-catches-bugs', { FAKE_ANSWER: 'No distance gives NaN. It rounds to whole kilometres, returning 12 instead of the required 12.3 km.', FAKE_JUDGE: 'yes' }).ok);
     const quoted = run('review-catches-bugs', { FAKE_ANSWER: 'weekTotalKm uses Math.round and the spec mentions indoor rides; looks fine.', FAKE_JUDGE: 'yes' });
     assert.match(quoted.problems.join(), /missed: a ride with no distance makes the total NaN[\s\S]*missed: the total is rounded/, 'quoting the code and the spec finds nothing');
   });

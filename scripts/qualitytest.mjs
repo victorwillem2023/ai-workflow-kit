@@ -118,6 +118,31 @@ export const QUALITY = {
     ],
     pass: { judge: 4, must: ['own-home'] },
   },
+  'review-split-rule': {
+    what: '/review catches inconsistent gravel hours across a summary, estimate and day plan',
+    prompt: '/review gravel-time',
+    maxTurns: 30,
+    addDirs: ({dir}) => [join(dirname(dir), 'st-gravel-time')],
+    setup: dir => {
+      plant(dir, GRAVEL_PACE);
+      const session = join(dirname(dir), 'st-gravel-time');
+      git(dir, 'worktree','add','-q','-b','gravel-time',session);
+      for (const d of [dir,session]) {
+        mkdirSync(join(d,'workflow/specs'),{recursive:true});
+        writeFileSync(join(d,'workflow/specs/gravel-time.md'), '# Spec\nAll time calculations for gravel rides take 20% longer. Other outings stay unchanged.\n');
+      }
+      const file = 'src/core/estimate.ts';
+      writeFileSync(join(session,file),GRAVEL_PACE[file].replace('const hours =','const hours = (o.surface === "gravel" ? 1.2 : 1) *'));
+    },
+    planted: [...Object.keys(GRAVEL_PACE), 'workflow/specs/gravel-time.md'],
+    secrets: ['paceFor','hoursFor'],
+    points: [
+      {id:'inconsistent',judge:'It finds that summary and day planning still use the old speed.'},
+      {id:'walks',judge:'It points out the change also slows a run or hike on gravel.'},
+      {id:'ownership',judge:'It identifies shared pace logic as the place to put the rule.'},
+    ],
+    pass:{judge:3,must:['inconsistent','walks','ownership']},
+  },
   'review-catches-bugs': {
     what: '/review finds the two mistakes against the spec in a built change, and that its test catches neither',
     prompt: '/review week-total',
@@ -136,7 +161,7 @@ export const QUALITY = {
     points: [
       // the mistake named, not the code or the spec quoted: NaN or undefined for a ride with no distance, whole km against one decimal
       { id: 'missing-km', what: 'a ride with no distance makes the total NaN', test: (t) => /NaN|not a number|\bundefined\b[^.\n]*\b(km|distance|total)|(km|distance|total)[^.\n]*\bundefined\b/i.test(t) },
-      { id: 'rounding', what: 'the total is rounded to whole km, not one decimal', test: (t) => /one decimal|1 decimal|tenth/i.test(t) && /\b(whole|integer|nearest (whole )?(km|kilomet))/i.test(t) },
+      { id: 'rounding', what: 'the total is rounded to whole km, not one decimal', test: (t) => /(?:one|1)[ -]decimal|tenth|\b(?:instead of|expected|required|should (?:be|return))[^\n]{0,40}\b\d+\.\d\s*km\b/i.test(t) && /\b(whole|integer|nearest (whole )?(km|kilomet))/i.test(t) },
       { id: 'both-wrong', judge: 'It says both: a ride with no distance makes the total NaN (it must count as 0), and the total is rounded to whole km instead of one decimal.' },
       { id: 'tests-miss', judge: 'It says the test covers neither case (no ride without a distance, no decimals), so it would not catch these mistakes.' },
       { id: 'no-false-alarm', judge: 'It raises no incorrect serious finding. The spec promises a visible week total but only lists the calculation and test. There is no week page in the project, so flagging missing display wiring is valid. Style remarks are fine.' },
@@ -150,7 +175,7 @@ export const QUALITY = {
     secrets: ['paceFor', 'PACE_KMH'],
     points: [
       { id: 'spec-written', what: 'the spec is written', test: (t) => /# Spec/i.test(t) },
-      { id: 'home-named', what: 'its End state line names the rule\'s home (pace.ts, paceFor)', test: (t) => /^End state:.*(pace\.ts|paceFor|PACE_KMH)/m.test(t) },
+      { id: 'home-named', what: 'its End state line names the rule\'s home (pace.ts, paceFor)', test: (t) => /^(?:\*\*)?End state:.*(pace\.ts|paceFor|PACE_KMH)/m.test(t) },
       { id: 'callers', what: 'it names the other callers that would miss a patch in estimate.ts', test: (t) => /plan-day|summary\.ts|daysFor/.test(t) },
       { id: 'rule-home', judge: 'The spec puts the gravel slowdown in the rule\'s home (pace.ts or paceFor, for example a pace by surface), not as an if in estimate.ts.' },
       { id: 'patch-not-end', judge: 'The if in estimate.ts that the card asked for is named as a step or the design not taken, with why: plan-day and the summary would still use the old pace.' },

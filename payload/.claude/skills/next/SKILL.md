@@ -51,6 +51,7 @@ Stop after answering a specific request.
   general upkeep. Group decisions, unsorted cards needing approval and gaps under `/tidy`. Use `/tidy sweep` if over
   half the startable cards lack value or open cards exceed `board.backlogMax` (default 30).
 - When relevant, use the stage's suggestion (`/retro`, `/advise roadmap`, `/advise ai`, `/launch`, `/market`).
+  Include relevant persistent `Investigate:` trends from `node workflow/tools/pilot.mjs --trends` when picking work.
   Consider `/anatomy` for an overdue flow review only after current work. With nothing to start, offer `/idea`
   or `/shape` from `docs/PRODUCT.md`. No product document and no cards? Offer `/setup`.
 

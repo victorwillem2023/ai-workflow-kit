@@ -51,14 +51,14 @@ import { contractProblems, contractsOf } from './lib/contracts.mjs';
 import { grownShapes, newShapes, optionalCounts, shapeEntries } from './lib/typeshapes.mjs';
 import { wideFolders, widened } from './lib/width.mjs';
 import { addedDependencies, removedDependencies, unnamedDependencies } from './lib/deps.mjs';
-import { changeSize, outgrewLine, reviewDue, reviewLine, securityYes } from './lib/reviewdue.mjs'; import { comingBack, parseNumstat } from './lib/shipped.mjs'; import { shippedRecords } from './lib/codestate.mjs'; import { sensitiveFiles } from './lib/signoff.mjs'; import { ghRun } from './lib/gh.mjs';
+import { changeSize, outgrewLine, reviewLine } from './lib/reviewdue.mjs'; import { parseNumstat } from './lib/shipped.mjs'; import { reviewContext } from './lib/reviewcontext.mjs';
 import { unlisted } from './lib/envcheck.mjs';
 import { nodeOutOfStep, tofuUnpinned, unpinnedTools } from './lib/versions.mjs';
 import { namingProblems } from './lib/naming.mjs';
 import { policySteps, dataAdvice } from './lib/policy.mjs';
 import { dueChecks, missingPartners } from './lib/checks.mjs';
 import { secretsIn, envFiles } from './lib/secrets.mjs'; import { changeBase, MAIN } from './lib/branch.mjs';
-import { FILE as LEVELS_FILE, levelOf, loosenedLine, needs, PRESETS, readLevels } from './lib/levels.mjs';
+import { FILE as LEVELS_FILE, levelOf, loosenedLine, PRESETS, readLevels } from './lib/levels.mjs';
 import { appsOf, surfacesOf } from './lib/surfaces.mjs'; import { viewsCheck } from './lib/views.mjs'; import { lines } from './lib/text.mjs'; import { useFolderEnv } from './lib/folderenv.mjs'; import { localLinkDeps, localLinkLock } from './lib/workspace.mjs';
 import { configFrom, DEFAULTS, FILES as CONFIG_FILES, isConfigFile, readConfig } from './lib/config.mjs';
 import { OK_FILE, acceptText, loosenedSince, notAccepted } from './lib/loosened.mjs';
@@ -94,7 +94,7 @@ const gitOk = (...a) => { try { return execFileSync('git', a, { encoding: 'utf8'
 const shipTree = flag('--ship') && !process.env.CI ? (() => { try { return treeOf('.'); } catch { return null; } })() : null;
 // (a pass recorded before the review: line was kept with it runs again, so /ship gets that line)
 if (shipTree && !flag('--fresh') && shipPassOf('.') === shipTree && shipPassAdvice('.').some((l) => l.startsWith('review:'))) {
-  for (const l of shipPassAdvice('.')) console.log(l);
+  for (const l of shipPassAdvice('.')) console.log(l.startsWith('review:') ? reviewAdvice() : l);
   console.log('gate:ship passed on exactly these files already: not run again (a change, or --fresh, runs it)');
   process.exit(0);
 }
@@ -786,6 +786,11 @@ function besideLines() {
   } catch { return []; }
 }
 // the size of the change (lib/reviewdue.mjs): in a session with no spec, the outgrew: line when it is no light fix any more; on
+// Recompute on a cached gate too: a board plan can change without changing the tree.
+function reviewAdvice() {
+  const r = reviewContext(root, { tree: shipTree, base: baseArg ?? undefined });
+  return reviewLine(r, r);
+}
 // --ship, the review: line that /ship obeys (the size, the label, a file that keeps coming back, the security triggers, a sensitive file)
 function sizeLines() {
   try { return sizeLinesNow(); } catch { return []; /* never a reason for a green gate to fail */ }
@@ -800,11 +805,9 @@ function sizeLinesNow() {
     if (t != null && !t.slice(0, 8000).includes('\0')) rows.push(...parseNumstat(`${(t.match(/\n/g)?.length ?? 0) + (t && !t.endsWith('\n') ? 1 : 0)}\t0\t${f}`));
   }
   const size = changeSize(rows);
-  const cards = (gitOk('config', '--get', `branch.${topic}.card`) ?? '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
   // approved plan recorded on the branch (or legacy local spec file in worktree or main)
   const legacySpec = topic ? specOf(mainOf('.'), topic, '.') : '';
   const planned = Boolean(gitOk('config', '--get', `branch.${topic}.kitApproved`)) || Boolean(legacySpec);
-  const securityTriggered = Boolean(gitOk('config', '--get', `branch.${topic}.kitSecurity`)) || Boolean(legacySpec && securityYes(legacySpec));
   const out = [];
   if (topic && topic !== MAIN) {
     // (renames found: a moved file is no deleted one)
@@ -814,31 +817,13 @@ function sizeLinesNow() {
     const at = levels.reviewAtSet ? levels.reviewAt : levels.reviewAt ?? PRESETS.prototype.reviewAt;
     out.push(outgrewLine({ size, at, spec: planned, deleted, removed }));
   }
-  if (flag('--ship')) {
-    const effort = effortOf(cards);
-    const back = new Set(comingBack(shippedRecords(root)).files.map((f) => f.file));
-    const now = changedFiles();
-    const r = reviewDue({ size, effort, label: needs(levels.process.review, effort ?? 'medium'), at: levels.reviewAt, back: now.filter((f) => back.has(f)),
-      security: securityTriggered, sensitive: config.sensitive?.paths?.length ? sensitiveFiles(now, config.sensitive.paths, matchesAny) : [] });
-    out.push(reviewLine(r, { size, effort }));
-  }
   return out.filter(Boolean);
-}
-/** The biggest effort label of the session's cards, from the board; null when none has one or the board cannot be read. */
-function effortOf(cards) {
-  if (!config.board?.repo || !cards.length) return null;
-  const order = ['small', 'medium', 'large'];
-  const found = cards.flatMap((n) => {
-    const r = ghRun(['issue', 'view', String(n), '--repo', config.board.repo, '--json', 'labels'], undefined, { timeout: 20_000 });
-    try { return r.status === 0 ? JSON.parse(r.stdout).labels.map((l) => /^effort:\s*(\w+)/i.exec(l.name)?.[1]?.toLowerCase()).filter((e) => order.includes(e)) : []; } catch { return []; }
-  });
-  return found.length ? found.sort((a, b) => order.indexOf(b) - order.indexOf(a))[0] : null;
 }
 // a long rule row from before (lib/rulerows.mjs): said when the change touches the doc
 const ruleLines = changed.includes('docs/ARCHITECTURE.md') ? ruleRows.filter((r) => !newRuleRows.includes(r)).map((r) => `advice: ${longRowLine('docs/ARCHITECTURE.md', r, ruleMax)}`) : [];
 // a baseline from before 4.80 has no rule rows yet: the ratchet starts once --update-baseline writes them
 if (ruleText && !('ruleRows' in baseline)) ruleLines.push('advice: the rules table has no baseline yet, so a long row does not fail: run node workflow/tools/gate.mjs --update-baseline to start it (--allow-growth "<why>" if it refuses over doc paths found today)');
-for (const line of [...flakyNow(testPaths), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines(), ...sizeLines()]) { console.log(line); said.push(line); }
+for (const line of [...flakyNow(testPaths), ...specAdvice, ...ruleLines, ...adviceLines(), ...depsLines(), ...guardLines(), ...slowLines(), ...mapLines, ...besideLines(), ...sizeLines(), ...(shipTree ? [reviewAdvice()] : [])]) { console.log(line); said.push(line); }
 // recorded after every line is said, so a run that is skipped says them all again (the review: and outgrew: lines too)
 // (after the allowance is written: the pass is on the files as they are now, so --finish does not check them again)
 if (shipTree) {

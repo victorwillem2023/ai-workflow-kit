@@ -15,6 +15,7 @@
 //                                          review ran or was due and what it found is not kept yet
 // The records are a line each in git's common folder (workflow-shipped.jsonl): no commit, one file for every session folder.
 // They stay on this computer; a fresh clone starts measuring again.
+import { loadReview, reviewMetrics } from './lib/reviewstate.mjs';
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -68,6 +69,9 @@ if (argv.includes('--record')) {
     kit: (() => { try { return /^version=(\S+)/m.exec(readFileSync(join(main, 'workflow', 'record'), 'utf8'))?.[1] ?? null; } catch { return null; } })(),
     gate: shipTimeOf(dir),
   });
+  const state = loadReview(dir);
+  record.quality = reviewMetrics(state);
+  if (state.history.length) record.review = parseReview(state.history.flatMap(h => h.findings.map(f => f.kind)).join(',') || 'none');
   const records = addRecord(shippedRecords(main), record);
   save(records);
   const kept = records.findLast((r) => r.topic === topic);

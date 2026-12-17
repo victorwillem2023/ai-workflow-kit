@@ -3,6 +3,7 @@
 // health moved since a week ago (from workflow/tools/baseline.json and the test files), what the shipped cards took against
 // their effort labels (lib/shipped.mjs), and the board's counts.
 //   npm run retro
+import { qualityLines } from './lib/qualitytrends.mjs';
 import './lib/nowindow.mjs'; // no console window per child process on Windows (lib/nowindow.mjs): first, before anything starts one
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -38,6 +39,7 @@ if (grew) console.log(grew);
 // what the cards took against their labels: the week's by name, the labels measured over every record (npm run shipped)
 console.log(tookLines(shippedRecords(process.cwd()), { since: new Date(now.getTime() - 7 * 86_400_000) }).join('\n'));
 // the five numbers the kit's changes are judged by, two weeks against the two before; /retro passes on the ones marked (moved)
+for (const line of qualityLines(shippedRecords(process.cwd()))) console.log(line);
 console.log(trendLines(shippedRecords(process.cwd()), { now, cards: cardDates(config.board?.repo, new Date(now.getTime() - 28 * 86_400_000)) }).join('\n'));
 
 // the board: what can be started, and what waits off it (the board script does the reading; nothing here asks a model)

@@ -70,8 +70,7 @@ On approval, stay in **this same chat** (no chat hopping):
 
 ## 4. Hand over and handle feedback (same chat)
 
-- For each built worktree, run `node workflow/scripts/session.mjs --handover <topic>` (and `--serve <topic>` for screens).
-- Present one clear hand-over summary per `.claude/skills/build/try-it.md` (localhost links / try commands for each card, what changed, anything still needing a decision). Stop while the owner tries it.
+- For each worktree follow `.claude/skills/build/try-it.md`, including independent review before each handover. Stop while the owner tries it.
 - **Feedback rounds**: route each numbered note (by card/topic when multiple are active) back to that worktree's existing builder subagent, re-run `npm run gate`, and hand over again. `"ok"` or `"continue"` is not `"done"`.
 
 ## 5. Finish only when the owner says done

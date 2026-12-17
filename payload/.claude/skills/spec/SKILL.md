@@ -16,11 +16,12 @@ Run `/shape <n>` first when the card has no *Pitch* comment and either `npm run 
 
 - `npm run board -- --show <n> --spots`. For flagged churn (`step back:` / `code:`), inspect the rule, callers, and tests; include a warranted reshape before the fix.
 - `spike` cards go to `/spike`; `ui` cards go to `/ui`.
+- Check `node workflow/tools/pilot.mjs --trends` for repeated problems in the area.
 - Check the flow (`docs/anatomy/<flow>.md` if installed), relevant seam (`seams` in `workflow/config/code.json`, plus `tests/contracts/`), `docs/ARCHITECTURE.md` (*Rules and where each lives*), search `docs/MAP.md` (`--find` / `--uses`), and run `npm run verify -- --plan --files <paths>` before choosing checks (`workflow/guides/TESTING.md`).
 
 ## 2. End state first, then owner questions
 
-- Name the **end state** in one sentence (the clean design that scales), then state whether this card delivers it or takes a deliberate step toward it (in a prototype, a step is fine when the end state is much larger).
+- Write `End state:` naming the rule, its owning file and callers. Extend an existing rule at its source before introducing another calculation. Say whether this card delivers that design or one step towards it.
 - Resolve reversible details from existing patterns; group real product/behaviour/risk/cost questions in one prompt with your recommendation.
 - **Two independent designs** when `npm run levels -- --needs designs <effort>` says yes, or the change is hard to undo / introduces a new seam, second kind, flow, or confirmed reshape:
   - Launch two read-only subagents in parallel (**smallest change** vs **end state**, ≤ 30 lines each), compare them on touched files, rules moved, code deleted vs added, reversibility, and rework risk, then pick or combine and note the rejected option.

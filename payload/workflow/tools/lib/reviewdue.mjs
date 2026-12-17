@@ -32,8 +32,12 @@ export function securityYes(spec) {
  * `back`: changed files that keep coming back (lib/shipped.mjs comingBack); `security`: the spec's triggers say yes;
  * `sensitive`: changed files under sensitive.paths.
  */
-export function reviewDue({ size, effort = null, label = false, at = null, back = [], security = false, sensitive = [] }) {
+export function reviewDue({ size, effort = null, label = false, at = null, back = [], security = false, sensitive = [], names = [], shared = [] }) {
   const why = [];
+  // Unknown extensions can carry behaviour. Limit the exemption to ordinary prose and styles.
+  if (shared.length) why.push('shared rule or interface: ' + shared.slice(0, 3).join(', '));
+  else if (names.some(f => !/\.(md|txt|rst|css|scss|less)$/i.test(f) || /(^|\/)(workflow|\.claude|\.agents)\/|(^|\/)(AGENTS|CLAUDE)\.md$/i.test(f)))
+    why.push('changes executable code, tests, configuration or a functional asset');
   if (over(size, at)) why.push(`${sizeWords(size)}, from ${atWords(at)} a change is reviewed`);
   if (label) why.push(`a ${effort ?? 'medium'} card${effort ? '' : ' (no effort label: counts as medium)'}`);
   if (back.length) why.push(`it changes ${back.slice(0, 3).join(', ')}${back.length > 3 ? ` and ${back.length - 3} more` : ''}, which keep${back.length === 1 ? 's' : ''} coming back`);

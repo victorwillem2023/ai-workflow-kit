@@ -83,7 +83,7 @@ export function addRecord(records, record) {
   const old = records[at];
   // a record from before the count (no measure) holds rounds the builder noted
   const noted = old.roundsNoted || (old.rounds != null && !old.measure) ? { rounds: old.rounds, roundsNoted: true } : { rounds: record.rounds ?? old.rounds };
-  return [...records.slice(0, at), { ...record, started: record.started ?? old.started, days: record.days ?? old.days, ...noted, review: old.review, others: old.others, hard: old.hard }, ...records.slice(at + 1)];
+  return [...records.slice(0, at), { ...record, started: record.started ?? old.started, days: record.days ?? old.days, ...noted, review: record.review ?? old.review, others: record.others?.length ? record.others : old.others, hard: old.hard }, ...records.slice(at + 1)];
 }
 
 // "other=2 (naming; dead code)": the parts, a comma or semicolon inside the brackets kept with its words
@@ -217,7 +217,7 @@ const FEATURE = (r) => r.type === 'feature' || r.type === 'ui';
 // code moved or reshaped: a refactor card, or one from before that type was typed workflow in the code health area
 const RESHAPE = (r) => r.type === 'refactor' || (r.type === 'workflow' && (r.areas ?? []).some((a) => /code health/i.test(a)));
 // the app's own code: no docs, no tests (a test fixed with the code says nothing about the code's shape)
-const SOURCE = (f) => !/\.md$/i.test(f) && !/^docs\//.test(f) && !/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.\w+$/.test(f);
+export const SOURCE = (f) => !/\.md$/i.test(f) && !/^docs\//.test(f) && !/(^|\/)(tests?|__tests__)\/|\.(test|spec)\.\w+$/.test(f);
 const tags = (rs) => rs.map((r) => (r.cards?.length ? r.cards.map((c) => `#${c}`).join('+') : r.topic));
 
 /**

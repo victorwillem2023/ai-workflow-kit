@@ -6,7 +6,7 @@ tier: plan
 
 # /review <topic>
 
-`/ship` runs this automatically in a fresh subagent; you can also run it in a new chat. Never review in the chat that built the code. Change no file except the findings list (step 3).
+Review in a fresh session before handover. Automated runs return evidence in the requested JSON only and write nothing. Manual /review saves only the findings list.
 Work in the session folder `../{{PREFIX}}-<topic>`.
 
 ## 1. Read
@@ -19,7 +19,7 @@ Work in the session folder `../{{PREFIX}}-<topic>`.
 
 ## 2. Answer these
 
-Each answer that is no comes with the file and line. **In a prototype** (`npm run levels`) whose spec answers no to every
+Give file, line and a concrete failure or rule violation. Test one plausible edge case against the assertions. Style is advisory. **In a prototype** (`npm run levels`) whose spec answers no to every
 Security trigger, answer the first three groups only.
 
 **Does it do the job, and only the job?**
