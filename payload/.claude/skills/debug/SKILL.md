@@ -7,8 +7,7 @@ tier: plan
 # /debug <what went wrong, in the owner's words>
 
 The aim is the cause, shown, before any fix: a fix for a guess only moves the problem somewhere else. When the owner only
-asked why, stop after step 4. A negative surprise (something broke after another change, a fix caused another, the same rule
-again): read `/vibe-smells` too; it names the smell and the lasting fix.
+asked why, stop after step 4.
 
 ## 1. What was seen
 

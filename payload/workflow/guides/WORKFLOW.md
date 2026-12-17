@@ -48,7 +48,6 @@ come when a stage needs them; past the gate, every one is optional (`project.aud
 | Build | `/work <n>` | The main entry for one or several cards (`/work 12 14 15`): plans for your yes, builds in parallel worktree subagents, hands over, and ships on done — all in one chat. |
 | Build | `/build <topic>` | Standalone or resume entry for an approved card in its own chat (normally run inside `/work`). |
 | Build | `/ui <n>` | Same, for a `ui` card (`/work` sends you there by itself). |
-| Build | `/vibe-smells <what you noticed>` | A negative surprise (something broke, the same instruction again, a "done" with a caveat): names the smell, fixes the incident and leaves a check or rule that keeps it away. |
 | Ship | `/spec`, `/review`, `/ship` | Plan-only (`/spec`), fresh-eyes review (`/review`), and ship (`/ship`); `/work` drives them automatically. |
 | Ship | `node workflow/scripts/session.mjs --push` | Direct mode only. Sends finished features on request. For PRs use `--merge <topic>`. |
 | Run | `/launch` | Where it runs, before the first real deploy; writes `infra/` and the environments. Never applies. |
@@ -148,6 +147,18 @@ Columns, left to right: Backlog, Needs a board or decision, Ready, In progress, 
 - **Found work the agent did not make** (loose files in the main folder, an unknown branch): The agent leaves it and tells you.
 - **Abandoning a session**: `node workflow/scripts/session.mjs --remove <topic>` (it refuses while there is uncommitted work).
 - **A stale browser**: Ctrl+F5, the service worker caches.
+
+**If something feels off**, start from what you noticed; the kit already has a command for each of these:
+
+| What you notice | Where to go |
+|---|---|
+| Something broke, or a fix caused another break | `/debug <what you saw>`; keep the rule with `/lesson` |
+| The same files keep breaking or changing | `/anatomy <part>` and `npm run health` |
+| Similar screens look or behave differently | `/ui`, and `npm run look -- --drift` (ui module) |
+| A familiar task suddenly takes longer or costs more | `npm run cost`, `npm run shipped` and `/retro` |
+| The app got slow | `npm run speed` (or the project's `measure:*`) and `npm run health` |
+| You had to say the same thing again | `/lesson <the rule>`: a check when it can be checked, else one line |
+| The agent said "done" with a caveat or no proof | `/check` and `/review`; the gate and your try decide what is done |
 
 ## Model choice and free models (optional)
 - **Good fits for free/cheap models:** `/idea` triage, documentation and README edits, copy tweaks, simple renames, and other low-risk mechanical changes that are easy to review and verify.

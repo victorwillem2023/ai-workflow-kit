@@ -114,7 +114,7 @@ Full breakdown of every config file and key: **[`GUIDE.md#3-configuration`](GUID
 
 | Part | What it does for you | Guide |
 |---|---|---|
-| **Skills** | 25 slash commands from idea to launch (`/next`, `/idea`, `/shape`, `/spec`, `/work`, `/build`, `/ui`, `/review`, `/ship`, `/debug`, `/arch`, `/anatomy`, `/launch`, `/retro`, etc.) using neutral tiers routed by `models.json`. | [Skills](GUIDE.md#2-the-skills-and-how-to-run-a-card) |
+| **Skills** | 24 slash commands from idea to launch (`/next`, `/idea`, `/shape`, `/spec`, `/work`, `/build`, `/ui`, `/review`, `/ship`, `/debug`, `/arch`, `/anatomy`, `/launch`, `/retro`, etc.) using neutral tiers routed by `models.json`. | [Skills](GUIDE.md#2-the-skills-and-how-to-run-a-card) |
 | **Configuration** | 7 topic files over defaults (`workflow/config/`), model routing (`models.json`), and owner-only strictness & reply detail (`workflow/levels.json`). | [Configuration](GUIDE.md#3-configuration) |
 | **Gate & verification** | `npm run verify -- --plan` for risk-based verification plus ~50 deterministic gate checks: layers, module map, sizes, copies, reuse, secrets, licences, style drift, stale docs, loosened rules, and reached tests. | [Gate & verification](GUIDE.md#4-the-gate-and-verification) |
 | **Stop points** | Cross-agent hooks (`stop-points.mjs`): no commit without "done", no push without "push", no code edits in the main folder, owner-only commands blocked from agents. | [Stop points](GUIDE.md#5-stop-points-what-only-you-can-do) |
