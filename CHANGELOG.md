@@ -2,6 +2,12 @@
 
 What changed in each version of the kit, newest first. Build on the latest tag (the README says which).
 
+- **5.4.0**: **Independent pre-handover review, bounded repairs, and quality tracking across shipments.**
+  1. *Independent review before handover and ship (`workflow/tools/review.mjs`, `lib/reviewer.mjs`, `lib/reviewstate.mjs`, `lib/reviewcontext.mjs`, `/build`, `/work`, `/ship`)*: Runs a fresh read-only Codex or Claude session on the gated change (including untracked files, base and approved plan), validates evidence for requirements, architecture, maintainability, edge cases, tests and uncertainty (plus security when triggered), sends confirmed blockers back for at most two repair rounds with independent rechecks, and stops for owner decisions or missing evidence. The pass is tied to the exact tree, base, plan and policy; handover, finish and PR merge enforce it.
+  2. *Functional review triggers (`lib/reviewdue.mjs`, `gate.mjs`, `lib/config.mjs`, `/review`)*: Functional code, tests, configuration, assets, workflow/shared paths and configured `review.shared` paths require review; ordinary prose and styles may skip unless another trigger applies. Cached gate passes recompute review advice from the current board plan.
+  3. *Quality trends (`lib/qualitytrends.mjs`, `health.mjs`, `retro.mjs`, `/next`, `/spec`)*: `npm run health` records structural snapshots and shows persistent rises in copies, long functions, optional fields, seams, cycles and boundaries plus repeated architecture findings by area; `/retro`, `/next` and `/spec` surface the same leads.
+  4. *25-card pilot (`pilot.mjs`, `shipped.mjs`, `session.mjs`, `session-pr.mjs`, `/ship`)*: Shipment records keep review metrics; landing a 25th distinct completed card writes a one-time comparison report in the clone's Git metadata, matching earlier shipments by type, effort and follow-up fix overlap with its limits.
+  After updating: nothing required. Required reviews need an authorized Codex or Claude CLI.
 - **5.3.2**: **Skip `renovate-pins.test.ts` when no Docker-pinned tools are installed.**
   1. *Lean/solo `test:kit` fix (`workflow/tests/renovate-pins.test.ts`)*: Skips cleanly when `renovate.json` is present but none of the optional Docker-pinned tool scripts (`infracheck.mjs`, `infraplan.mjs`, `load.mjs`, `secops.mjs`) or `// renovate: docker` pins are installed, while keeping the `pins > 0` check whenever they are present.
   After updating: nothing required.
