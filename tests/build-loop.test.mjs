@@ -45,7 +45,7 @@ function makeProject(t, opts = {}) {
   git(main, 'config', 'user.name', 'Test');
   const write = (rel, text) => { const p = join(main, rel); mkdirSync(join(p, '..'), { recursive: true }); writeFileSync(p, text); };
   write('package.json', JSON.stringify({ name: 'loop-demo', private: true, type: 'module' }, null, 2));
-  write('workflow/config/models.json', JSON.stringify(loopConfig(opts), null, 2));
+  write('workflow/config/models.json', JSON.stringify(opts.decomposition ? { ...loopConfig(opts), localCoding: { ...loopConfig(opts).localCoding, decomposition: opts.decomposition } } : loopConfig(opts), null, 2));
   write('workflow/levels.json', JSON.stringify({ phase: 'prototype' }, null, 2));
   write('workflow/config.json', JSON.stringify({
     commands: { typecheck: 'node scripts/typecheck.mjs', testAll: 'node scripts/test-all.mjs' },
@@ -476,4 +476,56 @@ test('worktree safety: protected file edits and out-of-span/weakened test edits 
   assert.equal(blocked.status, 'stopped');
   assert.equal(blocked.reason, 'protected-file');
   assert.equal(calls2.length, 1);
+});
+
+test('decomposed tasks get fresh prompts, aggregate validation and a single independent review', async t => {
+  const p = makeProject(t, { decomposition: { enabled: true } });
+  const validations = [];
+  const { host, calls } = scriptedHost([
+    ({ request }) => { writeCalc(p, 'return b + a;'); return okResult(request); },
+    ({ request }) => { p.write('tests/generated.test.js', generatedFixed); return okResult(request); },
+  ]);
+  const { deps, reviews } = depsWith(host, { deps: { runValidation({ paths }) {
+    validations.push(paths);
+    return { ok: true, executed: ['tests'], failures: [] };
+  } } });
+  const dry = await runBuildLoop({ dir: p.dir, card: '12', dryRun: true, deps });
+  assert.deepEqual(dry.tasks, [['src/calc.js'], ['tests/generated.test.js']]);
+  assert.equal(calls.length, 0);
+  const report = await runBuildLoop({ dir: p.dir, card: '12', deps });
+  assert.equal(report.status, 'passed', JSON.stringify(report));
+  assert.equal(report.counters.repairs, 0);
+  assert.equal(calls.length, 2);
+  assert.doesNotMatch(calls[0].prompt, /generated\.test/);
+  assert.doesNotMatch(calls[1].prompt, /calc\.js/);
+  assert.equal(validations.length, 2);
+  assert.deepEqual(validations[1].sort(), dry.tasks.flat());
+  assert.equal(reviews.length, 1);
+});
+
+test('resume preserves the completed task and charges only the failed task retry', async t => {
+  const p = makeProject(t, { decomposition: { enabled: true } });
+  const { host, calls } = scriptedHost([
+    ({ request }) => { writeCalc(p, 'return b + a;'); return okResult(request); },
+    ({ request }) => { p.write('tests/generated.test.js', generatedFaulty); return okResult(request, { ok: false, failure: 'timeout' }); },
+    ({ request }) => { p.write('tests/generated.test.js', generatedFixed); return okResult(request); },
+  ]);
+  const { deps } = depsWith(host);
+  const opts = { dir: p.dir, card: '12', deps };
+  const failed = await runBuildLoop(opts);
+  assert.equal(failed.reason, 'timeout');
+  assert.match(p.read('src/calc.js'), /b \+ a/);
+  assert.ok(!existsSync(join(p.dir, 'tests/generated.test.js')));
+  const done = await runBuildLoop({ ...opts, resume: true });
+  assert.equal(done.ok, true, JSON.stringify(done));
+  assert.equal(done.counters.repairs, 1);
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].prompt, calls[1].prompt);
+});
+
+test('too many tasks stop before dispatch and remote profile keeps its normal flow', async t => {
+  const p = makeProject(t, { decomposition: { enabled: true, maxTasks: 1 } });
+  const opts = { dir: p.dir, card: '12', dryRun: true };
+  assert.equal((await runBuildLoop(opts)).reason, 'invalid-task-scope');
+  assert.equal((await runBuildLoop({ ...opts, profile: 'cloud' })).tasks, undefined);
 });

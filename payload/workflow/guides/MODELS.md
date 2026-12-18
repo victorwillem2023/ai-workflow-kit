@@ -61,7 +61,9 @@ With retry missing or disabled, `/build` keeps its normal path. When enabled, `/
 
 Claude, Gemini and active Codex chats use the recommendation as a handoff. Keep provider registrations, endpoints and credentials in the host's private registry (environment/file references, never in the repository). Verify included subscription access versus separate API billing before enabling a model; a login alone does not prove access. In the example above the subscription role stays `available: false` until verified, and the placeholder is never dispatched.
 
-Set `agent` per role and assign roles by profile. For Pi use `"agent": "pi", "pi": "provider/model"`. Pi starts fresh, receives the prompt on stdin and applies `effort` through `--thinking`. The budget extension sets `max_tokens`, `max_completion_tokens` or `max_output_tokens` per request. Verify provider support. Read-only calls disable tools. Writers have shell access, so use a trusted worktree.
+`localCoding.decomposition` with `{"enabled":true,"filesPerTask":1,"maxTasks":16,"maxPromptChars":12000}` runs local builds in fresh file groups. Preview via `build:loop -- 8 --dry-run`.
+
+Set `agent` per role. For Pi use `"agent": "pi", "pi": "provider/model"`. Pi starts fresh, receives the prompt on stdin and applies `effort` through `--thinking`. The budget extension sets `max_tokens`, `max_completion_tokens` or `max_output_tokens` per request. Verify provider support. Read-only Pi disables tools. Decomposed Pi disables shell access.
 
 For OpenCode use `"agent": "opencode", "opencode": "provider/model"`. Define effort and output limits as private `opencode.jsonc` variants and map them in `variants`. Missing required mappings stop dispatch. The adapter uses a private prompt file. Both hosts record sanitized events and enforce timeouts. Set `agent` explicitly with dual bindings and keep the same `model` identity across hosts to prevent self-review.
 

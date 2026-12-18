@@ -22,6 +22,7 @@ import {
   buildRepairPrompt, chooseTarget, changedBetween, isTestFile, redactSecrets, validateInitialScope, validateRepairScope,
 } from './buildrepair.mjs';
 import { runOpencode } from './host-opencode.mjs';
+import { splitTasks, taskBrief, taskPrompt, taskPaths } from './buildtasks.mjs';
 import { runPi } from './host-pi.mjs';
 
 function runHost(args) {
@@ -244,9 +245,22 @@ export async function runBuildLoop(options = {}) {
   if (!chain.prof.retry) {
     return { version: 1, ok: false, status: 'disabled', reason: 'retry-disabled', card, topic, profile: profileName ?? null, message: 'Retry is disabled in workflow/config/models.json; use the normal /build flow.' };
   }
+  const split = chain.policy.localCoding?.decomposition;
+  if (split?.enabled && !existing) {
+    const pick = resolveRoute(config, { ...routeForInitial(config, profileName, scope.expectedPaths, appConfig), profile: profileName });
+    if (pick.local) {
+      try {
+        scope.allowedPaths = taskPaths(scope);
+        scope.tasks = splitTasks(scope, split);
+      }
+      catch (error) { return { ok: false, status: 'stopped', reason: 'invalid-task-scope', message: error.message }; }
+      if (scope.tasks.some((_, i) => taskPrompt(card, scope, scope.tasks, i).length > split.maxPromptChars))
+        return { ok: false, status: 'stopped', reason: 'task-too-large', message: 'Shorten the approved brief or adjust decomposition.maxPromptChars.' };
+    }
+  }
   if (options.dryRun) {
     const dirty = snapshotWorkspace(dir, baseShaNow);
-    return { ...dryRunReport({ config, profile: profileName, chain, state: existing, allowedPaths: scope.allowedPaths, expectedPaths: scope.expectedPaths, appConfig, topic }), dirtyFiles: Object.keys(dirty.files) };
+    return { tasks: existing?.tasks ?? scope.tasks, ...dryRunReport({ config, profile: profileName, chain, state: existing, allowedPaths: scope.allowedPaths, expectedPaths: scope.expectedPaths, appConfig, topic }), dirtyFiles: Object.keys(dirty.files) };
   }
   const release = acquireLoopLock(dir);
   try {
@@ -257,7 +271,7 @@ export async function runBuildLoop(options = {}) {
 async function runLocked(ctx) {
   const { options, deps, dir, card, topic, scope, appConfig, config, baseShaNow, existing, profileName, chain, now } = ctx;
   let state, prof = chain.prof, policy = chain.policy;
-  const reportBase = () => ({ version: 1, card, topic, profile: state?.profile ?? profileName ?? null, profileSource: prof.source, configDigest: state?.profileDigest ?? prof.digest, ownerVerificationRequired: true, baseline: state?.baseline ?? null });
+  const reportBase = () => ({ version: 1, card, topic, profile: state?.profile ?? profileName ?? null, profileSource: prof.source, configDigest: state?.profileDigest ?? prof.digest, ownerVerificationRequired: true, tasks: state?.tasks, baseline: state?.baseline ?? null });
   if (existing) {
     state = existing;
     if (state.card !== card || state.topic !== topic) throw new Error('Build-loop state belongs to a different card or session. Preserve it and start a new session.');
@@ -268,6 +282,8 @@ async function runLocked(ctx) {
     if (!options.resume && !options.profile && state.status !== 'passed') return stopReport(state, reportBase(), state.stopReason ?? 'stopped', { message: 'This card already has loop state; use --resume to continue with the remaining budget.' });
     if (state.pending) {
       state.history.push({ type: 'interrupted', at: now(), attempt: state.pending.attempt, note: 'process ended while a dispatch was pending; counted, not replayed; worktree preserved for owner review' });
+      if (state.tasks && ['initial', 'task'].includes(state.pending.kind))
+        state.nextAction = { action: 'repair', retryInitial: true, reason: 'interrupted' };
       state.pending = null;
       state.status = 'stopped'; state.stopReason = 'interrupted';
       saveState(dir, state);
@@ -315,6 +331,11 @@ async function runLocked(ctx) {
     state = initialState({ card, topic, profile: profileName ?? null, digest: prof.digest, specHash: scope.specHash, baseSha: baseShaNow, policy, now: now() });
     state.specFileHash = hashText(scope.spec ?? '');
     state.specHash = scope.specHash;
+    if (scope.tasks) {
+      state.tasks = scope.tasks;
+      state.taskIndex = 0;
+      state.maxPromptChars = chain.policy.localCoding.decomposition.maxPromptChars;
+    }
     state.allowedPaths = scope.allowedPaths;
     state.expectedPaths = scope.expectedPaths;
     const baselineTests = git(dir, 'ls-files', '-z').split('\0').filter((f) => f && matchesAny(f, [appConfig.tests ?? '{tests,workflow/tests}/**/*.test.ts']));
@@ -332,7 +353,7 @@ async function runLocked(ctx) {
     if (state.baselineRed && !options.allowRedBaseline) return stopReport(state, reportBase(), 'red-baseline');
   }
   // Loop
-  for (let guard = 0; guard < 12; guard++) {
+  for (let guard = 0; guard < 12 + (state.tasks?.length ?? 0); guard++) {
     const t = now();
     let action = state.nextAction ?? { action: 'initial' };
     if (['stop', 'diagnose'].includes(action.action)) return stopReport(state, reportBase(), action.reason ?? 'stopped', { detail: action.detail ?? null });
@@ -343,16 +364,19 @@ async function runLocked(ctx) {
     const ws = verifyWorkspace(dir, state.baseSha, beforeSnap);
     if (!ws.ok) return stopReport(state, reportBase(), ws.reason === 'head-changed' ? 'base-changed' : 'workspace-changed', { message: 'The worktree changed outside the runner; preserving both.' });
     const beforeId = state.currentId, beforeDigest = state.currentDigest;
-    const initial = action.action === 'initial' || action.retryInitial === true;
+    const initial = action.action === 'task' || action.action === 'initial' || action.retryInitial === true;
     const routeReq = initial
       ? { ...routeForInitial(config, state.profile ?? profileName, state.expectedPaths ?? [], appConfig), profile: state.profile ?? profileName }
       : { task: 'build', stage: 'repair', profile: state.profile ?? profileName };
     let pick;
     try { pick = resolveRoute(config, routeReq); }
     catch (error) { return stopReport(state, reportBase(), 'no-available-route', { message: error.message }); }
-    const taskText = [scope.spec, ...scope.plans].filter(Boolean).join('\n\n');
+    const files = initial ? state.tasks?.[state.taskIndex] : undefined;
+    const taskText = taskBrief(scope, state.tasks ? files ?? action.target?.files : undefined);
     let prompt, target = action.target ?? null;
-    if (initial) {
+    if (files) {
+      prompt = taskPrompt(card, scope, state.tasks, state.taskIndex);
+    } else if (initial) {
       prompt = [
         `You are the implementation builder for approved card #${card} in this session worktree (${topic}).`,
         'Implement the approved plan/spec below. Work only in the approved scope; follow repository rules; do not run /build or start another repair loop; do not commit or push.',
@@ -364,19 +388,21 @@ async function runLocked(ctx) {
       if (!target) return stopReport(state, reportBase(), 'target-missing');
       prompt = buildRepairPrompt({ taskText: taskText.slice(0, 60000), target, maxFeedbackChars: policy.retry.targeted?.maxFeedbackChars ?? 4000, rejection: action.rejection ?? null });
     }
+    if (state.tasks && prompt.length > state.maxPromptChars) return stopReport(state, reportBase(), 'task-too-large');
     if (state.counters.dispatches === 0) { state.startedAt = t; state.limits.deadlineAt = t + policy.retry.maxMinutes * 60_000; }
     const rem = remaining(state, now());
     const pre = preflightDispatch(pick, { retry: policy.retry, localCoding: policy.localCoding }, { inputText: prompt, difficultRetry: action.difficult === true, timeoutMs: Math.min(rem.timeMs, (pick.timeoutSeconds ?? policy.retry.maxMinutes * 60) * 1000) });
     if (!pre.ok) return stopReport(state, reportBase(), 'unsupported-capability', { unsupported: pre.unsupported, unverified: pre.unverified });
+    if (state.tasks) pre.request.taskFiles = files ?? target?.files;
     const timeoutMs = Math.min(rem.timeMs, pre.request.timeoutMs ?? rem.timeMs);
     if (timeoutMs <= 0) return stopReport(state, reportBase(), 'deadline');
-    const charge = chargeDispatch(state, { kind: state.counters.dispatches === 0 ? 'initial' : 'repair', raised: action.difficult === true, compilerCorrection: action.action === 'compiler-correction' && action.compilerCorrection === true });
+    const charge = chargeDispatch(state, { kind: state.counters.dispatches === 0 ? 'initial' : action.action === 'task' ? 'task' : 'repair', raised: action.difficult === true, compilerCorrection: action.action === 'compiler-correction' && action.compilerCorrection === true });
     if (!charge.ok) return stopReport(state, reportBase(), charge.reason === 'compiler-budget' ? 'regression' : charge.reason);
     state = charge.state;
     const attempt = state.counters.dispatches;
     state.writerHistory.push({ role: pick.role, model: pick.model, ...(pick.pi ? { pi: pick.pi } : {}), opencode: pick.opencode ?? null, local: pick.local === true, attempt, kind: action.action, editKind: null });
     state.pending = { attempt, kind: action.action, role: pick.role, model: pick.model, target: target ?? null, request: sanitizeRequest(pre.request) };
-    state.history.push({ type: 'dispatch', at: now(), attempt, kind: action.action, role: pick.role, model: pick.model, host: pre.request.modelRef, effort: pre.request.effort, effectiveEffort: pre.request.effectiveEffort, cap: pre.request.outputCap, capReason: pre.request.outputCapReason, difficult: !!action.difficult, triggers: action.triggers ?? [], reason: action.reason ?? action.action, target: target ? { kind: target.kind, files: target.files, testName: target.testName ?? null } : null });
+    state.history.push({ type: 'dispatch', ...(files ? { task: state.taskIndex + 1, files } : {}), at: now(), attempt, kind: action.action, role: pick.role, model: pick.model, host: pre.request.modelRef, effort: pre.request.effort, effectiveEffort: pre.request.effectiveEffort, cap: pre.request.outputCap, capReason: pre.request.outputCapReason, difficult: !!action.difficult, triggers: action.triggers ?? [], reason: action.reason ?? action.action, target: target ? { kind: target.kind, files: target.files, testName: target.testName ?? null } : null });
     saveState(dir, state);
     appendEvent(dir, { type: 'dispatch-start', at: now(), attempt, kind: action.action, role: pick.role, modelRef: pre.request.modelRef, cap: pre.request.outputCap ?? null, difficult: !!action.difficult });
     const onEvent = (ev) => appendEvent(dir, { ...ev, attempt });
@@ -425,8 +451,11 @@ async function runLocked(ctx) {
     let afterSnap;
     try { afterSnap = snapshotWorkspace(dir, state.baseSha); } catch (e) { return stopReport(state, reportBase(), /Symlink|Unsafe|escapes|Only regular/.test(e.message) ? 'unsafe-access' : 'snapshot-failed'); }
     if (initial) {
-      const sc = validateInitialScope({ before: beforeSnap, after: afterSnap, config: appConfig, allowedPaths: state.allowedPaths, protectedPaths: PROTECTED_GLOBS, baselineTestFiles: new Set(state.baselineTests), generatedTests: new Set(state.generatedTests) });
+      const sc = validateInitialScope({ before: beforeSnap, after: afterSnap, config: appConfig, allowedPaths: files ?? state.allowedPaths, protectedPaths: PROTECTED_GLOBS, baselineTestFiles: new Set(state.baselineTests), generatedTests: new Set(state.generatedTests) });
+      if (files && sc.ok && sc.changed.some(path => !files.includes(path)))
+        return rejectWithRestore('outside-scope', { files: sc.changed.filter(path => !files.includes(path)) });
       if (!sc.ok) {
+        if (files) return rejectWithRestore(sc.reason, { files: sc.files ?? [] });
         const guarded = new Set(sc.files ?? []);
         const revert = changedBetween(beforeSnap, afterSnap).changed.filter((f) => !guarded.has(f));
         try { restorePaths(dir, state.baseSha, beforeSnap, revert); state.currentId = beforeId; state.currentDigest = beforeDigest; state.writerHistory.at(-1).editKind = 'reverted'; } catch { /* preserve both */ }
@@ -452,9 +481,16 @@ async function runLocked(ctx) {
     state.generatedTests = unique(state.generatedTests);
     const changed = changedBetween(beforeSnap, afterSnap).changed;
     state.writerHistory.at(-1).editKind = changed.some((f) => !isTestFile(f, appConfig)) ? 'code' : changed.some((f) => isTestFile(f, appConfig)) ? 'test' : 'none';
+    if (files && state.taskIndex + 1 < state.tasks.length) {
+      state.taskIndex++;
+      state.nextAction = { action: 'task' };
+      saveState(dir, state);
+      continue;
+    }
+    const validationPaths = state.tasks ? Object.keys(afterSnap.files) : changed;
     const timeLeft = () => state.limits.deadlineAt - now();
     if (timeLeft() <= 0) { saveState(dir, state); return stopReport(state, reportBase(), 'deadline'); }
-    const checks = deps.runValidation ? await deps.runValidation({ dir, config: appConfig, paths: changed, timeoutMs: timeLeft(), state }) : runValidation(dir, appConfig, { paths: changed, timeoutMs: timeLeft() });
+    const checks = deps.runValidation ? await deps.runValidation({ dir, config: appConfig, paths: validationPaths, timeoutMs: timeLeft(), state }) : runValidation(dir, appConfig, { paths: validationPaths, timeoutMs: timeLeft() });
     state.history.at(-1).validation = { ok: !!checks.ok, executed: checks.executed ?? [], failures: summarizeFailures(checks.failures) };
     const comp = compareResults(state, checks);
     const failures = checks.failures ?? [];

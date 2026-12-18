@@ -18,7 +18,7 @@ export const ROLE_KEYS = ['model', 'effort', 'agent', 'pi', 'opencode', 'codex',
 export const PROFILE_KEYS = ['assignments', 'overrides', 'retry', 'localCoding'];
 const RETRY_KEYS = ['enabled', 'maxRetries', 'maxMinutes', 'stopOnRepeatedFailure', 'stopOnRegression', 'targeted', 'maxContinuations'];
 const TARGETED_KEYS = ['enabled', 'allowGeneratedTestRepair', 'maxFiles', 'maxFeedbackChars', 'maxCompilerCorrections'];
-const LOCAL_KEYS = ['maxEffort', 'maxOutputTokens', 'difficultRetry'];
+const LOCAL_KEYS = ['decomposition', 'maxEffort', 'maxOutputTokens', 'difficultRetry'];
 const DIFFICULT_KEYS = ['maxOutputTokens', 'maxUses', 'on'];
 const UNSAFE = new Set(['__proto__', 'prototype', 'constructor']);
 const id = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/;
@@ -128,6 +128,16 @@ function checkRetryBlock(block, path) {
 }
 function checkLocalBlock(block, path, partial = false) {
   requireValid(isObject(block), `Expected a localCoding object at ${path}`);
+  if ('decomposition' in block) {
+    const d = block.decomposition;
+    requireValid(isObject(d), 'Expected a decomposition object');
+    checkKeys(d, ['enabled', 'filesPerTask', 'maxTasks', 'maxPromptChars'], 'decomposition');
+    if ('enabled' in d) requireValid(typeof d.enabled === 'boolean', 'Expected decomposition.enabled boolean');
+    for (const k of ['filesPerTask', 'maxTasks', 'maxPromptChars']) {
+      if (k in d) requireValid(positiveInt(d[k]), 'Expected positive decomposition.' + k);
+    }
+    if ('maxTasks' in d) requireValid(d.maxTasks <= 64, 'decomposition.maxTasks cannot exceed 64');
+  }
   checkKeys(block, LOCAL_KEYS, `localCoding setting at ${path}`);
   if ('maxEffort' in block) requireValid(Object.hasOwn(EFFORT_RANK, block.maxEffort), `Expected a recognized effort ceiling at ${path}.maxEffort`);
   if (!partial) requireValid(Object.hasOwn(EFFORT_RANK, block.maxEffort), `Expected a recognized effort ceiling at ${path}.maxEffort`);
@@ -324,6 +334,7 @@ export function localCodingPolicy(effective) {
   if (!l) return null;
   const d = l.difficultRetry;
   return {
+    ...(l.decomposition ? { decomposition: { enabled: false, filesPerTask: 1, maxTasks: 16, maxPromptChars: 12000, ...l.decomposition } } : {}),
     maxEffort: l.maxEffort,
     maxOutputTokens: l.maxOutputTokens,
     difficultRetry: d ? { maxOutputTokens: d.maxOutputTokens, maxUses: d.maxUses, on: [...d.on] } : null,

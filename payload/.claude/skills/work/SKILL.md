@@ -38,7 +38,7 @@ Do **not** write a local `workflow/specs/*.md` file — the GitHub card holds th
 - With a module map (`npm run arch`), confirm each touched file fits (`npm run arch -- --where <file>`) or propose a map change first (`--propose`). Run `npm run verify -- --plan --files <paths>` before choosing checks (`workflow/guides/TESTING.md`).
 - **How the plan reads** (match `replies` in `workflow/levels.json`, per `workflow/guides/WORDS.md`, *Reply level*, or an inline `"plain"`/`"tech"`/`"detailed"` override):
   1. What goes wrong or is missing with one real example, what it looks like once built, and any real risk, reshape, or trade-off (resolve reversible details yourself).
-  2. Put file paths, symbols, and chosen verification methods with expected outcomes in the saved card plan (step 3); include them in chat only for `technical`/`detailed`.
+  2. Save `## Files that change` with one backticked path and goal per bullet in dependency order, then checks and expected outcomes. Show details only for `technical`/`detailed`.
   3. For multiple cards: state once whether they run combined, stacked, or side by side.
   4. Include `npm run picture -- <topic> --files a,b` only when it adds structure or a warning.
   5. End with `Needed from you:` and one clear ask (or numbered choices).
@@ -60,7 +60,7 @@ On approval, stay in **this same chat** (no chat hopping):
    `npm run board -- --plan-save <n> --touches "<files>" --approved --text "<concise plan>"` (or `--body-file <file>`; include goal/end state, touched files, concrete test cases, and any open notes).
 3. **Create session worktree(s)**:
    `node workflow/scripts/session.mjs <topic> --card <n> --approved` (add `--security` when security triggers apply; use `--card 12,14` when combined; `--on <base>` when stacked; at most the remaining free slots from `--room` in parallel).
-4. **Delegate each worktree to a fresh builder subagent** (all independent worktrees launched in parallel in one turn; use your agent's subagent tool with the build model from `npm run models -- build` — or build directly in the worktree only for a tiny single-file bug):
+4. When retry is enabled, run `npm run build:loop -- <card>` in each session. Run local builds serially. Report stops and preserve checkpoints. Otherwise delegate independent worktrees in parallel to fresh builders from `npm run models -- build` (tiny fixes can run directly):
    - Give each builder ONLY: the approved plan text, the compact `verify --plan` output, the absolute worktree folder path, and these rules:
      - Work ONLY in `<folder>` (never edit main or another session).
      - Run `node workflow/scripts/session.mjs --beside <topic>` and read `CLAUDE.md` of touched folders first.

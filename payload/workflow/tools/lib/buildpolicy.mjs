@@ -56,7 +56,7 @@ export function remaining(state, now) {
     repairs: Math.max(0, l.maxRetries - c.repairs),
     raised: Math.max(0, l.maxUses - c.raised),
     timeMs: Math.max(0, l.deadlineAt - now),
-    dispatches: Math.max(0, 1 + l.maxRetries - c.dispatches),
+    dispatches: Math.max(0, (state.tasks?.length ?? 1) + l.maxRetries - c.dispatches),
   };
 }
 
@@ -85,6 +85,10 @@ export function chargeDispatch(state, { kind = 'repair', raised = false, compile
   if (kind === 'initial') {
     if (next.counters.dispatches !== 0) return { ok: false, reason: 'initial-already-used', state: next };
     next.counters.dispatches = 1;
+  } else if (kind === 'task') {
+    if (!next.tasks || next.taskIndex >= next.tasks.length || next.taskIndex !== next.counters.dispatches - next.counters.repairs)
+      return { ok: false, reason: 'task-budget', state: next };
+    next.counters.dispatches++;
   } else {
     if (next.counters.dispatches === 0) return { ok: false, reason: 'no-initial-dispatch', state: next };
     if (r.repairs <= 0) return { ok: false, reason: 'budget', state: next };

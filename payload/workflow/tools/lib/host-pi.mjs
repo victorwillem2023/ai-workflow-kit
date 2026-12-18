@@ -5,7 +5,7 @@ import { providerFailure, startProcess } from './host-opencode.mjs';
 export function piArgs(request) {
   return ['--mode', 'json', '--print', '--no-session', '--no-extensions', '--no-mcp', '--no-skills', '--no-prompt-templates',
     '--model', request.modelRef, ...(request.variant ? ['--thinking', request.variant] : []),
-    ...(request.readOnly || request.agent === 'plan' ? ['--no-tools'] : []),
+    ...(request.readOnly || request.agent === 'plan' ? ['--no-tools'] : request.taskFiles ? ['--tools', 'read,edit,write,grep,find,ls'] : []),
     ...(request.outputCap ? ['--extension', fileURLToPath(new URL('./pi-budget.mjs', import.meta.url))] : [])];
 }
 
@@ -52,7 +52,7 @@ export function runPi({ cwd, prompt, request, timeoutMs, onEvent, bin = 'pi', en
       resolve({ ok: !failure && !truncated, exitCode, signal, timedOut, failure, finishReason, truncated, events,
         observedModel: mismatch ? null : observedModel, stepStarts, usage, seconds: (Date.now() - started) / 1000 });
     }
-    const kill = startProcess(bin, piArgs(request), { cwd, env: { ...env, KIT_PI_CAP: String(request.outputCap ?? '') }, input: prompt }, {
+    const kill = startProcess(bin, piArgs(request), { cwd, env: { ...env, KIT_PI_CAP: String(request.outputCap ?? ''), KIT_PI_FILES: JSON.stringify(request.taskFiles ?? null) }, input: prompt }, {
       stdout(chunk) {
         const lines = (line + chunk).split('\n');
         line = lines.pop();

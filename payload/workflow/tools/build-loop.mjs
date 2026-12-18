@@ -26,6 +26,7 @@ function human(r) {
   const lines = [];
   lines.push(`build:loop ${r.status}${r.reason ? ' (' + r.reason + ')' : ''}${r.profile ? ' - profile ' + r.profile : ''}`);
   if (r.message) lines.push('  ' + r.message);
+  if (r.tasks) r.tasks.forEach((files, i) => lines.push('  task ' + (i + 1) + '  ' + files.join(', ')));
   if (r.dryRun) {
     for (const [name, route] of Object.entries(r.routes ?? {})) {
       if (route.error) lines.push(`  ${name}: unavailable - ${route.error}${route.fieldPath ? ' [' + route.fieldPath + ']' : ''}`);
