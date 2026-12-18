@@ -78,7 +78,7 @@ export function assertSafePath(dir, rel) {
   const norm = rel.replace(/\\/g, '/');
   if (norm.split('/').includes('..') || norm.startsWith('/')) throw new Error('Unsafe path ' + rel);
   const root = existsSync(dir) ? realpathSync(dir) : resolve(dir);
-  const full = resolve(dir, norm);
+  const full = resolve(root, norm);
   const inside = relative(root, full);
   if (inside.startsWith('..') || isAbsolute(inside)) throw new Error('Path escapes the worktree: ' + rel);
   // every existing component must stay inside and must not be a symlink or junction
@@ -143,16 +143,25 @@ export function verifyWorkspace(dir, baseSha, expected) {
   return { ok: true, current };
 }
 
+function restoreEntry(dir, baseSha, target, rel) {
+  const full = assertSafePath(dir, rel);
+  const recorded = Boolean(target.files && Object.hasOwn(target.files, rel));
+  const want = recorded ? target.files[rel] : null;
+  if (want?.exists) {
+    mkdirSync(dirname(full), { recursive: true });
+    writeFileSync(full, Buffer.from(want.content, 'base64'));
+    return;
+  }
+  // An explicit { exists: false } entry means the target snapshot has the file deleted; only an unrecorded path falls back to base.
+  if (!recorded) {
+    const base = baseFile(dir, baseSha, rel);
+    if (base != null) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, base); return; }
+  }
+  if (existsSync(full)) rmSync(full, { force: true });
+}
 /** Reverts only the named paths to a snapshot (or their base content), leaving every unrelated file untouched. */
 export function restorePaths(dir, baseSha, target, paths = []) {
-  for (const rel of paths) {
-    const full = assertSafePath(dir, rel);
-    const want = target.files?.[rel];
-    if (want?.exists) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, Buffer.from(want.content, 'base64')); continue; }
-    const base = baseFile(dir, baseSha, rel);
-    if (base != null) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, base); }
-    else if (existsSync(full)) rmSync(full, { force: true });
-  }
+  for (const rel of paths) restoreEntry(dir, baseSha, target, rel);
   return snapshotWorkspace(dir, baseSha);
 }
 /** Restores changed files to target snapshot after confirming the live tree is expected; preserves unrelated files. */
@@ -163,18 +172,7 @@ export function restoreSnapshot(dir, baseSha, target, expected = null) {
   }
   const current = snapshotWorkspace(dir, baseSha);
   const paths = [...new Set([...Object.keys(current.files), ...Object.keys(target.files)])].sort();
-  for (const rel of paths) {
-    const full = assertSafePath(dir, rel);
-    const want = target.files[rel];
-    if (want?.exists) {
-      mkdirSync(dirname(full), { recursive: true });
-      writeFileSync(full, Buffer.from(want.content, 'base64'));
-    } else {
-      const base = baseFile(dir, baseSha, rel);
-      if (base != null) { mkdirSync(dirname(full), { recursive: true }); writeFileSync(full, base); }
-      else if (existsSync(full)) rmSync(full, { force: true });
-    }
-  }
+  for (const rel of paths) restoreEntry(dir, baseSha, target, rel);
   const after = snapshotWorkspace(dir, baseSha);
   if (snapshotDigest(after) !== snapshotDigest(target)) throw new Error('Restore did not match the target snapshot.');
   return after;

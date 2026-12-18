@@ -189,7 +189,7 @@ export function redactSecrets(text) {
   return String(text ?? '')
     .replace(/[\x1b]\[[0-9;]*m/g, '')
     .replace(/\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16})\b/g, '<redacted>')
-    .replace(/(authorization|api[-_ ]?key|token|password)\s*[:=]\s*[^\s,;]+/gi, '$1=<redacted>')
+    .replace(/(authorization|api[-_ ]?key|token|password)\s*[:=]\s*(?:(?:bearer|basic|digest)\s+)?[^\s,;]+/gi, '$1=<redacted>')
     .replace(/[A-Za-z]:[\\/][^\s:]+/g, '<path>')
     .replace(/\/tmp\/[^\s:]+/g, '<path>');
 }

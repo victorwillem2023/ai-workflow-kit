@@ -55,7 +55,7 @@ export function parseTypecheck(out, cwd) {
 export function parseTestFailures(out, cwd) {
   const text = String(out ?? '').replace(/\x1b\[[0-9;]*m/g, '');
   const failures = [];
-  const re = /^FAIL (.+?)(?: \((.+?):(\d+)\))?\s*$/gm;
+  const re = /^FAIL (.+?)(?: \(([^()]+):(\d+)\))?\s*$/gm;
   const matches = [...text.matchAll(re)];
   for (let i = 0; i < matches.length; i++) {
     const m = matches[i];

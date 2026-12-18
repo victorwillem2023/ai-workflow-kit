@@ -41,7 +41,7 @@ Role settings: `model` (canonical stable identity used for independence), `effor
 
 ## Local coding and retries
 
-`localCoding.maxEffort` caps requested and effective local effort (including variants); `providerDefault` is refused for local roles when a ceiling is set, and failures or the complex-build heuristic never raise effort. Local coding uses `maxOutputTokens` on ordinary requests; a qualifying `localCoding.difficultRetry` repair may use the larger cap once per configured trigger while slots remain. `maxContinuations` bounds automatic continuations after truncation (0 disables them). Remote/subscription roles keep their own effort and limits.
+`localCoding.maxEffort` caps requested and effective local effort (including variants); `providerDefault` is refused for local roles when a ceiling is set, and failures or the complex-build heuristic never raise effort. Local coding uses `maxOutputTokens` on ordinary requests; a qualifying `localCoding.difficultRetry` repair may use the larger cap once per configured trigger while slots remain. `maxContinuations` is validated but has no effect yet (truncation stops or uses one `difficultRetry`). Remote/subscription roles keep their own effort and limits.
 
 `npm run build:loop -- <card> [--profile <name>] [--dry-run] [--json] [--resume]` runs one approved implementation turn in a session worktree, owns validation and repair (never a nested `/build`) and stops for owner verification before commit, push or ship:
 
@@ -61,7 +61,7 @@ With retry missing or disabled, `/build` keeps its normal path. When enabled, `/
 
 Claude, Gemini and active Codex chats use the recommendation as a handoff. Keep provider registrations, endpoints and credentials in the host's private registry (environment/file references, never in the repository). Verify included subscription access versus separate API billing before enabling a model; a login alone does not prove access. In the example above the subscription role stays `available: false` until verified, and the placeholder is never dispatched.
 
-`localCoding.decomposition` with `{"enabled":true,"filesPerTask":1,"maxTasks":16,"maxPromptChars":12000}` runs local builds in fresh file groups. Preview via `build:loop -- 8 --dry-run`.
+`localCoding.decomposition` with `{"enabled":true,"filesPerTask":1,"maxTasks":16,"maxPromptChars":12000}` runs local builds in fresh file groups. Preview via `npm run build:loop -- 8 --dry-run`.
 
 Set `agent` per role. For Pi use `"agent": "pi", "pi": "provider/model"`. Pi starts fresh, receives the prompt on stdin and applies `effort` through `--thinking`. The budget extension sets `max_tokens`, `max_completion_tokens` or `max_output_tokens` per request. Verify provider support. Read-only Pi disables tools. Decomposed Pi disables shell access.
 

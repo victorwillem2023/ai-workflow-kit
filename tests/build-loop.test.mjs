@@ -2,30 +2,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { runBuildLoop } from '../payload/workflow/tools/lib/buildrunner.mjs';
-import { loadState, loopPaths, saveState } from '../payload/workflow/tools/lib/buildstate.mjs';
-import { acquireLoopLock } from '../payload/workflow/tools/lib/buildstate.mjs';
+import { delimiter, join, relative, resolve } from 'node:path';
+import { approvalScope, runBuildLoop } from '../payload/workflow/tools/lib/buildrunner.mjs';
+import {
+  acquireLoopLock, assertSafePath, headSha, loadState, loopPaths, restoreSnapshot, saveState, snapshotDigest, snapshotWorkspace, writeSnapshot,
+} from '../payload/workflow/tools/lib/buildstate.mjs';
+import { validateInitialScope } from '../payload/workflow/tools/lib/buildrepair.mjs';
 
 const kit = resolve(import.meta.dirname, '..');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-function loopConfig({ maxRetries = 2, retryEnabled = true, maxCompilerCorrections = 1, coderAvailable = true } = {}) {
-  const overrides = { complexBuild: 'coder', repair: 'coder', escalation: 'flash', independentReview: 'flash' };
+function loopConfig({ maxRetries = 2, retryEnabled = true, maxCompilerCorrections = 1, coderAvailable = true, reviewRole = 'flash', coderFallback = null } = {}) {
+  const overrides = { complexBuild: 'coder', repair: 'coder', escalation: 'flash', independentReview: reviewRole };
   return {
     models: {
       sub: { model: 'sub-model', opencode: 'vendor/sub', effort: 'providerDefault', available: true, local: false, timeoutSeconds: 60 },
       flash: { model: 'flash-model', opencode: 'vendor/flash', effort: 'providerDefault', local: false, timeoutSeconds: 60 },
-      coder: { model: 'coder-model', opencode: 'local/coder', effort: 'high', local: true, timeoutSeconds: 30, variants: { high: { base: 'high-8k', raised: 'high-16k' } }, contextTokens: 32768, available: coderAvailable, ...(coderAvailable ? {} : { fallbacks: ['flash'] }) },
+      coder: { model: 'coder-model', opencode: 'local/coder', effort: 'high', local: true, timeoutSeconds: 30, variants: { high: { base: 'high-8k', raised: 'high-16k' } }, contextTokens: 32768, available: coderAvailable, ...(coderFallback ? { fallbacks: coderFallback } : coderAvailable ? {} : { fallbacks: ['flash'] }) },
     },
-    assignments: { work: 'flash', build: 'coder', debug: 'coder', review: 'flash' },
+    assignments: { work: 'flash', build: 'coder', debug: 'coder', review: reviewRole },
     overrides,
     defaultProfile: 'budget',
     profiles: {
-      budget: { assignments: { work: 'flash', build: 'coder', debug: 'coder', review: 'flash' }, overrides },
-      cloud: { assignments: { work: 'flash', build: 'sub', debug: 'sub', review: 'flash' }, overrides: { complexBuild: 'sub', repair: 'sub', escalation: 'sub', independentReview: 'flash' } },
+      budget: { assignments: { work: 'flash', build: 'coder', debug: 'coder', review: reviewRole }, overrides },
+      cloud: { assignments: { work: 'flash', build: 'sub', debug: 'sub', review: reviewRole }, overrides: { complexBuild: 'sub', repair: 'sub', escalation: 'sub', independentReview: reviewRole } },
     },
     retry: {
       enabled: retryEnabled, maxRetries, maxMinutes: 8, stopOnRepeatedFailure: true, stopOnRegression: true,
@@ -89,7 +91,7 @@ process.exit(0);
   copyFileSync(join(kit, 'payload/workflow/tools/lib/quiet-reporter.mjs'), join(main, 'workflow/tools/lib/quiet-reporter.mjs'));
   write('src/calc.js', 'export function add(a, b) { return a + b; }\nexport function sub(a, b) { return a - b; }\n');
   write('tests/calc.test.js', `import assert from 'node:assert/strict';\nimport { test } from 'node:test';\nimport { add, sub } from '../src/calc.js';\n\ntest('adds two numbers', () => { assert.equal(add(2, 3), 5); });\ntest('subtracts two numbers', () => { assert.equal(sub(5, 2), 3); });\n`);
-  write('workflow/specs/topic.md', `# Spec: loop\n\nOwner approval: approved on 2026-12-18\nEnd state: calc helpers work.\n\n## Files that change\n- \`src/calc.js\`\n- \`tests/generated.test.js\`\n\n## What the user sees\n- Value: adds 2 + 3 = 5.\n`);
+  write('workflow/specs/topic.md', opts.spec ?? `# Spec: loop\n\nOwner approval: approved on 2026-12-18\nEnd state: calc helpers work.\n\n## Files that change\n- \`src/calc.js\`\n- \`tests/generated.test.js\`\n\n## What the user sees\n- Value: adds 2 + 3 = 5.\n`);
   git(main, 'add', '-A');
   git(main, 'commit', '-q', '-m', 'base');
   const dir = join(root, 'session');
@@ -321,7 +323,7 @@ test('review block consumes a remaining repair slot, reruns validation and exclu
   assert.equal(report.status, 'passed', JSON.stringify(report));
   assert.equal(calls.length, 2);
   assert.equal(reviews.length, 2);
-  assert.ok(reviews.every((r) => r.writers.some((w) => w.model === 'coder-model')));
+  assert.ok(reviews.every((r) => r.writers.some((w) => w.model === 'coder-model' && w.opencode === 'local/coder')));
   assert.equal(report.counters.repairs, 1);
   assert.equal(report.reviewHistory.length, 2);
 });
@@ -528,4 +530,112 @@ test('too many tasks stop before dispatch and remote profile keeps its normal fl
   const opts = { dir: p.dir, card: '12', dryRun: true };
   assert.equal((await runBuildLoop(opts)).reason, 'invalid-task-scope');
   assert.equal((await runBuildLoop({ ...opts, profile: 'cloud' })).tasks, undefined);
+});
+
+test('assertSafePath resolves a worktree reached through a symlinked directory', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'kit-safe-path-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const real = join(root, 'real');
+  mkdirSync(real);
+  const link = join(root, 'link');
+  try { symlinkSync(real, link, process.platform === 'win32' ? 'junction' : 'dir'); }
+  catch (error) { t.skip('directory symlinks not available: ' + error.code); return; }
+  const full = assertSafePath(link, 'src/app.js');
+  assert.equal(relative(realpathSync(real), full).replace(/\\/g, '/'), 'src/app.js');
+});
+
+test('restoreSnapshot removes a file recorded as deleted instead of resurrecting base content', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'kit-restore-deleted-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  git(root, 'init', '-q', '-b', 'main');
+  git(root, 'config', 'user.email', 'test@example.invalid');
+  git(root, 'config', 'user.name', 'Test');
+  writeFileSync(join(root, 'kept.txt'), 'base\n');
+  git(root, 'add', '-A'); git(root, 'commit', '-q', '-m', 'base');
+  const base = headSha(root);
+  rmSync(join(root, 'kept.txt'));
+  const deleted = snapshotWorkspace(root, base);
+  assert.equal(deleted.files['kept.txt'].exists, false);
+  writeSnapshot(root, 'deleted', deleted);
+  writeFileSync(join(root, 'kept.txt'), 'base\n');
+  const restored = restoreSnapshot(root, base, deleted);
+  assert.equal(existsSync(join(root, 'kept.txt')), false);
+  assert.equal(snapshotDigest(restored), snapshotDigest(deleted));
+});
+
+test('approved plan scope includes extensionless files like Dockerfile', (t) => {
+  const spec = (files) => `# Spec: loop\n\nOwner approval: approved on 2026-12-18\nEnd state: files.\n\n## Files that change\n${files.map((f) => '- `' + f + '`').join('\n')}\n`;
+  const config = { tests: 'tests/**/*.test.js' };
+  const snapshot = (rel, text) => ({ baseSha: 'b', files: { [rel]: { exists: true, content: Buffer.from(text).toString('base64') } } });
+  const both = makeProject(t, { spec: spec(['Dockerfile', 'src/a.ts']) });
+  const bothScope = approvalScope(both.dir, 'topic', '12');
+  assert.deepEqual(bothScope.allowedPaths, ['Dockerfile', 'src/a.ts']);
+  assert.equal(validateInitialScope({ before: { baseSha: 'b', files: {} }, after: snapshot('Dockerfile', 'FROM node:26\n'), config, allowedPaths: bothScope.allowedPaths, protectedPaths: [], baselineTestFiles: new Set(), generatedTests: new Set() }).ok, true);
+  const only = makeProject(t, { spec: spec(['Dockerfile']) });
+  const onlyScope = approvalScope(only.dir, 'topic', '12');
+  assert.deepEqual(onlyScope.allowedPaths, ['Dockerfile']);
+  const outside = validateInitialScope({ before: { baseSha: 'b', files: {} }, after: snapshot('src/other.js', 'export const x = 1;\n'), config, allowedPaths: onlyScope.allowedPaths, protectedPaths: [], baselineTestFiles: new Set(), generatedTests: new Set() });
+  assert.equal(outside.ok, false);
+  assert.equal(outside.reason, 'outside-scope');
+});
+
+test('a passed state stops on later tampering; a benchmark red-baseline candidate stays baseline-blocked', async (t) => {
+  const p = makeProject(t);
+  const run1 = depsWith(scriptedHost([({ request }) => { writeCalc(p, 'return a + b; /* built */'); return okResult(request); }]).host);
+  const passed = await runBuildLoop({ dir: p.dir, card: '12', deps: run1.deps });
+  assert.equal(passed.status, 'passed');
+  p.write('src/calc.js', 'export function add(a, b) { return a + b; /* owner */ }\nexport function sub(a, b) { return a - b; }\n');
+  const tampered = await runBuildLoop({ dir: p.dir, card: '12', resume: true, deps: run1.deps });
+  assert.equal(tampered.ok, false);
+  assert.equal(tampered.status, 'stopped');
+  assert.equal(tampered.reason, 'workspace-changed');
+  assert.match(p.read('src/calc.js'), /owner/);
+  const p2 = makeProject(t);
+  const run2 = depsWith(scriptedHost([({ request }) => { writeCalc(p2, 'return a + b; /* built */'); return okResult(request); }]).host);
+  assert.equal((await runBuildLoop({ dir: p2.dir, card: '12', deps: run2.deps })).status, 'passed');
+  git(p2.dir, 'add', '-A'); git(p2.dir, 'commit', '-q', '-m', 'owner commit');
+  const moved = await runBuildLoop({ dir: p2.dir, card: '12', resume: true, deps: run2.deps });
+  assert.equal(moved.ok, false);
+  assert.equal(moved.status, 'stopped');
+  assert.equal(moved.reason, 'base-changed');
+  const p3 = makeProject(t);
+  writeCalc(p3, 'return a + b; /* LINT_ERROR */');
+  git(p3.dir, 'add', 'src/calc.js'); git(p3.dir, 'commit', '-q', '-m', 'red baseline');
+  const run3 = depsWith(scriptedHost([({ request }) => { writeCalc(p3, 'return a + b; /* built */'); return okResult(request); }]).host);
+  const benchmark = await runBuildLoop({ dir: p3.dir, card: '12', allowRedBaseline: true, deps: run3.deps });
+  assert.equal(benchmark.ok, false);
+  assert.equal(benchmark.status, 'baseline-blocked');
+  assert.equal(benchmark.reason, 'baseline-blocked');
+  assert.equal(run3.reviews.length, 0);
+});
+
+test('the real reviewer launch excludes the writer model and chooses the distinct fallback', async (t) => {
+  const p = makeProject(t, { reviewRole: 'coder', coderFallback: ['flash'] });
+  const root = mkdtempSync(join(tmpdir(), 'kit-fake-reviewer-'));
+  t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+  const trace = join(root, 'args.txt');
+  const script = join(root, 'fake-review.mjs');
+  writeFileSync(script, `import { writeFileSync } from 'node:fs';
+process.stdin.resume();
+process.stdin.on('end', () => {
+  writeFileSync(${JSON.stringify(trace)}, process.argv.slice(2).join('\\n'));
+  process.stdout.write(JSON.stringify({ requirements: 'ok', architecture: 'ok', maintainability: 'ok', edgeCases: 'ok', tests: 'ok', uncertainty: 'ok', findings: [] }));
+});
+`);
+  if (process.platform === 'win32') writeFileSync(join(root, 'opencode.cmd'), `@echo off\r\n"${process.execPath}" "${script}" %*\r\n`);
+  else { writeFileSync(join(root, 'opencode'), `#!/bin/sh\nexec "${process.execPath}" "${script}" "$@"\n`); chmodSync(join(root, 'opencode'), 0o755); }
+  const oldPath = process.env.PATH ?? '';
+  // Shadow any real opencode.exe so the fake CLI is resolved for this test only.
+  const rest = oldPath.split(delimiter).filter((d) => !existsSync(join(d, 'opencode.exe')));
+  process.env.PATH = [root, ...rest].join(delimiter);
+  t.after(() => { process.env.PATH = oldPath; });
+  const { host } = scriptedHost([({ request }) => { writeCalc(p, 'return a + b; /* built */'); return okResult(request); }]);
+  const report = await runBuildLoop({ dir: p.dir, card: '12', deps: { host } });
+  assert.equal(report.status, 'passed', JSON.stringify(report));
+  const args = readFileSync(trace, 'utf8').split(/\r?\n/);
+  assert.equal(args[0], 'run');
+  assert.equal(args[args.indexOf('--model') + 1], 'vendor/flash');
+  assert.equal(args.includes('local/coder#high-8k'), false);
+  assert.equal(report.reviewHistory[0].model, 'flash-model');
+  assert.equal(report.reviewHistory[0].host, 'opencode');
 });

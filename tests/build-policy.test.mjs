@@ -7,6 +7,7 @@ import {
 import {
   assertionsPreserved, buildRepairPrompt, chooseTarget, redactSecrets, spanOfTest, validateInitialScope, validateRepairScope,
 } from '../payload/workflow/tools/lib/buildrepair.mjs';
+import { parseTestFailures } from '../payload/workflow/tools/lib/buildchecks.mjs';
 
 const policy = (over = {}) => ({
   retry: { enabled: true, maxRetries: 2, maxMinutes: 8, stopOnRepeatedFailure: true, stopOnRegression: true, targeted: { enabled: true, allowGeneratedTestRepair: true, maxFiles: 1, maxFeedbackChars: 4000, maxCompilerCorrections: 1 }, maxContinuations: 0, ...(over.retry ?? {}) },
@@ -208,4 +209,17 @@ test('repair prompt caps failure evidence, redacts secrets and never truncates r
   assert.ok(prompt.includes('[evidence capped at 200 characters]'));
   assert.ok(!prompt.includes('ghp_'));
   assert.match(redactSecrets('Authorization: Bearer abc sk-1234567890'), /<redacted>/);
+});
+
+test('test failure parsing keeps parenthesized test names and redaction removes scheme-prefixed credentials', () => {
+  const parsed = parseTestFailures('FAIL adds (positive numbers) (tests/calc.test.js:4)\nexpected 5, got 6\n', process.cwd());
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].test, 'adds (positive numbers)');
+  assert.equal(parsed[0].file, 'tests/calc.test.js');
+  assert.equal(parsed[0].line, 4);
+  const redacted = redactSecrets('Authorization: Bearer supersecrettoken123 token: Bearer abcdef9876');
+  assert.equal(redacted.includes('supersecrettoken123'), false);
+  assert.equal(redacted.includes('abcdef9876'), false);
+  assert.match(redacted, /Authorization=<redacted>/);
+  assert.match(redacted, /token=<redacted>/);
 });

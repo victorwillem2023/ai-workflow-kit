@@ -7,7 +7,7 @@ import { reviewContext } from './reviewcontext.mjs';
 import { launchReview } from './reviewer.mjs';
 import { loadReview, saveReview } from './reviewstate.mjs';
 import { mainOf, specOf, changedIn } from './sessionclaims.mjs';
-import { specFiles, looksLikeFile } from './claims.mjs';
+import { specFiles, specSection, looksLikeFile } from './claims.mjs';
 import { specPaths } from './scope.mjs';
 import { isApproved } from './endstate.mjs';
 import { matchesAny } from './glob.mjs';
@@ -73,6 +73,20 @@ function snippetBetween(before, after, target) {
   return bl.slice(Math.max(0, start - 1), Math.min(bl.length, endB + 2)).join('\n').slice(0, 1600);
 }
 
+/** Top-level bullet file paths in the plan's "Files that change" section, including extensionless names like Dockerfile. */
+function sectionFiles(text) {
+  const section = specSection(text, 'Files that change', Infinity);
+  if (!section) return [];
+  const out = [];
+  for (const line of section.split(/\r?\n/)) {
+    const m = /^[-*+]\s+`([^`]+)`/.exec(line);
+    const p = m?.[1];
+    if (!p || /\s/.test(p) || /[*?{}\\]/.test(p) || p.startsWith('/') || p.endsWith('/') || p.includes(':') || p.includes('//') || /(^|\/)\.\.?(\/|$)/.test(p)) continue;
+    out.push(p);
+  }
+  return out;
+}
+
 /** Finds the approved plan/spec, its revision hash, and the allowed/expected paths for preflight checks. */
 export function approvalScope(dir, topic, card) {
   const cards = (gitOk(dir, 'config', '--default=', '--get', `branch.${topic}.card`) ?? '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -89,7 +103,8 @@ export function approvalScope(dir, topic, card) {
   if (!plans?.length) throw new Error('An approved plan is required before building.');
   const all = [spec, ...plans].filter(Boolean);
   const sectioned = all.some((t) => /^##\s+Files that change\b/m.test(t));
-  const allowedPaths = sectioned ? unique(all.flatMap((t) => specFiles(t))) : [];
+  const allowedPaths = sectioned ? unique(all.flatMap((t) => [...sectionFiles(t), ...specFiles(t)])) : [];
+  if (sectioned && !allowedPaths.length) throw new Error('The approved plan lists no files under "Files that change".');
   const expectedPaths = unique([...allowedPaths, ...specPaths(all.join('\n')).filter(looksLikeFile)]);
   return { spec, plans, specHash: hashText(all.join('\n---\n')), allowedPaths, expectedPaths };
 }
@@ -187,10 +202,15 @@ function recordFinalReview(dir, ctx, verdict, seconds) {
 }
 
 function stopReport(state, report, reason, extra = {}) {
-  state.status = state.status === 'passed' ? 'passed' : 'stopped';
-  if (state.status !== 'passed') state.stopReason = reason;
+  if (reason === 'passed') {
+    state.status = 'passed';
+    state.stopReason = 'passed';
+  } else {
+    state.status = reason === 'baseline-blocked' && state.status === 'baseline-blocked' ? 'baseline-blocked' : 'stopped';
+    state.stopReason = reason;
+  }
   return {
-    ...report, ok: state.status === 'passed', status: state.status, reason: state.stopReason ?? reason,
+    ...report, ok: state.status === 'passed', status: state.status, reason: state.stopReason,
     counters: state.counters, limits: state.limits, remaining: remaining(state, Date.now()), writerHistory: state.writerHistory,
     recentFailures: summarizeFailures(state.lastFailures ?? []), history: state.history,
     reviewHistory: (state.reviewHistory ?? []).map((r) => ({ action: r.action, findings: r.findings?.length ?? 0, kinds: (r.findings ?? []).map((f) => `${f.action}:${f.kind}`), tree: r.tree ?? null, model: r.model ?? null, host: r.host ?? null })),

@@ -54,6 +54,7 @@ const body = { model: providerModel, ...(v.reasoning_effort ? { reasoning_effort
 await fetch(process.env.FAKE_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 console.log(JSON.stringify({ type: 'step_start' }));
 console.log(JSON.stringify({ type: 'text', content: 'SECRET_PROMPT_TOKEN ' + prompt, reasoning: 'PRIVATE_REASONING' }));
+if (process.env.FAKE_TEXT_TIMEOUT) console.log(JSON.stringify({ type: 'text', content: 'added timeout handling and quota credits; not installed check' }));
 console.log(JSON.stringify({ type: 'finish', finish_reason: 'stop', model: process.env.FAKE_OBSERVED_MODEL || providerModel }));
 `);
   if (process.platform === 'win32') {
@@ -109,6 +110,9 @@ test('adapter serializes exact provider ID, configured effort and output cap thr
   assert.ok(res.events.some((e) => e.textEvent));
   assert.equal(existsSync(readFileSync(promptPathLog, 'utf8')), false, 'private prompt file is removed after dispatch');
   assert.equal(res.observedModel, 'local/coder');
+  const resTextTimeout = await runOpencode({ cwd: root, bin, prompt: 'SECRET_PROMPT_TOKEN timeout text', request: pre.request, timeoutMs: 10000, title: 'test card/123', env: { ...env, FAKE_TEXT_TIMEOUT: '1' } });
+  assert.equal(resTextTimeout.ok, true, JSON.stringify(resTextTimeout));
+  assert.equal(resTextTimeout.failure, null, 'assistant text mentioning timeout/quota is not a provider failure');
 });
 
 test('provider default omits variant and effort option; missing mappings fail before dispatch', async () => {
@@ -144,6 +148,7 @@ test('adapter sanitizes events and classifies truncation, timeout, quota, unavai
   assert.equal(providerFailure({ exitCode: 1, stderr: '429 rate limit exceeded' }), 'quota');
   assert.equal(providerFailure({ exitCode: 1, stderr: 'ECONNREFUSED' }), 'unavailable');
   assert.equal(providerFailure({ exitCode: 0, stdout: 'plain text', parsed: { events: [], nonJsonLines: 1 } }), 'malformed');
+  assert.equal(providerFailure({ exitCode: 0, stdout: '{"type":"text","content":"added timeout handling"}', parsed: { events: [{ type: 'text', textEvent: true }], nonJsonLines: 0 } }), null, 'clean exit with timeout words in assistant text is success');
 
   const root = mkdtempSync(join(tmpdir(), 'kit-adapter-fail-'));
   t.after(() => rmSync(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));

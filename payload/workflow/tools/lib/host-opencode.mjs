@@ -82,12 +82,17 @@ export function parseStream(stdout) {
 
 export function providerFailure({ timedOut, exitCode, signal, stderr, stdout, parsed }) {
   if (timedOut) return 'timeout';
-  const text = `${parsed?.error ?? ''}\n${stderr ?? ''}\n${stdout ?? ''}`;
-  if (QUOTA.test(text)) return 'quota';
-  if (TIMEOUT.test(text)) return 'timeout';
-  if (UNAVAILABLE.test(text)) return 'unavailable';
+  const failedProcess = exitCode !== 0 || Boolean(signal);
+  const errorText = `${parsed?.error ?? ''}\n${stderr ?? ''}`;
+  // On a clean exit, stdout holds JSON events (including assistant text); only error evidence may classify a failure.
+  if (failedProcess || parsed?.error) {
+    const text = failedProcess ? `${errorText}\n${stdout ?? ''}` : errorText;
+    if (QUOTA.test(text)) return 'quota';
+    if (TIMEOUT.test(text)) return 'timeout';
+    if (UNAVAILABLE.test(text)) return 'unavailable';
+  }
   if (parsed?.nonJsonLines > 0 && parsed.events.length === 0) return 'malformed';
-  if (exitCode !== 0 || signal) return 'hostFailure';
+  if (failedProcess) return 'hostFailure';
   if (!parsed?.events.length && !String(stdout ?? '').trim()) return 'malformed';
   return null;
 }
