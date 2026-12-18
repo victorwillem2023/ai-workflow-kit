@@ -78,18 +78,25 @@ export function commandFile(name, skillText, cfg = {}, rulesFile = 'CLAUDE.md') 
   const models = { ...DEFAULTS, ...cfg };
   const cheap = !cfg.commandModel && tier === 'fast';
   const readOnly = k.readOnly ?? /\bread-only\b/i.test(fm.description);
-  const picked = cfg.commandModel ?? (cheap ? models.cheapModel || models.model : tier === 'plan' ? models.planModel || models.model : models.model);
+  const picked = cfg.useChatModel ? undefined : cfg.commandModel ?? (cheap ? models.cheapModel || models.model : tier === 'plan' ? models.planModel || models.model : models.model);
   const says = (k.says ?? shortSays(fm.description || name)) + (cheap && picked && /(?:^|[:/_-])free(?:$|[#:_-])/i.test(picked) ? ' (free model)' : '');
   const extra = [k.extra, readOnly ? 'Change no file.' : ''].filter(Boolean).join(' ');
   return [
     '---',
     `description: ${says}`,
-    `agent: ${readOnly ? 'plan' : 'build'}`,
+    ...(readOnly ? ['agent: plan'] : cfg.useChatModel ? [] : ['agent: build']),
     ...(picked ? [`model: ${picked}`] : []),
     '---',
     '',
-    `Load the skill \`${name}\` with the skill tool (it is \`.claude/skills/${name}/SKILL.md\`) and follow it step by step, exactly as written, with ${rulesFile}'s rules. Arguments: $ARGUMENTS`,
+    // The skill registry can resolve "work" to the Codex wrapper under .agents/skills.
+    name === 'work'
+      ? `Read \`.claude/skills/work/SKILL.md\` directly with the read tool. Follow it step by step with ${rulesFile}'s rules. Arguments: $ARGUMENTS`
+      : `Load the skill \`${name}\` with the skill tool (it is \`.claude/skills/${name}/SKILL.md\`) and follow it step by step, exactly as written, with ${rulesFile}'s rules. Arguments: $ARGUMENTS`,
     '',
+    ...(cfg.useChatModel || name === 'work' ? [
+      'Keep the current model for this chat. Skip the initial model lookup for this command. Follow the configured routing for delegated tasks and independent reviews.',
+      '',
+    ] : []),
     `Where the skill names an agent-specific tool you don't have (AskUserQuestion, a task list), do the same with what you have: ask in plain text and wait for the answer; keep the steps in your reply.${extra ? ' ' + extra : ''}`,
     '',
   ].join('\n');
@@ -110,8 +117,8 @@ export function shellPatterns(claudeSettings, kind = 'allow') {
 /**
  * The first opencode.jsonc (written once; the owner edits it after that), in OpenCode 2's format: a `permissions` list of
  * { action, resource, effect } rules (the last match wins) and `agents` (OpenCode 1 used `permission`, `bash`, `agent`; the
- * two must not be mixed, and OpenCode 1 refuses a file with `permissions`). The flow on the paid model, the cheap model only
- * for session titles; shell commands ask except those Claude Code may run without asking; `private` paths (.env, data
+ * two must not be mixed, and OpenCode 1 refuses a file with `permissions`). Interactive commands can inherit the chat model independently of the models
+ * for delegation and session titles; shell commands ask except those Claude Code may run without asking; `private` paths (.env, data
  * folders) can be neither read, searched nor edited, so they are never sent to a model provider.
  */
 export function opencodeConfig({ project, cfg = {}, claudeSettings, private: priv = [] }) {
@@ -131,11 +138,11 @@ export function opencodeConfig({ project, cfg = {}, claudeSettings, private: pri
   const agentModel = (m) => (m ? { model: m } : {});
   const body = {
     $schema: 'https://opencode.ai/config.json',
-    ...(models.model ? { model: models.model } : {}),
+    ...(!cfg.useChatModel && models.model ? { model: models.model } : {}),
     ...(models.smallModel ? { small_model: models.smallModel } : {}),
     agents: {
-      plan: agentModel(models.planModel || models.model),
-      build: agentModel(models.model),
+      plan: cfg.useChatModel ? {} : agentModel(models.planModel || models.model),
+      build: cfg.useChatModel ? {} : agentModel(models.model),
       general: agentModel(models.model),
       explore: agentModel(models.exploreModel || models.cheapModel || models.model),
     },
@@ -145,8 +152,8 @@ export function opencodeConfig({ project, cfg = {}, claudeSettings, private: pri
     `// OpenCode for ${project}: the same flow as Claude Code (CLAUDE.md, .claude/skills; commands in .opencode/commands,`,
     '// written by `npm run harness`). Written once by the kit; edit it freely. Tab switches Plan (no edits) and Build.',
     '// OpenCode 2 format (`permissions`, `agents`, the `shell` action); OpenCode 1 refuses it.',
-    '// The flow runs only on the paid model, so a free model running out never stops a build. Free models only for jobs you',
-    '// start yourself and can rerun (the skills marked `model: haiku`: /idea /docs /check) and session titles.',
+    '// By default commands keep your chat model. Set harness.opencode.useChatModel to false in workflow/config/project.json',
+    '// and run npm run harness to generate command model pins. This file remains yours to edit.',
     '// Permissions: the last matching rule wins. Shell commands ask, except those .claude/settings.local.json allows;',
     '// .env and the private data folders are never read, so they are never sent to the model provider.',
   ].join('\n');

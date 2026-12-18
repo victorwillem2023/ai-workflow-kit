@@ -109,7 +109,7 @@
     }
   },
   "harness": {
-    "opencode": { "$comment": "models come from workflow/config/models.json; name model, planModel, cheapModel, smallModel or exploreModel here only to override for OpenCode" },
+    "opencode": { "$comment": "Commands inherit the chat model. Set useChatModel to false for command pins from workflow/config/models.json. Overrides: model, planModel, cheapModel, smallModel, exploreModel." },
     "gemini": true,
     "private": [".env", "data/"],
     "codex": false,

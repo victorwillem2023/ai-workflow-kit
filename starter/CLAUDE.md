@@ -3,7 +3,7 @@
 <ONE PARAGRAPH: what the app does (a package: what it gives the apps that use it, and which), the stack, the runtime. Keep it to what an agent cannot see from the code.>
 User docs live in `README.md` and `docs/GUIDE.md` (read only the part a change touches). Other docs index: `docs/README.md`.
 
-For workflow commands use `npm run models -- <skill>` when `workflow/config/models.json` exists (`complexBuild`, `designBoard`, `browserIteration`, or `independentReview builder=<model>`). Prefer these over skill hints; never claim an unperformed switch or review.
+In interactive OpenCode commands keep the chat model and skip the initial lookup. For delegation, reviews and other hosts use `npm run models -- <skill>` when `workflow/config/models.json` exists (`complexBuild`, `designBoard`, `browserIteration`, or `independentReview builder=<model>`). Prefer these over skill hints; never claim an unperformed switch or review.
 
 <!-- kit:how-we-work -->
 ## How we work (the owner decides what gets built)

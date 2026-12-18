@@ -97,11 +97,16 @@ const wantAgents = codexOn || h.agentsMd === true;
 if (!ocOn && !agyOn && !wantAgents) { console.log('harness: all agents are off in workflow/config/project.json'); process.exit(0); }
 const skillsDir = join('.claude', 'skills');
 const skills = existsSync(skillsDir) ? readdirSync(skillsDir).filter((n) => existsSync(join(skillsDir, n, 'SKILL.md'))).sort() : [];
-const ocModels = { ...modelsFromRouting(routing), ...(typeof h.opencode === 'object' && h.opencode ? h.opencode : {}) };
+// Switching agents can reapply an existing project model over Orca's selection.
+const ocModels = { useChatModel: true, ...modelsFromRouting(routing), ...(typeof h.opencode === 'object' && h.opencode ? h.opencode : {}) };
 // the stop points for OpenCode and Antigravity, and OpenCode's commands (only with skills: the minimal profile has no flow)
 if (ocOn) {
   if (skills.length) sync(join('.opencode', 'plugins', 'stop-points.js'), OPENCODE_PLUGIN);
-  for (const name of skills) sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8'), { ...ocModels, ...commandModel(name) }, rulesFile));
+  for (const name of skills) {
+    const cfg = ocModels.useChatModel ? ocModels : { ...ocModels, ...commandModel(name) };
+    const skill = readFileSync(join(skillsDir, name, 'SKILL.md'), 'utf8');
+    sync(join('.opencode', 'commands', `${name}.md`), commandFile(name, skill, cfg, rulesFile));
+  }
 }
 if (agyOn && skills.length) {
   syncMerge(join('.agents', 'skills.json'), mergeAgySkills);
