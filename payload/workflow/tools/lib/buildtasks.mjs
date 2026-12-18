@@ -1,17 +1,32 @@
 // File ownership comes exclusively from the approved spec, never from model output.
 import { specFiles, specSection, touchedPaths } from './claims.mjs';
 
-const fileBullet = /^\s*[-*+]\s+`([^`]+)`/;
 const glob = /[*?{}\[\]]/;
+function bulletPath(line) {
+  if (/^\s/.test(line)) return null;
+  const m = /^[-*+]\s+(.+)$/.exec(line);
+  if (!m) return null;
+  const rest = m[1].trim();
+  if (rest.startsWith('`')) {
+    const end = rest.indexOf('`', 1);
+    return end > 1 ? rest.slice(1, end) : null;
+  }
+  const first = rest.split(/\s+/)[0].replace(/^["'(]+|[)"',.;:]+$/g, '');
+  return /[/.]/.test(first) || /^(?:Dockerfile|Makefile|LICENSE|LICENCE|Procfile)$/i.test(first) ? first : null;
+}
+
+/** Top-level file paths listed under "Files that change" (backticked or plain), in plan order. */
+export function sectionFilePaths(text) {
+  const section = specSection(text, 'Files that change', Infinity);
+  if (!section) return [];
+  return section.split(/\r?\n/).map(bulletPath).filter(Boolean);
+}
 
 export function taskPaths(scope) {
   const sources = [...new Set([scope.spec, ...(scope.plans ?? [])].filter(Boolean))];
   const listed = sources.flatMap(source => {
     const section = specSection(source, 'Files that change', Infinity);
-    if (section) return section.split(/\r?\n/).flatMap(line => {
-      const first = !/^\s/.test(line) && fileBullet.exec(line)?.[1];
-      return first ? [first] : [];
-    });
+    if (section) return sectionFilePaths(source);
     if (scope.allowedPaths.length) return [];
     const touches = /^[ \t]*(?:\*\*)?Touches:(?:\*\*)?[ \t]*(.*)$/im.exec(source)?.[1];
     if (touches && glob.test(touches)) throw Error('Decomposition requires concrete file names');
@@ -49,7 +64,7 @@ export function taskBrief(scope, files) {
         const depth = line.search(/\S/);
         if (depth > indent) return !skip;
         indent = depth;
-        const first = fileBullet.exec(line)?.[1];
+        const first = bulletPath(line);
         const paths = first ? [first] : specFiles('## Files that change\n' + line);
         skip = paths.length > 0 && !paths.some(path => files.includes(path));
       } else if (/^\S/.test(line)) skip = false;

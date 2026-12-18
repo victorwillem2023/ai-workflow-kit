@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { splitTasks, taskPrompt, taskPaths } from '../payload/workflow/tools/lib/buildtasks.mjs';
+import { sectionFilePaths, splitTasks, taskPrompt, taskPaths } from '../payload/workflow/tools/lib/buildtasks.mjs';
 import { taskGuard } from '../payload/workflow/tools/lib/pi-budget.mjs';
 import { validate, resolveProfile } from '../payload/workflow/tools/models.mjs';
 
@@ -28,6 +28,13 @@ test('explicit extensionless files and nested instructions stay with their task'
   assert.throws(() => taskPaths({ allowedPaths: [], plans: ['Touches: src/a.ts, src/*.ts'] }));
   const result = taskGuard(['src/file.ts'], process.cwd(), { toolName: 'write', input: { path: 'src\\file.ts' } });
   assert.equal(!!result?.block, process.platform !== 'win32');
+});
+
+test('plain bullet paths without backticks are accepted alongside backticked paths', () => {
+  const spec = '## Files that change\n- src/a.ts add\n- Dockerfile build\n- `src/b.ts`\n- None\n';
+  assert.deepEqual(sectionFilePaths(spec), ['src/a.ts', 'Dockerfile', 'src/b.ts']);
+  const scope = { allowedPaths: [], spec, plans: [] };
+  assert.deepEqual(taskPaths(scope), ['src/a.ts', 'Dockerfile', 'src/b.ts']);
 });
 
 test('Pi blocks shell and edits outside the current task', () => {

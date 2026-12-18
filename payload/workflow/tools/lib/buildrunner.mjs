@@ -7,7 +7,7 @@ import { reviewContext } from './reviewcontext.mjs';
 import { launchReview } from './reviewer.mjs';
 import { loadReview, saveReview } from './reviewstate.mjs';
 import { mainOf, specOf, changedIn } from './sessionclaims.mjs';
-import { specFiles, specSection, looksLikeFile } from './claims.mjs';
+import { specFiles, looksLikeFile } from './claims.mjs';
 import { specPaths } from './scope.mjs';
 import { isApproved } from './endstate.mjs';
 import { matchesAny } from './glob.mjs';
@@ -22,7 +22,7 @@ import {
   buildRepairPrompt, chooseTarget, changedBetween, isTestFile, redactSecrets, validateInitialScope, validateRepairScope,
 } from './buildrepair.mjs';
 import { runOpencode } from './host-opencode.mjs';
-import { splitTasks, taskBrief, taskPrompt, taskPaths } from './buildtasks.mjs';
+import { splitTasks, taskBrief, taskPrompt, taskPaths, sectionFilePaths } from './buildtasks.mjs';
 import { runPi } from './host-pi.mjs';
 
 function runHost(args) {
@@ -75,16 +75,7 @@ function snippetBetween(before, after, target) {
 
 /** Top-level bullet file paths in the plan's "Files that change" section, including extensionless names like Dockerfile. */
 function sectionFiles(text) {
-  const section = specSection(text, 'Files that change', Infinity);
-  if (!section) return [];
-  const out = [];
-  for (const line of section.split(/\r?\n/)) {
-    const m = /^[-*+]\s+`([^`]+)`/.exec(line);
-    const p = m?.[1];
-    if (!p || /\s/.test(p) || /[*?{}\\]/.test(p) || p.startsWith('/') || p.endsWith('/') || p.includes(':') || p.includes('//') || /(^|\/)\.\.?(\/|$)/.test(p)) continue;
-    out.push(p);
-  }
-  return out;
+  return sectionFilePaths(text).filter((p) => p && !/\s/.test(p) && !/[*?{}\\]/.test(p) && !p.startsWith('/') && !p.endsWith('/') && !p.includes(':') && !p.includes('//') && !/(^|\/)\.\.?(\/|$)/.test(p));
 }
 
 /** Finds the approved plan/spec, its revision hash, and the allowed/expected paths for preflight checks. */
@@ -117,10 +108,21 @@ function effectiveFor(config, profile) {
   const prof = resolveProfile(config, profile);
   return { prof, eff: prof.effective, policy: { retry: prof.retry, localCoding: prof.localCoding } };
 }
-function remoteRoles(eff) {
-  const out = new Set();
-  const names = new Set([...Object.values(eff.assignments ?? {}), ...Object.values(eff.overrides ?? {})]);
-  for (const role of names) if (role !== 'opposite' && eff.models[role]?.local !== true) out.add(role);
+/** Roles reachable from a profile that may dispatch to a remote model (direct, opposite or fallback). */
+export function remoteRoles(config, profile) {
+  const eff = effectiveConfig(config, profile);
+  const out = new Set(), seen = new Set();
+  const add = (role) => {
+    if (!role || role === 'opposite' || seen.has(role)) return;
+    const entry = eff.models?.[role];
+    if (!entry) return;
+    seen.add(role);
+    if (entry.local !== true) out.add(role);
+    for (const fallback of entry.fallbacks ?? []) add(fallback);
+  };
+  for (const role of [...Object.values(eff.assignments ?? {}), ...Object.values(eff.overrides ?? {})]) {
+    if (role === 'opposite') { add('primary'); add('secondary'); } else add(role);
+  }
   return out;
 }
 function dryRunReport({ config, profile, chain, state, allowedPaths, expectedPaths, appConfig, topic }) {
@@ -325,9 +327,8 @@ async function runLocked(ctx) {
     }
     if (wanted !== state.profile || newChain.prof.digest !== state.profileDigest) {
       if (options.profile && wanted !== state.profile) {
-        const oldEff = state.profile && config.profiles?.[state.profile] ? effectiveConfig(config, state.profile) : null;
-        const nextRemote = remoteRoles(newChain.eff);
-        const oldRemote = oldEff ? remoteRoles(oldEff) : new Set();
+        const nextRemote = remoteRoles(config, wanted);
+        const oldRemote = state.profile && config.profiles?.[state.profile] ? remoteRoles(config, state.profile) : new Set();
         const newRemote = [...nextRemote].filter((r) => !oldRemote.has(r));
         if (newRemote.length && !options.confirmRemote) return stopReport(state, reportBase(), 'confirm-remote', { message: `Profile switch to ${wanted} adds remote role(s) ${newRemote.join(', ')}; re-run with --confirm-remote after approving the disclosure.` });
         state = applyProfileSwitch(state, newChain.policy, { now: now(), profile: wanted, digest: newChain.prof.digest });
@@ -465,6 +466,7 @@ async function runLocked(ctx) {
         saveState(dir, state);
         continue;
       }
+      if (initial) state.nextAction = { action: 'repair', retryInitial: true, reason: d.reason ?? 'incomplete' };
       saveState(dir, state);
       return stopReport(state, reportBase(), d.reason ?? 'incomplete');
     }

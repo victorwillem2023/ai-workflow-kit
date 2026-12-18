@@ -5,7 +5,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join, relative, resolve } from 'node:path';
-import { approvalScope, runBuildLoop } from '../payload/workflow/tools/lib/buildrunner.mjs';
+import { approvalScope, remoteRoles, runBuildLoop } from '../payload/workflow/tools/lib/buildrunner.mjs';
 import {
   acquireLoopLock, assertSafePath, headSha, loadState, loopPaths, restoreSnapshot, saveState, snapshotDigest, snapshotWorkspace, writeSnapshot,
 } from '../payload/workflow/tools/lib/buildstate.mjs';
@@ -14,7 +14,7 @@ import { validateInitialScope } from '../payload/workflow/tools/lib/buildrepair.
 const kit = resolve(import.meta.dirname, '..');
 const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 
-function loopConfig({ maxRetries = 2, retryEnabled = true, maxCompilerCorrections = 1, coderAvailable = true, reviewRole = 'flash', coderFallback = null } = {}) {
+function loopConfig({ maxRetries = 2, retryEnabled = true, maxCompilerCorrections = 1, coderAvailable = true, reviewRole = 'flash', coderFallback = null, difficultRetry = { maxOutputTokens: 16384, maxUses: 1, on: ['outputTruncated', 'reasoningLimitWithFailure', 'progressWithFailures'] } } = {}) {
   const overrides = { complexBuild: 'coder', repair: 'coder', escalation: 'flash', independentReview: reviewRole };
   return {
     models: {
@@ -33,7 +33,7 @@ function loopConfig({ maxRetries = 2, retryEnabled = true, maxCompilerCorrection
       enabled: retryEnabled, maxRetries, maxMinutes: 8, stopOnRepeatedFailure: true, stopOnRegression: true,
       targeted: { enabled: true, allowGeneratedTestRepair: true, maxFiles: 1, maxFeedbackChars: 4000, maxCompilerCorrections }, maxContinuations: 0,
     },
-    localCoding: { maxEffort: 'high', maxOutputTokens: 8192, difficultRetry: { maxOutputTokens: 16384, maxUses: 1, on: ['outputTruncated', 'reasoningLimitWithFailure', 'progressWithFailures'] } },
+    localCoding: { maxEffort: 'high', maxOutputTokens: 8192, ...(difficultRetry ? { difficultRetry } : {}) },
   };
 }
 
@@ -607,6 +607,65 @@ test('a passed state stops on later tampering; a benchmark red-baseline candidat
   assert.equal(benchmark.status, 'baseline-blocked');
   assert.equal(benchmark.reason, 'baseline-blocked');
   assert.equal(run3.reviews.length, 0);
+});
+
+test('decomposed tasks run without consuming repair slots when maxRetries is 0', async (t) => {
+  const p = makeProject(t, { decomposition: { enabled: true }, maxRetries: 0 });
+  const { host, calls } = scriptedHost([
+    ({ request }) => { writeCalc(p, 'return a + b; /* built */'); return okResult(request); },
+    ({ request }) => { p.write('tests/generated.test.js', generatedFixed); return okResult(request); },
+  ]);
+  const { deps, reviews } = depsWith(host);
+  const report = await runBuildLoop({ dir: p.dir, card: '12', deps });
+  assert.equal(report.status, 'passed', JSON.stringify(report));
+  assert.equal(report.counters.repairs, 0);
+  assert.equal(report.counters.dispatches, 2);
+  assert.equal(calls.length, 2);
+  assert.equal(reviews.length, 1);
+});
+
+test('a truncated decomposed task stops incomplete and resume retries it as a counted repair', async (t) => {
+  const p = makeProject(t, { decomposition: { enabled: true }, difficultRetry: null });
+  const { host, calls } = scriptedHost([
+    ({ request }) => { writeCalc(p, 'return a + b; /* built */'); return okResult(request); },
+    ({ request }) => { p.write('tests/generated.test.js', generatedFaulty); return { ...okResult(request), ok: false, truncated: true, finishReason: 'length' }; },
+    ({ request }) => { p.write('tests/generated.test.js', generatedFixed); return okResult(request); },
+  ]);
+  const { deps, reviews } = depsWith(host);
+  const first = await runBuildLoop({ dir: p.dir, card: '12', deps });
+  assert.equal(first.status, 'stopped');
+  assert.equal(first.reason, 'incomplete');
+  assert.equal(first.counters.dispatches, 2);
+  assert.equal(first.counters.repairs, 0);
+  const state = loadState(p.dir);
+  assert.equal(state.nextAction.action, 'repair');
+  assert.equal(state.nextAction.retryInitial, true);
+  assert.equal(existsSync(join(p.dir, 'tests/generated.test.js')), false);
+  const resumed = await runBuildLoop({ dir: p.dir, card: '12', resume: true, deps });
+  assert.equal(resumed.status, 'passed', JSON.stringify(resumed));
+  assert.equal(resumed.counters.repairs, 1);
+  assert.equal(resumed.counters.dispatches, 3);
+  assert.equal(calls.length, 3);
+  assert.equal(reviews.length, 1);
+});
+
+test('remoteRoles includes opposite and fallback roles reachable from a profile', () => {
+  const cfg = {
+    models: {
+      primary: { model: 'p-model', opencode: 'remote/p', effort: 'providerDefault' },
+      secondary: { model: 's-model', opencode: 'local/s', effort: 'medium', local: true, variants: { medium: 'm' } },
+      local: { model: 'l-model', opencode: 'local/l', effort: 'high', local: true, variants: { high: 'h' }, available: false, fallbacks: ['backup'] },
+      backup: { model: 'b-model', opencode: 'remote/b', effort: 'providerDefault' },
+    },
+    assignments: { build: 'local', work: 'secondary', review: 'opposite' },
+    overrides: { repair: 'local' },
+    localCoding: { maxEffort: 'high', maxOutputTokens: 4096 },
+  };
+  const remote = remoteRoles(cfg, undefined);
+  assert.ok(remote.has('primary'), 'opposite reaches primary');
+  assert.ok(remote.has('backup'), 'fallback role reached');
+  assert.equal(remote.has('secondary'), false);
+  assert.equal(remote.has('local'), false);
 });
 
 test('the real reviewer launch excludes the writer model and chooses the distinct fallback', async (t) => {

@@ -87,7 +87,7 @@ Settings are split by topic so you only edit what differs from the kit's default
 | Where | What it controls | Check with |
 |---|---|---|
 | `workflow/config/*.json` | 7 focused files: `project` (surfaces, linked `repos`, `harness`), `code` (paths, seams, docs, UI), `rules` (layers, `modules`, sizes, naming), `gate` (commands, checks, speed), `security` (egress, `sensitive`, `licences`, `ai`), `board`, `sessions` (ports, `flow`, `launcher` / `orchestrator`). | `npm run config`<br>`npm run config -- <key>` |
-| `workflow/config/models.json` | Model roles (`fast`, `primary`, `deep`, optional `secondary`), per-skill assignments, stage overrides, switchable profiles (`--profile`), retry and local-coding budgets, fallbacks and explicit host variants. Kept across updates. | `npm run models`<br>`npm run build:loop -- <card> --dry-run` |
+| `workflow/config/models.json` | Model roles (`fast`, `primary`, `deep`, optional `secondary`), per-skill assignments, stage overrides, switchable profiles (`--profile`), retry and local-coding budgets, decomposition, fallbacks and explicit host variants. Kept across updates. | `/models`<br>`npm run models`<br>`npm run build:loop -- <card> --dry-run` |
 | `workflow/levels.json` | **Owner-only**: project `phase` (`prototype` \| `pilot` \| `production`), chat `replies` detail (`plain` \| `technical` \| `detailed`), per-check levels (`fail` \| `advise` \| `off`), and card-size thresholds. | `npm run levels`<br>`npm run phase` |
 
 Full breakdown of every config file and key: **[`GUIDE.md#3-configuration`](GUIDE.md#3-configuration)** and [model routing](payload/workflow/guides/MODELS.md).
@@ -114,7 +114,7 @@ Full breakdown of every config file and key: **[`GUIDE.md#3-configuration`](GUID
 
 | Part | What it does for you | Guide |
 |---|---|---|
-| **Skills** | 24 slash commands from idea to launch (`/next`, `/idea`, `/shape`, `/spec`, `/work`, `/build`, `/ui`, `/review`, `/ship`, `/debug`, `/arch`, `/anatomy`, `/launch`, `/retro`, etc.) using neutral tiers routed by `models.json`. | [Skills](GUIDE.md#2-the-skills-and-how-to-run-a-card) |
+| **Skills** | 25 slash commands from idea to launch (`/next`, `/idea`, `/models`, `/shape`, `/spec`, `/work`, `/build`, `/ui`, `/review`, `/ship`, `/debug`, `/arch`, `/anatomy`, `/launch`, `/retro`, etc.) using neutral tiers routed by `models.json`. | [Skills](GUIDE.md#2-the-skills-and-how-to-run-a-card) |
 | **Configuration** | 7 topic files over defaults (`workflow/config/`), model routing (`models.json`), and owner-only strictness & reply detail (`workflow/levels.json`). | [Configuration](GUIDE.md#3-configuration) |
 | **Gate & verification** | `npm run verify -- --plan` for risk-based verification plus ~50 deterministic gate checks: layers, module map, sizes, copies, reuse, secrets, licences, style drift, stale docs, loosened rules, and reached tests. | [Gate & verification](GUIDE.md#4-the-gate-and-verification) |
 | **Stop points** | Cross-agent hooks (`stop-points.mjs`): no commit without "done", no push without "push", no code edits in the main folder, owner-only commands blocked from agents. | [Stop points](GUIDE.md#5-stop-points-what-only-you-can-do) |

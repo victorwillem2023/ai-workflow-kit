@@ -77,6 +77,7 @@ After landing, `npm run health` and `/retro` show persistent changes in structur
 |---|---|
 | `/next` | Shows the board, open sessions, and recommends the next step (including parallel `/work` commands when WIP slots are free). `/next board` shows the graph alone; `/next resume` finds unfinished sessions. Safe at any moment; changes nothing. |
 | `/setup` | Once, after installing. Runs diagnostics, interviews you (audience, product, stack), writes `CLAUDE.md`, settings and first docs, creates the board, and runs `/shape` + `/arch design` on new projects before the first build. |
+| `/models` | Set up or change model roles, switchable profiles, host bindings (OpenCode, Pi, Codex), local coding budgets, retry and decomposition by answering questions. Validates with `npm run models` and `npm run doctor`; run it again any time. |
 
 ### Idea
 | Command | What it does |
@@ -159,7 +160,7 @@ The installer creates `workflow/config/models.json` and preserves it across upda
 - **`overrides`**: Stage-specific overrides (`complexBuild`, `repair`, `escalation`, `designBoard`, `browserIteration`, `independentReview`). Setting `review` or `independentReview` to `"opposite"` picks a different model than the builder (requires distinct `primary` and `secondary` models).
 - **`profiles`, `defaultProfile`, `retry`, `localCoding`** (optional): Named routing profiles (for example premium/hybrid/budget defined by the project, not built in), per-run `--profile` overrides, targeted retry budgets and local effort/output ceilings. Roles may add `local`, `timeoutSeconds`, `contextTokens`, `effort: "providerDefault"` and explicit host `variants`. Run `npm run build:loop -- <card>` for the opt-in bounded build/repair/review loop; `--dry-run` previews routing, scope and budgets offline.
 
-Run `npm run models -- profiles` or `npm run models -- build complexBuild --profile <name>` to inspect routes offline (add `--json` for machine-readable output). After changing native host fields (`opencode`, `codex`), run `npm run harness` and start a fresh session. Full details: `workflow/guides/MODELS.md`.
+Run `/models` to set up or change these settings by answering questions (roles, hosts, profiles, local budgets, retry and decomposition); it validates with `npm run models -- profiles` and `npm run doctor` without contacting a provider. Run `npm run models -- profiles` or `npm run models -- build complexBuild --profile <name>` to inspect routes offline (add `--json` for machine-readable output). After changing model routes or native host fields (`opencode`, `pi`, `codex`), run `npm run harness` and start a fresh session. Full details: `workflow/guides/MODELS.md`.
 
 ### Strictness and reply detail (`workflow/levels.json`)
 
