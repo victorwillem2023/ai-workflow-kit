@@ -8,98 +8,26 @@ import { readConfig } from './lib/config.mjs';
 import { sensitiveFiles } from './lib/signoff.mjs';
 import { matchesAny } from './lib/glob.mjs';
 import { join } from 'node:path';
+import {
+  FILE, STAGES, validate, chooseProfile, effectiveConfig, resolveProfile, retryPolicy, localCodingPolicy,
+  EFFORTS, EFFORT_RANK, TRIGGERS, requireValid, isObject,
+} from './lib/modelconfig.mjs';
+import { resolve, resolveRoute, agentOf, fieldPath, hostModelRef, preflightDispatch, profileList } from './lib/modelroute.mjs';
 
-const file = 'workflow/config/models.json';
-const stages = { complexBuild: 'build', designBoard: 'ui', browserIteration: 'ui', independentReview: 'review' };
-const object = value => value && typeof value === 'object' && !Array.isArray(value);
+const file = FILE;
+const stages = STAGES;
 const id = /^[a-zA-Z0-9][a-zA-Z0-9._/-]*$/;
-function requireValid(ok, message) {
-  if (!ok) throw new Error(message);
-}
 
-export function validate(config) {
-  requireValid(object(config), 'Expected a JSON object');
-  const { models, assignments, overrides = {} } = config;
-  requireValid(object(models) && object(assignments) && object(overrides), 'Expected models, assignments and optional overrides');
-  for (const key of Object.keys(config)) requireValid(['models', 'assignments', 'overrides', '$comment'].includes(key), 'Unknown setting ' + key);
-  for (const [role, entry] of Object.entries(models)) {
-    requireValid(id.test(role) && role !== 'opposite' && object(entry) && typeof entry.model === 'string' && id.test(entry.model), 'Invalid model for ' + role);
-    requireValid(['minimal', 'low', 'medium', 'high', 'xhigh', 'max'].includes(entry.effort), 'Invalid effort for ' + role);
-    for (const key of Object.keys(entry)) requireValid(['model', 'effort', 'agent', 'opencode', 'codex', 'available', 'fallbacks'].includes(key), 'Unknown model setting ' + key);
-    if ('agent' in entry) requireValid(typeof entry.agent === 'string' && id.test(entry.agent), 'Invalid agent for ' + role);
-    if ('opencode' in entry) requireValid(typeof entry.opencode === 'string' && id.test(entry.opencode) && entry.opencode.includes('/'), 'Expected provider/model for ' + role);
-    if ('available' in entry) requireValid(typeof entry.available === 'boolean', 'Expected a boolean for available');
-    if ('fallbacks' in entry) requireValid(Array.isArray(entry.fallbacks) && entry.fallbacks.every(r => typeof r === 'string' && r !== role && Object.hasOwn(models, r)), 'Invalid fallbacks for ' + role);
-    if ('codex' in entry) requireValid(typeof entry.codex === 'boolean', 'Expected a boolean for codex');
-  }
-  for (const key of Object.keys(overrides)) {
-    requireValid(Object.hasOwn(stages, key), 'Unknown override ' + key);
-    requireValid(Object.hasOwn(assignments, stages[key]), 'Missing assignment for ' + key);
-  }
-  function checkRole(key, role, task) {
-    const opposite = role === 'opposite' && task === 'review';
-    requireValid(id.test(key) && typeof role === 'string' && (opposite || Object.hasOwn(models, role)), 'Invalid assignment ' + key + ' -> ' + role);
-  }
-  for (const [task, role] of Object.entries(assignments)) checkRole(task, role, task);
-  for (const [stage, role] of Object.entries(overrides)) checkRole(stage, role, stages[stage]);
-  requireValid(Object.hasOwn(assignments, 'build'), 'Missing build assignment');
-  if ([assignments.review, overrides.independentReview].includes('opposite')) {
-    requireValid(models.primary && models.secondary && models.primary.model !== models.secondary.model, 'Opposite reviews require distinct primary and secondary models');
-  }
-  return config;
-}
+export {
+  validate, chooseProfile, effectiveConfig, resolveProfile, retryPolicy, localCodingPolicy, resolve, resolveRoute, agentOf,
+  fieldPath, hostModelRef, preflightDispatch, profileList, EFFORTS, EFFORT_RANK, TRIGGERS, STAGES,
+};
 
 export function readModels(root = '.') {
   const path = join(root, file);
   if (!existsSync(path)) return null;
   try { return validate(JSON.parse(readFileSync(path, 'utf8'))); }
   catch (error) { throw new Error(file + ' - ' + error.message); }
-}
-
-/** Tool-agnostic agent runtime for a model entry: explicit `agent`, else `codex`, else inferred from model name. */
-export function agentOf(entry) {
-  if (!entry) return undefined;
-  if (entry.agent) return entry.agent;
-  if (entry.codex) return 'codex';
-  const m = String(entry.model ?? '').toLowerCase();
-  if (/^(gpt-|o[134]($|-))/.test(m)) return 'codex';
-  if (m.startsWith('gemini-')) return 'antigravity';
-  if (m.startsWith('claude-')) return 'claude';
-  return undefined;
-}
-
-export function resolve(config, task, stage, builder, available) {
-  const { models, assignments, overrides = {} } = config;
-  requireValid(Object.hasOwn(assignments, task), 'Unknown task ' + task);
-  if (stage) requireValid(stages[stage] === task && Object.hasOwn(overrides, stage), 'Invalid stage for ' + task + ' - ' + stage);
-  let role = stage ? overrides[stage] : assignments[task];
-  let reason = stage || 'default';
-  if (builder) requireValid(task === 'review', 'Only reviews take a builder');
-  if (stage === 'independentReview') requireValid(builder, 'Independent review requires builder=<actual model or role>');
-  let exclude, provider;
-  if (builder || role === 'opposite') {
-    const source = builder || assignments.build;
-    const actual = Object.hasOwn(models, source) ? models[source] : Object.values(models).find(m => m.model === source || m.opencode === source);
-    requireValid(actual, 'Unknown builder ' + source);
-    const model = actual.model;
-    if (role === 'opposite') {
-      role = model === models.primary.model ? 'secondary' : 'primary';
-      reason = 'opposite ' + (builder ? '' : 'assumed ') + 'builder ' + model;
-    }
-    if (stage === 'independentReview' || reason.startsWith('opposite')) {
-      exclude = model;
-      provider = actual.opencode;
-    }
-  }
-  const preferred = role;
-  const candidates = [role, ...(models[role].fallbacks ?? [])];
-  role = candidates.find(r => {
-    const m = models[r];
-    return m.model !== exclude && (!provider || provider !== m.opencode) && m.available !== false && (!available || available.has(m.model) || available.has(m.opencode));
-  });
-  requireValid(role, exclude ? 'Independent reviewer must differ from builder ' + exclude + '. No available alternative.' : 'No available model for ' + preferred);
-  if (role !== preferred) reason += ', fallback from ' + preferred;
-  return { role, ...models[role], agent: agentOf(models[role]), reason };
 }
 
 export function buildStage(levels, size, effort, { attempts = 0, sensitive = [] } = {}) {
@@ -137,34 +65,118 @@ export function providerModels(run = spawnSync) {
   return new Set(ids);
 }
 
-function main(args) {
-  const config = readModels();
-  requireValid(config, 'Missing ' + file);
-  const [name, ...options] = args;
-  const task = name?.replace(/^\//, '');
-  let stage, builder, available, effort, attempts;
-  for (const option of options) {
+function parseOptions(task, options, config, profile) {
+  let stage, builder, available, effort, attempts, json = false;
+  for (let i = 0; i < options.length; i++) {
+    const option = options[i];
     if (option.startsWith('builder=') && !builder && option.length > 8) builder = option.slice(8);
-    else if (!available && option === '--opencode') available = providerModels();
-    else if (!available && /^available=[^,]+(,[^,]+)*$/.test(option)) available = new Set(option.slice(10).split(','));
+    else if (option === '--opencode' && !available) available = providerModels();
+    else if (/^available=[^,]+(,[^,]+)*$/.test(option) && !available) available = new Set(option.slice(10).split(','));
+    else if (option === '--json' && !json) json = true;
+    else if (option === '--profile') {
+      const value = options[++i];
+      requireValid(value && !value.startsWith('--'), '--profile needs a profile name');
+      profile = value;
+    } else if (option.startsWith('--profile=') && option.length > 10) profile = option.slice(10);
     else if (task === 'build' && !effort && /^effort=(small|medium|large)$/.test(option)) effort = option.slice(7);
     else if (task === 'build' && attempts === undefined && /^attempts=\d{1,4}$/.test(option)) attempts = Number(option.slice(9));
     else if (!stage && Object.hasOwn(stages, option)) stage = option;
     else throw new Error('Unknown option ' + option);
   }
-  if (task === 'build' && !stage && config.overrides?.complexBuild) stage = autoStage(effort, attempts);
+  return { stage, builder, available, effort, attempts, json, profile };
+}
+
+function previewLine(key, mode, pick, available) {
+  const binding = pick.agent === 'pi' ? pick.pi : pick.opencode;
+  const shown = available?.has(binding) ? binding : pick.model;
+  return '/' + key + ' ' + shown + ' ' + pick.effort + ' (' + pick.role + ', ' + pick.reason + ')';
+}
+function routeJson(pick) {
+  const host = hostModelRef(pick);
+  return {
+    task: pick.task, stage: pick.stage, role: pick.role, roleField: pick.roleField, preferredRole: pick.preferredRole,
+    fallbackFrom: pick.fallbackFrom, model: pick.model, modelIdentity: pick.modelIdentity, provider: pick.provider ?? null,
+    ...(pick.pi ? { pi: pick.pi } : {}), opencode: pick.opencode ?? null, hostId: host.ok && ['opencode', 'pi'].includes(host.host) ? host.ref : (pick.opencode ?? pick.model),
+    agent: pick.agent ?? null, local: pick.local, available: pick.available, availabilityEvidence: pick.availabilityEvidence,
+    effort: pick.effort, requestedEffort: pick.requestedEffort, effectiveEffort: pick.effectiveEffort, effortCeiling: pick.effortCeiling ?? null,
+    hostVariant: pick.hostVariant ?? null, outputCap: pick.outputCap ?? null, outputCapReason: pick.outputCapReason,
+    contextTokens: pick.contextTokens ?? null, timeoutSeconds: pick.timeoutSeconds ?? null, reason: pick.reason,
+  };
+}
+
+function profileRoutes(config, name, available) {
+  const prof = resolveProfile(config, name);
+  const eff = prof.effective;
+  const routes = [];
+  const show = (task, stage) => {
+    try {
+      const pick = resolveRoute(config, { task, stage, available, profile: name, ...(stage === 'independentReview' && eff.assignments.build ? { builder: eff.assignments.build } : {}) });
+      routes.push({ ...routeJson(pick), profile: name, configDigest: prof.digest });
+    } catch (error) {
+      routes.push({
+        task, stage: stage ?? null, profile: name, configDigest: prof.digest, error: error.message,
+        fieldPath: fieldPath(config, name, stage ? 'overrides' : 'assignments', stage || task), disabled: true,
+      });
+    }
+  };
+  for (const task of Object.keys(eff.assignments)) show(task, undefined);
+  for (const stage of Object.keys(eff.overrides)) show(stages[stage], stage);
+  return routes;
+}
+function printProfileRoutes(name, routes, isDefault) {
+  console.log(`profile ${name}${isDefault ? ' (default)' : ''}`);
+  for (const r of routes) {
+    const where = r.stage ? `${r.task} ${r.stage}` : r.task;
+    if (r.error) { console.log(`  ${where}: disabled (${r.fieldPath}) - ${r.error}`); continue; }
+    const loc = r.local ? 'local' : 'remote';
+    const host = r.hostId ?? r.model;
+    console.log(`  ${where} -> ${r.role}  ${host}  ${loc}  effort=${r.effort}${r.hostVariant ? '#' + r.hostVariant : ''}  cap=${r.outputCap ?? 'provider'}  timeout=${r.timeoutSeconds ?? 'role'}s  ${r.available ? 'available' : 'unavailable'}`);
+  }
+}
+function profilesOutput(config, available, json) {
+  const names = profileList(config);
+  if (!names.length) {
+    const routes = profileRoutes(config, undefined, available);
+    if (json) { console.log(JSON.stringify({ version: 1, defaultProfile: null, profiles: [{ name: null, default: true, routes }] }, null, 2)); return; }
+    printProfileRoutes('legacy', routes, true);
+    return;
+  }
+  const profiles = names.map((name) => ({ name, default: name === config.defaultProfile, routes: profileRoutes(config, name, available) }));
+  if (json) { console.log(JSON.stringify({ version: 1, defaultProfile: config.defaultProfile, profiles }, null, 2)); return; }
+  for (const p of profiles) printProfileRoutes(p.name, p.routes, p.default);
+}
+
+function main(args) {
+  const config = readModels();
+  requireValid(config, 'Missing ' + file);
+  const [name, ...rest] = args;
+  const task = name?.replace(/^\//, '');
+  const opts = parseOptions(task === 'profiles' ? undefined : task, rest, config, undefined);
+  const profile = opts.profile;
+  if (profile !== undefined) chooseProfile(config, profile);
+  if (task === 'profiles') { profilesOutput(config, opts.available, opts.json); return; }
+  const resolved = resolveProfile(config, profile);
+  const eff = resolved.effective;
+  let stage = opts.stage;
+  let { builder, available, effort, attempts } = opts;
+  if (task === 'build' && !stage && Object.hasOwn(eff.overrides, 'complexBuild')) stage = autoStage(effort, attempts);
+  const results = [];
   function show(key, mode) {
     if (!task && mode === 'independentReview') {
-      console.log('/review independentReview builder=<actual model or role> (' + config.overrides[mode] + ')');
+      if (opts.json) { results.push({ task: key, stage: mode, preview: '/review independentReview builder=<actual model or role> (' + eff.overrides[mode] + ')' }); return; }
+      console.log('/review independentReview builder=<actual model or role> (' + eff.overrides[mode] + ')');
       return;
     }
-    const pick = resolve(config, key, mode, builder, available);
-    console.log('/' + key, available?.has(pick.opencode) ? pick.opencode : pick.model, pick.effort, '(' + pick.role + ', ' + pick.reason + ')');
+    const pick = resolveRoute(config, { task: key, stage: mode, builder, available, profile });
+    if (opts.json) results.push({ ...routeJson(pick), profile: resolved.name, profileSource: resolved.source, configDigest: resolved.digest });
+    else console.log(previewLine(key, mode, pick, available));
   }
-  for (const key of task ? [task] : Object.keys(config.assignments)) {
+  const tasks = task ? [task] : Object.keys(eff.assignments);
+  for (const key of tasks) {
     show(key, stage);
-    if (!task) for (const mode of Object.keys(config.overrides ?? {})) if (stages[mode] === key) show(key, mode);
+    if (!task) for (const mode of Object.keys(eff.overrides)) if (stages[mode] === key) show(key, mode);
   }
+  if (opts.json) console.log(JSON.stringify({ version: 1, profile: resolved.name ?? null, profileSource: resolved.source, configDigest: resolved.digest, results }, null, 2));
 }
 
 if (import.meta.main) {

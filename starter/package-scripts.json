@@ -12,6 +12,7 @@
   "board": "node workflow/tools/board.mjs",
   "config": "node workflow/tools/config.mjs",
   "models": "node workflow/tools/models.mjs",
+  "build:loop": "node workflow/tools/build-loop.mjs",
   "harness": "node workflow/tools/harness.mjs",
   "status": "node workflow/tools/status.mjs",
   "doctor": "node workflow/tools/doctor.mjs",

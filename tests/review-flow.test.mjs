@@ -62,7 +62,8 @@ function modelsProject(t, config) {
 }
 
 test('review resolves the configured model, effort and agent from models.json', t => {
-  const gemini = modelsProject(t,{models:{reviewer:{model:'gemini-4-neon',effort:'high'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const writer = (model='gpt-6.3-astra') => ({model, effort:'medium'});
+  const gemini = modelsProject(t,{models:{writer:writer(),reviewer:{model:'gemini-4-neon',effort:'high'}},assignments:{build:'writer',review:'reviewer'}});
   const pick = reviewTarget(gemini);
   assert.equal(pick.agent,'antigravity');
   assert.equal(pick.model,'gemini-4-neon');
@@ -72,19 +73,19 @@ test('review resolves the configured model, effort and agent from models.json', 
   assert.deepEqual(agy.args.slice(0,2),['--mode','plan']);
   assert.ok(agy.args.includes('gemini-4-neon') && agy.args.includes('high'));
 
-  const codex = modelsProject(t,{models:{reviewer:{model:'gpt-6.3-astra',effort:'high'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const codex = modelsProject(t,{models:{writer:{model:'gemini-4-neon',effort:'medium'},reviewer:{model:'gpt-6.3-astra',effort:'high'}},assignments:{build:'writer',review:'reviewer'}});
   const codexCmd = reviewerCommand(reviewTarget(codex));
   assert.equal(codexCmd.bin,'codex');
   assert.ok(codexCmd.args.includes('gpt-6.3-astra'));
   assert.ok(codexCmd.args.includes('model_reasoning_effort="high"'));
 
-  const claude = modelsProject(t,{models:{reviewer:{model:'claude-sonnet-5-5',effort:'medium'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const claude = modelsProject(t,{models:{writer:writer(),reviewer:{model:'claude-sonnet-5-5',effort:'medium'}},assignments:{build:'writer',review:'reviewer'}});
   const claudeCmd = reviewerCommand(reviewTarget(claude));
   assert.equal(claudeCmd.bin,'claude');
   assert.ok(claudeCmd.args.includes('claude-sonnet-5-5'));
   assert.ok(claudeCmd.args.includes('medium'));
 
-  const opencode = modelsProject(t,{models:{reviewer:{model:'gemini-4-neon',effort:'medium',agent:'opencode',opencode:'google/gemini-4-neon'}},assignments:{build:'reviewer',review:'reviewer'}});
+  const opencode = modelsProject(t,{models:{writer:writer(),reviewer:{model:'gemini-4-neon',effort:'medium',agent:'opencode',opencode:'google/gemini-4-neon',variants:{medium:'medium'}}},assignments:{build:'writer',review:'reviewer'}});
   const openCmd = reviewerCommand(reviewTarget(opencode));
   assert.equal(openCmd.bin,'opencode');
   assert.ok(openCmd.args.includes('google/gemini-4-neon#medium'));
@@ -174,6 +175,11 @@ test('fresh install and update enforce readiness in an actual session including 
   mkdirSync(join(main,'workflow/specs'),{recursive:true});
   writeFileSync(spec,'Approved requirement');
   writeFileSync(join(main,'.env'),'APP_MODE=test\n');
+  // a distinct reviewer model is required by fail-closed independence
+  writeFileSync(join(main,'workflow/config/models.json'),JSON.stringify({
+    models:{writer:{model:'gpt-6.3-astra',effort:'medium'},reviewer:{model:'gemini-4-neon',effort:'high',agent:'antigravity'}},
+    assignments:{build:'writer',review:'reviewer'},overrides:{}
+  },null,2));
   git('add','.'); git('add','-f','.env');
   git('commit','-qm','base');
   git('update-ref','refs/remotes/origin/main','HEAD');

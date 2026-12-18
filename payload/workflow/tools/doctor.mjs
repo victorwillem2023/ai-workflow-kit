@@ -9,7 +9,7 @@ import { readConfig } from './lib/config.mjs';
 import { onboarding } from './lib/onboarding.mjs';
 import { commandsFor } from './lib/capabilities.mjs';
 import { readLevels } from './lib/levels.mjs';
-import { readModels, resolve } from './models.mjs';
+import { readModels, resolveRoute, resolveProfile, profileList, STAGES } from './models.mjs';
 
 const read = file => readFileSync(file, 'utf8');
 const run = (bin, ...args) => spawnSync(bin, args, { encoding: 'utf8', timeout: 30000 });
@@ -62,8 +62,20 @@ if (!minimal) {
   check('Model routes', () => {
     const c = readModels();
     if (!c) return false;
-    for (const task of Object.keys(c.assignments)) resolve(c, task);
-    return Object.keys(c.assignments).length + ' tasks';
+    const prof = resolveProfile(c);
+    const eff = prof.effective;
+    for (const task of Object.keys(eff.assignments)) resolveRoute(c, { task });
+    for (const stage of Object.keys(eff.overrides)) {
+      const req = { task: STAGES[stage], stage };
+      if (stage === 'independentReview') req.builder = eff.assignments.build;
+      resolveRoute(c, req);
+    }
+    const disabled = [];
+    for (const name of profileList(c)) {
+      if (name === prof.name) continue;
+      try { resolveRoute(c, { task: 'build', profile: name }); } catch (error) { disabled.push(name + ' (' + error.message + ')'); }
+    }
+    return `${Object.keys(eff.assignments).length} tasks${prof.name ? ` (profile ${prof.name})` : ''}${disabled.length ? '; disabled: ' + disabled.join(', ') : ''}`;
   }, 'Check workflow/config/models.json and run npm run models.');
   check('Agent files', () => {
     const h = readConfig().harness ?? {};

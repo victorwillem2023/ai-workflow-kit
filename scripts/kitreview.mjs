@@ -116,7 +116,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1
   // through a shell (Windows, where a CLI may be a .cmd file) an argument with a space or a bracket is quoted, or it arrives cut
   const quote = (a) => (win && /[\s"&|<>^()*]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a);
   const cliArgs = [...pre, ...reviewerArgs(cmd, model)].map(quote);
-  const r = spawnSync(cmd, cliArgs, { cwd: kit, input: brief(change), encoding: 'utf8', shell: win, maxBuffer: 64 << 20, timeout: 20 * 60 * 1000 });
+  const r = spawnSync(cmd, cliArgs, { cwd: kit, input: brief(change), encoding: 'utf8', shell: win, maxBuffer: 64 << 20, timeout: 45 * 60 * 1000 });
   if (!String(r.stdout ?? '').trim()) { console.error(`review: ${agent} gave no answer: ${String(r.stderr || '').slice(0, 300)}`); process.exit(1); }
   const { list, cost, text } = parseReviewOutput(r.stdout);
   if (!list) { console.error(`review: ${agent}'s answer was not the findings asked for:\n${text.slice(0, 1500)}`); process.exit(1); }

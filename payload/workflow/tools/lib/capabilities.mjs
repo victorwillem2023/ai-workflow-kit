@@ -9,6 +9,7 @@ const entries = [
   ['verify', 'verify', 'Plan verification for a change', true],
   ['map', 'map', 'Refresh the project map', true],
   ['models', 'models', 'Show model recommendations'],
+  ['build:loop', 'build-loop', 'Run the approved build loop with configured models'],
   ['harness', 'harness', 'Regenerate agent files'],
   ['kit:usage', 'usage', 'Review observed multi-agent skill, guide and module use'],
   ['cost', 'sessioncost', 'Summarize local session costs'],

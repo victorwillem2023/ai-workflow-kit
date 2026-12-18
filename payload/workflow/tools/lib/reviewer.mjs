@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { secretsIn } from './secrets.mjs';
 import { addedLines } from './securityscan.mjs';
 import { spawnSync } from 'node:child_process';
-import { readModels, resolve } from '../models.mjs';
+import { readModels, resolve, effectiveConfig, hostModelRef } from '../models.mjs';
 import { FINDINGS } from './shipped.mjs';
 
 const dimensions = ['requirements','architecture','maintainability','edgeCases','tests','uncertainty'];
@@ -88,21 +88,36 @@ export function reviewInput(dir, ctx, previous) {
 }
 
 const AGENT_ALIASES = { agy: 'antigravity', gemini: 'antigravity' };
-const AGENTS = ['codex', 'claude', 'antigravity', 'opencode'];
+const AGENTS = ['codex', 'claude', 'antigravity', 'opencode', 'pi'];
 /** The review role, model, effort and agent resolved from workflow/config/models.json. */
-export function reviewTarget(dir, builder) {
+function writerIdentities(cfg, profile) {
+  const eff = effectiveConfig(cfg, profile);
+  const roles = new Set();
+  for (const task of ['build', 'debug']) if (eff.assignments[task] && eff.models[eff.assignments[task]]) roles.add(eff.assignments[task]);
+  for (const stage of ['complexBuild', 'repair']) if (eff.overrides[stage] && eff.models[eff.overrides[stage]]) roles.add(eff.overrides[stage]);
+  return [...roles].map((role) => ({ role, ...eff.models[role] }));
+}
+function isWriter(pick, writers) {
+  return writers.some((w) => w.model === pick.model || [w.pi, w.opencode].some(id => id && (id === pick.pi || id === pick.opencode)));
+}
+export function reviewTarget(dir, builder, options = {}) {
   const cfg = readModels(dir);
   if (!cfg) throw Error('Missing workflow/config/models.json. Add a review model or run npm run models -- review.');
-  const pick = cfg.overrides?.independentReview ? resolve(cfg, 'review', 'independentReview', builder) : resolve(cfg, 'review', undefined, builder);
+  const eff = effectiveConfig(cfg, options.profile);
+  const pick = eff.overrides?.independentReview ? resolve(cfg, 'review', 'independentReview', builder, undefined, options) : resolve(cfg, 'review', undefined, builder, undefined, options);
+  if (!builder && !options.writers?.length) {
+    const writers = writerIdentities(cfg, options.profile);
+    if (isWriter(pick, writers)) throw Error('Independent review requires builder=<actual model or role> (configured reviewer matches a writer).');
+  }
   const raw = pick.agent ?? (pick.opencode ? 'opencode' : undefined);
   const agent = AGENT_ALIASES[raw] ?? raw;
-  if (!AGENTS.includes(agent)) throw Error('Review model ' + pick.model + ' has no supported agent in workflow/config/models.json. Use "agent": "codex", "claude", "antigravity" or "opencode".');
+  if (!AGENTS.includes(agent)) throw Error('Review model ' + pick.model + ' has no supported agent in workflow/config/models.json. Use "agent": "codex", "claude", "antigravity" "pi" or "opencode".');
   return { ...pick, agent };
 }
 /** CLI binary and fixed arguments for a resolved review target (no prompt yet). */
 export function reviewerCommand(pick) {
   const model = pick.model ? ['--model', pick.model] : [];
-  const effort = pick.effort;
+  const effort = pick.effort === 'providerDefault' ? undefined : pick.effort;
   if (pick.agent === 'codex')
     return { bin: 'codex', args: ['exec', '--ephemeral', '--sandbox', 'read-only', ...model, ...(effort ? ['-c', 'model_reasoning_effort="' + effort + '"'] : []), '-'] };
   if (pick.agent === 'claude')
@@ -110,8 +125,15 @@ export function reviewerCommand(pick) {
       '--allowedTools', 'Read,Grep,Glob,Bash(git diff:*),Bash(git show:*),Bash(git ls-files:*),Bash(git grep:*)', '--permission-mode', 'dontAsk', ...model, ...(effort ? ['--effort', effort] : [])] };
   if (pick.agent === 'antigravity')
     return { bin: 'agy', args: ['--mode', 'plan', ...model, ...(effort ? ['--effort', effort] : [])], promptFile: true };
-  const id = pick.opencode ?? pick.model;
-  return { bin: 'opencode', args: ['run', ...(id ? ['--model', pick.opencode && effort ? id + '#' + effort : id] : []), '--agent', 'plan'] };
+  if (pick.agent === 'pi') {
+    const pi = hostModelRef(pick);
+    if (!pi.ok) throw Error(pi.reason);
+    return { bin: 'pi', args: ['--print', '--no-session', '--no-mcp', '--no-extensions', '--no-skills', '--no-prompt-templates', '--no-tools', '--model', pi.ref, ...(pi.variant ? ['--thinking', pi.variant] : [])] };
+  }
+  const target = pick.opencode ? pick : { ...pick, opencode: pick.model?.includes('/') ? pick.model : pick.opencode };
+  const host = hostModelRef(target);
+  if (!host.ok) throw Error('OpenCode review target needs a supported model mapping: ' + host.reason);
+  return { bin: 'opencode', args: ['run', ...(host.ref ? ['--model', host.ref] : []), '--agent', 'plan'] };
 }
 function runCli(bin, args, opts) {
   let r = spawnSync(bin, args, opts);
@@ -122,11 +144,12 @@ function runCli(bin, args, opts) {
   }
   return r;
 }
-export function launchReview(dir, ctx, previous, builder) {
-  const pick = reviewTarget(dir, builder);
+export function launchReview(dir, ctx, previous, builder, options = {}) {
+  const pick = reviewTarget(dir, builder, options);
   const cmd = reviewerCommand(pick);
   const input = reviewInput(dir, ctx, previous);
-  const opts = { cwd: dir, encoding: 'utf8', windowsHide: true, timeout: 600000, maxBuffer: 16 << 20 };
+  const timeout = Number.isFinite(pick.timeoutSeconds) && pick.timeoutSeconds > 0 ? pick.timeoutSeconds * 1000 : 600000;
+  const opts = { cwd: dir, encoding: 'utf8', windowsHide: true, timeout, maxBuffer: 16 << 20 };
   let cleanup = null;
   if (cmd.promptFile) {
     // Large patches do not fit in a Windows command argument; agy reads the prompt from a temp file.

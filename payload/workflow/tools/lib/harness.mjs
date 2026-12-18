@@ -1,5 +1,6 @@
 // Multi-agent support: the skills live once in .claude/skills/<name>/SKILL.md; this writes what other agents need to run them.
 import { skillTier } from './agents.mjs';
+import { effectiveConfig } from './modelconfig.mjs';
 // OpenCode gets one short command file per skill (.opencode/commands/<name>.md: the skill, the agent, the model) and, once, an
 // opencode.jsonc whose permissions mirror .claude/settings.local.json. Antigravity (Gemini) gets .agents/skills.json pointing
 // at .claude/skills, .agents/hooks.json wired to stop-points.mjs, and once a GEMINI.md that includes CLAUDE.md. Other agents
@@ -30,11 +31,13 @@ export const DEFAULTS = {
 
 /** Derives OpenCode model defaults from `workflow/config/models.json` (`routing`) using explicit `provider/model` OpenCode pins only. */
 export function modelsFromRouting(routing) {
-  if (!routing?.models || !routing?.assignments) return {};
+  if (!routing?.models) return {};
+  const eff = effectiveConfig(routing);
+  if (!eff?.assignments) return {};
   const idOf = (...tasks) => {
     for (const t of tasks) {
-      const role = routing.assignments[t];
-      const entry = role && routing.models[role];
+      const role = eff.assignments[t];
+      const entry = role && eff.models[role];
       if (entry?.opencode) return entry.opencode;
     }
     return '';
@@ -212,11 +215,12 @@ export function claudeShim(project) {
 }
 
 export function geminiMd(project, rulesFile = 'CLAUDE.md', routing = null) {
+  const eff = routing?.models ? effectiveConfig(routing) : null;
   const pick = (...tasks) => {
-    if (!routing?.models || !routing?.assignments) return '';
+    if (!eff?.assignments) return '';
     for (const t of tasks) {
-      const role = routing.assignments[t];
-      const e = role && routing.models[role];
+      const role = eff.assignments[t];
+      const e = role && eff.models[role];
       if (e) return `${e.model} (${e.effort})`;
     }
     return '';

@@ -156,9 +156,10 @@ The installer creates `workflow/config/models.json` and preserves it across upda
 
 - **`models`**: Named roles (starter defaults: `fast`, `primary`, `deep`, optional `secondary`), each with `model`, `effort` (`minimal`..`max`), optional `fallbacks`, `available` (`true`/`false`), and optional host hints (`agent`, `opencode: "provider/model-id"`, `codex: true`).
 - **`assignments`**: Maps each skill (`work`, `build`, `review`, `next`, etc.) to a role.
-- **`overrides`**: Stage-specific overrides (`complexBuild`, `designBoard`, `browserIteration`, `independentReview`). Setting `review` or `independentReview` to `"opposite"` picks a different model than the builder (requires distinct `primary` and `secondary` models).
+- **`overrides`**: Stage-specific overrides (`complexBuild`, `repair`, `escalation`, `designBoard`, `browserIteration`, `independentReview`). Setting `review` or `independentReview` to `"opposite"` picks a different model than the builder (requires distinct `primary` and `secondary` models).
+- **`profiles`, `defaultProfile`, `retry`, `localCoding`** (optional): Named routing profiles (for example premium/hybrid/budget defined by the project, not built in), per-run `--profile` overrides, targeted retry budgets and local effort/output ceilings. Roles may add `local`, `timeoutSeconds`, `contextTokens`, `effort: "providerDefault"` and explicit host `variants`. Run `npm run build:loop -- <card>` for the opt-in bounded build/repair/review loop; `--dry-run` previews routing, scope and budgets offline.
 
-Run `npm run models -- build complexBuild` or `npm run models -- review independentReview builder=primary` to inspect what a stage resolves to. After changing native host fields (`opencode`, `codex`), run `npm run harness` and start a fresh session. Full details: `workflow/guides/MODELS.md`.
+Run `npm run models -- profiles` or `npm run models -- build complexBuild --profile <name>` to inspect routes offline (add `--json` for machine-readable output). After changing native host fields (`opencode`, `codex`), run `npm run harness` and start a fresh session. Full details: `workflow/guides/MODELS.md`.
 
 ### Strictness and reply detail (`workflow/levels.json`)
 

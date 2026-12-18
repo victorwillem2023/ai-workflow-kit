@@ -365,7 +365,7 @@ try {
     const topic = b && !b.startsWith('--') ? b : undefined;
     const dir = topic ? folderOf(topic) : main;
     if (topic && !existsSync(dir)) throw new Error(`There is no session folder for "${topic}" (${dir}).`);
-    spawnAgent(dir, topic ?? 'main', { task: textOf('--task'), stage: textOf('--stage'), builder: textOf('--builder'), agent: textOf('--agent'), model: textOf('--model'), effort: textOf('--effort'), prompt: promptOf('--prompt'), promptFile: textOf('--prompt-file') });
+    spawnAgent(dir, topic ?? 'main', { task: textOf('--task'), stage: textOf('--stage'), builder: textOf('--builder'), profile: textOf('--profile'), agent: textOf('--agent'), model: textOf('--model'), effort: textOf('--effort'), prompt: promptOf('--prompt'), promptFile: textOf('--prompt-file') });
   }
   else if (a === '--connect') connect(b);
   else if (a === '--serve' && b) await serve(b, { lan: has('--lan'), copyData: has('--copy-data'), phone: has('--phone'), noUiLoop: has('--no-ui-loop') });

@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path';
 import { addMissingRules, agentsMd, claudeShim, commandFile, geminiMd, mergeAgyHooks, mergeAgySkills, modelsFromRouting, OPENCODE_PLUGIN, opencodeConfig } from './lib/harness.mjs';
 import { isRulesShim, rulesFileOf } from './lib/agents.mjs';
 import { codexFiles, codexHooks, managedFiles } from './lib/codex.mjs';
-import { readModels, resolve } from './models.mjs';
+import { readModels, resolveRoute, effectiveConfig, hostModelRef } from './models.mjs';
 import { readConfig, writeConfig } from './lib/config.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
@@ -58,11 +58,16 @@ if (process.argv.includes('--migrate-agents-md')) {
 const rulesFile = rulesFileOf('.');
 const routing = readModels();
 function commandModel(name) {
-  if (!routing || !Object.hasOwn(routing.assignments, name)) return {};
+  if (!routing) return {};
+  const eff = effectiveConfig(routing);
+  if (!Object.hasOwn(eff.assignments, name)) return {};
   // The actual builder is only known at review time.
-  if (routing.assignments[name] === 'opposite') return {};
-  const pick = resolve(routing, name);
-  return pick.opencode ? { commandModel: pick.opencode + '#' + pick.effort } : {};
+  if (eff.assignments[name] === 'opposite') return {};
+  const pick = resolveRoute(routing, { task: name });
+  if (!pick.opencode) return {};
+  const host = hostModelRef(pick);
+  if (!host.ok) console.warn('harness: ' + host.reason + '; using the base model ID for /' + name);
+  return { commandModel: host.ok && host.host === 'opencode' ? host.ref : pick.opencode };
 }
 const hasConfigDir = existsSync(join('workflow', 'config', 'project.json'));
 const h = config.harness ?? {};

@@ -261,18 +261,20 @@ export function startAgent(dir, topic, prompt, { agent: wantAgent, model, effort
   return { started: Boolean(made), dir, agent, model, effort };
 }
 
-/** Spawns a fresh agent (optionally resolved from workflow/config/models.json by task/stage/builder) in `dir` with `prompt` or `promptFile`. */
-export function spawnAgent(dir, topic, { task, stage, builder, agent, model, effort, prompt, promptFile } = {}) {
-  if ((stage || builder) && !task) throw new Error('--stage and --builder require --task <skill>.');
+/** Spawns a fresh agent (optionally resolved from workflow/config/models.json by task/stage/builder/profile) in `dir` with `prompt` or `promptFile`. */
+export function spawnAgent(dir, topic, { task, stage, builder, profile, agent, model, effort, prompt, promptFile } = {}) {
+  if ((stage || builder || profile) && !task) throw new Error('--stage, --builder and --profile require --task <skill>.');
   const body = promptFile ? readFileSync(promptFile, 'utf8').trim() : String(prompt ?? '').trim();
   if (!body) throw new Error('--spawn needs --prompt "<text>" or --prompt-file <path>.');
   let pick = {};
   if (task) {
     const cfg = readModels(main);
     if (!cfg) throw new Error('Missing workflow/config/models.json (needed for --task).');
-    pick = resolveModel(cfg, task.replace(/^\//, ''), stage || undefined, builder || undefined);
+    pick = resolveModel(cfg, task.replace(/^\//, ''), stage || undefined, builder || undefined, undefined, { profile: profile || undefined });
   }
-  return startAgent(dir, topic, body, { agent: agent || pick.agent, model: model || pick.model, effort: effort || pick.effort, promptFile });
+  const effectiveEffort = pick.effort === 'providerDefault' ? undefined : pick.effort;
+  const modelId = pick.agent === 'opencode' && pick.opencode ? pick.opencode : pick.model;
+  return startAgent(dir, topic, body, { agent: agent || pick.agent, model: model || modelId, effort: effort || effectiveEffort, promptFile });
 }
 
 /** Once per project: the setting, the project in Orca with its other worktrees shown, and each session's card and port in the sidebar. */

@@ -87,7 +87,7 @@ Settings are split by topic so you only edit what differs from the kit's default
 | Where | What it controls | Check with |
 |---|---|---|
 | `workflow/config/*.json` | 7 focused files: `project` (surfaces, linked `repos`, `harness`), `code` (paths, seams, docs, UI), `rules` (layers, `modules`, sizes, naming), `gate` (commands, checks, speed), `security` (egress, `sensitive`, `licences`, `ai`), `board`, `sessions` (ports, `flow`, `launcher` / `orchestrator`). | `npm run config`<br>`npm run config -- <key>` |
-| `workflow/config/models.json` | Model roles (`fast`, `primary`, `deep`, optional `secondary`), per-skill assignments, stage overrides (`complexBuild`, `independentReview` / `opposite`), and fallbacks. Kept across updates. | `npm run models` |
+| `workflow/config/models.json` | Model roles (`fast`, `primary`, `deep`, optional `secondary`), per-skill assignments, stage overrides, switchable profiles (`--profile`), retry and local-coding budgets, fallbacks and explicit host variants. Kept across updates. | `npm run models`<br>`npm run build:loop -- <card> --dry-run` |
 | `workflow/levels.json` | **Owner-only**: project `phase` (`prototype` \| `pilot` \| `production`), chat `replies` detail (`plain` \| `technical` \| `detailed`), per-check levels (`fail` \| `advise` \| `off`), and card-size thresholds. | `npm run levels`<br>`npm run phase` |
 
 Full breakdown of every config file and key: **[`GUIDE.md#3-configuration`](GUIDE.md#3-configuration)** and [model routing](payload/workflow/guides/MODELS.md).

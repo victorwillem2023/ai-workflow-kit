@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { resolve } from '../models.mjs';
+import { effectiveConfig } from './modelconfig.mjs';
 import { frontMatter } from './harness.mjs';
 import { skillTier } from './agents.mjs';
 
@@ -34,16 +35,17 @@ export function generated(text) {
 }
 
 export function codexFiles(skills, read, routing, rulesFile = 'CLAUDE.md') {
-  const pick = name => routing && Object.hasOwn(routing.assignments, name) ? resolve(routing, name) : null;
+  const eff = routing?.models ? effectiveConfig(routing) : null;
+  const pick = name => eff && Object.hasOwn(eff.assignments, name) ? resolve(routing, name) : null;
   const dispatcher = rulesFile === 'CLAUDE.md' ? codexSkill : codexSkill.replace("Read the repository's CLAUDE.md", `Read the repository's ${rulesFile}`);
   const files = new Map([['.agents/skills/ai-workflow/SKILL.md', stamp(dispatcher)]]);
   for (const [role, [effort, task]] of Object.entries(roles)) {
     const choice = pick({ plan: 'spec', build: 'build', explore: 'next' }[role]);
     const native = choice?.codex ? choice : null;
+    const nativeEffort = native?.effort ?? effort;
     files.set(`.codex/agents/workflow-${role}.toml`, stamp(`name = "workflow_${role}"
 description = "${task}"
-${native ? 'model = "' + native.model + '"\n' : ''}model_reasoning_effort = "${native?.effort ?? effort}"
-${role === 'build' ? '' : 'sandbox_mode = "read-only"\n'}developer_instructions = "Read ${rulesFile} and applicable folder rules. ${task} Preserve all approval stops. Never commit or push."
+${native ? 'model = "' + native.model + '"\n' : ''}${nativeEffort && nativeEffort !== 'providerDefault' ? `model_reasoning_effort = "${nativeEffort}"\n` : ''}${role === 'build' ? '' : 'sandbox_mode = "read-only"\n'}developer_instructions = "Read ${rulesFile} and applicable folder rules. ${task} Preserve all approval stops. Never commit or push."
 `, true));
   }
   for (const name of skills) {
